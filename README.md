@@ -40,6 +40,28 @@ The status and blockers of each are in [PRODUCTS](docs/guides/PRODUCTS.md) and
 | `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis.                                           |
 | `docker-compose.prod.yml` | Production stack behind Caddy.                                                   |
 
+The Compose topology below describes shipped configuration, not a claim about the live
+environment. The browser uses one origin for the web app and API; the worker is not
+an HTTP service.
+
+```mermaid
+flowchart LR
+  Browser["Browser or embedded widget"] --> Edge["Caddy"]
+  Edge -->|Web and widget.js| Web["TanStack Start / Nitro"]
+  Edge -->|/api/*| API["FastAPI"]
+  API --> DB[("PostgreSQL + pgvector")]
+  API --> Cache[("Redis")]
+  Worker["Background worker"] --> DB
+  Worker --> Cache
+  API --> Uploads[("Shared upload volume")]
+  Worker --> Uploads
+  API --> Provider["OpenRouter"]
+  Worker --> Provider
+```
+
+See the [architecture and flow diagrams](docs/architecture/DIAGRAMS.md) for
+sign-in, assistant replies, the widget lifecycle, and model routing.
+
 The web application calls the API through its own origin at `/api`. Sessions are
 httpOnly cookies, so no token is stored in the browser.
 
@@ -98,10 +120,11 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 
 | Workflow             | Purpose                                                                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On pull requests and pushes to `main`. Web lint, typecheck, unit tests and build; backend Ruff checks, migrations and tests; Playwright browser tests at 390 and 1280 px. |
+| `ci.yml`             | On pull requests and pushes to `main` and `dev`. Web and backend checks, Playwright at 390 and 1280 px, plus production image build and boot checks.                      |
 | `deploy.yml`         | Manual only (`workflow_dispatch`), and only from `main`. Uses the `production` environment and the secrets `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY`.             |
 | `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                        |
 
+Image build and boot checks verify containers on the CI runner; they do not prove production readiness.
 Nothing deploys on a push or a pull request. The deploy workflow runs only when someone starts it
 from the Actions tab. See [HOSTINGER-DEPLOYMENT](docs/HOSTINGER-DEPLOYMENT.md) for the server and the
 secrets that must be set first.
