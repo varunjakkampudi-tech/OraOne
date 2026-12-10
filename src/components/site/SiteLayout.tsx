@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Brand } from "@/components/oraone/shell";
 import {
@@ -57,15 +58,11 @@ function MobileMenu() {
   ];
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 lg:hidden"
-        aria-label="Open menu"
-        onClick={() => setOpen(true)}
-      >
-        <Menu className="size-6" aria-hidden="true" />
-      </Button>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-11 lg:hidden" aria-label="Open menu">
+          <Menu className="size-6" aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
       <DialogContent className="top-0 left-0 h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none p-6">
         <div className="flex items-center justify-between">
           <DialogTitle asChild>

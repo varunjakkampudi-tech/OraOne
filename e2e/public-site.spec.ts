@@ -15,6 +15,27 @@ const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
 ];
 
 test.describe("public site", () => {
+  test("mobile site menu restores keyboard focus after dismissal", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "1280", "Desktop uses separate public navigation.");
+    await page.goto("/");
+    await waitForHydration(page);
+    const trigger = page.getByRole("button", { name: "Open menu" });
+    const dialog = page.getByRole("dialog");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    const close = dialog.getByRole("button", { name: "Close menu", exact: true });
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+  });
+
   for (const entry of PUBLIC_PAGES) {
     test(`${entry.name} renders a heading without scroll or page errors`, async ({ page }) => {
       const errors = trackPageErrors(page);
