@@ -4,6 +4,16 @@ OraOne is an AI chat platform for websites. Businesses build assistants, teach t
 from their own documents, test them in a playground and review conversations and
 leads. **Product 1, the OraOne AI Chat Platform, is this repository.**
 
+## Local dashboard preview
+
+![Local OraOne dashboard with workspace setup steps and empty activity metrics](docs/assets/screenshots/product1-dashboard-local-2026-10-14.png)
+
+This is an October 2026 capture of the running local demo, not AI-generated
+artwork, the current production interface, or evidence of live customer
+activity. The screenshot shows fictional workspace data; the current feature
+status is listed below. For media provenance and review limits, see the
+[public media review](docs/operations/MEDIA-REVIEW.md).
+
 ## What it includes
 
 Status uses the portfolio labels: **Built** (code and tests exist), and **Live-needs-account** (the
