@@ -36,6 +36,32 @@ test.describe("public site", () => {
     await expect(trigger).toBeFocused();
   });
 
+  test("narrow docs keep the mobile header and demo action reachable", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "390", "Run this explicit 320px viewport once.");
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto("/docs/webhooks");
+    await waitForHydration(page);
+    await expectNoHorizontalScroll(page);
+
+    const trigger = page.getByRole("button", { name: "Open menu" });
+    const box = await trigger.boundingBox();
+    expect(box, "mobile menu trigger is visible").not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    const demo = dialog.getByRole("link", { name: "Explore the demo", exact: true });
+    await expect(demo).toBeVisible();
+    await expect(demo).toHaveAttribute("href", "/app");
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+  });
+
   test("docs navigation marks only the current page", async ({ page }) => {
     await page.goto("/docs/webhooks");
     await waitForHydration(page);

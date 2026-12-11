@@ -140,7 +140,10 @@ export function SiteHeader() {
           <Button asChild variant="ghost" className="hidden h-10 sm:inline-flex">
             <Link to={SECONDARY_CTA.to}>{SECONDARY_CTA.label}</Link>
           </Button>
-          <Button asChild className="h-9 px-3 text-sm sm:h-10 sm:px-4 sm:text-base">
+          <Button
+            asChild
+            className="hidden h-9 px-3 text-sm min-[360px]:inline-flex sm:h-10 sm:px-4 sm:text-base"
+          >
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>
           <MobileMenu />
