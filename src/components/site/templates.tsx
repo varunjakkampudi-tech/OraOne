@@ -961,6 +961,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
                   <li key={item.to}>
                     <Link
                       to={item.to}
+                      activeOptions={{ exact: true }}
                       aria-current={item.to === page.path ? "page" : undefined}
                       className={`block rounded-lg px-3 py-2 text-base md:text-[15px] ${item.to === page.path ? "bg-accent font-semibold text-accent-foreground" : "hover:bg-muted"}`}
                     >
