@@ -54,6 +54,32 @@ test.describe("public site", () => {
     await expect(current).toHaveText(["Webhooks"]);
   });
 
+  test("direct docs links keep all sidebar choices in view without sideways scrolling", async ({
+    page,
+  }) => {
+    await page.goto("/docs/webhooks");
+    await waitForHydration(page);
+    const nav = page.getByRole("complementary", { name: "Documentation" }).getByRole("navigation");
+    const current = nav.locator('a[aria-current="page"]');
+    await expect(current).toHaveText(["Webhooks"]);
+    await expect(nav.getByRole("link")).toHaveCount(8);
+    await expectNoHorizontalScroll(page);
+
+    const geometry = await nav.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const links = Array.from(element.querySelectorAll("a"));
+      return {
+        left: element.scrollLeft,
+        extraWidth: element.scrollWidth - element.clientWidth,
+        clipped: links.filter((link) => {
+          const rect = link.getBoundingClientRect();
+          return rect.left < bounds.left - 1 || rect.right > bounds.right + 1;
+        }).length,
+      };
+    });
+    expect(geometry).toEqual({ left: 0, extraWidth: 0, clipped: 0 });
+  });
+
   for (const entry of PUBLIC_PAGES) {
     test(`${entry.name} renders a heading without scroll or page errors`, async ({ page }) => {
       const errors = trackPageErrors(page);
