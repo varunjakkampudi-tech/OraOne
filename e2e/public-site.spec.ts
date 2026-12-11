@@ -36,6 +36,24 @@ test.describe("public site", () => {
     await expect(trigger).toBeFocused();
   });
 
+  test("docs navigation marks only the current page", async ({ page }) => {
+    await page.goto("/docs/webhooks");
+    await waitForHydration(page);
+    const docs = page.getByRole("complementary", { name: "Documentation" });
+    const current = docs.locator('a[aria-current="page"]');
+    await expect(current).toHaveText(["Webhooks"]);
+
+    const api = docs.getByRole("link", { name: "REST API", exact: true });
+    await api.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/docs\/api$/);
+    await expect(current).toHaveText(["REST API"]);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/docs\/webhooks$/);
+    await expect(current).toHaveText(["Webhooks"]);
+  });
+
   for (const entry of PUBLIC_PAGES) {
     test(`${entry.name} renders a heading without scroll or page errors`, async ({ page }) => {
       const errors = trackPageErrors(page);
