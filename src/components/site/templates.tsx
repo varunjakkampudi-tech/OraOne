@@ -946,17 +946,14 @@ function DocsTemplate({ page }: { page: DocsPage }) {
     <div
       className={`${CONTAINER} grid grid-cols-1 gap-10 py-12 lg:grid-cols-[14rem_minmax(0,1fr)] lg:py-16`}
     >
-      <aside
-        aria-label="Documentation"
-        className="min-w-0 max-w-full overflow-hidden lg:sticky lg:top-24 lg:self-start lg:overflow-visible"
-      >
-        <nav className="grid gap-6 max-lg:-mx-1 max-lg:flex max-lg:gap-6 max-lg:overflow-x-auto max-lg:pb-2">
+      <aside aria-label="Documentation" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+        <nav className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-1 lg:gap-6">
           {DOCS_TREE.map((group) => (
             <div key={group.group}>
-              <p className="text-sm font-semibold uppercase tracking-wide text-foreground/75 max-lg:hidden">
+              <p className="text-sm font-semibold uppercase tracking-wide text-foreground/75">
                 {group.group}
               </p>
-              <ul className="mt-2 grid gap-1 max-lg:mt-0 max-lg:flex max-lg:shrink-0 max-lg:gap-2">
+              <ul className="mt-2 grid gap-1">
                 {group.links.map((item) => (
                   <li key={item.to}>
                     <Link
