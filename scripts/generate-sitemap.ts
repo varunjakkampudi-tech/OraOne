@@ -1,5 +1,5 @@
 /**
- * Writes public/sitemap.xml from the route inventory.
+ * Writes public/sitemap.xml and the matching robots.txt from the route inventory.
  *
  * A path is listed only when it is indexable (see isIndexablePath) and has no
  * dynamic segment, so private previews, auth screens and unapproved policies never
@@ -27,4 +27,25 @@ const xml = [
 ].join("\n");
 
 writeFileSync(resolve(import.meta.dirname, "../public/sitemap.xml"), xml, "utf-8");
+const robotsPath = resolve(import.meta.dirname, "../public/robots.txt");
+const robots = [
+  "User-agent: Googlebot",
+  "Allow: /",
+  "",
+  "User-agent: Bingbot",
+  "Allow: /",
+  "",
+  "User-agent: Twitterbot",
+  "Allow: /",
+  "",
+  "User-agent: facebookexternalhit",
+  "Allow: /",
+  "",
+  "User-agent: *",
+  "Allow: /",
+  "",
+  `Sitemap: ${SITE_URL}/sitemap.xml`,
+  "",
+].join("\n");
+writeFileSync(robotsPath, robots, "utf-8");
 console.log(`sitemap: ${paths.length} indexable pages for ${SITE_URL}`);
