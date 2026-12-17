@@ -13,8 +13,8 @@ import {
   type EscalationFilter,
   type EscalationSummary,
 } from "@/lib/api/escalations";
-import { useWorkspaceId } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+
+import { StudioFrame, useStudioWorkspace } from "./studio";
 import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 
 const FILTERS: { value: EscalationFilter; label: string }[] = [
@@ -65,7 +65,7 @@ function contactLine(item: Escalation): string {
 }
 
 export function EscalationsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const projectId = workspace.id ?? "";
   const [filter, setFilter] = useState<EscalationFilter>("open");
   const [items, setItems] = useState<Escalation[] | null>(null);

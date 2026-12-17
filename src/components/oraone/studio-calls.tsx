@@ -12,8 +12,8 @@ import {
   type CallCampaign,
 } from "@/lib/api/calls";
 import { listLeads, type Lead } from "@/lib/api/leads";
-import { useWorkspaceId, when } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 
@@ -43,7 +43,7 @@ function leadLabel(lead: Lead): string {
 type PendingAction = "start" | "pause" | null;
 
 export function CallsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [campaigns, setCampaigns] = useState<CallCampaign[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);

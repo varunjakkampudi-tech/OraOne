@@ -34,21 +34,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { isWorkspaceDestinationActive, sampleWorkspaceName } from "@/lib/oraone";
 import { WorkspaceContext } from "@/lib/workspace-context";
-import logoUrl from "@/assets/oraone-logo-48.png";
+import { OraOneLogo } from "./logo";
 import { StatusBadge } from "./status-badge";
 
 export function Brand() {
   return (
     <span className="brand">
-      <img
-        className="brand-logo"
-        src={logoUrl}
-        width={32}
-        height={32}
-        alt="OraOne logo"
-        decoding="async"
-      />
-      <strong>OraOne</strong>
+      <OraOneLogo />
     </span>
   );
 }
@@ -260,12 +252,17 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   return (
     <WorkspaceContext.Provider value={workspaceValue}>
       <div className={`workspace-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+        <a href="#workspace-content" className="skip-content">
+          Skip to workspace content
+        </a>
         <header className="topbar">
           <Button
             variant="ghost"
             size="icon"
             className="mobile-menu"
             aria-label="Open navigation"
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
           >
             <Menu />
@@ -278,6 +275,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <Button
               variant="topbar"
               onClick={() => setWorkspaceMenu(!workspaceMenu)}
+              aria-haspopup="menu"
               aria-expanded={workspaceMenu}
             >
               <span className="workspace-letter">{sample ? "A" : "S"}</span>
@@ -327,7 +325,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </Button>
           <div className="top-actions">
             <div className="menu-anchor">
-              <Button size="sm" onClick={() => setCreateMenu(!createMenu)}>
+              <Button
+                size="sm"
+                aria-haspopup="menu"
+                aria-expanded={createMenu}
+                onClick={() => setCreateMenu(!createMenu)}
+              >
                 <Plus />
                 Create
                 <ChevronDown />
@@ -390,6 +393,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <Button
                 variant="topbar"
                 className="profile-control"
+                aria-haspopup="menu"
+                aria-expanded={profileMenu}
+                aria-label="Sample account menu"
                 onClick={() => setProfileMenu(!profileMenu)}
               >
                 <span className="avatar avatar-primary">AM</span>
@@ -435,10 +441,17 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </DialogContent>
         </Dialog>
         {sidebar}
-        <a href="#workspace-content" className="skip-content">
-          Skip to workspace content
-        </a>
-        <main id="workspace-content" className="workspace-main">
+        <main id="workspace-content" tabIndex={-1} className="workspace-main">
+          <p
+            role="note"
+            className="mx-4 mt-4 rounded-lg border border-amber-600/40 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            Sample demo workspace — example data only, nothing here is live.{" "}
+            <Link to="/auth/sign-up" className="font-semibold underline">
+              Sign up free
+            </Link>{" "}
+            to use your real workspace.
+          </p>
           {children}
         </main>
         <Dialog open={searchOpen} onOpenChange={setSearchOpen}>

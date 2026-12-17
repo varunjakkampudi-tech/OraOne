@@ -252,7 +252,9 @@ export const docsPages: SitePage[] = [
     lead: "Describe the problem and what you expected. Please do not include passwords or API keys.",
     fields: ["name", "email", "message"],
     messageLabel: "What happened?",
-    submitLabel: "Review message",
-    notice: "Support messages are not sent from this page yet. Your details are checked here only.",
+    submitLabel: "Open in my email app",
+    notice:
+      "This form prepares an email to founder@oraone.in in your mail app. Nothing is sent until you press send there. You can also email support@oraone.in directly.",
+    emailSubject: "OraOne support request",
   },
 ];

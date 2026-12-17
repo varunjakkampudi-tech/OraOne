@@ -1,17 +1,8 @@
-// Image paths for the public site. Generated art lives in public/media/generated; real
-// product screens are captured from the running app into public/media.
+// Image paths for the public site. Only illustrative generated art is used here.
+// Real studio screenshots are intentionally not published: the captures show a personal
+// account email in the header. Product framing uses labelled sample-data mockups instead.
 
 const GEN = "/media/generated";
-const SCREEN = "/media";
-
-/** Real product screens, used inside a browser frame. */
-export const SCREENS = {
-  inbox: `${SCREEN}/studio-inbox.jpg`,
-  install: `${SCREEN}/studio-install.jpg`,
-  assistant: `${SCREEN}/studio-assistant-editor.jpg`,
-  knowledge: `${SCREEN}/studio-knowledge.jpg`,
-  leads: `${SCREEN}/studio-leads.jpg`,
-} as const;
 
 const SOLUTION_IMAGE: Record<string, string> = {
   "/solutions/customer-support": `${GEN}/solution-support.webp`,

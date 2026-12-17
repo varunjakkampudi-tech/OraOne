@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,13 +7,24 @@ import {
   Bot,
   Check,
   Code2,
-  LockKeyhole,
+  Loader2,
   MessageSquare,
-  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApiError, messageOf } from "@/lib/api/client";
+import { getMe } from "@/lib/api/auth";
+import { updateProfileName } from "@/lib/api/account";
+import { createAgent, createProject, listProjects, updateProjectSettings } from "@/lib/api/studio";
 import { Brand } from "./shell";
+import { refreshStudioWorkspaces } from "./studio";
 import { onboardingSteps } from "@/lib/phase2";
+
+// Onboarding. Signed in, each step writes to the real APIs (profile name,
+// workspace/project, assistant/agent) and later steps link into the studio
+// screens that own knowledge upload, playground testing and widget install.
+// Signed out, it is an honest preview: drafts stay in this browser tab and
+// nothing is created until sign-in. Sign-up itself may be closed by the
+// legal-approval gate, which the sign-up page states.
 
 const copy = [
   {
@@ -26,22 +37,62 @@ const copy = [
   { title: "Meet your first assistant", text: "Define its name and the role it should play." },
   {
     title: "Give it reliable knowledge",
-    text: "Prepare your business content, or come back to this later.",
+    text: "Add business content in the studio, or come back to this later.",
   },
   {
     title: "Review before going live",
-    text: "A configured model is required to test real responses.",
+    text: "Test real answers in the assistant playground.",
   },
   {
     title: "Bring OraOne to your website",
-    text: "Installation follows verified assistant deployment.",
+    text: "Create the chat widget and paste one line of code.",
   },
   {
-    title: "Your preview journey is complete",
-    text: "Explore the sample workspace. No account or assistant has been created.",
+    title: "You’re set up",
+    text: "Your workspace and assistant are ready in the studio.",
   },
 ];
+
+const PURPOSES = ["Customer support", "Lead qualification", "Customer onboarding", "Other"];
+const DRAFT_KEY = "oraone-onboarding-draft";
+
+type Draft = {
+  name: string;
+  jobTitle: string;
+  workspaceName: string;
+  website: string;
+  purpose: string;
+  assistantName: string;
+  workspaceId: string;
+  assistantId: string;
+};
+
+const EMPTY_DRAFT: Draft = {
+  name: "",
+  jobTitle: "",
+  workspaceName: "",
+  website: "",
+  purpose: "Customer support",
+  assistantName: "",
+  workspaceId: "",
+  assistantId: "",
+};
+
+function loadDraft(): Draft {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return EMPTY_DRAFT;
+    return { ...EMPTY_DRAFT, ...(JSON.parse(raw) as Partial<Draft>) };
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
+
+const FIELD_CLASS =
+  "w-full rounded-md border border-input bg-background px-3 py-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export function OnboardingPage({ pagePath }: { title: string; pagePath: string }) {
+  const navigate = useNavigate();
   const index = Math.max(
     0,
     onboardingSteps.findIndex((s) => s.path === pagePath),
@@ -50,197 +101,539 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
     title: "Welcome to OraOne",
     text: "Explore your setup journey.",
   };
-  const [choice, setChoice] = useState("Customer support");
-  const [draft, setDraft] = useState({ primary: "", secondary: "" });
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [auth, setAuth] = useState<"checking" | "signed-in" | "signed-out">("checking");
+  const [existing, setExisting] = useState<{ id: string; name: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    setDraft(loadDraft());
+    let cancelled = false;
+    getMe()
+      .then((me) => {
+        if (cancelled) return;
+        setAuth("signed-in");
+        setDraft((d) => (d.name ? d : { ...d, name: me.name ?? "" }));
+        listProjects()
+          .then(({ items }) => {
+            if (!cancelled) setExisting(items.map((p) => ({ id: p.id, name: p.name })));
+          })
+          .catch(() => undefined);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setAuth(err instanceof ApiError && err.status === 401 ? "signed-out" : "signed-out");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function update(patch: Partial<Draft>) {
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      try {
+        window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+      } catch {
+        // Draft simply will not survive navigation in this browser.
+      }
+      return next;
+    });
+    setError("");
+    setNotice("");
+  }
+
+  const signedIn = auth === "signed-in";
+  const nextPath = onboardingSteps[index + 1]?.path;
+  const backPath = onboardingSteps[index - 1]?.path;
+
+  async function continueStep() {
+    setError("");
+    setNotice("");
+    // Signed-out preview: navigation only, nothing is created or saved server-side.
+    if (!signedIn) {
+      if (nextPath) navigate({ to: nextPath });
+      return;
+    }
+    setBusy(true);
+    try {
+      if (index === 1 && draft.name.trim()) {
+        await updateProfileName(draft.name.trim());
+      } else if (index === 2 && !draft.workspaceId) {
+        if (draft.workspaceName.trim().length < 2) {
+          setError("Give your workspace a name of at least 2 characters, or pick an existing one.");
+          return;
+        }
+        const created = await createProject({ name: draft.workspaceName.trim() });
+        if (draft.website.trim())
+          await updateProjectSettings(created.id, { website: draft.website.trim() });
+        update({ workspaceId: created.id });
+        refreshStudioWorkspaces(created.id);
+        setExisting((rows) => [...rows, { id: created.id, name: created.name }]);
+      } else if (index === 4 && !draft.assistantId) {
+        const workspaceId = draft.workspaceId || existing[0]?.id || "";
+        if (!workspaceId) {
+          setError("Create or pick a workspace first (step 3), then create the assistant.");
+          return;
+        }
+        if (draft.assistantName.trim().length < 2) {
+          setError("Give your assistant a name of at least 2 characters.");
+          return;
+        }
+        const agent = await createAgent(workspaceId, {
+          name: draft.assistantName.trim(),
+          type: "chat",
+          description: draft.purpose,
+        });
+        update({ assistantId: agent.id, workspaceId });
+      }
+      if (nextPath) navigate({ to: nextPath });
+    } catch (err) {
+      setError(messageOf(err, "That step couldn't be saved. Nothing was changed — try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const assistantPath = draft.assistantId
+    ? (`/studio/assistants/${draft.assistantId}` as const)
+    : null;
+
   return (
-    <div className="phase-onboarding">
-      <header>
-        <Link to="/" aria-label="OraOne home">
+    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[20rem_1fr]">
+      <a
+        href="#onboarding-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:font-medium focus:text-primary-foreground focus:outline-none"
+      >
+        Skip to setup step
+      </a>
+      <aside className="hidden flex-col gap-10 bg-foreground p-8 text-background lg:flex">
+        <Link
+          to="/"
+          aria-label="OraOne home"
+          className="w-fit rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <Brand />
         </Link>
-        <Button asChild variant="ghost">
-          <Link to="/app">
-            Continue later
-            <ArrowRight />
-          </Link>
-        </Button>
-      </header>
-      <main>
-        <nav className="phase-onboarding-steps" aria-label="Setup steps">
-          {onboardingSteps.map((s, i) => (
-            <Link
-              to={s.path}
-              key={s.path}
-              aria-current={i === index ? "step" : undefined}
-              className={i === index ? "step-current" : i < index ? "step-reviewed" : ""}
-            >
-              <span>{i < index ? <Check /> : i + 1}</span>
-              <strong>{s.title}</strong>
-            </Link>
-          ))}
+        <nav aria-label="Setup steps">
+          <ol className="grid gap-1">
+            {onboardingSteps.map((s, i) => (
+              <li key={s.path}>
+                <Link
+                  to={s.path}
+                  aria-current={i === index ? "step" : undefined}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                    i === index
+                      ? "bg-background font-semibold text-foreground"
+                      : "opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <span
+                    className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs ${
+                      i === index ? "border-foreground" : "border-background/50"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {i < index ? <Check className="size-3.5" /> : i + 1}
+                  </span>
+                  {s.title}
+                </Link>
+              </li>
+            ))}
+          </ol>
         </nav>
-        <section className="phase-onboarding-content">
-          <span className="marketing-eyebrow">
-            STEP {index + 1} OF {onboardingSteps.length}
-          </span>
-          <h1>{current.title}</h1>
-          <p>{current.text}</p>
-          <div className="form-feedback">
-            Guided frontend preview · Drafts are not saved across pages. Live setup requires
-            connected services.
+        <p className="mt-auto text-sm opacity-60">
+          {signedIn
+            ? "Signed in — each step saves to your account."
+            : "Preview — sign in to save your setup."}
+        </p>
+      </aside>
+
+      <div className="flex min-w-0 flex-col">
+        <header className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
+          <Link
+            to="/"
+            aria-label="OraOne home"
+            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:invisible"
+          >
+            <Brand />
+          </Link>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={signedIn ? "/studio" : "/app"}>
+              Continue later
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </header>
+        <div className="px-5 sm:px-8 lg:hidden">
+          <p className="text-sm text-muted-foreground">
+            Step {index + 1} of {onboardingSteps.length} · {onboardingSteps[index]?.title}
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={1}
+            aria-valuemax={onboardingSteps.length}
+            aria-valuenow={index + 1}
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${((index + 1) / onboardingSteps.length) * 100}%` }}
+            />
           </div>
+        </div>
+        <main
+          id="onboarding-main"
+          tabIndex={-1}
+          className="mx-auto grid w-full max-w-xl flex-1 content-center gap-5 px-5 py-10 outline-none sm:px-8"
+        >
+          <div className="grid gap-2">
+            <span className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
+              Step {index + 1} of {onboardingSteps.length}
+            </span>
+            <h1 className="text-3xl font-semibold tracking-tight">{current.title}</h1>
+            <p className="text-muted-foreground">{current.text}</p>
+          </div>
+
+          {auth === "checking" && (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Checking your sign-in…
+            </p>
+          )}
+          {auth === "signed-out" && (
+            <div
+              role="status"
+              className="grid gap-2 rounded-lg border border-border bg-muted px-4 py-3 text-sm"
+            >
+              <p>
+                <strong>Preview only.</strong> You are not signed in, so nothing here creates an
+                account, workspace or assistant. Your draft stays in this browser tab.
+              </p>
+              <p className="flex flex-wrap gap-3">
+                <a
+                  className="font-medium underline"
+                  href={`/auth/sign-in?redirect=${encodeURIComponent(pagePath)}`}
+                >
+                  Sign in to save this setup
+                </a>
+                <Link to="/auth/sign-up" className="font-medium underline">
+                  Create an account
+                </Link>
+              </p>
+            </div>
+          )}
+
           {index === 0 ? (
-            <div className="onboarding-intro">
-              <Bot />
-              <h2>One workspace. A clear next step.</h2>
-              <ul>
-                <li>
-                  <Check />
-                  Shape your assistant’s purpose
-                </li>
-                <li>
-                  <Check />
-                  Prepare trusted business knowledge
-                </li>
-                <li>
-                  <Check />
-                  Review the connection and deployment requirements
-                </li>
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
+              <Bot className="size-6" aria-hidden="true" />
+              <h2 className="text-lg font-semibold">One workspace. A clear next step.</h2>
+              <ul className="grid gap-2 text-sm">
+                {[
+                  "Shape your assistant’s purpose",
+                  "Prepare trusted business knowledge",
+                  "Test real answers, then add it to your website",
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    {line}
+                  </li>
+                ))}
               </ul>
             </div>
-          ) : [1, 2, 4].includes(index) ? (
-            <div className="onboarding-fields">
-              <label htmlFor="setup-primary">
-                {index === 1 ? "Display name" : index === 2 ? "Workspace name" : "Assistant name"}
+          ) : index === 1 ? (
+            <div className="grid gap-3">
+              <label htmlFor="setup-name" className="text-sm font-medium">
+                Display name
               </label>
               <input
-                id="setup-primary"
-                value={draft.primary}
-                onChange={(e) => setDraft((d) => ({ ...d, primary: e.target.value }))}
-                placeholder={
-                  index === 1 ? "Your name" : index === 2 ? "Your organization" : "Customer Support"
-                }
+                id="setup-name"
+                className={FIELD_CLASS}
+                value={draft.name}
+                onChange={(e) => update({ name: e.target.value })}
+                placeholder="Your full name"
+                autoComplete="name"
+                maxLength={120}
               />
-              <label htmlFor="setup-secondary">
-                {index === 1
-                  ? "Job title (optional)"
-                  : index === 2
-                    ? "Website (optional)"
-                    : "Assistant purpose"}
+              <label htmlFor="setup-job" className="text-sm font-medium">
+                Job title (optional)
               </label>
               <input
-                id="setup-secondary"
-                type={index === 2 ? "url" : "text"}
-                value={draft.secondary}
-                onChange={(e) => setDraft((d) => ({ ...d, secondary: e.target.value }))}
-                placeholder={index === 2 ? "https://your-website.com" : "A brief description"}
+                id="setup-job"
+                className={FIELD_CLASS}
+                value={draft.jobTitle}
+                onChange={(e) => update({ jobTitle: e.target.value })}
+                placeholder="A brief description"
               />
+              <p className="text-sm text-muted-foreground">
+                {signedIn
+                  ? "Your display name saves to your account. Job title stays in this draft — there is no profile field for it yet."
+                  : "Saved only in this preview draft until you sign in."}
+              </p>
+            </div>
+          ) : index === 2 ? (
+            <div className="grid gap-3">
+              {signedIn && existing.length > 0 && (
+                <fieldset className="grid gap-2">
+                  <legend className="text-sm font-medium">Use an existing workspace</legend>
+                  {existing.map((w) => (
+                    <label key={w.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="onboarding-workspace"
+                        className="size-4"
+                        checked={draft.workspaceId === w.id}
+                        onChange={() => {
+                          update({ workspaceId: w.id, workspaceName: w.name });
+                          refreshStudioWorkspaces(w.id);
+                        }}
+                      />
+                      {w.name}
+                    </label>
+                  ))}
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="onboarding-workspace"
+                      className="size-4"
+                      checked={!draft.workspaceId}
+                      onChange={() => update({ workspaceId: "" })}
+                    />
+                    Create a new workspace
+                  </label>
+                </fieldset>
+              )}
+              {!draft.workspaceId && (
+                <>
+                  <label htmlFor="setup-workspace" className="text-sm font-medium">
+                    Workspace name
+                  </label>
+                  <input
+                    id="setup-workspace"
+                    className={FIELD_CLASS}
+                    value={draft.workspaceName}
+                    onChange={(e) => update({ workspaceName: e.target.value })}
+                    placeholder="Your organization"
+                    maxLength={120}
+                  />
+                  <label htmlFor="setup-website" className="text-sm font-medium">
+                    Website (optional)
+                  </label>
+                  <input
+                    id="setup-website"
+                    type="url"
+                    className={FIELD_CLASS}
+                    value={draft.website}
+                    onChange={(e) => update({ website: e.target.value })}
+                    placeholder="https://your-website.com"
+                  />
+                </>
+              )}
+              {draft.workspaceId && (
+                <p role="status" className="text-sm">
+                  Workspace ready:{" "}
+                  <strong>
+                    {existing.find((w) => w.id === draft.workspaceId)?.name ?? draft.workspaceName}
+                  </strong>
+                  . Continue to choose its purpose.
+                </p>
+              )}
             </div>
           ) : index === 3 ? (
-            <div className="onboarding-choice" role="group" aria-label="Assistant purpose">
-              {["Customer support", "Lead qualification", "Customer onboarding", "Other"].map(
-                (c) => (
-                  <Button
-                    key={c}
-                    variant="outline"
-                    aria-pressed={choice === c}
-                    className={choice === c ? "choice-selected" : ""}
-                    onClick={() => setChoice(c)}
-                  >
-                    <MessageSquare />
-                    {c}
-                    {choice === c && <Check />}
-                  </Button>
-                ),
+            <div className="grid gap-2" role="group" aria-label="Assistant purpose">
+              {PURPOSES.map((purpose) => (
+                <Button
+                  key={purpose}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={draft.purpose === purpose}
+                  className={`justify-start ${draft.purpose === purpose ? "border-primary bg-accent font-semibold" : ""}`}
+                  onClick={() => update({ purpose })}
+                >
+                  <MessageSquare aria-hidden="true" />
+                  {purpose}
+                  {draft.purpose === purpose && <Check aria-hidden="true" />}
+                </Button>
+              ))}
+            </div>
+          ) : index === 4 ? (
+            <div className="grid gap-3">
+              <label htmlFor="setup-assistant" className="text-sm font-medium">
+                Assistant name
+              </label>
+              <input
+                id="setup-assistant"
+                className={FIELD_CLASS}
+                value={draft.assistantName}
+                onChange={(e) => update({ assistantName: e.target.value, assistantId: "" })}
+                placeholder="Customer Support"
+                maxLength={160}
+              />
+              <p className="text-sm text-muted-foreground">
+                Purpose: <strong className="text-foreground">{draft.purpose}</strong>.{" "}
+                {signedIn
+                  ? "Continuing creates this assistant in your workspace. Instructions, model and knowledge are configured in the studio."
+                  : "In preview, no assistant is created."}
+              </p>
+              {draft.assistantId && (
+                <p role="status" className="text-sm">
+                  Assistant created. Continue to add knowledge.
+                </p>
               )}
             </div>
           ) : index === 5 ? (
-            <div className="onboarding-knowledge">
-              <BookOpen />
-              <h2>Start with content you trust.</h2>
-              <p>
-                Prepare business documentation, FAQs or website content. Source ingestion is not
-                connected, so no files will be uploaded here.
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
+              <BookOpen className="size-6" aria-hidden="true" />
+              <h2 className="text-lg font-semibold">Start with content you trust.</h2>
+              <p className="text-sm text-muted-foreground">
+                Upload documents and FAQs in the studio knowledge screen, then assign them to your
+                assistant. This step is optional — you can continue without knowledge and add it
+                later.
               </p>
-              <Button variant="outline" disabled>
-                <Upload />
-                Upload unavailable
-              </Button>
-              <p className="form-footnote">
-                Optional step · You can continue without knowledge setup.
-              </p>
+              {signedIn ? (
+                <Button asChild variant="outline" className="justify-self-start">
+                  <Link to="/studio/knowledge">Open knowledge in studio</Link>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Sign in to upload knowledge. No files are uploaded from this preview.
+                </p>
+              )}
             </div>
           ) : index === 6 ? (
-            <div className="onboarding-unavailable">
-              <LockKeyhole />
-              <h2>Model connection required</h2>
-              <p>
-                Real assistant responses can be evaluated after the authoritative model and
-                knowledge services are connected.
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
+              <MessageSquare className="size-6" aria-hidden="true" />
+              <h2 className="text-lg font-semibold">Test real answers</h2>
+              <p className="text-sm text-muted-foreground">
+                The playground uses your saved instructions and knowledge. If the AI model is
+                unavailable, the reply is labelled as a fallback — never presented as a real answer.
               </p>
-              <label htmlFor="setup-question">Question to prepare</label>
-              <input id="setup-question" placeholder="What do customers often ask?" />
-              <Button disabled>Test unavailable</Button>
+              {signedIn && assistantPath ? (
+                <Button asChild variant="outline" className="justify-self-start">
+                  <a href={assistantPath}>Open assistant playground</a>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {signedIn
+                    ? "Create the assistant in step 5 first, then test it here."
+                    : "Sign in and create an assistant to test real responses."}
+                </p>
+              )}
             </div>
           ) : index === 7 ? (
-            <div className="onboarding-unavailable">
-              <Code2 />
-              <h2>Deployment comes first</h2>
-              <p>
-                Your verified deployment service will generate the installation snippet. This
-                preview does not invent embed code.
-              </p>
-              <ol>
-                <li>Connect identity, model and knowledge services.</li>
-                <li>Test and review assistant behavior.</li>
-                <li>Deploy, then use the verified installation snippet.</li>
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
+              <Code2 className="size-6" aria-hidden="true" />
+              <h2 className="text-lg font-semibold">Install on your website</h2>
+              <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+                <li>Create the chat widget for your assistant.</li>
+                <li>List the websites allowed to load it.</li>
+                <li>Paste the one-line snippet and publish.</li>
               </ol>
-              <Button disabled>Installation code unavailable</Button>
+              {signedIn && draft.assistantId ? (
+                <Button asChild variant="outline" className="justify-self-start">
+                  <a href={`/studio/assistants/${draft.assistantId}/install`}>Open install steps</a>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {signedIn
+                    ? "Create the assistant in step 5 first. No embed code is invented here."
+                    : "Sign in to get your real installation snippet. This preview does not invent embed code."}
+                </p>
+              )}
             </div>
           ) : (
-            <div className="onboarding-intro">
-              <Bot />
-              <h2>Ready to explore the experience.</h2>
-              <p>
-                You reviewed the setup journey. Account, workspace and assistant creation still
-                require connected services.
-              </p>
-              <div className="setup-summary">
-                <span>Identity</span>
-                <strong>Not connected</strong>
-                <span>AI & knowledge</span>
-                <strong>Not connected</strong>
-                <span>Deployment</span>
-                <strong>Not connected</strong>
-              </div>
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
+              <Bot className="size-6" aria-hidden="true" />
+              <h2 className="text-lg font-semibold">
+                {signedIn ? "Ready in your studio." : "Preview journey complete."}
+              </h2>
+              <dl className="grid gap-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Workspace</dt>
+                  <dd className="font-medium">
+                    {draft.workspaceId
+                      ? existing.find((w) => w.id === draft.workspaceId)?.name ||
+                        draft.workspaceName ||
+                        "Created"
+                      : signedIn
+                        ? "Not created yet"
+                        : "Preview only"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Assistant</dt>
+                  <dd className="font-medium">
+                    {draft.assistantId
+                      ? draft.assistantName || "Created"
+                      : signedIn
+                        ? "Not created yet"
+                        : "Preview only"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Purpose</dt>
+                  <dd className="font-medium">{draft.purpose}</dd>
+                </div>
+              </dl>
+              {!signedIn && (
+                <p className="text-sm text-muted-foreground">
+                  No account, workspace or assistant has been created. Sign in to run this setup for
+                  real, or explore the sample workspace.
+                </p>
+              )}
             </div>
           )}
-          <div className="onboarding-actions">
-            {index > 0 && (
+
+          {error && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {backPath ? (
               <Button asChild variant="outline">
-                <Link to={onboardingSteps[index - 1]?.path || "/onboarding"}>
-                  <ArrowLeft />
+                <Link to={backPath}>
+                  <ArrowLeft aria-hidden="true" />
                   Back
                 </Link>
               </Button>
+            ) : (
+              <span />
             )}
-            <Button asChild>
-              <Link
-                to={
-                  index === 8 ? "/app" : onboardingSteps[index + 1]?.path || "/onboarding/complete"
-                }
-              >
-                {index === 8
-                  ? "Explore workspace"
-                  : index === 5
-                    ? "Skip for now"
+            {index === onboardingSteps.length - 1 ? (
+              <Button asChild>
+                <Link to={signedIn ? "/studio" : "/app"}>
+                  {signedIn ? "Open studio" : "Explore sample workspace"}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            ) : (
+              <Button type="button" disabled={busy || auth === "checking"} onClick={continueStep}>
+                {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {index === 5
+                  ? "Skip for now"
+                  : signedIn
+                    ? index === 2 && !draft.workspaceId
+                      ? "Create workspace"
+                      : index === 4 && !draft.assistantId
+                        ? "Create assistant"
+                        : "Continue"
                     : "Continue preview"}
-                <ArrowRight />
-              </Link>
-            </Button>
+                <ArrowRight aria-hidden="true" />
+              </Button>
+            )}
           </div>
-        </section>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

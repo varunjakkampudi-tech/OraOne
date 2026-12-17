@@ -26,8 +26,8 @@ import {
   triggerLabel,
   workflowStatusLabel,
 } from "@/lib/workflow-status";
-import { useWorkspaceId, when } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 
@@ -209,7 +209,7 @@ function toSummary(detail: WorkflowDetail): Workflow {
 type PendingAction = "enable" | "delete" | null;
 
 export function WorkflowsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [listError, setListError] = useState("");

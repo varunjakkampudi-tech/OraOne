@@ -16,12 +16,15 @@ vi.mock("./studio", async () => {
   return {
     StudioFrame: ({ children }: { children?: ReactNode }) =>
       createElement(Fragment, null, children),
+    useStudioWorkspace: () => ({
+      id: "ws-1",
+      name: "Workspace One",
+      workspaces: [{ id: "ws-1", name: "Workspace One" }],
+      error: "",
+      loaded: true,
+    }),
   };
 });
-
-vi.mock("@/lib/studio-helpers", () => ({
-  useWorkspaceId: () => ({ id: "ws-1", error: "", loaded: true }),
-}));
 
 vi.mock("@/lib/api/auth", () => ({
   getMe: vi.fn(),

@@ -62,7 +62,7 @@ def _parse_role(role: str) -> MemberRole:
 
 
 def build_invite_url(app_url: str, token: str) -> str:
-    return f"{app_url.rstrip('/')}/app/invite/{token}"
+    return f"{app_url.rstrip('/')}/auth/invitation?token={token}"
 
 
 async def create_invitation(

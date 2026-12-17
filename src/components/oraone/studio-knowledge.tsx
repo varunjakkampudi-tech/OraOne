@@ -17,8 +17,8 @@ import {
   type KnowledgeHit,
 } from "@/lib/api/knowledge";
 import { Loading, Notice } from "./studio-ui";
-import { when, useWorkspaceId } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 
 // Live knowledge screen under /studio. Documents are listed per knowledge base;
 // only processed documents answer search. Failures are shown as they are.
@@ -33,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
 const MAX_UPLOAD_MB = 25;
 
 export function KnowledgePage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [bases, setBases] = useState<KnowledgeBase[] | null>(null);
   const [basesError, setBasesError] = useState("");
   const [basesKey, setBasesKey] = useState(0);

@@ -34,10 +34,19 @@ import type {
   UseCase,
 } from "@/content/site/types";
 import { SiteLayout } from "./SiteLayout";
-import { CONTAINER, PRIMARY_CTA, SECTION_Y } from "./layout";
+import {
+  CONTAINER,
+  CONTACT_EMAIL,
+  PRIMARY_CTA,
+  PRIVACY_EMAIL,
+  SECONDARY_CTA,
+  SECTION_Y,
+  SECURITY_EMAIL,
+  SUPPORT_EMAIL,
+} from "./layout";
 import { capabilityIcon, industryIcon, productIcon, stepIcon } from "./icons";
 import { IconTile } from "./IconTile";
-import { SCREENS, solutionImage } from "./images";
+import { solutionImage } from "./images";
 
 // One template per page kind. Every page uses the same container, spacing, type scale and
 // status labels, so the public site reads as one product.
@@ -52,12 +61,12 @@ const STATUS_ICON: Record<Status, typeof CircleCheck> = {
 };
 
 const STATUS_STYLE: Record<Status, string> = {
-  available: "bg-emerald-50 text-emerald-900 ring-emerald-300",
-  active: "bg-sky-100 text-sky-950 ring-sky-400",
-  beta: "bg-violet-50 text-violet-900 ring-violet-300",
-  "in-development": "bg-amber-50 text-amber-950 ring-amber-300",
-  planned: "bg-background text-slate-700 ring-slate-300",
-  vision: "bg-background text-slate-600 ring-slate-300 ring-dashed",
+  available: "bg-primary/10 text-foreground ring-primary/40",
+  active: "bg-primary text-primary-foreground ring-primary",
+  beta: "bg-primary/10 text-foreground ring-primary/40",
+  "in-development": "bg-accent text-foreground ring-border",
+  planned: "bg-muted text-foreground/80 ring-border",
+  vision: "bg-background text-foreground/70 ring-border ring-dashed",
 };
 
 export function StatusBadge({ status }: { status: Status }) {
@@ -75,7 +84,7 @@ export function StatusBadge({ status }: { status: Status }) {
 function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
     <p
-      className={`text-sm font-semibold uppercase tracking-wider ${dark ? "text-sky-300" : "text-primary"}`}
+      className={`text-sm font-semibold uppercase tracking-wider ${dark ? "text-primary" : "text-primary"}`}
     >
       {children}
     </p>
@@ -84,12 +93,14 @@ function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boole
 
 function Section({
   id,
+  eyebrow,
   title,
   lead,
   children,
   muted = false,
 }: {
   id?: string;
+  eyebrow?: string;
   title?: string;
   lead?: string;
   children: ReactNode;
@@ -100,11 +111,14 @@ function Section({
       <div className={CONTAINER}>
         {title && (
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
-            {lead && <p className="mt-3 text-[17px] leading-relaxed text-foreground/75">{lead}</p>}
+            {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              {title}
+            </h2>
+            {lead && <p className="mt-4 text-lg leading-relaxed text-foreground/75">{lead}</p>}
           </div>
         )}
-        <div className={title ? "mt-8" : ""}>{children}</div>
+        <div className={title ? "mt-10" : ""}>{children}</div>
       </div>
     </section>
   );
@@ -127,125 +141,59 @@ function SecondaryLink({ link, dark = false }: { link: SiteLink; dark?: boolean 
       asChild
       variant="outline"
       size="lg"
-      className={`h-12 px-6 text-base ${dark ? "border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white" : ""}`}
+      className={`h-12 px-6 text-base ${dark ? "border-background/40 bg-transparent text-background hover:bg-background/10 hover:text-background" : ""}`}
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>
   );
 }
 
-/** A small diagram of how a question moves through OraOne. Illustrative; contains no data. */
-function FlowDiagram({ dark = false }: { dark?: boolean }) {
-  const node = dark
-    ? "border-white/15 bg-white/5 text-white"
-    : "border-border bg-background text-foreground";
-  const muted = dark ? "text-slate-300" : "text-foreground/75";
-  return (
-    <figure
-      role="img"
-      aria-label="Illustration: a visitor's question goes to the OraOne assistant, which answers from your documents or passes it to your team"
-      className={`rounded-2xl border p-6 md:p-8 ${dark ? "border-white/10 bg-slate-900" : "border-border bg-muted/40"}`}
-    >
-      <div className="grid gap-4">
-        <div className={`rounded-xl border p-4 ${node}`}>
-          <p className="font-semibold">Visitor asks a question</p>
-          <p className={`mt-1 text-base md:text-[15px] ${muted}`}>On your website, at any hour</p>
-        </div>
-        <div className="flex justify-center" aria-hidden="true">
-          <div className={`h-6 w-px ${dark ? "bg-white/30" : "bg-slate-300"}`} />
-        </div>
-        <div
-          className={`rounded-xl border-2 p-4 ${dark ? "border-sky-400 bg-sky-400/10" : "border-primary bg-primary/5"}`}
-        >
-          <p className="font-semibold">OraOne assistant</p>
-          <p className={`mt-1 text-base md:text-[15px] ${muted}`}>
-            Answers from your documents and cites its sources
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className={`rounded-xl border p-4 ${node}`}>
-            <p className="font-semibold">Answered</p>
-            <p className={`mt-1 text-base md:text-[15px] ${muted}`}>
-              The visitor gets a clear reply
-            </p>
-          </div>
-          <div className={`rounded-xl border p-4 ${node}`}>
-            <p className="font-semibold">Handed to your team</p>
-            <p className={`mt-1 text-base md:text-[15px] ${muted}`}>
-              Lead and history in the inbox
-            </p>
-          </div>
-        </div>
-      </div>
-    </figure>
-  );
-}
-
-function BrowserFrame({ src, alt }: { src: string; alt: string }) {
-  return (
-    <figure className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl shadow-black/50 ring-1 ring-white/5">
-      <div
-        className="flex items-center gap-1.5 border-b border-white/10 bg-slate-800/80 px-4 py-3"
-        aria-hidden="true"
-      >
-        <span className="size-2.5 rounded-full bg-slate-600" />
-        <span className="size-2.5 rounded-full bg-slate-600" />
-        <span className="size-2.5 rounded-full bg-slate-600" />
-        <span className="ml-3 h-5 flex-1 rounded-md bg-slate-900/80" />
-      </div>
-      <img
-        src={src}
-        alt={alt}
-        width={1280}
-        height={800}
-        loading="eager"
-        decoding="async"
-        className="block h-auto w-full"
-      />
-    </figure>
-  );
-}
-
-/** A visitor conversation on a website, with example data. It shows the answer, its source and the saved lead. */
+/** A visitor conversation on a website, with example data. Shows the cited answer and the saved lead. */
 function ChatDemo() {
   return (
     <figure
-      className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl shadow-black/50 ring-1 ring-white/5"
-      aria-label="Example visitor conversation on a clinic website"
+      className="overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+      aria-label="Example visitor conversation on a clinic website, using sample data"
     >
-      <figcaption className="flex items-center justify-between border-b border-white/10 bg-slate-800/80 px-5 py-3 text-sm text-slate-300">
-        <span className="font-medium text-white">Clinic website chat</span>
-        <span className="text-xs text-slate-400">Example conversation</span>
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-5 py-3.5">
+        <span className="flex items-center gap-2.5 font-semibold">
+          <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
+            <MessageSquare className="size-4" aria-hidden="true" />
+          </span>
+          Clinic website chat
+        </span>
+        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-foreground/80">
+          Sample data
+        </span>
       </figcaption>
-      <div className="flex flex-col gap-4 p-5 text-base md:text-[15px] leading-relaxed">
-        <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-sky-500 px-4 py-2.5 text-white">
+      <div className="flex flex-col gap-4 p-5 text-base leading-relaxed sm:p-6">
+        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
           What are your opening hours on Saturday?
         </p>
-        <div className="max-w-[88%]">
-          <p className="rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2.5 text-slate-100">
+        <div className="max-w-[90%]">
+          <p className="rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5">
             We are open from 9am to 1pm on Saturdays.
           </p>
-          <p className="mt-1.5 pl-1 text-xs text-slate-400">Source: clinic FAQ</p>
+          <p className="mt-1.5 flex items-center gap-1.5 pl-1 text-sm text-foreground/70">
+            <BookOpen className="size-3.5" aria-hidden="true" />
+            Source: clinic FAQ
+          </p>
         </div>
-        <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-sky-500 px-4 py-2.5 text-white">
+        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
           Can I book a clean and check-up?
         </p>
-        <div className="max-w-[88%]">
-          <p className="rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2.5 text-slate-100">
-            I can take your name, phone number and a preferred time. The team confirms the booking.
-          </p>
-        </div>
-        <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-sky-500 px-4 py-2.5 text-white">
+        <p className="max-w-[90%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5">
+          I can take your name, phone number and a preferred time. The team confirms the booking.
+        </p>
+        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
           This is Visitor A. Call me on 555 0100 on Saturday morning.
         </p>
-        <div className="max-w-[88%]">
-          <p className="rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2.5 text-slate-100">
-            Thanks, Visitor A. The team will confirm your Saturday appointment.
-          </p>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm">
-          <span className="text-emerald-100">Lead saved to the inbox</span>
-          <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-medium text-emerald-100">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+          <span className="flex items-center gap-2 font-medium">
+            <CircleCheck className="size-5 text-primary" aria-hidden="true" />
+            Lead saved to the team inbox
+          </span>
+          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
             New
           </span>
         </div>
@@ -261,8 +209,6 @@ function Hero({
   primary,
   secondary,
   note,
-  screen,
-  screenAlt,
   visual,
 }: {
   eyebrow?: string;
@@ -271,61 +217,48 @@ function Hero({
   primary: SiteLink;
   secondary?: SiteLink | undefined;
   note?: string | undefined;
-  screen: string;
-  screenAlt: string;
   visual?: ReactNode;
 }) {
   return (
-    <section className="relative isolate overflow-hidden bg-slate-950 text-white">
+    <section className="relative isolate overflow-hidden bg-foreground text-background">
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_85%_20%,rgba(56,189,248,0.22),transparent_70%),radial-gradient(50%_60%_at_10%_90%,rgba(21,93,252,0.25),transparent_70%)]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(55%_75%_at_88%_8%,color-mix(in_oklch,var(--primary)_38%,transparent),transparent_70%),radial-gradient(45%_60%_at_4%_96%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_70%)]"
       />
       <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/40"
-      />
-      <div
-        className={`${CONTAINER} grid items-center gap-12 py-16 md:py-20 lg:grid-cols-12 lg:py-24`}
+        className={`${CONTAINER} grid items-center gap-12 py-14 md:py-20 lg:grid-cols-12 lg:py-24`}
       >
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-6">
           {eyebrow && (
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm font-medium text-sky-200">
-              <span className="size-1.5 rounded-full bg-sky-400" aria-hidden="true" />
+            <p className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-background/25 bg-background/10 px-3.5 py-1.5 text-sm font-semibold">
+              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               {eyebrow}
             </p>
           )}
-          <h1 className="mt-6 text-5xl font-bold leading-[1.05] tracking-tight text-balance md:text-6xl xl:text-7xl">
+          <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight text-balance sm:text-5xl xl:text-6xl">
             {title}
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300 md:text-xl">{lead}</p>
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-background/80 md:text-xl">
+            {lead}
+          </p>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
               asChild
               size="lg"
-              className="h-12 bg-sky-500 px-6 text-base text-white hover:bg-sky-400"
+              className="h-12 bg-brand px-6 text-base font-semibold text-brand-foreground hover:bg-brand/90"
             >
               <Link to={primary.to}>
                 {primary.label}
                 <ArrowRight aria-hidden="true" />
               </Link>
             </Button>
-            {secondary && (
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-12 border-white/25 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
-              >
-                <Link to={secondary.to}>{secondary.label}</Link>
-              </Button>
-            )}
+            {secondary && <SecondaryLink link={secondary} dark />}
           </div>
-          {note && <p className="mt-6 max-w-xl text-base md:text-[15px] text-slate-400">{note}</p>}
+          {note && (
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-background/70">{note}</p>
+          )}
         </div>
-        <div className="lg:col-span-7">
-          {visual ?? <BrowserFrame src={screen} alt={screenAlt} />}
-        </div>
+        <div className="min-w-0 lg:col-span-6">{visual ?? <ChatDemo />}</div>
       </div>
     </section>
   );
@@ -434,7 +367,7 @@ function FeaturePreview({ title }: { title: string }) {
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-foreground/70">
                 <span
-                  className={`rounded-full px-2 py-0.5 ${status === "New" ? "bg-emerald-100 text-emerald-900" : "bg-muted text-foreground"}`}
+                  className={`rounded-full px-2 py-0.5 ${status === "New" ? "bg-primary/10 text-foreground ring-1 ring-inset ring-primary/30" : "bg-muted text-foreground"}`}
                 >
                   {status}
                 </span>
@@ -451,13 +384,13 @@ function FeaturePreview({ title }: { title: string }) {
 
 function FeatureRows({ items }: { items: Capability[] }) {
   return (
-    <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 lg:grid-cols-3">
+    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex w-[82%] shrink-0 snap-start flex-col gap-5 md:w-auto md:shrink md:last:col-span-2 lg:last:col-span-1"
+          className="flex min-w-0 flex-col gap-5 rounded-3xl border border-border bg-background p-5 shadow-sm sm:last:col-span-2 lg:last:col-span-1"
         >
-          <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-lg lg:aspect-[4/3]">
+          <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
             <FeaturePreview title={item.title} />
           </div>
           <div>
@@ -527,8 +460,11 @@ function Faqs({ items }: { items: Faq[] }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 md:items-start">
       {items.map((item) => (
-        <details key={item.q} className="group rounded-xl border border-border px-5 py-4">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        <details
+          key={item.q}
+          className="group rounded-2xl border border-border bg-background px-5 py-4"
+        >
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-md text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             {item.q}
             <span
               aria-hidden="true"
@@ -544,58 +480,57 @@ function Faqs({ items }: { items: Faq[] }) {
   );
 }
 
-/** The complete OraOne family, one row per product, with an honest status on each. */
-export function ProductFamily({ id = "products", dark = false }: { id?: string; dark?: boolean }) {
-  const muted = dark ? "text-slate-300" : "text-foreground/75";
-  const box = dark ? "border-white/10 bg-white/5" : "border-border bg-background";
+/** Today vs roadmap, one row per capability, with an honest status on each. */
+export function ProductFamily({ id = "roadmap", dark = false }: { id?: string; dark?: boolean }) {
+  const muted = dark ? "text-background/75" : "text-foreground/75";
+  const box = dark ? "border-background/15 bg-background/5" : "border-border bg-background";
   const groups: { title: string; note: string; items: typeof PORTFOLIO }[] = [
     {
-      title: "In active development",
-      note: "Usable in the demo today. Not yet generally available.",
+      title: "Available today",
+      note: "The website chat assistant, in free beta. This is the product you can sign up for.",
       items: PORTFOLIO.filter((p) => p.status === "active"),
     },
     {
-      title: "Coming next",
-      note: "On the roadmap. No dates are promised.",
+      title: "Roadmap — not live yet",
+      note: "Planned, in no promised order and with no dates. WhatsApp, voice and Telugu each need setup and testing first.",
       items: PORTFOLIO.filter((p) => p.status === "planned"),
     },
     {
       title: "Longer term",
-      note: "Where the platform is heading.",
+      note: "Where the platform may head after the roadmap above.",
       items: PORTFOLIO.filter((p) => p.status === "vision"),
     },
   ];
   return (
     <section
       id={id}
-      className={`scroll-mt-20 ${SECTION_Y} ${dark ? "bg-slate-950 text-white" : ""}`}
+      className={`scroll-mt-20 ${SECTION_Y} ${dark ? "bg-foreground text-background" : ""}`}
       aria-labelledby={`${id}-heading`}
     >
       <div className={CONTAINER}>
         <div className="max-w-2xl">
-          <p
-            className={`text-sm font-semibold uppercase tracking-wider ${dark ? "text-sky-300" : "text-primary"}`}
+          <Eyebrow dark={dark}>Roadmap</Eyebrow>
+          <h2
+            id={`${id}-heading`}
+            className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl"
           >
-            One platform
-          </p>
-          <h2 id={`${id}-heading`} className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">
-            One AI for every conversation
+            What works today — and what is only planned
           </h2>
-          <p className={`mt-3 text-[17px] leading-relaxed ${muted}`}>
-            Every capability works with the same account, knowledge and inbox. Anything not yet
-            available is labelled as such.
+          <p className={`mt-4 text-lg leading-relaxed ${muted}`}>
+            We would rather label things honestly than sell you a roadmap. Anything not yet
+            available says so.
           </p>
         </div>
         <div className="mt-10 grid gap-10">
           {groups.map((group) => (
             <div key={group.title}>
               <h3 className="text-lg font-semibold">{group.title}</h3>
-              <p className={`text-base md:text-[15px] ${muted}`}>{group.note}</p>
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <p className={`mt-1 max-w-2xl text-base leading-relaxed ${muted}`}>{group.note}</p>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((product) => (
                   <li
                     key={product.id}
-                    className={`flex items-center gap-3 rounded-xl border p-3 sm:gap-4 sm:p-4 ${box}`}
+                    className={`flex items-start gap-3 rounded-2xl border p-4 ${box}`}
                   >
                     <IconTile
                       icon={productIcon(product.id)}
@@ -604,11 +539,14 @@ export function ProductFamily({ id = "products", dark = false }: { id?: string; 
                     <div className="min-w-0 flex-1">
                       <Link
                         to={product.id === 1 ? "/products/ai-chat" : "/roadmap"}
-                        className="font-semibold hover:text-primary hover:underline"
+                        className="font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {product.capability}
                       </Link>
-                      <div className="mt-1">
+                      <p className={`mt-1 text-[15px] leading-relaxed ${muted}`}>
+                        {product.summary}
+                      </p>
+                      <div className="mt-2">
                         <StatusBadge status={product.status} />
                       </div>
                     </div>
@@ -627,28 +565,27 @@ function CtaBand({ title, text, primary }: { title: string; text: string; primar
   return (
     <section className="py-12 md:py-16">
       <div className={CONTAINER}>
-        <div className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-slate-950 p-8 text-white lg:flex-row lg:items-center md:p-12">
-          <div className="max-w-2xl">
-            <h2 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
-            <p className="mt-3 text-lg text-slate-300">{text}</p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button
-              asChild
-              size="lg"
-              className="h-12 bg-white px-6 text-base text-slate-950 hover:bg-slate-100"
-            >
-              <Link to={primary.to}>
-                {primary.label}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-            <Link
-              to="/contact"
-              className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-base font-medium text-slate-200 underline-offset-4 hover:text-white hover:underline"
-            >
-              Talk to the team
-            </Link>
+        <div className="relative isolate overflow-hidden rounded-3xl bg-foreground p-8 text-background md:p-12">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-[radial-gradient(50%_90%_at_92%_10%,color-mix(in_oklch,var(--primary)_40%,transparent),transparent_70%)]"
+          />
+          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+            <div className="max-w-2xl">
+              <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+                {title}
+              </h2>
+              <p className="mt-3 text-lg leading-relaxed text-background/80">{text}</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Button asChild size="lg" className="h-12 px-6 text-base">
+                <Link to={primary.to}>
+                  {primary.label}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+              <SecondaryLink link={SECONDARY_CTA} dark />
+            </div>
           </div>
         </div>
       </div>
@@ -670,12 +607,17 @@ function InboxPreview() {
   ];
   return (
     <figure
-      className="overflow-hidden rounded-2xl border border-border bg-background shadow-xl shadow-slate-900/10"
+      className="overflow-hidden rounded-2xl border border-border bg-background shadow-xl"
       aria-label="Example team inbox showing the booking conversation and the captured lead"
     >
       <div className="grid md:grid-cols-2 lg:grid-cols-12">
         <ul className="border-b border-border md:border-b-0 md:border-r lg:col-span-4">
-          <li className="px-5 py-4 text-sm font-semibold text-foreground">Conversations</li>
+          <li className="flex items-center justify-between gap-2 px-5 py-4">
+            <span className="text-sm font-semibold text-foreground">Conversations</span>
+            <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-foreground/80">
+              Sample data
+            </span>
+          </li>
           {rows.map((row) => (
             <li
               key={row.q}
@@ -691,16 +633,16 @@ function InboxPreview() {
         </ul>
         <div className="hidden flex-col gap-3 p-6 lg:col-span-5 lg:flex">
           <p className="text-sm font-semibold text-foreground">Clinic website chat</p>
-          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-base md:text-[15px] text-foreground">
+          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base text-primary-foreground">
             Can I book a clean and check-up?
           </p>
-          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base md:text-[15px] text-primary-foreground">
+          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-base text-foreground">
             I can take your name, phone number and a preferred time.
           </p>
-          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-base md:text-[15px] text-foreground">
+          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base text-primary-foreground">
             This is Visitor A. Call me on 555 0100 on Saturday morning.
           </p>
-          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-primary px-4 py-2.5 text-base md:text-[15px] text-primary-foreground">
+          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-base text-foreground">
             Thanks, Visitor A. The team will confirm your Saturday appointment.
           </p>
         </div>
@@ -722,7 +664,7 @@ function InboxPreview() {
             <div>
               <dt className="text-foreground/70">Status</dt>
               <dd className="mt-1">
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
+                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-foreground ring-1 ring-inset ring-primary/30">
                   Awaiting team confirmation
                 </span>
               </dd>
@@ -737,8 +679,9 @@ function InboxPreview() {
 function Showcase() {
   return (
     <Section
+      eyebrow="Team inbox"
       title="From the chat to the team inbox"
-      lead="Conversations from your website are kept in one inbox, with the leads they capture. Example data from the demo workspace."
+      lead="The same example conversation, from your team's side: every chat and captured lead in one place. Sample data — not a real customer."
     >
       <InboxPreview />
     </Section>
@@ -746,6 +689,8 @@ function Showcase() {
 }
 
 function LandingTemplate({ page }: { page: LandingPage }) {
+  const featured = page.capabilities.filter((c) => FEATURE_TITLES.has(c.title));
+  const rest = page.capabilities.filter((c) => !FEATURE_TITLES.has(c.title));
   return (
     <>
       <Hero
@@ -755,68 +700,78 @@ function LandingTemplate({ page }: { page: LandingPage }) {
         primary={page.hero.primary}
         secondary={page.hero.secondary}
         note={page.hero.note}
-        screen={SCREENS.inbox}
-        screenAlt="The OraOne team inbox with conversations and their history"
         visual={<ChatDemo />}
       />
       <Section
-        title="Better customer conversations."
-        lead="OraOne answers customer questions from your content and hands complex or unanswered enquiries to your team, in one connected conversation."
+        eyebrow="What it does today"
+        title="Answers from your documents. Leads in your inbox."
+        lead="One focused product, working today in free beta — not a bundle of promises. Each capability below carries its real status."
         muted
       >
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               icon: Zap,
-              title: "Faster responses",
-              text: "Customers get answers from your content as soon as they ask.",
+              title: "Answered straight away",
+              text: "Visitors get an answer from your content as soon as they ask, at any hour.",
             },
             {
               icon: BookOpen,
-              title: "Grounded in your content",
-              text: "Answers come from your website, documents and resources.",
+              title: "Grounded, with sources",
+              text: "Replies cite the document they came from, and say so when your documents do not cover a question.",
             },
             {
               icon: Users,
-              title: "Seamless handoffs",
-              text: "Complex or unanswered enquiries pass to your team with the details.",
+              title: "Leads captured in the chat",
+              text: "Name, contact details and what they need — collected while the visitor is still on the page.",
             },
             {
               icon: MessageSquare,
-              title: "One shared conversation flow",
-              text: "The full context stays with the person who replies.",
+              title: "One team inbox",
+              text: "Every conversation and enquiry with its history, so nothing depends on one person's phone.",
             },
           ].map((item) => (
             <li
               key={item.title}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-background p-6 shadow-sm"
+              className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-6 shadow-sm"
             >
-              <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
                 <item.icon className="size-5" aria-hidden="true" />
               </span>
               <h3 className="text-lg font-semibold">{item.title}</h3>
-              <p className="text-[16px] leading-relaxed text-foreground/75">{item.text}</p>
+              <p className="text-base leading-relaxed text-foreground/75">{item.text}</p>
             </li>
           ))}
         </ul>
       </Section>
-      {page.showcase && <Showcase />}
       {page.steps.length > 0 && (
         <Section
-          title="How it works"
-          lead="Three steps. A developer is only needed if you add the chat with code."
-          muted
+          eyebrow="How it works"
+          title="Live on your site in three steps"
+          lead="No developer needed for the standard setup — one line of code. Test everything before you publish."
         >
           <Steps steps={page.steps} />
         </Section>
       )}
-      {page.capabilities.some((c) => FEATURE_TITLES.has(c.title)) && (
-        <Section title="Built for the way customers ask" lead="Each feature shows its real status.">
-          <FeatureRows items={page.capabilities.filter((c) => FEATURE_TITLES.has(c.title))} />
+      {featured.length > 0 && (
+        <Section
+          eyebrow="The product"
+          title="Built around the questions customers actually ask"
+          lead="The three parts that work together today: the chat on your site, answers from your documents, and the inbox behind them."
+          muted
+        >
+          <FeatureRows items={featured} />
+          {rest.length > 0 && (
+            <div className="mt-6">
+              <CapabilityGrid items={rest} />
+            </div>
+          )}
         </Section>
       )}
+      {page.showcase && <Showcase />}
       {page.useCases.length > 0 && (
         <Section
+          eyebrow="Examples"
           title="Where it helps"
           lead="Illustrative examples of how a business might use an assistant. They describe the intended workflow, not real customers or results."
           muted
@@ -826,7 +781,7 @@ function LandingTemplate({ page }: { page: LandingPage }) {
       )}
       <ProductFamily dark />
       {page.faqs.length > 0 && (
-        <Section title="Common questions" muted>
+        <Section eyebrow="FAQ" title="Common questions">
           <div className="max-w-3xl">
             <Faqs items={page.faqs} />
           </div>
@@ -846,8 +801,23 @@ function ProductTemplate({ page }: { page: ProductPage }) {
         lead={page.hero.lead}
         primary={page.hero.primary}
         secondary={page.hero.secondary}
-        screen={SCREENS.assistant}
-        screenAlt="The OraOne assistant editor with instructions and knowledge"
+        visual={
+          solutionImage(page.path) ? (
+            <figure className="overflow-hidden rounded-3xl border border-background/15 shadow-2xl">
+              <img
+                src={solutionImage(page.path)}
+                alt="Illustrative image for this use case"
+                width={1024}
+                height={768}
+                loading="eager"
+                decoding="async"
+                className="block aspect-[4/3] h-auto w-full object-cover"
+              />
+            </figure>
+          ) : (
+            <ChatDemo />
+          )
+        }
       />
       {page.showcase && <Showcase />}
       <Section title="The problem it solves">
@@ -894,23 +864,38 @@ function ProductTemplate({ page }: { page: ProductPage }) {
 function PricingTemplate({ page }: { page: PricingPage }) {
   return (
     <>
-      <section className={SECTION_Y}>
-        <div className={CONTAINER}>
+      <section className="relative isolate overflow-hidden bg-foreground text-background">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[radial-gradient(50%_80%_at_90%_0%,color-mix(in_oklch,var(--primary)_36%,transparent),transparent_70%)]"
+        />
+        <div className={`${CONTAINER} py-14 md:py-20`}>
           <div className="max-w-3xl">
-            <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">
-              Free access during development
+            <Eyebrow dark>{page.eyebrow}</Eyebrow>
+            <h1 className="mt-4 text-4xl font-bold tracking-tight text-balance md:text-5xl">
+              Free during the beta. Pricing announced later.
             </h1>
-            <p className="mt-4 text-lg leading-relaxed text-foreground/75">{page.lead}</p>
+            <p className="mt-5 text-lg leading-relaxed text-background/80 md:text-xl">
+              {page.lead}
+            </p>
           </div>
-          <div className="mt-8 grid gap-4 lg:max-w-3xl">
+        </div>
+      </section>
+      <section className={SECTION_Y}>
+        <div className={`${CONTAINER} grid items-start gap-6 lg:grid-cols-12`}>
+          <div className="grid gap-4 lg:col-span-7">
             {page.plans.map((plan) => (
-              <article key={plan.name} className="rounded-2xl border border-primary/40 p-6 md:p-8">
+              <article
+                key={plan.name}
+                className="rounded-3xl border-2 border-primary/50 bg-background p-6 shadow-lg md:p-8"
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
                   <h2 className="text-2xl font-semibold">{plan.name}</h2>
-                  <p className="text-4xl font-bold">{plan.price}</p>
+                  <p className="text-4xl font-bold tracking-tight">{plan.price}</p>
                 </div>
-                <p className="mt-2 text-[17px] text-foreground/75">{plan.summary}</p>
+                <p className="mt-2 text-[17px] leading-relaxed text-foreground/75">
+                  {plan.summary}
+                </p>
                 <ul className="mt-6 grid gap-3 sm:grid-cols-2">
                   {plan.items.map((item) => (
                     <li key={item} className="flex items-start gap-3 text-[17px]">
@@ -919,20 +904,46 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-8">
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   <PrimaryLink link={plan.cta} />
+                  <SecondaryLink link={SECONDARY_CTA} />
                 </div>
+                <p className="mt-4 text-base text-foreground/70">
+                  No card, no payment details, nothing charged during the beta.
+                </p>
               </article>
             ))}
+            <ul className="grid gap-2.5 rounded-2xl border border-border bg-muted/40 p-6 text-[17px] leading-relaxed text-foreground/85">
+              {page.notes.map((note) => (
+                <li key={note} className="flex items-start gap-3">
+                  <CircleCheck className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
+                  {note}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="mt-8 grid gap-2 text-[17px] text-foreground/75 lg:max-w-3xl">
-            {page.notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
+          <aside className="rounded-3xl border border-border bg-background p-6 shadow-sm md:p-8 lg:col-span-5">
+            <h2 className="text-2xl font-semibold">Talk to the founder</h2>
+            <p className="mt-3 text-[17px] leading-relaxed text-foreground/75">
+              Pricing is not final, so there is no price list to hide behind. Email us about your
+              business and you will get a straight answer on what is free today, what is planned,
+              and what paid plans are likely to cover.
+            </p>
+            <p className="mt-5">
+              <a
+                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne pricing question")}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Email {CONTACT_EMAIL}
+              </a>
+            </p>
+            <p className="mt-4 text-base text-foreground/70">
+              Already have an account? Use Sign in at the top of the page.
+            </p>
+          </aside>
         </div>
       </section>
-      <Section title="Questions" muted>
+      <Section eyebrow="FAQ" title="Pricing questions" muted>
         <div className="max-w-3xl">
           <Faqs items={page.faqs} />
         </div>
@@ -980,8 +991,8 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           role="note"
           className="mt-6 rounded-xl border border-border bg-muted/50 p-4 text-[16px] text-foreground/85"
         >
-          Documentation status: AI Chat is in active development. These guides describe the intended
-          setup. Steps are not yet verified for production use.
+          Documentation status: AI Chat is in free beta. These guides describe the intended setup.
+          Steps are not yet verified for production use.
         </p>
         <p className="mt-4 text-xl leading-relaxed text-foreground/75">{page.lead}</p>
         <div className="mt-10 grid gap-10">
@@ -999,7 +1010,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
                 <ul className="mt-4 grid min-w-0 gap-2">
                   {section.list.map((item) => (
                     <li key={item} className="min-w-0">
-                      <code className="block overflow-x-auto whitespace-pre rounded-lg bg-slate-950 px-4 py-3 text-base md:text-[15px] leading-relaxed text-slate-100">
+                      <code className="block overflow-x-auto whitespace-pre rounded-lg bg-foreground px-4 py-3 text-base leading-relaxed text-background md:text-[15px]">
                         {item}
                       </code>
                     </li>
@@ -1010,7 +1021,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           ))}
         </div>
         {page.checkpoint && (
-          <aside className="mt-10 flex gap-4 rounded-xl border border-emerald-300 bg-emerald-50 p-6 text-emerald-950">
+          <aside className="mt-10 flex gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-6 text-foreground">
             <CircleCheck className="mt-1 size-6 shrink-0" aria-hidden="true" />
             <div>
               <p className="text-lg font-semibold">Check it works</p>
@@ -1056,13 +1067,23 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
       <div className={`${CONTAINER} grid gap-12 py-12 md:py-16 lg:grid-cols-12`}>
         <div className="lg:col-span-8">
           {page.draft && (
-            <p
+            <div
               role="note"
-              className="mb-10 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[16px] text-amber-950"
+              className="mb-10 rounded-2xl border-2 border-primary/50 bg-primary/5 p-5 text-[16px] leading-relaxed"
             >
-              Draft for review. Pending legal review. This text is not final until it has been
-              reviewed and approved.
-            </p>
+              <p className="font-semibold">Draft — pending approval.</p>
+              <p className="mt-1 text-foreground/85">
+                This page is a working draft. It has not been legally reviewed or approved, and it
+                is not final terms. Questions about it:{" "}
+                <a
+                  className="font-medium underline underline-offset-4"
+                  href={`mailto:${CONTACT_EMAIL}`}
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                .
+              </p>
+            </div>
           )}
           {page.pullquote && (
             <p className="mb-12 border-l-4 border-primary pl-6 text-xl font-semibold leading-snug tracking-tight text-foreground md:text-3xl">
@@ -1095,25 +1116,35 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           <div className="grid gap-6 rounded-2xl border border-border bg-background p-6 lg:sticky lg:top-24">
             {page.draft ? (
               <div>
-                <p className="text-xl font-semibold text-foreground">Questions about this page</p>
+                <p className="text-xl font-semibold text-foreground">Questions about this draft</p>
                 <p className="mt-2 text-[16px] leading-relaxed text-foreground/85">
-                  Contact us through the contact page with your question.
+                  Email{" "}
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    href={`mailto:${CONTACT_EMAIL}`}
+                  >
+                    {CONTACT_EMAIL}
+                  </a>{" "}
+                  for general questions, or{" "}
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    href={`mailto:${PRIVACY_EMAIL}`}
+                  >
+                    {PRIVACY_EMAIL}
+                  </a>{" "}
+                  for privacy questions.
                 </p>
-                <div className="mt-4">
-                  <SecondaryLink link={{ label: "Contact us", to: "/contact" }} />
-                </div>
               </div>
             ) : (
               <div>
-                <p className="text-xl font-semibold text-foreground">
-                  Explore what we are building
-                </p>
+                <p className="text-xl font-semibold text-foreground">See what works today</p>
                 <p className="mt-2 text-[16px] leading-relaxed text-foreground/85">
-                  AI Chat is in active development. You can try the demo workspace today.
+                  The website chat assistant is in free beta. Sign up with your own documents, or
+                  view the sample demo first — it uses example data only.
                 </p>
                 <div className="mt-4 flex flex-col gap-3">
                   <PrimaryLink link={PRIMARY_CTA} />
-                  <SecondaryLink link={{ label: "Talk to the team", to: "/contact" }} />
+                  <SecondaryLink link={SECONDARY_CTA} />
                 </div>
               </div>
             )}
@@ -1124,39 +1155,69 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
   );
 }
 
+const GROUP_NOTE: Partial<Record<Status, string>> = {
+  available: "Working today in the free beta.",
+  active: "The product you can sign up for today.",
+  "in-development": "Being built now. Not live yet.",
+  planned: "On the roadmap. Needs setup and testing; no dates promised.",
+  vision: "Longer-term direction, not a commitment.",
+};
+
 function ListTemplate({ page }: { page: ListPage }) {
   const groups: Status[] = ["available", "active", "in-development", "planned", "vision"];
   return (
-    <div className={`${CONTAINER} py-12 md:py-16`}>
-      <div className="max-w-3xl">
-        <Eyebrow>{page.eyebrow}</Eyebrow>
-        <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">
-          {page.title.split(" | ")[0]}
-        </h1>
-        <p className="mt-4 text-xl leading-relaxed text-foreground/75">{page.lead}</p>
+    <>
+      <div className={`${CONTAINER} py-12 md:py-16`}>
+        <div className="max-w-3xl">
+          <Eyebrow>{page.eyebrow}</Eyebrow>
+          <h1 className="mt-4 text-4xl font-bold tracking-tight text-balance md:text-5xl">
+            {page.title.split(" | ")[0]}
+          </h1>
+          <p className="mt-5 text-xl leading-relaxed text-foreground/75">{page.lead}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <PrimaryLink link={PRIMARY_CTA} />
+            <SecondaryLink link={SECONDARY_CTA} />
+          </div>
+        </div>
+        <div className="mt-12 grid gap-12">
+          {groups.map((status) => {
+            const items = page.items.filter((item) => item.status === status);
+            if (items.length === 0) return null;
+            return (
+              <section key={status} aria-labelledby={`g-${status}`}>
+                <h2 id={`g-${status}`} className="flex flex-wrap items-center gap-3">
+                  <StatusBadge status={status} />
+                  <span className="text-base font-normal text-foreground/70">
+                    {GROUP_NOTE[status]}
+                  </span>
+                </h2>
+                <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-background shadow-sm">
+                  {items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="grid gap-1.5 p-5 md:grid-cols-[16rem_1fr] md:gap-6 md:p-6"
+                    >
+                      <span className="flex items-start gap-3 text-lg font-semibold">
+                        <IconTile icon={capabilityIcon(item.title)} tone="muted" />
+                        <span className="pt-2">{item.title}</span>
+                      </span>
+                      <span className="text-[17px] leading-relaxed text-foreground/75 md:pt-2">
+                        {item.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       </div>
-      <div className="mt-10 grid gap-10">
-        {groups.map((status) => {
-          const items = page.items.filter((item) => item.status === status);
-          if (items.length === 0) return null;
-          return (
-            <section key={status} aria-labelledby={`g-${status}`}>
-              <h2 id={`g-${status}`}>
-                <StatusBadge status={status} />
-              </h2>
-              <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
-                {items.map((item) => (
-                  <li key={item.id} className="grid gap-1 p-5 md:grid-cols-[16rem_1fr] md:gap-6">
-                    <span className="text-lg font-semibold">{item.title}</span>
-                    <span className="text-[17px] text-foreground/75">{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
-    </div>
+      <CtaBand
+        title="Start with what works today"
+        text="Sign up free, add your documents and test the answers. The sample demo shows the same flow with example data."
+        primary={PRIMARY_CTA}
+      />
+    </>
   );
 }
 
@@ -1189,7 +1250,7 @@ function HubTemplate({ page }: { page: HubPage }) {
                   className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-sm transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {solutionImage(card.to) && (
-                    <span className="block aspect-[4/3] overflow-hidden bg-slate-950">
+                    <span className="block aspect-[4/3] overflow-hidden bg-muted">
                       <img
                         src={solutionImage(card.to)}
                         alt=""
@@ -1228,80 +1289,149 @@ function HubTemplate({ page }: { page: HubPage }) {
 }
 
 function FormTemplate({ page }: { page: FormPage }) {
-  const [checked, setChecked] = useState(false);
+  const [opened, setOpened] = useState(false);
   const label: Record<FormPage["fields"][number], string> = {
     name: "Full name",
     email: "Work email",
     company: "Company (optional)",
     message: page.messageLabel,
   };
+  const mailboxes = [
+    { label: "General and pricing", email: CONTACT_EMAIL },
+    { label: "Support", email: SUPPORT_EMAIL },
+    { label: "Privacy", email: PRIVACY_EMAIL },
+    { label: "Security", email: SECURITY_EMAIL },
+  ];
   return (
-    <div className={`${CONTAINER} grid gap-12 py-12 md:py-16 lg:grid-cols-12`}>
-      <div className="lg:col-span-5">
-        <Eyebrow>{page.eyebrow}</Eyebrow>
-        <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">
-          {page.title.split(" | ")[0]}
-        </h1>
-        <p className="mt-4 text-xl leading-relaxed text-foreground/75">{page.lead}</p>
-        <p
-          role="note"
-          className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[16px] text-amber-950"
-        >
-          {page.notice}
-        </p>
-      </div>
-      <form
-        className="grid gap-5 rounded-2xl border border-border p-6 md:p-8 lg:col-span-6 lg:col-start-7"
-        onSubmit={(event) => {
-          // Delivery is not connected. Nothing is sent, and the page says so.
-          event.preventDefault();
-          setChecked(true);
-        }}
-      >
-        {page.fields.map((field) => {
-          const id = `field-${field}`;
-          const required = field !== "company";
-          const common = {
-            id,
-            name: field,
-            required,
-            autoComplete:
-              field === "name"
-                ? "name"
-                : field === "email"
-                  ? "email"
-                  : field === "company"
-                    ? "organization"
-                    : undefined,
-            className:
-              "rounded-lg border border-input bg-background px-4 py-3 text-[17px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          };
-          return (
-            <div key={field} className="grid gap-2">
-              <label htmlFor={id} className="text-[16px] font-medium">
-                {label[field]}
-                {required && <span className="text-foreground/75"> (required)</span>}
-              </label>
-              {field === "message" ? (
-                <textarea {...common} rows={5} />
-              ) : (
-                <input {...common} type={field === "email" ? "email" : "text"} />
-              )}
-            </div>
-          );
-        })}
-        <Button type="submit" size="lg" className="h-12 justify-self-start px-6 text-base">
-          {page.submitLabel}
-          <ArrowRight aria-hidden="true" />
-        </Button>
-        {checked && (
-          <p role="status" className="rounded-lg bg-muted p-4 text-[16px]">
-            Your details look complete. Nothing was sent, because message delivery is not connected
-            yet.
+    <>
+      <div className={`${CONTAINER} grid gap-12 py-12 md:py-16 lg:grid-cols-12`}>
+        <div className="min-w-0 lg:col-span-5">
+          <Eyebrow>{page.eyebrow}</Eyebrow>
+          <h1 className="mt-4 text-4xl font-bold tracking-tight text-balance md:text-5xl">
+            {page.title.split(" | ")[0]}
+          </h1>
+          <p className="mt-5 text-xl leading-relaxed text-foreground/75">{page.lead}</p>
+          <p
+            role="note"
+            className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-[16px] leading-relaxed"
+          >
+            {page.notice}
           </p>
-        )}
-      </form>
-    </div>
+          {page.sample ? (
+            <div className="mt-8 grid gap-3">
+              <PrimaryLink link={PRIMARY_CTA} />
+              <p className="text-base leading-relaxed text-foreground/70">
+                Or open the sample workspace to click through the inbox and leads with example data.
+                It is not a live account and holds no real customer information.
+              </p>
+              <p>
+                <Link
+                  to="/app"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Open sample workspace (example data)
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <div className="mt-8">
+              <h2 className="text-lg font-semibold">Email us directly</h2>
+              <ul className="mt-3 grid gap-2">
+                {mailboxes.map((box) => (
+                  <li key={box.email} className="flex flex-wrap gap-x-3 text-[17px]">
+                    <span className="text-foreground/70">{box.label}:</span>
+                    <a
+                      href={`mailto:${box.email}`}
+                      className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {box.email}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <form
+          className="grid min-w-0 gap-5 self-start rounded-3xl border border-border bg-background p-6 shadow-sm md:p-8 lg:col-span-6 lg:col-start-7"
+          onSubmit={(event) => {
+            // No form backend: compose a real email in the visitor's mail app instead of
+            // pretending a message was sent.
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const lines = [
+              `Name: ${String(data.get("name") ?? "")}`,
+              `Email: ${String(data.get("email") ?? "")}`,
+              `Company: ${String(data.get("company") ?? "")}`,
+              "",
+              String(data.get("message") ?? ""),
+            ];
+            window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+              page.emailSubject,
+            )}&body=${encodeURIComponent(lines.join("\n"))}`;
+            setOpened(true);
+          }}
+        >
+          {page.fields.map((field) => {
+            const id = `field-${field}`;
+            const required = field !== "company";
+            const common = {
+              id,
+              name: field,
+              required,
+              autoComplete:
+                field === "name"
+                  ? "name"
+                  : field === "email"
+                    ? "email"
+                    : field === "company"
+                      ? "organization"
+                      : undefined,
+              className:
+                "min-w-0 rounded-xl border border-input bg-background px-4 py-3 text-[17px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            };
+            return (
+              <div key={field} className="grid gap-2">
+                <label htmlFor={id} className="text-[16px] font-medium">
+                  {label[field]}
+                  {required && <span className="text-foreground/70"> (required)</span>}
+                </label>
+                {field === "message" ? (
+                  <textarea {...common} rows={5} />
+                ) : (
+                  <input {...common} type={field === "email" ? "email" : "text"} />
+                )}
+              </div>
+            );
+          })}
+          <Button type="submit" size="lg" className="h-12 justify-self-start px-6 text-base">
+            {page.submitLabel}
+            <ArrowRight aria-hidden="true" />
+          </Button>
+          {opened && (
+            <p role="status" className="rounded-xl bg-muted p-4 text-[16px] leading-relaxed">
+              Your email app should now show a draft addressed to {CONTACT_EMAIL}. Nothing has been
+              sent yet — press send in your email app to reach us. If nothing opened, email{" "}
+              {CONTACT_EMAIL} directly.
+            </p>
+          )}
+        </form>
+      </div>
+      {page.sample && (
+        <Section
+          eyebrow="Sample data"
+          title="What the sample shows"
+          lead="An example clinic conversation and the lead it captures, exactly as your team would see them in the inbox. Names, numbers and times are made up for the sample."
+          muted
+        >
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <ChatDemo />
+            <InboxPreview />
+          </div>
+        </Section>
+      )}
+    </>
   );
 }
 

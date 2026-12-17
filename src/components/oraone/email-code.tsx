@@ -28,6 +28,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [legal, setLegal] = useState<LegalVersions | null>(null);
+  const [legalError, setLegalError] = useState("");
   const [termsOk, setTermsOk] = useState(false);
   const [privacyOk, setPrivacyOk] = useState(false);
   const [marketingOk, setMarketingOk] = useState(false);
@@ -46,7 +47,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         if (active) setLegal(versions);
       })
       .catch(() => {
-        if (active) setError("Sign-up is unavailable right now. Please try again shortly.");
+        if (active)
+          setLegalError(
+            "Sign-up availability couldn't be checked right now. Please try again shortly.",
+          );
       });
     return () => {
       active = false;
@@ -130,47 +134,84 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     }
   }
 
+  const signupClosed = signingUp && legal !== null && !legal.approved;
+  const signupChecking = signingUp && legal === null && !legalError;
+  const fieldClass =
+    "w-full rounded-md border border-input bg-background px-3 py-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <form
       noValidate
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (step === "email") void sendCode();
         else void verify();
       }}
     >
+      {signupClosed && (
+        <div
+          role="status"
+          className="grid gap-1 rounded-lg border border-border bg-muted px-4 py-3 text-sm"
+        >
+          <strong>Sign-ups are closed for now.</strong>
+          <span className="text-muted-foreground">
+            New accounts open once our Terms of Service and Privacy Policy are finalised and
+            approved. No account will be created from this page until then. If you already have an
+            account, sign in instead.
+          </span>
+        </div>
+      )}
+      {signupChecking && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          Checking whether sign-ups are open…
+        </p>
+      )}
+      {signingUp && legalError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {legalError}
+        </p>
+      )}
       {step === "email" ? (
         <>
           {signingUp && (
-            <div className="auth-field">
-              <label htmlFor="auth-name">Full name</label>
+            <div className="grid gap-1.5">
+              <label htmlFor="auth-name" className="text-sm font-medium">
+                Full name
+              </label>
               <input
                 id="auth-name"
+                className={fieldClass}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="name"
                 placeholder="Your full name"
+                disabled={signupClosed}
               />
             </div>
           )}
-          <div className="auth-field">
-            <label htmlFor="auth-email">Email address</label>
+          <div className="grid gap-1.5">
+            <label htmlFor="auth-email" className="text-sm font-medium">
+              Email address
+            </label>
             <input
               id="auth-email"
+              className={fieldClass}
               type="email"
               inputMode="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
+              disabled={signupClosed}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "auth-error" : undefined}
             />
           </div>
           {signingUp && (
-            <fieldset className="auth-consents">
+            <fieldset className="grid gap-2.5">
               <legend className="sr-only">Legal agreements</legend>
-              <label className="auth-consent">
+              <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={termsOk}
@@ -179,13 +220,18 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                 />
                 <span>
                   I agree to the{" "}
-                  <a href="/terms" target="_blank" rel="noopener noreferrer">
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline"
+                  >
                     Terms of Service
                   </a>{" "}
                   (required)
                 </span>
               </label>
-              <label className="auth-consent">
+              <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={privacyOk}
@@ -194,13 +240,18 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                 />
                 <span>
                   I have read the{" "}
-                  <a href="/privacy" target="_blank" rel="noopener noreferrer">
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline"
+                  >
                     Privacy Policy
                   </a>{" "}
                   (required)
                 </span>
               </label>
-              <label className="auth-consent">
+              <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={marketingOk}
@@ -210,20 +261,23 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               </label>
             </fieldset>
           )}
-          <p className="form-footnote">
+          <p className="text-sm text-muted-foreground">
             We'll email you a sign-in code. If you're new, this creates your account.
           </p>
         </>
       ) : (
         <>
-          <div className="form-feedback" role="status">
+          <div className="rounded-lg border border-border bg-muted px-4 py-3 text-sm" role="status">
             If <strong>{email}</strong> can receive mail, a code is on its way. Enter the code from
             that email to sign in.
           </div>
-          <div className="auth-field">
-            <label htmlFor="auth-code">Sign-in code</label>
+          <div className="grid gap-1.5">
+            <label htmlFor="auth-code" className="text-sm font-medium">
+              Sign-in code
+            </label>
             <input
               id="auth-code"
+              className={`${fieldClass} text-center text-lg tracking-[0.35em]`}
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={8}
@@ -238,17 +292,17 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </>
       )}
       {error && (
-        <p id="auth-error" className="field-error" role="alert">
+        <p id="auth-error" className="text-sm font-medium text-destructive" role="alert">
           {error}
         </p>
       )}
-      <Button type="submit" className="auth-submit" disabled={busy || !acceptanceReady}>
+      <Button type="submit" className="w-full" disabled={busy || !acceptanceReady}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         {step === "email" ? "Email me a code" : "Sign in"}
         <ArrowRight />
       </Button>
       {step === "code" && (
-        <div className="auth-recovery">
+        <div className="flex flex-wrap justify-between gap-2">
           <Button type="button" variant="ghost" disabled={cooldown > 0 || busy} onClick={sendCode}>
             {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
           </Button>

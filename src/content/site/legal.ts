@@ -3,7 +3,7 @@ import type { SitePage } from "./types";
 // Legal pages are drafts in plain language. They must be reviewed by counsel before
 // they are published as final terms. Each page says so at the top.
 
-const UPDATED = "October 2026";
+const UPDATED = "December 2026";
 
 export const legalPages: SitePage[] = [
   {
@@ -46,13 +46,19 @@ export const legalPages: SitePage[] = [
       {
         heading: "Your choices",
         body: [
-          "You can ask to see, correct or delete personal information we hold about you by contacting us through the contact page.",
+          "You can ask to see, correct or delete personal information we hold about you by emailing privacy@oraone.in.",
         ],
       },
       {
         heading: "Cookies, hosting and transfers",
         body: [
           "The cookies used, where data is hosted, the processors involved and any international transfers are being confirmed. They will be listed here before this notice is final.",
+        ],
+      },
+      {
+        heading: "Contact",
+        body: [
+          "Questions about this draft: email privacy@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
         ],
       },
     ],
@@ -75,7 +81,7 @@ export const legalPages: SitePage[] = [
       {
         heading: "Availability",
         body: [
-          "AI Chat is in active development. Features are labelled by status, and features that are not labelled as available may change or not be released.",
+          "AI Chat is in free beta. Features are labelled by status, and features that are not labelled as available may change or not be released.",
         ],
       },
       {
@@ -92,6 +98,12 @@ export const legalPages: SitePage[] = [
         heading: "Liability and changes",
         body: [
           "The final liability and warranty terms will be published with the final version. We will announce material changes in advance.",
+        ],
+      },
+      {
+        heading: "Contact",
+        body: [
+          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
         ],
       },
     ],
@@ -120,6 +132,12 @@ export const legalPages: SitePage[] = [
       {
         heading: "Analytics",
         body: ["OraOne does not set advertising or third-party tracking cookies on this site."],
+      },
+      {
+        heading: "Contact",
+        body: [
+          "Questions about this draft: email privacy@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
+        ],
       },
     ],
   },
@@ -154,6 +172,12 @@ export const legalPages: SitePage[] = [
           "We may remove content, pause assistants or suspend accounts that break these rules.",
         ],
       },
+      {
+        heading: "Contact",
+        body: [
+          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
+        ],
+      },
     ],
   },
   {
@@ -173,6 +197,12 @@ export const legalPages: SitePage[] = [
         heading: "Before paid plans",
         body: [
           "Before any paid plan starts, we will publish its refund terms and tell account owners in advance.",
+        ],
+      },
+      {
+        heading: "Contact",
+        body: [
+          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
         ],
       },
     ],

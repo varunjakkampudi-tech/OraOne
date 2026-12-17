@@ -19,7 +19,7 @@ import {
   TOP_LINKS,
 } from "@/content/site/navigation";
 import type { Link as SiteLink } from "@/content/site/types";
-import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA } from "./layout";
+import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SECONDARY_CTA, SIGN_IN_CTA } from "./layout";
 
 // The shell shared by every public page. The header, every section and the footer use
 // the same container, so all content starts at the logo's left edge.
@@ -27,7 +27,7 @@ import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA } from "./layout";
 function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) {
   return (
     <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown
           className="size-4 transition-transform group-open:rotate-180"
@@ -39,7 +39,8 @@ function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) 
           <Link
             key={item.to + item.label}
             to={item.to}
-            className="rounded-lg px-3 py-2.5 text-[15px] hover:bg-muted"
+            onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+            className="rounded-lg px-3 py-2.5 text-[15px] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {item.label}
           </Link>
@@ -110,6 +111,11 @@ function MobileMenu() {
               {SECONDARY_CTA.label}
             </Link>
           </Button>
+          <Button asChild variant="ghost" size="lg" className="h-12 text-base">
+            <Link to={SIGN_IN_CTA.to} onClick={() => setOpen(false)}>
+              {SIGN_IN_CTA.label}
+            </Link>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -130,7 +136,7 @@ export function SiteHeader() {
             <Link
               key={item.to}
               to={item.to}
-              className="rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted"
+              className="flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {item.label}
             </Link>
@@ -138,7 +144,7 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" className="hidden h-10 sm:inline-flex">
-            <Link to={SECONDARY_CTA.to}>{SECONDARY_CTA.label}</Link>
+            <Link to={SIGN_IN_CTA.to}>{SIGN_IN_CTA.label}</Link>
           </Button>
           <Button
             asChild
@@ -159,9 +165,17 @@ export function SiteFooter() {
       <div className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-6`}>
         <div className="col-span-2 lg:col-span-2">
           <Brand />
-          <p className="mt-4 max-w-sm text-[15px] text-foreground/75">
-            One AI for every conversation. AI Chat is in active development, and it is designed to
-            answer from your own information and hand the rest to your team.
+          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-foreground/75">
+            A website AI chat assistant trained on your business documents, with lead capture and a
+            team inbox. Free while in beta. WhatsApp, voice and Telugu are on the roadmap.
+          </p>
+          <p className="mt-4 text-[15px]">
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {CONTACT_EMAIL}
+            </a>
           </p>
         </div>
         {FOOTER_GROUPS.map((group) => (
@@ -172,7 +186,7 @@ export function SiteFooter() {
                 <li key={item.to + item.label}>
                   <Link
                     to={item.to}
-                    className="text-[15px] text-foreground/75 hover:text-foreground"
+                    className="inline-flex min-h-8 items-center text-[15px] text-foreground/75 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {item.label}
                   </Link>
@@ -189,7 +203,11 @@ export function SiteFooter() {
           <p>© 2026 OraOne. All rights reserved.</p>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
             {LEGAL_LINKS.map((item) => (
-              <Link key={item.to} to={item.to} className="hover:text-foreground">
+              <Link
+                key={item.to}
+                to={item.to}
+                className="inline-flex min-h-8 items-center hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
                 {item.label}
               </Link>
             ))}

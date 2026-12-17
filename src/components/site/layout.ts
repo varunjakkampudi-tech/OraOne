@@ -4,12 +4,20 @@
 /** One content width and gutter: 16px mobile, 24px tablet, 32px desktop. */
 export const CONTAINER = "mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8";
 
-/** Vertical rhythm between sections. Never more than 64px on desktop. */
-export const SECTION_Y = "py-10 md:py-16";
+/** Vertical rhythm between sections. */
+export const SECTION_Y = "py-12 md:py-20";
 
 /**
- * The primary action goes to the demo workspace, which exists today. Sign-up and trials
- * are not promised, because live sign-in and service connections are still being verified.
+ * Primary action is sign-up. The demo is secondary and always labelled as sample data,
+ * so nobody mistakes the sample workspace for a live account. Sign-in stays available
+ * for people who already have access.
  */
-export const PRIMARY_CTA = { label: "Explore the demo", to: "/app" } as const;
-export const SECONDARY_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
+export const PRIMARY_CTA = { label: "Sign up free", to: "/auth/sign-up" } as const;
+export const SECONDARY_CTA = { label: "View sample demo", to: "/demo" } as const;
+export const SIGN_IN_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
+
+/** Real, monitored mailboxes. The contact form composes an email to the founder inbox. */
+export const CONTACT_EMAIL = "founder@oraone.in";
+export const SUPPORT_EMAIL = "support@oraone.in";
+export const PRIVACY_EMAIL = "privacy@oraone.in";
+export const SECURITY_EMAIL = "security@oraone.in";

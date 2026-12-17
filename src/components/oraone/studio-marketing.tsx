@@ -16,8 +16,8 @@ import {
   type MarketingRecipientStatus,
 } from "@/lib/api/marketing";
 import { listLeads, type Lead } from "@/lib/api/leads";
-import { useWorkspaceId, when } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 
@@ -63,7 +63,7 @@ function channelNote(channel: MarketingChannel): string {
 }
 
 export function MarketingPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [campaigns, setCampaigns] = useState<MarketingCampaign[] | null>(null);
   const [listError, setListError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);

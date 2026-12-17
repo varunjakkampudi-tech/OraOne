@@ -107,7 +107,7 @@ describe("areaStatus", () => {
       tone: "planned",
     });
     expect(areaStatus(area("ai-studio"), READY_CHAT)).toEqual({
-      label: "Available in demo",
+      label: "Available today",
       tone: "available",
     });
     expect(areaStatus(area("marketplace"), READY_CHAT).label).toBe("Planned");

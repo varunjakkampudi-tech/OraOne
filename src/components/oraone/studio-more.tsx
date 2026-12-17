@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { messageOf } from "@/lib/api/client";
+import { apiRequest, messageOf } from "@/lib/api/client";
 import { getMe, type Me } from "@/lib/api/auth";
 import { updateProfileName } from "@/lib/api/account";
 import {
@@ -11,15 +12,15 @@ import {
   type ScopeOption,
 } from "@/lib/api/api-keys";
 import { getAnalyticsOverview, type AnalyticsOverview } from "@/lib/api/analytics";
-import { StudioFrame } from "./studio";
+import { StudioFrame, canOpenAdminConsole, useStudioWorkspace } from "./studio";
 import { Loading, Notice } from "./studio-ui";
-import { when, useWorkspaceId } from "@/lib/studio-helpers";
+import { when } from "@/lib/studio-helpers";
 
 // API keys, analytics and account screens under /studio. Each reads from or
 // writes to the API; nothing is simulated.
 
 export function ApiKeysPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [keys, setKeys] = useState<ApiKey[] | null>(null);
   const [scopes, setScopes] = useState<ScopeOption[]>([]);
   const [name, setName] = useState("");
@@ -179,7 +180,7 @@ export function ApiKeysPage() {
 }
 
 export function AnalyticsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [days, setDays] = useState(30);
   const [data, setData] = useState<AnalyticsOverview | null>(null);
   const [error, setError] = useState("");
@@ -299,11 +300,16 @@ export function AnalyticsPage() {
 }
 
 export function AccountPage() {
+  const navigate = useNavigate();
+  const workspace = useStudioWorkspace();
   const [me, setMe] = useState<Me | null>(null);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -340,9 +346,36 @@ export function AccountPage() {
     }
   }
 
+  async function signOutEverywhere() {
+    setSigningOut(true);
+    setSessionError("");
+    try {
+      await apiRequest<{ message: string }>("/auth/logout-all", { method: "POST", body: {} });
+      navigate({ to: "/auth/sign-in", replace: true });
+    } catch (err) {
+      setSessionError(
+        messageOf(err, "Couldn't sign out other sessions. You are still signed in here."),
+      );
+      setSigningOut(false);
+      setConfirmSignOutAll(false);
+    }
+  }
+
+  const field =
+    "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <StudioFrame>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your account</h1>
+      <p className="mt-2 max-w-2xl text-muted-foreground">
+        Profile, sessions and account controls for the signed-in account
+        {workspace.name ? (
+          <>
+            {" "}
+            in workspace <strong className="text-foreground">{workspace.name}</strong>
+          </>
+        ) : null}
+        .
+      </p>
       {error && (
         <div className="mt-4">
           <Notice kind="error">{error}</Notice>
@@ -354,37 +387,150 @@ export function AccountPage() {
         </div>
       )}
       {me && (
-        <form
-          onSubmit={save}
-          className="mt-6 grid max-w-md gap-3 rounded-xl border border-border bg-card p-5"
-        >
-          <label htmlFor="acc-email" className="text-sm">
-            Email
-          </label>
-          <input
-            id="acc-email"
-            className="rounded-md border border-input bg-muted px-3 py-2"
-            value={me.email}
-            readOnly
-          />
-          <label htmlFor="acc-name" className="text-sm">
-            Full name
-          </label>
-          <input
-            id="acc-name"
-            className="rounded-md border border-input bg-background px-3 py-2"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Button type="submit" disabled={busy}>
-            Save
-          </Button>
-          {status && (
-            <p role="status" className="text-sm">
-              {status}
+        <div className="mt-6 grid max-w-2xl gap-6">
+          <form onSubmit={save} className="grid gap-3 rounded-xl border border-border bg-card p-5">
+            <h2 className="text-xl font-semibold">Profile</h2>
+            <label htmlFor="acc-email" className="text-sm font-medium">
+              Email
+            </label>
+            <input
+              id="acc-email"
+              className={`${field} bg-muted`}
+              value={me.email}
+              readOnly
+              aria-describedby="acc-email-hint"
+            />
+            <p id="acc-email-hint" className="text-sm text-muted-foreground">
+              Sign-in codes go to this address. Changing it is not available yet — contact support
+              if you need a different email.
             </p>
-          )}
-        </form>
+            <label htmlFor="acc-name" className="text-sm font-medium">
+              Full name
+            </label>
+            <input
+              id="acc-name"
+              className={field}
+              value={name}
+              maxLength={120}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your full name"
+            />
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Workspace role</dt>
+                <dd className="font-medium capitalize">{me.role}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Plan</dt>
+                <dd className="font-medium capitalize">{me.plan}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Account status</dt>
+                <dd className="font-medium capitalize">{me.status}</dd>
+              </div>
+            </dl>
+            {canOpenAdminConsole(me.platform_role) && (
+              <p className="text-sm">
+                This account has platform admin access.{" "}
+                <Link to="/admin" className="font-medium underline">
+                  Open the admin console
+                </Link>
+                .
+              </p>
+            )}
+            <Button type="submit" disabled={busy} className="justify-self-start">
+              Save
+            </Button>
+            {status && (
+              <p role="status" className="text-sm">
+                {status}
+              </p>
+            )}
+          </form>
+
+          <section
+            aria-labelledby="acc-sessions-heading"
+            className="grid gap-3 rounded-xl border border-border bg-card p-5"
+          >
+            <h2 id="acc-sessions-heading" className="text-xl font-semibold">
+              Sessions
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              OraOne signs you in with an emailed code, so there is no password to change. A list of
+              individual devices is not available yet, but you can end every session at once —
+              including this one — if a device is lost.
+            </p>
+            {confirmSignOutAll ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">
+                  Sign out everywhere, including this device?
+                </span>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={signingOut}
+                  onClick={signOutEverywhere}
+                >
+                  Yes, sign out everywhere
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={signingOut}
+                  onClick={() => setConfirmSignOutAll(false)}
+                >
+                  Stay signed in
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => setConfirmSignOutAll(true)}
+              >
+                Sign out everywhere
+              </Button>
+            )}
+            {sessionError && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {sessionError}
+              </p>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="acc-data-heading"
+            className="grid gap-3 rounded-xl border border-border bg-card p-5"
+          >
+            <h2 id="acc-data-heading" className="text-xl font-semibold">
+              Your data
+            </h2>
+            <div className="grid gap-1">
+              <h3 className="text-base font-semibold">Export your data</h3>
+              <p className="text-sm text-muted-foreground">
+                Self-serve account export is not set up yet, so there is no download to offer here.
+                Ask support and the team will prepare your data manually.
+              </p>
+              <Button asChild variant="outline" className="mt-1 justify-self-start">
+                <Link to="/help/contact">Request a data export</Link>
+              </Button>
+            </div>
+            <div className="grid gap-1 border-t border-border pt-3">
+              <h3 className="text-base font-semibold">Delete your account</h3>
+              <p className="text-sm text-muted-foreground">
+                Account deletion is not self-serve yet and nothing here deletes your account.
+                Contact support to request deletion; the team verifies ownership before removing
+                anything.
+              </p>
+              <Button asChild variant="outline" className="mt-1 justify-self-start">
+                <Link to="/help/contact">Request account deletion</Link>
+              </Button>
+            </div>
+          </section>
+        </div>
       )}
     </StudioFrame>
   );

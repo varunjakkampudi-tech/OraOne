@@ -1,0 +1,239 @@
+/* OraOne design system layer — loaded after styles.css and polish.css.
+   Fonts, focus/selection/scrollbar, dark surfaces, and the shared ora-*
+   primitives marketing and studio build on. Colour and type tokens live in
+   styles.css :root; this file consumes them, never redefines them. */
+
+/* Self-hosted variable fonts (SIL OFL 1.1, see public/fonts/LICENSE.txt).
+   No Google Fonts request leaves the page. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-var.woff2") format("woff2-variations");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+}
+::selection {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  border: 3px solid var(--background);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* One visible focus treatment everywhere: amber ring, never removed. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Dark surfaces: hero and footer sit on deep ink, warmed by a faint
+   amber glow in one corner instead of a blue gradient wash. ---- */
+.surface-dark,
+.hero-dark,
+.footer-dark {
+  --background: var(--surface-dark);
+  --foreground: var(--header-foreground);
+  --card: var(--surface-dark-raised);
+  --muted-foreground: var(--header-muted);
+  --border: var(--header-hover);
+  background:
+    radial-gradient(720px 420px at 88% -10%, oklch(0.74 0.155 72 / 0.16), transparent 62%),
+    var(--surface-dark);
+  color: var(--header-foreground);
+  color-scheme: dark;
+}
+.surface-dark :is(h1, h2, h3),
+.hero-dark :is(h1, h2, h3),
+.footer-dark :is(h1, h2, h3) {
+  color: var(--header-foreground);
+}
+.surface-dark p,
+.hero-dark p,
+.footer-dark p {
+  color: var(--header-muted);
+}
+
+/* ---- Shared primitives for marketing + studio ---- */
+.ora-container {
+  width: min(var(--container), 100% - 48px);
+  margin-inline: auto;
+}
+.ora-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brand-strong);
+}
+.ora-eyebrow::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+.surface-dark .ora-eyebrow,
+.hero-dark .ora-eyebrow,
+.footer-dark .ora-eyebrow {
+  color: var(--brand);
+}
+.ora-display {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 68px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.ora-lead {
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.ora-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+.ora-btn:hover {
+  transform: translateY(-1px);
+}
+.ora-btn:active {
+  transform: translateY(0);
+}
+.ora-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.ora-btn-primary:hover {
+  background: var(--primary-hover);
+}
+.ora-btn-brand {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+.ora-btn-brand:hover {
+  background: color-mix(in oklab, var(--brand) 88%, white);
+}
+.ora-btn-outline {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.ora-btn-outline:hover {
+  border-color: var(--muted-foreground);
+  background: var(--card);
+}
+.surface-dark .ora-btn-outline,
+.hero-dark .ora-btn-outline,
+.footer-dark .ora-btn-outline {
+  border-color: var(--header-hover);
+  color: var(--header-foreground);
+}
+.ora-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl, 20px);
+  box-shadow: var(--shadow);
+}
+
+/* Logo component (src/components/oraone/logo.tsx) */
+.ora-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.ora-logo-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+/* ---- Premium pass over existing chrome (class names unchanged) ---- */
+.marketing-header {
+  background: color-mix(in oklab, var(--background) 86%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+.marketing-announcement {
+  border-color: color-mix(in oklab, var(--brand) 45%, transparent);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 650;
+}
+.marketing-home-hero .marketing-announcement {
+  background: oklch(0.74 0.155 72 / 0.14);
+  border-color: oklch(0.74 0.155 72 / 0.45);
+  color: var(--brand);
+}
+.preview-dot {
+  background: var(--brand);
+}
+.marketing-ctas a {
+  border-radius: 999px;
+}
+.marketing-footer a:hover,
+.phase-auth > footer a:hover {
+  color: var(--brand);
+}
+.nav-item.active {
+  box-shadow: inset 2px 0 0 var(--brand);
+}

@@ -113,6 +113,10 @@ export type FormPage = Base & {
   messageLabel: string;
   submitLabel: string;
   notice: string;
+  /** Subject line used when the form composes an email in the visitor's mail app. */
+  emailSubject: string;
+  /** Show the labelled sample-workspace preview above the form (demo page). */
+  sample?: boolean;
 };
 
 export type SitePage =

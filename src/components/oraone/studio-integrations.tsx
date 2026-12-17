@@ -25,8 +25,8 @@ import {
 } from "@/lib/api/webhooks";
 import { ProductGuide } from "./product-guide";
 import { Loading, Notice } from "./studio-ui";
-import { when, useWorkspaceId } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 
 // Live integrations and webhooks under /studio. Connecting uses the provider's
 // real OAuth flow; nothing is marked connected unless the API says so.
@@ -151,7 +151,7 @@ function WorkspaceGate({
   workspace,
   children,
 }: {
-  workspace: ReturnType<typeof useWorkspaceId>;
+  workspace: ReturnType<typeof useStudioWorkspace>;
   children: React.ReactNode;
 }) {
   if (workspace.error)
@@ -166,7 +166,7 @@ function WorkspaceGate({
 }
 
 export function IntegrationsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [entries, setEntries] = useState<IntegrationCatalogEntry[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -439,7 +439,7 @@ function SecretBox({ secret, onDismiss }: { secret: string; onDismiss: () => voi
 }
 
 export function WebhooksPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [hooks, setHooks] = useState<Webhook[] | null>(null);
   const [events, setEvents] = useState<WebhookEventInfo[]>([]);
   const [error, setError] = useState("");

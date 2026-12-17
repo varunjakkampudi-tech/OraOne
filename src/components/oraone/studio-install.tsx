@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Copy, Globe } from "lucide-react";
+import { ArrowLeft, Check, Copy, Globe, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { messageOf } from "@/lib/api/client";
+import { apiRequest, messageOf } from "@/lib/api/client";
 import { getAgent, type Agent } from "@/lib/api/studio";
 import {
   createWidget,
@@ -14,8 +14,8 @@ import {
 } from "@/lib/api/widgets";
 import { ProductGuide } from "./product-guide";
 import { Loading, Notice } from "./studio-ui";
-import { when, useWorkspaceId } from "@/lib/studio-helpers";
-import { StudioFrame } from "./studio";
+import { when } from "@/lib/studio-helpers";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 
 // Connects one assistant to a website. The owner creates a chat widget for the
 // assistant, lists the domains allowed to load it, publishes it, and copies the
@@ -215,6 +215,216 @@ function WidgetSettings({ widget, onChange }: { widget: Widget; onChange: (w: Wi
   );
 }
 
+// Widget branding. PUT /widgets/{id} replaces theme/settings wholesale (missing
+// keys fall back to backend defaults), so the full merged object is sent back
+// with only the edited fields changed.
+function themeValue(widget: Widget, key: string, fallback: string): string {
+  const value = widget.theme?.[key];
+  return typeof value === "string" && value ? value : fallback;
+}
+function settingValue(widget: Widget, key: string, fallback: string): string {
+  const value = widget.settings?.[key];
+  return typeof value === "string" ? value : fallback;
+}
+
+function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Widget) => void }) {
+  const [primary, setPrimary] = useState(themeValue(widget, "primary_color", "#1f2937"));
+  const [bubble, setBubble] = useState(themeValue(widget, "bubble_color", "#1f2937"));
+  const [mode, setMode] = useState(themeValue(widget, "mode", "light"));
+  const [company, setCompany] = useState(settingValue(widget, "company_name", ""));
+  const [agentName, setAgentName] = useState(settingValue(widget, "agent_name", "Ora AI"));
+  const [welcome, setWelcome] = useState(
+    settingValue(widget, "welcome_message", "Hi! How can I help you today?"),
+  );
+  const [placeholder, setPlaceholder] = useState(
+    settingValue(widget, "input_placeholder", "Ask a question…"),
+  );
+  const [showBranding, setShowBranding] = useState(widget.settings?.["show_branding"] !== false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const updated = await apiRequest<Widget>(`/widgets/${widget.id}`, {
+        method: "PUT",
+        body: {
+          theme: {
+            ...(widget.theme ?? {}),
+            primary_color: primary,
+            bubble_color: bubble,
+            mode,
+          },
+          settings: {
+            ...(widget.settings ?? {}),
+            company_name: company.trim() || null,
+            agent_name: agentName.trim() || "Ora AI",
+            welcome_message: welcome.trim(),
+            input_placeholder: placeholder.trim() || "Ask a question…",
+            show_branding: showBranding,
+          },
+        },
+      });
+      onChange(updated);
+      setMessage("Branding saved. Visitors see it the next time the widget loads.");
+    } catch (err) {
+      setError(messageOf(err, "Couldn't save branding. Nothing was changed."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const field =
+    "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <form onSubmit={save} className="grid gap-4 rounded-xl border border-border p-5">
+      <div>
+        <h3 className="text-base font-semibold">Brand the widget</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Colours and wording visitors see. Saving needs an owner or admin role.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-primary">Main colour</label>
+          <span className="flex items-center gap-2">
+            <input
+              id="widget-primary"
+              type="color"
+              className="h-10 w-14 shrink-0 rounded-md border border-input bg-background p-1"
+              value={primary}
+              onChange={(e) => setPrimary(e.target.value)}
+            />
+            <span className="text-muted-foreground">{primary}</span>
+          </span>
+        </div>
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-bubble">Chat bubble colour</label>
+          <span className="flex items-center gap-2">
+            <input
+              id="widget-bubble"
+              type="color"
+              className="h-10 w-14 shrink-0 rounded-md border border-input bg-background p-1"
+              value={bubble}
+              onChange={(e) => setBubble(e.target.value)}
+            />
+            <span className="text-muted-foreground">{bubble}</span>
+          </span>
+        </div>
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-mode">Appearance</label>
+          <select
+            id="widget-mode"
+            className={field}
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="auto">Match visitor device</option>
+          </select>
+        </div>
+      </div>
+      <div
+        aria-hidden="true"
+        className="flex items-center gap-3 rounded-lg border border-border p-4"
+      >
+        <span
+          className="grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
+          style={{ backgroundColor: bubble }}
+        >
+          {agentName.trim().charAt(0).toUpperCase() || "O"}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-medium" style={{ color: primary }}>
+            {agentName || "Ora AI"}
+            {company ? <span className="text-muted-foreground"> · {company}</span> : null}
+          </span>
+          <span className="block truncate text-sm text-muted-foreground">{welcome}</span>
+        </span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-company">Business name (optional)</label>
+          <input
+            id="widget-company"
+            className={field}
+            value={company}
+            maxLength={120}
+            onChange={(e) => setCompany(e.target.value)}
+            placeholder="Your business"
+          />
+        </div>
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-agent-name">Assistant display name</label>
+          <input
+            id="widget-agent-name"
+            className={field}
+            value={agentName}
+            maxLength={80}
+            onChange={(e) => setAgentName(e.target.value)}
+          />
+        </div>
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-welcome">Welcome message</label>
+          <input
+            id="widget-welcome"
+            className={field}
+            value={welcome}
+            maxLength={300}
+            onChange={(e) => setWelcome(e.target.value)}
+          />
+        </div>
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-placeholder">Input placeholder</label>
+          <input
+            id="widget-placeholder"
+            className={field}
+            value={placeholder}
+            maxLength={120}
+            onChange={(e) => setPlaceholder(e.target.value)}
+          />
+        </div>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0"
+          checked={showBranding}
+          onChange={(e) => setShowBranding(e.target.checked)}
+        />
+        <span>
+          Show “Powered by OraOne” in the widget.{" "}
+          <span className="text-muted-foreground">
+            Your plan decides whether this can be turned off; the server keeps the setting it
+            allows.
+          </span>
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={busy}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+          Save branding
+        </Button>
+        {message && (
+          <span role="status" className="text-sm">
+            {message}
+          </span>
+        )}
+        {error && (
+          <span role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
 function Publishing({ widget, onChange }: { widget: Widget; onChange: (w: Widget) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -318,7 +528,7 @@ function InstallCheck({ widget }: { widget: Widget }) {
 }
 
 export function StudioInstall({ assistantId }: { assistantId: string }) {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [agent, setAgent] = useState<Agent | null | undefined>(undefined);
   const [widget, setWidget] = useState<Widget | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -459,6 +669,7 @@ export function StudioInstall({ assistantId }: { assistantId: string }) {
               <h2 className="text-xl font-semibold">Step 1 · Allow your websites</h2>
               <WidgetSettings widget={widget} onChange={setWidget} />
             </section>
+            <WidgetBranding widget={widget} onChange={setWidget} />
             <section className="space-y-4">
               <h2 className="text-xl font-semibold">Step 2 · Install the code</h2>
               <InstallPanel widget={widget} />

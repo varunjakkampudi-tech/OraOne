@@ -1,6 +1,6 @@
 import type { Link, Status } from "./types";
 
-// Top navigation. OraOne is presented as one AI platform, so the menu shows one product and its capabilities.
+// Top navigation. One product works today (website AI chat, free beta); the rest is roadmap.
 export const PRODUCT_LINKS: Link[] = [
   { label: "AI Chat", to: "/products/ai-chat" },
   { label: "Capabilities", to: "/products" },
@@ -15,9 +15,10 @@ export const SOLUTION_LINKS: Link[] = [
 ];
 
 export const TOP_LINKS: Link[] = [
+  { label: "Features", to: "/features" },
   { label: "Pricing", to: "/pricing" },
+  { label: "Sample demo", to: "/demo" },
   { label: "Docs", to: "/docs" },
-  { label: "Help", to: "/help" },
 ];
 
 export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
@@ -55,7 +56,7 @@ export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
       { label: "About", to: "/about" },
       { label: "Security", to: "/security" },
       { label: "Contact", to: "/contact" },
-      { label: "Book a demo", to: "/demo" },
+      { label: "Sample demo", to: "/demo" },
     ],
   },
 ];
@@ -101,8 +102,8 @@ export const DOCS_TREE: { group: string; links: Link[] }[] = [
 ];
 
 export const STATUS_LABEL: Record<Status, string> = {
-  available: "Available in demo",
-  active: "In active development",
+  available: "Available today",
+  active: "Free beta",
   beta: "Beta",
   "in-development": "In development",
   planned: "Planned",

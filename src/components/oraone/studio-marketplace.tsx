@@ -8,9 +8,9 @@ import {
   type MarketplaceListing,
   type MarketplaceRequirement,
 } from "@/lib/api/marketplace";
-import { useWorkspaceId } from "@/lib/studio-helpers";
+
 import { LISTING_STATUS_LABEL, listingStatus, type ListingStatus } from "@/lib/marketplace-status";
-import { StudioFrame } from "./studio";
+import { StudioFrame, useStudioWorkspace } from "./studio";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
 
 // Marketplace under /studio. Templates come from the server catalogue; the badge and the
@@ -210,7 +210,7 @@ function ListingCard({
 }
 
 export function MarketplacePage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [listings, setListings] = useState<MarketplaceListing[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);

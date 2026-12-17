@@ -1,7 +1,7 @@
 """OrganizationInvitation — pending team invites (Phase 12, Module 3).
 
 Invites are token-based: the backend mints a secure token, surfaces a
-shareable ``/app/invite/{token}`` link once at creation, and stores only
+shareable ``/auth/invitation?token={token}`` link once at creation, and stores only
 the token's SHA-256 digest in ``token``. A signed-in user whose email
 matches the invite can accept it to join the organisation.
 """
