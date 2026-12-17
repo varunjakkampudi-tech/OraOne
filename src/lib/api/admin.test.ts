@@ -6,6 +6,11 @@ import {
   isPlatformAdminRole,
   listAdminAuditLogs,
   listAdminOrganizations,
+  listAdminOrgEntitlements,
+  listAdminUsers,
+  patchAdminGlobalFlag,
+  patchAdminOrgEntitlement,
+  patchAdminProduct,
 } from "./admin";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));
@@ -39,5 +44,41 @@ describe("super-admin API helpers", () => {
     expect(mock).toHaveBeenCalledWith("/super-admin/customers/org%201");
     await listAdminAuditLogs(25);
     expect(mock).toHaveBeenCalledWith("/super-admin/audit-logs?limit=25");
+  });
+
+  it("patches products, entitlements and feature flags with encoded keys", async () => {
+    await patchAdminProduct("ai chat", { status: "maintenance", reason: "incident" });
+    expect(mock).toHaveBeenCalledWith("/super-admin/products/ai%20chat", {
+      method: "PATCH",
+      body: { status: "maintenance", reason: "incident" },
+    });
+    await listAdminOrgEntitlements("org/1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/customers/org%2F1/entitlements");
+    await patchAdminOrgEntitlement("org/1", "ai chat", false, "non-payment review");
+    expect(mock).toHaveBeenCalledWith("/super-admin/customers/org%2F1/entitlements/ai%20chat", {
+      method: "PATCH",
+      body: { enabled: false, reason: "non-payment review" },
+    });
+    await patchAdminOrgEntitlement("org-1", "ai-chat", true);
+    expect(mock).toHaveBeenCalledWith("/super-admin/customers/org-1/entitlements/ai-chat", {
+      method: "PATCH",
+      body: { enabled: true },
+    });
+    await patchAdminGlobalFlag("new ui", { enabled: false, rollout_percentage: 25 });
+    expect(mock).toHaveBeenCalledWith("/super-admin/feature-flags/new%20ui", {
+      method: "PATCH",
+      body: { enabled: false, rollout_percentage: 25 },
+    });
+  });
+
+  it("lists platform users paginated, with an optional encoded search", async () => {
+    await listAdminUsers();
+    expect(mock).toHaveBeenCalledWith("/super-admin/users?limit=50&offset=0");
+    await listAdminUsers(50, 100, "  a+b@example.test ");
+    expect(mock).toHaveBeenCalledWith(
+      "/super-admin/users?limit=50&offset=100&q=a%2Bb%40example.test",
+    );
+    await listAdminUsers(50, 0, "   ");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users?limit=50&offset=0");
   });
 });

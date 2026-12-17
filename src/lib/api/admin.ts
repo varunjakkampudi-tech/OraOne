@@ -181,6 +181,30 @@ export function listAdminProducts() {
   return apiRequest<AdminProduct[]>("/super-admin/products");
 }
 
+/** Fields PATCH /super-admin/products/{key} accepts (all optional). */
+export type AdminProductPatch = {
+  status?: string;
+  visibility?: string;
+  version?: string;
+  release_notes?: string;
+  default_enabled?: boolean;
+  display_name?: string;
+  description?: string;
+  reason?: string;
+};
+
+/**
+ * Update a product's registry state. The server re-checks the platform role
+ * and validates status/visibility; it answers with before/after snapshots,
+ * so callers display the returned `after`, never an assumed success.
+ */
+export function patchAdminProduct(key: string, patch: AdminProductPatch) {
+  return apiRequest<{ before: AdminProduct; after: AdminProduct }>(
+    `/super-admin/products/${encodeURIComponent(key)}`,
+    { method: "PATCH", body: patch },
+  );
+}
+
 export type AdminEntitlementsOverview = {
   total_orgs: number;
   products: {
@@ -202,6 +226,50 @@ export function getAdminEntitlementsOverview() {
   return apiRequest<AdminEntitlementsOverview>("/super-admin/entitlements/overview");
 }
 
+/** One product's effective access for one organization, resolved server-side. */
+export type AdminOrgEntitlement = AdminProduct & {
+  enabled: boolean;
+  has_override: boolean;
+  override_enabled: boolean | null;
+  maintenance: boolean;
+  coming_soon: boolean;
+  beta: boolean;
+  preview: boolean;
+  deprecated: boolean;
+};
+
+export function listAdminOrgEntitlements(organizationId: string) {
+  return apiRequest<AdminOrgEntitlement[]>(
+    `/super-admin/customers/${encodeURIComponent(organizationId)}/entitlements`,
+  );
+}
+
+export type AdminOrgEntitlementResult = {
+  organization_id: string;
+  product_key: string;
+  enabled: boolean;
+  before: { product_key: string; enabled: boolean } | null;
+  after: { product_key: string; enabled: boolean };
+};
+
+/**
+ * Set an organization's explicit entitlement override for a product. The
+ * server re-checks the platform role and audits before/after; effective
+ * access can still be blocked by product status (e.g. maintenance), which
+ * the per-organization list above reports.
+ */
+export function patchAdminOrgEntitlement(
+  organizationId: string,
+  productKey: string,
+  enabled: boolean,
+  reason?: string,
+) {
+  return apiRequest<AdminOrgEntitlementResult>(
+    `/super-admin/customers/${encodeURIComponent(organizationId)}/entitlements/${encodeURIComponent(productKey)}`,
+    { method: "PATCH", body: { enabled, ...(reason ? { reason } : {}) } },
+  );
+}
+
 export type AdminGlobalFlag = {
   id: string | null;
   key: string;
@@ -214,4 +282,54 @@ export type AdminGlobalFlag = {
 
 export function listAdminGlobalFlags() {
   return apiRequest<AdminGlobalFlag[]>("/super-admin/feature-flags");
+}
+
+/**
+ * Update a global feature flag. The server re-checks the platform role,
+ * clamps rollout to 0–100 and answers with the stored values.
+ */
+export function patchAdminGlobalFlag(
+  key: string,
+  patch: { enabled?: boolean; rollout_percentage?: number },
+) {
+  return apiRequest<{
+    id: string;
+    key: string;
+    enabled: boolean;
+    rollout_percentage: number;
+    environment: string;
+  }>(`/super-admin/feature-flags/${encodeURIComponent(key)}`, {
+    method: "PATCH",
+    body: patch,
+  });
+}
+
+/**
+ * One platform user as listed by GET /super-admin/users. Identity and
+ * account-state fields only — the server never sends credential or token
+ * material.
+ */
+export type AdminPlatformUser = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  status: string;
+  is_email_verified: boolean;
+  last_login_at: string | null;
+  created_at: string | null;
+};
+
+export type AdminPlatformUserList = {
+  items: AdminPlatformUser[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export function listAdminUsers(limit = 50, offset = 0, query?: string) {
+  const search = query?.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
+  return apiRequest<AdminPlatformUserList>(
+    `/super-admin/users?limit=${limit}&offset=${offset}${search}`,
+  );
 }

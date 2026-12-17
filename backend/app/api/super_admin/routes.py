@@ -1,9 +1,10 @@
 """Super Admin Control Center API (platform-scoped).
 
-Every endpoint is gated by :func:`get_platform_admin` and therefore reads
-across all tenants. Reads are audited; the only writes are feature-flag
-toggles. Secrets are exposed **masked and read-only** — plaintext never
-leaves the server.
+Every endpoint is gated by :func:`get_platform_admin` (platform role
+``super_admin`` or ``admin``, re-checked server-side on every request) and
+therefore reads across all tenants. Sensitive reads are audited; writes are
+the product, entitlement and feature-flag PATCH endpoints below. Secrets are
+exposed **masked and read-only** — plaintext never leaves the server.
 """
 
 from __future__ import annotations
@@ -14,9 +15,11 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.super_admin.deps import PlatformAdminContext, get_platform_admin
+from app.database.models.user import User
 from app.database.session import get_db
 from app.services import entitlements as ent
 from app.services import platform_admin as svc
@@ -126,6 +129,72 @@ async def get_customer_detail(
         )
     _audit(admin, "read", "platform_customer", resource_id=org_id)
     return data
+
+
+# --------------------------------------------------------------------------- #
+# Platform users                                                              #
+# --------------------------------------------------------------------------- #
+@router.get("/users")
+async def get_users(
+    q: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Paginated platform user directory (``super_admin``/``admin`` only).
+
+    Returns identity and account-state fields only — never credential or
+    token material (``password_hash``, ``auth_subject``). Soft-deleted
+    accounts are excluded. Newest first.
+    """
+    conditions = [User.deleted_at.is_(None)]
+    if q and q.strip():
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        pattern = f"%{escaped}%"
+        conditions.append(
+            or_(
+                User.email.ilike(pattern, escape="\\"),
+                User.full_name.ilike(pattern, escape="\\"),
+            )
+        )
+    total = int(
+        await db.scalar(select(func.count()).select_from(User).where(*conditions)) or 0
+    )
+    rows = (
+        await db.scalars(
+            select(User)
+            .where(*conditions)
+            .order_by(User.created_at.desc(), User.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    _audit(admin, "read", "platform_users", q=q, limit=limit, offset=offset)
+    return {
+        "items": [
+            {
+                "id": str(user.id),
+                "email": user.email,
+                "full_name": user.full_name,
+                "role": user.role.value,
+                "status": user.status.value,
+                "is_email_verified": bool(user.is_email_verified),
+                "last_login_at": (
+                    user.last_login_at.isoformat() if user.last_login_at else None
+                ),
+                "created_at": (
+                    user.created_at.isoformat() if user.created_at else None
+                ),
+            }
+            for user in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 # --------------------------------------------------------------------------- #

@@ -7,6 +7,21 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Phase 3–5 — Product completeness, deployment artifacts, premium repo (December 2026)
+
+- Citations persisted and shown in playground/inbox/widget; lead and contact
+  owner notifications via Resend with honest no-op when mail is unconfigured.
+- Worker sweeps for stuck documents/crawls/syncs; Meta webhook full-batch
+  processing; search/pagination hardening; free-plan quotas enforced.
+- Real-backend journey E2E spec (CI-gated), typed Studio API helpers.
+- Deployment artifacts: unified `.env.production` contract, SHA-tagged images,
+  Redis password/persistence, encrypted backup + restore-drill scripts,
+  CI-gated deploy with pinned SSH host key (no server provisioned yet).
+- Admin console wired to real platform-role verification with live panels,
+  confirmed product/entitlement/flag writes, and a paginated users directory.
+- Premium README, wording sweep, cleanup of unreferenced assets and 28 unused
+  frontend dependencies.
+
 ### Phase 2 — Ink & Amber brand, truthful marketing, premium Studio (December 2026)
 
 #### Added

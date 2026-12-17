@@ -13,18 +13,53 @@ import {
   listAdminAuditLogs,
   listAdminGlobalFlags,
   listAdminOrganizations,
+  listAdminOrgEntitlements,
   listAdminProducts,
+  listAdminUsers,
+  patchAdminGlobalFlag,
+  patchAdminOrgEntitlement,
+  patchAdminProduct,
+  type AdminGlobalFlag,
+  type AdminOrgEntitlement,
+  type AdminProduct,
 } from "@/lib/api/admin";
 import { listAdminErrors } from "@/lib/api/admin-logs";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 // Live admin panels for the verified console. Each panel reads one real
 // platform-admin endpoint and shows exactly what it returned: a loading
 // state, the server's error, or an honest empty state. Nothing here
 // invents records, and pages with no backend endpoint say so instead of
 // rendering sample data (see AdminNeedsSetup).
+//
+// Writes (product registry, organization entitlements, global feature
+// flags) always go through a confirmation dialog, and the panel only
+// reflects a change after the server confirms it — a refused write keeps
+// the dialog open with the server's message. The server re-checks the
+// platform role on every request; this UI never decides access itself.
 
 type LoadState<T> =
   { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: T };
+
+/** Server error wording shared by loads and writes; never hides a refusal. */
+function adminErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 403)
+    return "The server refused this request: this account does not have platform administrator access to it.";
+  if (error instanceof ApiError && error.status === 401)
+    return "Your session ended. Sign in again to continue.";
+  return messageOf(error, fallback);
+}
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): LoadState<T> {
   const [state, setState] = useState<LoadState<T>>({ kind: "loading" });
@@ -37,13 +72,10 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): LoadState<T> 
       })
       .catch((error: unknown) => {
         if (!active) return;
-        const message =
-          error instanceof ApiError && error.status === 403
-            ? "The server refused this request: this account does not have platform administrator access to it."
-            : error instanceof ApiError && error.status === 401
-              ? "Your session ended. Sign in again to continue."
-              : messageOf(error, "This data could not be loaded. Try again shortly.");
-        setState({ kind: "error", message });
+        setState({
+          kind: "error",
+          message: adminErrorMessage(error, "This data could not be loaded. Try again shortly."),
+        });
       });
     return () => {
       active = false;
@@ -160,6 +192,83 @@ function Table({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * Confirmation gate for every admin write. The dialog closes only after
+ * `onConfirm` resolves (the server accepted the change); a refusal keeps it
+ * open and shows the server's message, so success is never assumed.
+ */
+function ConfirmWrite({
+  triggerLabel,
+  triggerDisabled,
+  title,
+  description,
+  confirmLabel,
+  onConfirm,
+}: {
+  triggerLabel: string;
+  triggerDisabled?: boolean;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        setOpen(next);
+        if (next) setError(null);
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button type="button" size="sm" variant="outline" disabled={triggerDisabled}>
+          {triggerLabel}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy}
+            onClick={(event) => {
+              // Keep the dialog open until the server answers.
+              event.preventDefault();
+              setBusy(true);
+              setError(null);
+              onConfirm()
+                .then(() => setOpen(false))
+                .catch((err: unknown) =>
+                  setError(
+                    adminErrorMessage(
+                      err,
+                      "The server did not confirm this change. Nothing was saved.",
+                    ),
+                  ),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            {busy ? "Saving…" : confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -582,31 +691,318 @@ export function AdminLiveErrors() {
   );
 }
 
+// Values the backend accepts (ProductStatus / ProductVisibility in
+// backend/app/database/models/product.py). The server validates again and
+// refuses anything else; these lists only shape the controls.
+const PRODUCT_STATUSES = [
+  "coming_soon",
+  "preview",
+  "beta",
+  "ga",
+  "active",
+  "deprecated",
+  "maintenance",
+  "internal",
+  "disabled",
+];
+const PRODUCT_VISIBILITIES = ["visible", "hidden", "internal"];
+
+type ProductDraft = { status: string; visibility: string; default_enabled: boolean };
+
+function productDraft(p: AdminProduct): ProductDraft {
+  return { status: p.status, visibility: p.visibility, default_enabled: p.default_enabled };
+}
+
+function ProductsEditor({ initial }: { initial: AdminProduct[] }) {
+  const [rows, setRows] = useState(initial);
+  const [drafts, setDrafts] = useState<Record<string, ProductDraft>>(() =>
+    Object.fromEntries(initial.map((p) => [p.key, productDraft(p)])),
+  );
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (rows.length === 0) return <Empty title="No records" text="The product registry is empty." />;
+  return (
+    <>
+      <div className="admin-filter">
+        <label>
+          Reason for change (optional, recorded in the audit log){" "}
+          <input
+            type="text"
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+      </div>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+      <Table
+        columns={["Product", "Status", "Visibility", "Default access", "Version", "Change"]}
+        emptyText="The product registry is empty."
+        rows={rows.map((p) => {
+          const draft = drafts[p.key] ?? productDraft(p);
+          const name = p.display_name ?? p.name;
+          const changes: string[] = [];
+          if (draft.status !== p.status) changes.push(`status ${p.status} → ${draft.status}`);
+          if (draft.visibility !== p.visibility)
+            changes.push(`visibility ${p.visibility} → ${draft.visibility}`);
+          if (draft.default_enabled !== p.default_enabled)
+            changes.push(
+              `default access ${p.default_enabled ? "enabled" : "off"} → ${draft.default_enabled ? "enabled" : "off"}`,
+            );
+          const setDraft = (patch: Partial<ProductDraft>) =>
+            setDrafts((d) => ({ ...d, [p.key]: { ...draft, ...patch } }));
+          return {
+            id: p.id,
+            cells: [
+              name,
+              <select
+                key="status"
+                aria-label={`${name} status`}
+                value={draft.status}
+                onChange={(e) => setDraft({ status: e.target.value })}
+              >
+                {[...new Set([p.status, ...PRODUCT_STATUSES])].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>,
+              <select
+                key="visibility"
+                aria-label={`${name} visibility`}
+                value={draft.visibility}
+                onChange={(e) => setDraft({ visibility: e.target.value })}
+              >
+                {[...new Set([p.visibility, ...PRODUCT_VISIBILITIES])].map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>,
+              <select
+                key="default"
+                aria-label={`${name} default access`}
+                value={draft.default_enabled ? "enabled" : "off"}
+                onChange={(e) => setDraft({ default_enabled: e.target.value === "enabled" })}
+              >
+                <option value="enabled">Enabled by default</option>
+                <option value="off">Off by default</option>
+              </select>,
+              p.version ?? "—",
+              <ConfirmWrite
+                key="save"
+                triggerLabel="Save"
+                triggerDisabled={changes.length === 0}
+                title={`Update ${name}?`}
+                description={`This changes ${changes.join("; ")} for every organization, effective immediately. The server re-checks your platform role and records the change in the audit log.`}
+                confirmLabel="Save product"
+                onConfirm={async () => {
+                  const result = await patchAdminProduct(p.key, {
+                    ...(draft.status !== p.status ? { status: draft.status } : {}),
+                    ...(draft.visibility !== p.visibility ? { visibility: draft.visibility } : {}),
+                    ...(draft.default_enabled !== p.default_enabled
+                      ? { default_enabled: draft.default_enabled }
+                      : {}),
+                    ...(reason.trim() ? { reason: reason.trim() } : {}),
+                  });
+                  // Show exactly what the server stored, not the draft.
+                  setRows((current) =>
+                    current.map((row) => (row.key === p.key ? { ...row, ...result.after } : row)),
+                  );
+                  setDrafts((d) => ({ ...d, [p.key]: productDraft(result.after) }));
+                  setNotice(`Saved. The server confirmed ${name} is now ${result.after.status}.`);
+                }}
+              />,
+            ],
+          };
+        })}
+      />
+    </>
+  );
+}
+
 export function AdminLiveProducts() {
   const state = useLoad(listAdminProducts);
   return (
     <Panel
       title="Product registry"
-      summary="Products as stored in the platform registry. This page is read-only; registry changes are not offered here."
+      summary="Products as stored in the platform registry. Status, visibility and default access can be changed here; every change asks for confirmation and is recorded in the audit log."
       state={state}
     >
-      {(rows) => (
+      {(rows) => <ProductsEditor initial={rows} />}
+    </Panel>
+  );
+}
+
+function OrgEntitlementManager() {
+  const orgsState = useLoad(() => listAdminOrganizations(100, 0));
+  const [organizationId, setOrganizationId] = useState("");
+  const [rows, setRows] = useState<AdminOrgEntitlement[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingRows, setLoadingRows] = useState(false);
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!organizationId) {
+      setRows(null);
+      return;
+    }
+    let active = true;
+    setLoadingRows(true);
+    setLoadError(null);
+    listAdminOrgEntitlements(organizationId)
+      .then((data) => {
+        if (active) setRows(data);
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setLoadError(
+            adminErrorMessage(error, "Entitlements for this organization could not be loaded."),
+          );
+      })
+      .finally(() => {
+        if (active) setLoadingRows(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
+
+  const orgName =
+    orgsState.kind === "ready"
+      ? (orgsState.data.items.find((o) => o.id === organizationId)?.name ?? "this organization")
+      : "this organization";
+
+  return (
+    <>
+      <h3>Per-organization access</h3>
+      <p className="admin-table-summary">
+        Choose an organization to see its effective product access and set an explicit override.
+        Product status can still block access (for example maintenance), whatever the override says.
+      </p>
+      {orgsState.kind === "loading" && (
+        <p className="text-sm text-muted-foreground">Loading organizations…</p>
+      )}
+      {orgsState.kind === "error" && (
+        <p role="alert" className="text-sm text-destructive">
+          {orgsState.message}
+        </p>
+      )}
+      {orgsState.kind === "ready" && (
+        <>
+          <div className="admin-filter">
+            <label>
+              Organization{" "}
+              <select
+                aria-label="Organization"
+                value={organizationId}
+                onChange={(e) => {
+                  setOrganizationId(e.target.value);
+                  setNotice(null);
+                }}
+              >
+                <option value="">Select an organization</option>
+                {orgsState.data.items.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Reason for change (optional, recorded in the audit log){" "}
+              <input
+                type="text"
+                value={reason}
+                maxLength={200}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          </div>
+          {orgsState.data.total > orgsState.data.items.length && (
+            <p className="text-sm text-muted-foreground">
+              The selector shows the first {orgsState.data.items.length} of{" "}
+              {num(orgsState.data.total)} organizations.
+            </p>
+          )}
+        </>
+      )}
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+      {loadingRows && <p className="text-sm text-muted-foreground">Loading entitlements…</p>}
+      {loadError && (
+        <p role="alert" className="text-sm text-destructive">
+          {loadError}
+        </p>
+      )}
+      {rows && !loadingRows && (
         <Table
-          columns={["Product", "Status", "Visibility", "Default access", "Version"]}
-          emptyText="The product registry is empty."
-          rows={rows.map((p) => ({
-            id: p.id,
-            cells: [
-              p.display_name ?? p.name,
-              p.status,
-              p.visibility,
-              p.default_enabled ? "Enabled by default" : "Off by default",
-              p.version ?? "—",
-            ],
-          }))}
+          columns={["Product", "Effective access", "Override", "Change"]}
+          emptyText="No products exist in the registry yet."
+          rows={rows.map((p) => {
+            const name = p.display_name ?? p.name;
+            const nextEnabled = !(p.override_enabled ?? p.enabled);
+            return {
+              id: p.key,
+              cells: [
+                name,
+                p.enabled
+                  ? "Enabled"
+                  : `Disabled${p.maintenance ? " (maintenance)" : p.coming_soon ? " (coming soon)" : ""}`,
+                p.has_override
+                  ? p.override_enabled
+                    ? "Enabled by override"
+                    : "Disabled by override"
+                  : "None — follows default",
+                <ConfirmWrite
+                  key="toggle"
+                  triggerLabel={nextEnabled ? "Enable" : "Disable"}
+                  title={`${nextEnabled ? "Enable" : "Disable"} ${name} for ${orgName}?`}
+                  description={`This saves an explicit ${nextEnabled ? "enabled" : "disabled"} override for ${orgName}, effective immediately. The server re-checks your platform role and records the change in the audit log.`}
+                  confirmLabel={nextEnabled ? "Enable product" : "Disable product"}
+                  onConfirm={async () => {
+                    const result = await patchAdminOrgEntitlement(
+                      organizationId,
+                      p.key,
+                      nextEnabled,
+                      reason.trim() || undefined,
+                    );
+                    try {
+                      // Re-read effective access; the PATCH answer alone does
+                      // not say whether product status still blocks the org.
+                      setRows(await listAdminOrgEntitlements(organizationId));
+                      setNotice(
+                        `Saved. The server confirmed the ${name} override for ${orgName} is ${result.enabled ? "enabled" : "disabled"}.`,
+                      );
+                    } catch (error) {
+                      setRows((current) =>
+                        (current ?? []).map((row) =>
+                          row.key === p.key
+                            ? { ...row, has_override: true, override_enabled: result.enabled }
+                            : row,
+                        ),
+                      );
+                      setNotice(
+                        `Saved — the server confirmed the ${name} override is ${result.enabled ? "enabled" : "disabled"} — but reloading effective access failed: ${adminErrorMessage(error, "unknown error")}`,
+                      );
+                    }
+                  }}
+                />,
+              ],
+            };
+          })}
         />
       )}
-    </Panel>
+    </>
   );
 }
 
@@ -615,26 +1011,142 @@ export function AdminLiveEntitlements() {
   return (
     <Panel
       title="Entitlements"
-      summary="Effective product access across every organization, as resolved by the server. Per-organization changes are not offered on this page."
+      summary="Effective product access across every organization, as resolved by the server. Per-organization overrides can be changed below; every change asks for confirmation and is recorded in the audit log."
       state={state}
     >
       {(d) => (
-        <Table
-          columns={["Product", "Status", "Enabled organizations", "Disabled", "Overrides"]}
-          emptyText="No products exist in the registry yet."
-          rows={d.products.map((p) => ({
-            id: p.key,
-            cells: [
-              p.name,
-              p.status,
-              `${num(p.enabled_orgs)} of ${num(p.total_orgs)}`,
-              num(p.disabled_orgs),
-              num(p.overrides),
-            ],
-          }))}
-        />
+        <>
+          <Table
+            columns={["Product", "Status", "Enabled organizations", "Disabled", "Overrides"]}
+            emptyText="No products exist in the registry yet."
+            rows={d.products.map((p) => ({
+              id: p.key,
+              cells: [
+                p.name,
+                p.status,
+                `${num(p.enabled_orgs)} of ${num(p.total_orgs)}`,
+                num(p.disabled_orgs),
+                num(p.overrides),
+              ],
+            }))}
+          />
+          <OrgEntitlementManager />
+        </>
       )}
     </Panel>
+  );
+}
+
+type FlagDraft = { enabled: boolean; rollout: string };
+
+function FeatureFlagsEditor({ initial }: { initial: AdminGlobalFlag[] }) {
+  const [rows, setRows] = useState(initial);
+  const [drafts, setDrafts] = useState<Record<string, FlagDraft>>(() =>
+    Object.fromEntries(
+      initial.map((f) => [f.key, { enabled: f.enabled, rollout: String(f.rollout_percentage) }]),
+    ),
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (rows.length === 0)
+    return <Empty title="No records" text="No global feature flags exist yet." />;
+  return (
+    <>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+      <Table
+        columns={["Flag", "State", "Rollout", "Environment", "Change"]}
+        emptyText="No global feature flags exist yet."
+        rows={rows.map((f) => {
+          const draft = drafts[f.key] ?? {
+            enabled: f.enabled,
+            rollout: String(f.rollout_percentage),
+          };
+          const rollout = Number(draft.rollout);
+          const rolloutValid =
+            draft.rollout.trim() !== "" &&
+            Number.isInteger(rollout) &&
+            rollout >= 0 &&
+            rollout <= 100;
+          const changes: string[] = [];
+          if (draft.enabled !== f.enabled)
+            changes.push(
+              `state ${f.enabled ? "enabled" : "disabled"} → ${draft.enabled ? "enabled" : "disabled"}`,
+            );
+          if (rolloutValid && rollout !== f.rollout_percentage)
+            changes.push(`rollout ${f.rollout_percentage}% → ${rollout}%`);
+          const setDraft = (patch: Partial<FlagDraft>) =>
+            setDrafts((d) => ({ ...d, [f.key]: { ...draft, ...patch } }));
+          return {
+            id: f.key,
+            cells: [
+              f.label,
+              <label key="state">
+                <input
+                  type="checkbox"
+                  aria-label={`${f.label} enabled`}
+                  checked={draft.enabled}
+                  onChange={(e) => setDraft({ enabled: e.target.checked })}
+                />{" "}
+                {draft.enabled ? "Enabled" : "Disabled"}
+              </label>,
+              <span key="rollout">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  aria-label={`${f.label} rollout percentage`}
+                  value={draft.rollout}
+                  onChange={(e) => setDraft({ rollout: e.target.value })}
+                />
+                %{!rolloutValid && <span className="text-destructive"> Enter 0–100.</span>}
+              </span>,
+              f.environment,
+              <ConfirmWrite
+                key="save"
+                triggerLabel="Save"
+                triggerDisabled={!rolloutValid || changes.length === 0}
+                title={`Update ${f.label}?`}
+                description={`This changes ${changes.join("; ")} for the whole platform, effective immediately. The server re-checks your platform role and records the change in the audit log.`}
+                confirmLabel="Save flag"
+                onConfirm={async () => {
+                  const result = await patchAdminGlobalFlag(f.key, {
+                    ...(draft.enabled !== f.enabled ? { enabled: draft.enabled } : {}),
+                    ...(rollout !== f.rollout_percentage ? { rollout_percentage: rollout } : {}),
+                  });
+                  setRows((current) =>
+                    current.map((row) =>
+                      row.key === f.key
+                        ? {
+                            ...row,
+                            enabled: result.enabled,
+                            rollout_percentage: result.rollout_percentage,
+                            environment: result.environment,
+                          }
+                        : row,
+                    ),
+                  );
+                  setDrafts((d) => ({
+                    ...d,
+                    [f.key]: {
+                      enabled: result.enabled,
+                      rollout: String(result.rollout_percentage),
+                    },
+                  }));
+                  setNotice(
+                    `Saved. The server confirmed ${f.label} is ${result.enabled ? "enabled" : "disabled"} at ${result.rollout_percentage}% rollout.`,
+                  );
+                }}
+              />,
+            ],
+          };
+        })}
+      />
+    </>
   );
 }
 
@@ -643,23 +1155,117 @@ export function AdminLiveFeatureFlags() {
   return (
     <Panel
       title="Feature flags"
-      summary="Global platform flags as stored on the server. This page is read-only; per-organization and beta cohort flags are managed on the Beta flags page (super-admin only)."
+      summary="Global platform flags as stored on the server. Changes here apply platform-wide and ask for confirmation first; per-organization and beta cohort flags are managed on the Beta flags page (super-admin only)."
       state={state}
     >
-      {(rows) => (
-        <Table
-          columns={["Flag", "State", "Rollout", "Environment"]}
-          emptyText="No global feature flags exist yet."
-          rows={rows.map((f) => ({
-            id: f.key,
-            cells: [
-              f.label,
-              f.enabled ? "Enabled" : "Disabled",
-              `${f.rollout_percentage}%`,
-              f.environment,
-            ],
-          }))}
-        />
+      {(rows) => <FeatureFlagsEditor initial={rows} />}
+    </Panel>
+  );
+}
+
+const USERS_PAGE_SIZE = 50;
+
+export function AdminLiveUsers() {
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const state = useLoad(
+    () => listAdminUsers(USERS_PAGE_SIZE, offset, submittedQuery || undefined),
+    [offset, submittedQuery],
+  );
+  return (
+    <Panel
+      title="Platform users"
+      summary="Registered accounts as stored on the server, newest first. This list is read-only — role changes and suspension are not offered here — and the server never sends credential or token material."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <form
+            className="admin-filter"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setOffset(0);
+              setSubmittedQuery(query.trim());
+            }}
+          >
+            <label>
+              Search by name or email{" "}
+              <input
+                type="search"
+                value={query}
+                maxLength={200}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <Button type="submit" size="sm" variant="outline">
+              Search
+            </Button>
+            {submittedQuery && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setQuery("");
+                  setOffset(0);
+                  setSubmittedQuery("");
+                }}
+              >
+                Clear
+              </Button>
+            )}
+          </form>
+          <Table
+            columns={[
+              "User",
+              "Platform role",
+              "Account status",
+              "Email verified",
+              "Last sign-in",
+              "Registered",
+            ]}
+            emptyText={
+              submittedQuery ? "No users match this search." : "No user accounts exist yet."
+            }
+            rows={d.items.map((u) => ({
+              id: u.id,
+              cells: [
+                u.full_name ? `${u.full_name} (${u.email})` : u.email,
+                u.role,
+                u.status,
+                u.is_email_verified ? "Yes" : "No",
+                when(u.last_login_at),
+                when(u.created_at),
+              ],
+            }))}
+          />
+          <div className="admin-pagination">
+            <p className="text-sm text-muted-foreground">
+              {d.total === 0
+                ? "Showing 0 users."
+                : `Showing ${num(d.offset + 1)}–${num(d.offset + d.items.length)} of ${num(d.total)} users.`}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - USERS_PAGE_SIZE))}
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={offset + d.items.length >= d.total}
+              onClick={() => setOffset(offset + USERS_PAGE_SIZE)}
+            >
+              Next
+            </Button>
+          </div>
+        </>
       )}
     </Panel>
   );

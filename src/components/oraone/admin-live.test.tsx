@@ -1,0 +1,288 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
+import {
+  getAdminEntitlementsOverview,
+  listAdminGlobalFlags,
+  listAdminOrganizations,
+  listAdminOrgEntitlements,
+  listAdminProducts,
+  listAdminUsers,
+  patchAdminGlobalFlag,
+  patchAdminOrgEntitlement,
+  patchAdminProduct,
+  type AdminProduct,
+} from "@/lib/api/admin";
+import {
+  AdminLiveEntitlements,
+  AdminLiveFeatureFlags,
+  AdminLiveProducts,
+  AdminLiveUsers,
+} from "./admin-live";
+
+vi.mock("@tanstack/react-router", async () => {
+  const { createElement } = await import("react");
+  return {
+    Link: ({ children, to }: { children?: ReactNode; to?: string }) =>
+      createElement("a", { href: typeof to === "string" ? to : "#" }, children),
+  };
+});
+
+vi.mock("@/lib/api/admin", () => ({
+  getAdminBilling: vi.fn(),
+  getAdminEntitlementsOverview: vi.fn(),
+  getAdminInfrastructure: vi.fn(),
+  getAdminOrganization: vi.fn(),
+  getAdminOverview: vi.fn(),
+  getAdminSecurity: vi.fn(),
+  getAdminUsage: vi.fn(),
+  listAdminAuditLogs: vi.fn(),
+  listAdminGlobalFlags: vi.fn(),
+  listAdminOrganizations: vi.fn(),
+  listAdminOrgEntitlements: vi.fn(),
+  listAdminProducts: vi.fn(),
+  listAdminUsers: vi.fn(),
+  patchAdminGlobalFlag: vi.fn(),
+  patchAdminOrgEntitlement: vi.fn(),
+  patchAdminProduct: vi.fn(),
+}));
+vi.mock("@/lib/api/admin-logs", () => ({ listAdminErrors: vi.fn() }));
+
+const product: AdminProduct = {
+  id: "prod-1",
+  key: "ai-chat",
+  slug: "ai-chat",
+  name: "AI Chat",
+  display_name: "AI Chat",
+  description: "",
+  status: "ga",
+  visibility: "visible",
+  version: "1.0.0",
+  default_enabled: true,
+  updated_at: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("product registry writes", () => {
+  it("asks for confirmation, sends only changed fields, shows server state", async () => {
+    vi.mocked(listAdminProducts).mockResolvedValue([product]);
+    vi.mocked(patchAdminProduct).mockResolvedValue({
+      before: product,
+      after: { ...product, status: "maintenance" },
+    });
+    render(<AdminLiveProducts />);
+
+    const status = await screen.findByLabelText("AI Chat status");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(status, { target: { value: "maintenance" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    // Confirmation first: nothing is sent until the admin confirms.
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText(/status ga → maintenance/)).toBeInTheDocument();
+    expect(patchAdminProduct).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save product" }));
+    await waitFor(() =>
+      expect(patchAdminProduct).toHaveBeenCalledWith("ai-chat", { status: "maintenance" }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved. The server confirmed AI Chat is now maintenance.",
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("keeps the dialog open with the server error and claims no success", async () => {
+    vi.mocked(listAdminProducts).mockResolvedValue([product]);
+    vi.mocked(patchAdminProduct).mockRejectedValue(
+      new ApiError(403, "Platform administrator access required."),
+    );
+    render(<AdminLiveProducts />);
+
+    fireEvent.change(await screen.findByLabelText("AI Chat visibility"), {
+      target: { value: "hidden" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save product" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "does not have platform administrator access",
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("feature flag writes", () => {
+  it("validates rollout and patches only after confirmation", async () => {
+    const flag = {
+      id: "flag-1",
+      key: "new_ui",
+      label: "New UI",
+      description: "",
+      enabled: true,
+      rollout_percentage: 100,
+      environment: "production",
+    };
+    vi.mocked(listAdminGlobalFlags).mockResolvedValue([flag]);
+    vi.mocked(patchAdminGlobalFlag).mockResolvedValue({
+      id: "flag-1",
+      key: "new_ui",
+      enabled: true,
+      rollout_percentage: 25,
+      environment: "production",
+    });
+    render(<AdminLiveFeatureFlags />);
+
+    const rollout = await screen.findByLabelText("New UI rollout percentage");
+    fireEvent.change(rollout, { target: { value: "150" } });
+    expect(screen.getByText(/Enter 0–100/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.change(rollout, { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/rollout 100% → 25%/)).toBeInTheDocument();
+    expect(patchAdminGlobalFlag).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save flag" }));
+
+    await waitFor(() =>
+      expect(patchAdminGlobalFlag).toHaveBeenCalledWith("new_ui", { rollout_percentage: 25 }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("25% rollout");
+  });
+});
+
+describe("organization entitlement writes", () => {
+  it("loads an organization, confirms, patches and re-reads effective access", async () => {
+    vi.mocked(getAdminEntitlementsOverview).mockResolvedValue({
+      total_orgs: 1,
+      products: [
+        {
+          key: "ai-chat",
+          name: "AI Chat",
+          status: "ga",
+          version: "1.0.0",
+          default_enabled: true,
+          total_orgs: 1,
+          enabled_orgs: 1,
+          disabled_orgs: 0,
+          overrides: 0,
+          overrides_enabled: 0,
+          overrides_disabled: 0,
+        },
+      ],
+    });
+    vi.mocked(listAdminOrganizations).mockResolvedValue({
+      items: [
+        {
+          id: "org-1",
+          name: "Example Org",
+          slug: "example",
+          plan: null,
+          owner_email: null,
+          members: 1,
+          agents: 0,
+          conversations: 0,
+          subscription_status: null,
+          logo_url: null,
+          created_at: null,
+        },
+      ],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
+    const entitlement = {
+      ...product,
+      enabled: true,
+      has_override: false,
+      override_enabled: null,
+      maintenance: false,
+      coming_soon: false,
+      beta: false,
+      preview: false,
+      deprecated: false,
+    };
+    vi.mocked(listAdminOrgEntitlements)
+      .mockResolvedValueOnce([entitlement])
+      .mockResolvedValueOnce([
+        { ...entitlement, enabled: false, has_override: true, override_enabled: false },
+      ]);
+    vi.mocked(patchAdminOrgEntitlement).mockResolvedValue({
+      organization_id: "org-1",
+      product_key: "ai-chat",
+      enabled: false,
+      before: null,
+      after: { product_key: "ai-chat", enabled: false },
+    });
+    render(<AdminLiveEntitlements />);
+
+    fireEvent.change(await screen.findByLabelText("Organization"), {
+      target: { value: "org-1" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+    expect(await screen.findByText(/Disable AI Chat for Example Org/)).toBeInTheDocument();
+    expect(patchAdminOrgEntitlement).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Disable product" }));
+
+    await waitFor(() =>
+      expect(patchAdminOrgEntitlement).toHaveBeenCalledWith("org-1", "ai-chat", false, undefined),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "override for Example Org is disabled",
+    );
+    expect(await screen.findByText("Disabled by override")).toBeInTheDocument();
+    expect(listAdminOrgEntitlements).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("platform users list", () => {
+  it("renders server rows, paginates and searches", async () => {
+    vi.mocked(listAdminUsers).mockImplementation(async (_limit, offset, query) => ({
+      items: [
+        {
+          id: `user-${offset}`,
+          email: query ? "match@example.test" : `person${offset}@example.test`,
+          full_name: "Example Person",
+          role: "user",
+          status: "active",
+          is_email_verified: true,
+          last_login_at: null,
+          created_at: "2026-11-01T00:00:00Z",
+        },
+      ],
+      total: 51,
+      limit: 50,
+      offset: offset ?? 0,
+    }));
+    render(<AdminLiveUsers />);
+
+    expect(await screen.findByText(/person0@example\.test/)).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–1 of 51 users.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText(/person50@example\.test/)).toBeInTheDocument();
+    expect(listAdminUsers).toHaveBeenCalledWith(50, 50, undefined);
+
+    fireEvent.change(screen.getByLabelText(/Search by name or email/), {
+      target: { value: "match" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/match@example\.test/)).toBeInTheDocument();
+    expect(listAdminUsers).toHaveBeenCalledWith(50, 0, "match");
+  });
+
+  it("surfaces a server refusal instead of an empty list", async () => {
+    vi.mocked(listAdminUsers).mockRejectedValue(new ApiError(403, "Forbidden"));
+    render(<AdminLiveUsers />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "does not have platform administrator access",
+    );
+  });
+});
