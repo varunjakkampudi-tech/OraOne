@@ -17,9 +17,12 @@ must use a reachable Redis backend for shared auth, idempotency, rate-limit,
 and entitlement state; silently falling back to process-local memory would
 break those guarantees across workers.
 
-``native_ttl`` tells the caller who owns expiry: in-process backends return
-``False`` (the caller wraps values with its own clock), distributed backends
-return ``True`` (the store expires keys itself).
+``native_ttl`` tells the caller who owns expiry for *wrapped* values:
+in-process backends return ``False`` (entitlements wraps values with its own
+clock), distributed backends return ``True``. Independently of that flag,
+both backends honour ``ttl_seconds`` passed to ``set``/``increment``/
+``set_if_not_exists``: an in-process entry past its TTL is expired on read
+and purged, matching Redis semantics for OTP/refresh/rate-limit keys.
 """
 
 from __future__ import annotations
@@ -28,15 +31,18 @@ import json
 import logging
 import os
 import threading
+import time
 from abc import ABC, abstractmethod
 from typing import Any, Optional
 
 log = logging.getLogger("app.cache")
-_PRODUCTION_LIKE = {"production", "prod", "staging"}
 
 
 def _is_production_like() -> bool:
-    return os.getenv("ENVIRONMENT", "development").strip().lower() in _PRODUCTION_LIKE
+    """Fail closed via canonical settings (unset/unknown = production)."""
+    from app.core.config import settings
+
+    return settings.is_production
 
 
 class CacheBackend(ABC):
@@ -94,49 +100,92 @@ class CacheBackend(ABC):
 class InProcessCacheBackend(CacheBackend):
     """A plain in-memory dict. Single-node only — no cross-process visibility.
 
-    ``ttl_seconds`` is ignored here: the caller (entitlements) wraps values
-    with an expiry timestamp and checks it on read, which keeps the clock
-    monkeypatchable in tests and avoids a background sweeper.
+    ``ttl_seconds`` is honoured exactly like Redis ``EX``: entries expire on
+    read (and are purged opportunistically on writes), so OTP, refresh-token
+    and rate-limit keys never outlive their TTL in the fallback backend.
+    ``native_ttl`` stays ``False`` only because the entitlements caller wraps
+    its snapshots with its own expiry timestamp; that wrapping is unaffected.
     """
 
     native_ttl = False
     name = "inprocess"
 
     def __init__(self) -> None:
-        self._store: dict[str, Any] = {}
+        # key -> (value, expires_at_monotonic | None)
+        self._store: dict[str, tuple[Any, Optional[float]]] = {}
         self._lock = threading.Lock()
 
+    @staticmethod
+    def _expiry(ttl_seconds: Optional[float]) -> Optional[float]:
+        if ttl_seconds is None or ttl_seconds <= 0:
+            return None
+        return time.monotonic() + ttl_seconds
+
+    def _purge_expired_locked(self, now: float) -> None:
+        expired = [
+            key
+            for key, (_value, expires_at) in self._store.items()
+            if expires_at is not None and now >= expires_at
+        ]
+        for key in expired:
+            del self._store[key]
+
+    def _get_locked(self, key: str) -> Optional[Any]:
+        entry = self._store.get(key)
+        if entry is None:
+            return None
+        value, expires_at = entry
+        if expires_at is not None and time.monotonic() >= expires_at:
+            del self._store[key]
+            return None
+        return value
+
     def get(self, key: str) -> Optional[Any]:
-        return self._store.get(key)
+        with self._lock:
+            return self._get_locked(key)
 
     def set(self, key: str, value: Any, ttl_seconds: Optional[float] = None) -> None:
-        self._store[key] = value
+        with self._lock:
+            self._purge_expired_locked(time.monotonic())
+            self._store[key] = (value, self._expiry(ttl_seconds))
 
     def consume(self, key: str) -> Optional[Any]:
         """Atomically return and remove a value (single winner under threads)."""
         with self._lock:
-            return self._store.pop(key, None)
+            value = self._get_locked(key)
+            self._store.pop(key, None)
+            return value
 
     def set_if_not_exists(
         self, key: str, value: Any, ttl_seconds: Optional[float] = None
     ) -> bool:
         with self._lock:
-            if key in self._store:
+            if self._get_locked(key) is not None:
                 return False
-            self._store[key] = value
+            self._store[key] = (value, self._expiry(ttl_seconds))
             return True
 
     def increment(self, key: str, ttl_seconds: Optional[float] = None) -> int:
         with self._lock:
-            value = int(self._store.get(key) or 0) + 1
-            self._store[key] = value
+            existing = self._store.get(key)
+            current = self._get_locked(key)
+            value = int(current or 0) + 1
+            # Like Redis INCR + EXPIRE-on-first-write: keep the original
+            # expiry for an existing counter instead of extending the window.
+            if current is not None and existing is not None:
+                expires_at = existing[1]
+            else:
+                expires_at = self._expiry(ttl_seconds)
+            self._store[key] = (value, expires_at)
             return value
 
     def delete(self, key: str) -> None:
-        self._store.pop(key, None)
+        with self._lock:
+            self._store.pop(key, None)
 
     def clear(self) -> None:
-        self._store.clear()
+        with self._lock:
+            self._store.clear()
 
 
 class RedisCacheBackend(CacheBackend):
@@ -242,17 +291,20 @@ def get_cache_backend() -> CacheBackend:
             return InProcessCacheBackend()
         try:
             backend = RedisCacheBackend(url)
-            log.info("entitlement cache backend: redis (%s)", url)
+            # Never log the Redis URL: it may embed a password.
+            log.info("entitlement cache backend: redis")
             return backend
         except Exception as e:  # pragma: no cover — optional dependency
             if _is_production_like():
                 raise RuntimeError(
                     "Configured Redis entitlement cache is unavailable."
                 ) from e
+            # Exception text can embed the Redis URL (with password); log
+            # only the type.
             log.warning(
                 "Redis cache backend unavailable (%s); falling back to in-process "
                 "for local development.",
-                e,
+                type(e).__name__,
             )
             return InProcessCacheBackend()
     return InProcessCacheBackend()
@@ -292,13 +344,13 @@ def get_shared_cache(namespace: str) -> CacheBackend:
                 "Redis unavailable for shared cache [%s] (%s); using in-process "
                 "for local development.",
                 namespace,
-                e,
+                type(e).__name__,
             )
             backend = InProcessCacheBackend()
     else:
         if _is_production_like():
             raise RuntimeError(
-                f"Shared Redis cache is required in {_PRODUCTION_LIKE} environments "
+                "Shared Redis cache is required in production-like environments "
                 f"for namespace '{namespace}'. Set REDIS_URL."
             )
         backend = InProcessCacheBackend()

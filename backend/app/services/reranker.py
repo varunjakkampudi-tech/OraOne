@@ -14,15 +14,16 @@ This module provides:
 * :func:`rerank` — a provider-pluggable cross-encoder. Providers degrade
   gracefully so retrieval never hard-fails:
 
-  ``cohere``  → Cohere Rerank API   (needs ``COHERE_API_KEY``)
-  ``jina``    → Jina Reranker API   (needs ``JINA_API_KEY``)
   ``local``   → sentence-transformers ``BAAI/bge-reranker-base`` (if installed)
   ``heuristic`` → in-process BM25 + lexical cross scoring (always available)
   ``none``    → disabled (caller keeps the fused order)
 
-The default provider is ``heuristic`` so the feature works offline and
-with zero extra infra; setting ``RERANKER_PROVIDER`` or the org policy to
-``cohere`` / ``jina`` / ``local`` swaps in a true neural cross-encoder.
+OpenRouter is the only external AI provider, so there are no remote
+reranker APIs here: legacy provider names (``cohere`` / ``jina``) and any
+other unknown value degrade to the in-process heuristic instead of making
+an external call. The default provider is ``heuristic`` so the feature
+works offline and with zero extra infra; setting ``RERANKER_PROVIDER`` or
+the org policy to ``local`` swaps in a true neural cross-encoder.
 """
 
 from __future__ import annotations
@@ -37,13 +38,10 @@ from typing import Optional
 
 log = logging.getLogger("app.rag.rerank")
 
-VALID_PROVIDERS = ("none", "heuristic", "cohere", "jina", "local")
+VALID_PROVIDERS = ("none", "heuristic", "local")
 DEFAULT_PROVIDER = (os.getenv("RERANKER_PROVIDER") or "heuristic").lower()
 
-_COHERE_MODEL = os.getenv("COHERE_RERANK_MODEL", "rerank-english-v3.0")
-_JINA_MODEL = os.getenv("JINA_RERANK_MODEL", "jina-reranker-v2-base-multilingual")
 _LOCAL_MODEL = os.getenv("BGE_RERANK_MODEL", "BAAI/bge-reranker-base")
-_HTTP_TIMEOUT = float(os.getenv("RERANK_HTTP_TIMEOUT", "8.0"))
 
 _STOPWORDS = {
     "the",
@@ -181,80 +179,7 @@ def _heuristic_scores(query: str, docs: list[str]) -> list[float]:
     return out
 
 
-# ───────────────────────── remote providers ─────────────────────────
-
-
-async def _cohere_scores(query: str, docs: list[str]) -> Optional[list[float]]:
-    key = os.getenv("COHERE_API_KEY")
-    if not key:
-        return None
-    import httpx
-
-    payload = {
-        "model": _COHERE_MODEL,
-        "query": query,
-        "documents": docs,
-        "top_n": len(docs),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-            r = await client.post(
-                "https://api.cohere.com/v2/rerank",
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-            r.raise_for_status()
-            data = r.json()
-    except Exception as e:  # noqa: BLE001 — degrade to local
-        log.warning("cohere rerank failed (%s); falling back.", e)
-        return None
-    scores = [0.0] * len(docs)
-    for item in data.get("results", []):
-        idx = item.get("index")
-        if isinstance(idx, int) and 0 <= idx < len(docs):
-            scores[idx] = float(item.get("relevance_score", 0.0) or 0.0)
-    return scores
-
-
-async def _jina_scores(query: str, docs: list[str]) -> Optional[list[float]]:
-    key = os.getenv("JINA_API_KEY")
-    if not key:
-        return None
-    import httpx
-
-    payload = {
-        "model": _JINA_MODEL,
-        "query": query,
-        "documents": docs,
-        "top_n": len(docs),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-            r = await client.post(
-                "https://api.jina.ai/v1/rerank",
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-            r.raise_for_status()
-            data = r.json()
-    except Exception as e:  # noqa: BLE001 — degrade to local
-        log.warning("jina rerank failed (%s); falling back.", e)
-        return None
-    scores = [0.0] * len(docs)
-    for item in data.get("results", []):
-        idx = item.get("index")
-        if isinstance(idx, int) and 0 <= idx < len(docs):
-            rel = item.get("relevance_score")
-            if rel is None:
-                rel = item.get("score", 0.0)
-            scores[idx] = float(rel or 0.0)
-    return scores
+# ───────────────────────── local provider ─────────────────────────
 
 
 def _local_scores_sync(query: str, docs: list[str]) -> Optional[list[float]]:
@@ -292,26 +217,16 @@ async def rerank(
     """Return a relevance score in ``[0, 1]`` per doc, aligned to ``docs``.
 
     ``None`` means "reranking disabled / unavailable — keep the existing
-    order". Any remote/local provider that errors degrades to the
-    in-process heuristic so retrieval is never blocked.
+    order". A local provider that errors — and any unknown or legacy
+    remote provider name (``cohere`` / ``jina``) — degrades to the
+    in-process heuristic so retrieval is never blocked and no external
+    reranker account is ever called.
     """
     provider = (provider or DEFAULT_PROVIDER).lower()
     if provider not in VALID_PROVIDERS:
         provider = "heuristic"
     if provider == "none" or not docs:
         return None
-
-    if provider == "cohere":
-        scores = await _cohere_scores(query, docs)
-        if scores is not None:
-            return scores
-        return _heuristic_scores(query, docs)
-
-    if provider == "jina":
-        scores = await _jina_scores(query, docs)
-        if scores is not None:
-            return scores
-        return _heuristic_scores(query, docs)
 
     if provider == "local":
         scores = await asyncio.to_thread(_local_scores_sync, query, docs)

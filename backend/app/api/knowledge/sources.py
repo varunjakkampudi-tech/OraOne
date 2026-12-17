@@ -34,7 +34,7 @@ from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
 from app.middleware.org_context import require_permission
 from app.schemas.knowledge import DocumentRead
-from app.services import storage
+from app.services import quotas, storage
 from app.services.audit import audit
 from app.services.document_processing import compute_checksum, process_document
 from app.services.website_crawler import URLValidationError, validate_url
@@ -217,6 +217,9 @@ async def _ingest(
         return DocumentRead.model_validate(
             {**dup.__dict__, "chunk_count": 0, "embedded_count": 0}
         )
+
+    quotas.validate_document_type(filename, content_type, body)
+    await quotas.enforce_document_storage_quota(session, organization_id, len(body))
 
     from io import BytesIO
 

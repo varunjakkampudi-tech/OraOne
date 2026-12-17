@@ -88,26 +88,30 @@ docker compose -f docker-compose.dev.yml up -d postgres redis
 cd backend
 cp .env.example .env            # set JWT_SECRET_KEY and ALLOW_DEV_PASSWORD_LOGIN=true
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt
-.venv/Scripts/python -m alembic upgrade head
-.venv/Scripts/python scripts/seed_dev_users.py
-.venv/Scripts/python -m uvicorn server:app --reload --port 8000
+# Linux/macOS: .venv/bin/python — Windows: .venv/Scripts/python
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python scripts/seed_dev_users.py
+.venv/bin/python -m uvicorn server:app --reload --port 8000
 
 # in a second terminal, from the repository root
 bun install
-bun run dev                      # http://localhost:5180
+bun run dev                      # http://localhost:5173
 ```
 
 ### Local accounts
 
-| Account           | Password          | Role           |
-| ----------------- | ----------------- | -------------- |
-| `varun@oraone.in` | `varun@oraone.in` | user           |
-| `admin@oraone.in` | `oraone.in`       | platform owner |
+The seed script creates two generic local accounts: `dev@oraone.in` (user) and
+`admin@oraone.in` (platform owner). No password for them is stored in this
+repository. Set `SEED_DEV_PASSWORD` and `SEED_ADMIN_PASSWORD` in `backend/.env`
+before seeding, or let the script generate random passwords and print them once
+at seed time — save those in a password manager, because re-running the script
+resets them.
 
 Use the **Developer sign-in** panel on the sign-in page. It appears only in
 development builds, and these accounts exist only in development. The seed script
-refuses to run outside `ENVIRONMENT=development`. Never seed these accounts on a server.
+refuses to run unless `ENVIRONMENT` is explicitly `development`. Never seed these
+accounts on a server.
 
 ## Commands
 
@@ -128,11 +132,11 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 
 ## Continuous integration
 
-| Workflow             | Purpose                                                                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On pull requests and pushes to `main` and `dev`. Web and backend checks, Playwright at 390 and 1280 px, plus production image build and boot checks.                      |
-| `deploy.yml`         | Manual only (`workflow_dispatch`), and only from `main`. Uses the `production` environment and the secrets `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY`.             |
-| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                        |
+| Workflow             | Purpose                                                                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ci.yml`             | On pull requests and pushes to `main`, `develop` and `dev`. Web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, plus a secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
+| `deploy.yml`         | Manual only (`workflow_dispatch`), and only from `main`. Uses the `production` environment and the secrets `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY`.                                                                                                                                    |
+| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                               |
 
 Image build and boot checks verify containers on the CI runner; they do not prove production readiness.
 Nothing deploys on a push or a pull request. The deploy workflow runs only when someone starts it
@@ -161,4 +165,9 @@ secrets that must be set first.
 
 ## Licence
 
-See [LICENSE](LICENSE). All rights reserved by OraOne Technologies Pvt. Ltd.
+See [LICENSE](LICENSE). This repository is publicly visible for viewing and
+evaluation only; all rights are reserved by OraOne Technologies Pvt. Ltd. and
+public access grants no license to use, copy, modify or distribute the code.
+
+Development happens on the `develop` branch; `main` is updated only when a
+release is ready.

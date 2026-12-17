@@ -48,7 +48,8 @@ from app.schemas.agents import (
     AgentUpdate,
 )
 from app.services.audit import audit
-from app.services import usage_service
+from app.core.model_catalogue import SAFE_DEFAULT_MODEL
+from app.services import model_router_service, usage_service
 from app.services import agent_lifecycle
 from app.services import agent_website_service
 
@@ -321,6 +322,14 @@ async def create_agent(
     # Phase 12 Module 2: enforce the plan's agent quota before creating.
     await usage_service.enforce_quota(session, ctx.organization_id, "agents")
 
+    # Model allowlist: an owner may only pick a catalogue model their plan
+    # entitles them to. Default is the cheap catalogue model.
+    chosen_model = SAFE_DEFAULT_MODEL
+    if payload.model:
+        chosen_model = await model_router_service.validate_agent_model(
+            session, ctx.organization_id, payload.model
+        )
+
     agent = Agent(
         organization_id=ctx.organization_id,
         project_id=pctx.project_id,
@@ -328,7 +337,7 @@ async def create_agent(
         description=payload.description,
         type=agent_type,
         status=agent_status,
-        model=payload.model or "openai/gpt-5.5",
+        model=chosen_model,
         avatar_url=payload.avatar_url,
         created_by_user_id=ctx.user_id,
     )
@@ -505,7 +514,9 @@ async def update_agent(
     if payload.type is not None:
         agent.type = _parse_enum(AgentType, payload.type, field="type")
     if payload.model is not None:
-        agent.model = payload.model
+        agent.model = await model_router_service.validate_agent_model(
+            session, ctx.organization_id, payload.model
+        )
     if payload.avatar_url is not None:
         agent.avatar_url = payload.avatar_url
 

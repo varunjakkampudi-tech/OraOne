@@ -27,16 +27,23 @@ def isolated_rate_limit_cache(monkeypatch):
     monkeypatch.setattr(rate_limit, "_cache", lambda: cache)
 
 
+_SENT_CODES: dict[str, str] = {}
+
+
 @pytest.fixture(autouse=True)
 def stub_code_delivery(monkeypatch):
-    """No SMTP in tests: report the code as delivered so sign-in can proceed."""
+    """No SMTP in tests: capture the code as the inbox would receive it.
+
+    The cache stores only a keyed digest of the code, so tests must read it
+    from the delivery stub, never from the cache.
+    """
     from app.services import email_service
 
-    monkeypatch.setattr(
-        email_service,
-        "send_login_otp",
-        lambda to, *, code, expires_in="10 minutes": True,
-    )
+    def _capture(to, *, code, expires_in="5 minutes"):
+        _SENT_CODES[to] = code
+        return True
+
+    monkeypatch.setattr(email_service, "send_login_otp", _capture)
 
 
 def _postgres_reachable() -> bool:
@@ -109,20 +116,19 @@ async def _seed_user(session, *, email: str, password: str):
 async def _login_via_otp(client, *, email: str, password: str):
     """Sign in through the passwordless flow used by the product.
 
-    The emailed code is read from the shared cache here, standing in for
-    checking the inbox. ``password`` is accepted for signature compatibility
-    with the seeding helper and is not used by the product sign-in.
+    The emailed code is read from the delivery stub here, standing in for
+    checking the inbox (the cache holds only its digest). ``password`` is
+    accepted for signature compatibility with the seeding helper and is not
+    used by the product sign-in.
     """
-    from app.services import auth_service
-
     del password
     request_resp = await client.post(
         "/api/auth/email-code/request", json={"email": email}
     )
     assert request_resp.status_code == 200, request_resp.text
 
-    code = auth_service._cache().get(auth_service._code_key(email))
-    assert code, "sign-in code was not stored in cache"
+    code = _SENT_CODES.get(email)
+    assert code, "sign-in code was not delivered"
 
     return await client.post(
         "/api/auth/email-code/verify", json={"email": email, "code": code}

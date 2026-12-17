@@ -7,7 +7,7 @@ reaches the server. The server's IP address is deliberately not written in this 
 ## How to read the source of each fact
 
 - **Repo**: checked against a file in this repository. The file is named.
-- **Owner**: stated by the owner in `docs/HOSTINGER-DEPLOYMENT.md` or `blocker.txt`. It is not in
+- **Owner**: stated by the owner in `docs/HOSTINGER-DEPLOYMENT.md` or the archived `docs/archive/2026-10-stage-a/blocker.txt`. It is not in
   the repository and was not checked on the server or at the registrar.
 - **Not verifiable here**: a setting that lives in GitHub, Hostinger or the registrar.
 
@@ -106,7 +106,7 @@ owner-stated.
 | Docker and the firewall | Docker publishes container ports through its own rules, which can bypass host firewall rules. This repository publishes only 80 and 443 on `proxy`. After any change, check `docker ps` and confirm nothing else listens publicly. | Repo (`docker-compose.prod.yml`), Docker behaviour |
 | fail2ban                | Enabled, with the `sshd` jail active                                                                                                                                                                                               | Owner                                              |
 | SSH                     | Key-only login. Password login and root password login disabled.                                                                                                                                                                   | Owner                                              |
-| Deploy user             | A dedicated user in the `docker` group. `blocker.txt` item 5 proposes `root`. The owner decision is the dedicated user.                                                                                                            | Repo (`blocker.txt`), owner                        |
+| Deploy user             | A dedicated user in the `docker` group. the archived `blocker.txt` item 5 proposes `root`. The owner decision is the dedicated user.                                                                                               | Repo (`blocker.txt`), owner                        |
 | Security updates        | Not stated in any file                                                                                                                                                                                                             | Not configured (unknown)                           |
 
 ## 5. Release path from GitHub
@@ -182,7 +182,7 @@ flowchart LR
   checked-out commit.
 - `docker-compose.prod.yml` says to run with `--env-file .env.production`. `deploy-remote.sh` passes
   `--env-file .env`. Use the second form for the live copy, and make sure the file exists.
-- The owner notes that SMTP is not configured on the server (`blocker.txt` item 1), and that backups
+- The owner notes that SMTP is not configured on the server (archived `blocker.txt` item 1), and that backups
   are not configured (`docs/HOSTINGER-DEPLOYMENT.md` section 1). Sign-in codes depend on SMTP.
   Without it, no code is sent, and the sign-in request returns HTTP 503.
 

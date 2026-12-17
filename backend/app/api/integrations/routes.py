@@ -105,7 +105,6 @@ router = APIRouter(tags=["integrations"])
 # verify its signature in the callback.
 _STATE_TTL_SECONDS = 600
 _STATE_ALG = "HS256"
-_PRODUCTION_ENVIRONMENTS = {"production", "prod", "staging"}
 
 
 def _connection_mode(*, mock_requested: bool, real_oauth_ready: bool, environment: str):
@@ -133,7 +132,6 @@ def _state_secret() -> str:
 # must present the cookie before it exchanges the code. A missing cookie fails closed.
 _NONCE_COOKIE = "oraone_oauth_nonce"
 _NONCE_COOKIE_PATH = "/api/integrations"
-_DEV_ENVIRONMENTS = {"development", "dev", "test", "local"}
 
 
 def _nonce_hash(nonce: str) -> str:
@@ -141,10 +139,10 @@ def _nonce_hash(nonce: str) -> str:
 
 
 def _cookie_secure() -> bool:
-    """Secure cookies everywhere except local development and tests."""
-    return (
-        os.getenv("ENVIRONMENT", "development").strip().lower() not in _DEV_ENVIRONMENTS
-    )
+    """Secure cookies everywhere except explicit development/test."""
+    from app.core.config import settings
+
+    return settings.is_production
 
 
 def issue_oauth_state(
@@ -357,7 +355,9 @@ async def connect_integration(
             detail=f"Unknown provider {payload.provider!r}.",
         )
 
-    environment = os.getenv("ENVIRONMENT", "development").strip().lower()
+    from app.core.config import settings
+
+    environment = settings.environment
     if not spec.available:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

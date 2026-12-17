@@ -52,8 +52,8 @@ from app.schemas.chat import (
     SuggestedQuestions,
 )
 from app.services.agent_runtime import AgentRuntime, sender_to_role
+from app.services.token_service import hash_token
 from app.services import grounding, rag_service
-from app.services import usage_service
 from app.services.audit import audit
 
 log = logging.getLogger("app.api.chat")
@@ -413,16 +413,19 @@ async def enable_share(
     conv = await _load_thread(session, ctx, conversation_id)
     if conv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
-    if not conv.share_token:
-        conv.share_token = secrets.token_urlsafe(24)
-        conv.shared_at = datetime.now(timezone.utc)
-        await session.commit()
-        await session.refresh(conv)
+    # Only the token digest is stored, so the raw link can be shown once, at
+    # creation. Enabling sharing again therefore mints a fresh token (the
+    # previous link stops working) instead of re-displaying the old one.
+    raw_token = secrets.token_urlsafe(32)
+    conv.share_token = hash_token(raw_token)
+    conv.shared_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(conv)
     _audit("share_enabled", ctx, resource_id=str(conversation_id))
     return ShareResult(
-        share_token=conv.share_token,
+        share_token=raw_token,
         shared_at=conv.shared_at,
-        share_url=_share_url(conv.share_token),
+        share_url=_share_url(raw_token),
         is_shared=True,
     )
 
@@ -707,8 +710,8 @@ async def send_message(
         meta={"chars": len(payload.content)},
     )
 
-    # Phase 12 Module 2: enforce the plan's daily AI-message quota.
-    await usage_service.enforce_quota(session, ctx.organization_id, "ai_messages")
+    # AI quota/cost reservation happens inside runtime.generate_reply
+    # (reserve/settle); do not record usage again here (double-count).
 
     try:
         ai = await runtime.generate_reply(
@@ -748,15 +751,6 @@ async def send_message(
     await session.refresh(user_msg)
     await session.refresh(assistant_msg)
     await session.refresh(conv)
-
-    # Phase 12 Module 2: record one AI message against the daily meter.
-    await usage_service.record_usage(session, ctx.organization_id, "ai_messages", 1)
-    await usage_service.record_usage(
-        session,
-        ctx.organization_id,
-        "ai_tokens",
-        max(0, int(ai.usage.total_tokens or 0)),
-    )
 
     _audit(
         "response_generated",

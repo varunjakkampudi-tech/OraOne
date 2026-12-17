@@ -22,7 +22,6 @@ Every question passes :mod:`app.services.business_scope_guard` first:
 from __future__ import annotations
 
 import logging
-import os
 import re
 import time
 import uuid
@@ -76,8 +75,33 @@ def _estimate_prompt_tokens(messages) -> int:
 
 
 def _effective_model(model=None):
-    """Honor the operator's model pin for every inference in this flow."""
-    return os.getenv("AI_FORCE_MODEL", "").strip() or model or DEFAULT_MODEL
+    """Operator pin (catalogue-checked) or the requested/default model.
+
+    The requested model is *not* trusted here: callers pass it through
+    :func:`_resolve_model`, which enforces the plan allowlist.
+    """
+    return model_router_service.forced_model() or model or DEFAULT_MODEL
+
+
+async def _resolve_model(session, organization_id, model=None) -> str:
+    """Allowlisted effective model: pin > entitled request > policy > cheap.
+
+    A public-API caller or agent owner asking for an arbitrary or
+    above-plan model silently gets the routed allowlisted model instead of
+    the expensive one they asked for.
+    """
+    pinned = model_router_service.forced_model()
+    if pinned:
+        return pinned
+    try:
+        return await model_router_service.resolve(
+            session, organization_id, model or DEFAULT_MODEL
+        )
+    except Exception as e:  # noqa: BLE001 — never spend on an unrouted model
+        log.warning("model routing failed (%s); using safe default", type(e).__name__)
+        from app.core.model_catalogue import SAFE_DEFAULT_MODEL
+
+        return SAFE_DEFAULT_MODEL
 
 
 def _refusal_text(business_contact: Optional[str]) -> str:
@@ -198,7 +222,7 @@ async def answer_query(
         return _handoff_result(query, scope, chunks, sources, confidence)
 
     if scope is Scope.AMBIGUOUS:
-        verdict = await _classify_ambiguous(query, model)
+        verdict = await _classify_ambiguous(session, organization_id, query, model)
         if verdict is Scope.OUT_OF_SCOPE:
             return _result(_refusal_text(business_contact), scope=Scope.OUT_OF_SCOPE)
 
@@ -206,7 +230,7 @@ async def answer_query(
     context = rag_service.build_context(chunks, max_chars=6000)
     grounded = True
     generated = False  # True only when the model itself produced the answer
-    used_model = _effective_model(model)
+    used_model = await _resolve_model(session, organization_id, model)
     latency_ms = 0
     usage = None
 
@@ -250,15 +274,19 @@ async def answer_query(
                 content=f"CONTEXT:\n{context}\n\nQUESTION: {query}\n\nAnswer with inline citations.",
             ),
         )
-        # Reserve the estimated spend before the paid call. If the plan cannot cover
-        # it, answer from the passages instead of calling the model.
-        estimate = _estimate_prompt_tokens(messages) + max_tokens
-        if not await usage_service.reserve_ai_tokens(
-            session, organization_id, estimate
-        ):
+        # Reserve the whole call (daily message cap + tokens + USD caps)
+        # before the paid request. If the plan cannot cover it, answer from
+        # the passages instead of calling the model.
+        reservation = await usage_service.reserve_ai_call(
+            session,
+            organization_id,
+            model=used_model,
+            prompt_tokens=_estimate_prompt_tokens(messages),
+            max_output_tokens=max_tokens,
+        )
+        if reservation is None:
             raise _BudgetExhausted()
         _t0 = time.perf_counter()
-        actual = 0
         try:
             resp = await provider.chat(
                 messages,
@@ -266,13 +294,14 @@ async def answer_query(
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
-            seen = getattr(resp, "usage", None)
-            actual = int(getattr(seen, "total_tokens", 0) or 0) or estimate
-        finally:
-            # Settle to real usage. A failed call is refunded in full.
-            await usage_service.settle_ai_tokens(
-                session, organization_id, estimate, actual
-            )
+        except Exception:
+            await usage_service.refund_ai_call(session, reservation)
+            raise
+        await usage_service.settle_ai_call(
+            session,
+            reservation,
+            **usage_service.settle_from_response(reservation, resp),
+        )
         latency_ms = int((time.perf_counter() - _t0) * 1000)
         answer = (resp.content or "").strip()
         used_model = resp.model or used_model
@@ -306,7 +335,9 @@ async def answer_query(
         answer = _extractive_answer(chunks)
         used_model = None
 
-    related = await _related_questions(query, chunks, generated, model=model)
+    related = await _related_questions(
+        session, organization_id, query, chunks, generated, model=used_model
+    )
 
     return _result(
         answer,
@@ -346,19 +377,44 @@ def _handoff_result(
     )
 
 
-async def _classify_ambiguous(query: str, model: Optional[str]) -> Optional[Scope]:
+async def _classify_ambiguous(
+    session, organization_id, query: str, model: Optional[str]
+) -> Optional[Scope]:
     """One fixed-label model call for a message the rules could not place.
 
-    Returns ``None`` (treated as in scope, so grounding still applies) when the
-    model is unavailable or does not answer with an exact label.
+    Metered as an auxiliary call (tokens + dollars, no message count).
+    Returns ``None`` (treated as in scope, so grounding still applies) when
+    the model is unavailable, the budget is exhausted, or the model does
+    not answer with an exact label.
     """
     try:
+        messages = business_scope_guard.classification_messages(query)
+        used_model = await _resolve_model(session, organization_id, model)
+        reservation = await usage_service.reserve_ai_call(
+            session,
+            organization_id,
+            model=used_model,
+            prompt_tokens=_estimate_prompt_tokens(messages),
+            max_output_tokens=5,
+            count_message=False,
+        )
+        if reservation is None:
+            return None
         provider = get_provider()
-        resp = await provider.chat(
-            business_scope_guard.classification_messages(query),
-            model=_effective_model(model),
-            temperature=0.0,
-            max_tokens=5,
+        try:
+            resp = await provider.chat(
+                messages,
+                model=used_model,
+                temperature=0.0,
+                max_tokens=5,
+            )
+        except Exception:
+            await usage_service.refund_ai_call(session, reservation)
+            raise
+        await usage_service.settle_ai_call(
+            session,
+            reservation,
+            **usage_service.settle_from_response(reservation, resp),
         )
         return business_scope_guard.parse_label(resp.content)
     except Exception as e:  # noqa: BLE001 — classification is best-effort
@@ -384,29 +440,54 @@ def _extractive_answer(chunks: list[rag_service.RetrievedChunk]) -> str:
     return "".join(parts)
 
 
-async def _related_questions(query, chunks, grounded, *, model=None) -> list[str]:
-    """LLM-suggested follow-ups, with a deterministic fallback."""
+async def _related_questions(
+    session, organization_id, query, chunks, grounded, *, model=None
+) -> list[str]:
+    """LLM-suggested follow-ups, with a deterministic fallback.
+
+    Metered as an auxiliary call (tokens + dollars, no message count);
+    when the budget is exhausted the deterministic fallback is used.
+    """
     if grounded:
         try:
-            provider = get_provider()
             titles = ", ".join(sorted({c.title for c in chunks[:5]}))
-            resp = await provider.chat(
-                [
-                    ChatMessage(
-                        role="system",
-                        content=(
-                            "Suggest exactly 3 short follow-up questions a user "
-                            "might ask next about the same business. Reply as a plain list, "
-                            "one per line, no numbering, no extra text."
-                        ),
+            messages = [
+                ChatMessage(
+                    role="system",
+                    content=(
+                        "Suggest exactly 3 short follow-up questions a user "
+                        "might ask next about the same business. Reply as a plain list, "
+                        "one per line, no numbering, no extra text."
                     ),
-                    ChatMessage(
-                        role="user", content=f"Topic: {query}\nSources: {titles}"
-                    ),
-                ],
-                model=_effective_model(model),
-                temperature=0.5,
-                max_tokens=120,
+                ),
+                ChatMessage(role="user", content=f"Topic: {query}\nSources: {titles}"),
+            ]
+            used_model = await _resolve_model(session, organization_id, model)
+            reservation = await usage_service.reserve_ai_call(
+                session,
+                organization_id,
+                model=used_model,
+                prompt_tokens=_estimate_prompt_tokens(messages),
+                max_output_tokens=120,
+                count_message=False,
+            )
+            if reservation is None:
+                return _fallback_questions(query, chunks)
+            provider = get_provider()
+            try:
+                resp = await provider.chat(
+                    messages,
+                    model=used_model,
+                    temperature=0.5,
+                    max_tokens=120,
+                )
+            except Exception:
+                await usage_service.refund_ai_call(session, reservation)
+                raise
+            await usage_service.settle_ai_call(
+                session,
+                reservation,
+                **usage_service.settle_from_response(reservation, resp),
             )
             lines = [
                 re.sub(r"^[\-\*\d\.\)\s]+", "", ln).strip()

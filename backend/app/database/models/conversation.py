@@ -137,7 +137,8 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         JSONB, nullable=False, default=list, server_default="[]"
     )
     # Public read-only sharing: a random token unlocks an unauthenticated
-    # transcript view. ``None`` == not shared.
+    # transcript view. Only its SHA-256 digest is stored here.
+    # ``None`` == not shared.
     share_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     shared_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 

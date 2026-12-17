@@ -19,7 +19,12 @@ def base_env(environment: str = "production", **extra: str) -> dict[str, str]:
     env = {
         "ENVIRONMENT": environment,
         "JWT_SECRET_KEY": JWT,
-        "OPENROUTER_API_KEY": "or-key-placeholder",
+        "OPENROUTER_API_KEY": "unit-test-openrouter-value",
+        "SMTP_HOST": "smtp.unit-test.invalid",
+        "SMTP_USER": "mailer@unit-test.invalid",
+        "SMTP_PASSWORD": "unit-test-smtp-value",
+        # urlsafe-base64 of 32 zero bytes: a clearly fake Fernet-shaped key.
+        "INTEGRATIONS_ENCRYPTION_KEY": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
     }
     env.update(extra)
     return env
@@ -35,7 +40,7 @@ def test_complete_production_config_starts(environment):
     assert find_configuration_problems(env) == []
 
 
-@pytest.mark.parametrize("environment", ["development", "dev", "test", ""])
+@pytest.mark.parametrize("environment", ["development", "dev", "test", "local"])
 def test_development_never_blocks_startup(environment):
     env = {"ENVIRONMENT": environment}
     validate_startup_configuration(env)  # no raise even with nothing configured
@@ -49,7 +54,10 @@ def test_development_with_partial_twilio_is_not_blocked():
 def test_environment_detection_is_case_and_space_insensitive():
     assert is_production_like({"ENVIRONMENT": "  Production "})
     assert not is_production_like({"ENVIRONMENT": "development"})
-    assert not is_production_like({})
+    # Fail closed: unset/empty/unknown ENVIRONMENT is production-like.
+    assert is_production_like({})
+    assert is_production_like({"ENVIRONMENT": ""})
+    assert is_production_like({"ENVIRONMENT": "not-a-real-environment"})
 
 
 @pytest.mark.parametrize("environment", PROD_LIKE)

@@ -71,7 +71,7 @@ from app.database.session import AsyncSessionLocal, init_engine
 from app.middleware.org_context import OrgContext
 from app.providers import DEFAULT_MODEL, get_provider
 from app.providers.base import AIProviderError, ChatMessage
-from app.services import rag_service
+from app.services import model_router_service, rag_service, usage_service
 from app.services.agent_runtime import AgentRuntime
 from app.services.audit import audit
 from app.services import contact_policy_service
@@ -425,17 +425,17 @@ async def _run_step(
         return await _step_create_task(session, workflow, cfg, context, lead)
 
     if stype == StepType.ai_prompt.value:
-        return await _step_ai_prompt(workflow, cfg, context)
+        return await _step_ai_prompt(session, workflow, cfg, context)
     if stype == StepType.ai_classify.value:
-        return await _step_ai_classify(workflow, cfg, context)
+        return await _step_ai_classify(session, workflow, cfg, context)
     if stype == StepType.ai_extract.value:
-        return await _step_ai_extract(workflow, cfg, context)
+        return await _step_ai_extract(session, workflow, cfg, context)
     if stype == StepType.ai_summarize.value:
-        return await _step_ai_summarize(workflow, cfg, context)
+        return await _step_ai_summarize(session, workflow, cfg, context)
     if stype == StepType.ai_sentiment.value:
-        return await _step_ai_sentiment(workflow, cfg, context)
+        return await _step_ai_sentiment(session, workflow, cfg, context)
     if stype == StepType.ai_translate.value:
-        return await _step_ai_translate(workflow, cfg, context)
+        return await _step_ai_translate(session, workflow, cfg, context)
     if stype == StepType.kb_query.value:
         return await _step_kb_query(session, workflow, cfg, context)
     if stype == StepType.agent_run.value:
@@ -456,6 +456,8 @@ async def _run_step(
 
 
 async def _chat(
+    session: AsyncSession,
+    workflow: Workflow,
     cfg: dict[str, Any],
     system: str,
     user: str,
@@ -463,20 +465,59 @@ async def _chat(
     temperature: float = 0.2,
     max_tokens: int = 1024,
 ) -> str:
+    """One metered, allowlisted model call for an AI workflow step.
+
+    The step config may *request* a model, but the router resolves it
+    against the org's plan allowlist, and the call is reserved against the
+    daily message/token/USD caps before it is made. Budget exhaustion
+    fails the step honestly instead of spending uncounted.
+    """
     messages: list[ChatMessage] = []
     if system:
         messages.append(ChatMessage(role="system", content=system))
     messages.append(ChatMessage(role="user", content=user))
+    pinned = model_router_service.forced_model()
+    if pinned:
+        model = pinned
+    else:
+        model = await model_router_service.resolve(
+            session,
+            workflow.organization_id,
+            str(cfg.get("model") or DEFAULT_MODEL),
+        )
+    try:
+        out_tokens = int(cfg.get("max_tokens", max_tokens))
+    except (TypeError, ValueError):
+        out_tokens = max_tokens
+    out_tokens = max(1, min(out_tokens, 4096))
+    reservation = await usage_service.reserve_ai_call(
+        session,
+        workflow.organization_id,
+        model=model,
+        prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+        max_output_tokens=out_tokens,
+    )
+    if reservation is None:
+        raise RuntimeError(
+            "AI allowance exhausted for this organization; step not run."
+        )
     provider = get_provider()
     try:
         resp = await provider.chat(
             messages,
-            model=str(cfg.get("model") or DEFAULT_MODEL),
+            model=model,
             temperature=float(cfg.get("temperature", temperature)),
-            max_tokens=int(cfg.get("max_tokens", max_tokens)),
+            max_tokens=out_tokens,
         )
     except AIProviderError as exc:
+        await usage_service.refund_ai_call(session, reservation)
         raise RuntimeError(f"AI provider error ({exc.code}): {exc}") from exc
+    except Exception:
+        await usage_service.refund_ai_call(session, reservation)
+        raise
+    await usage_service.settle_ai_call(
+        session, reservation, **usage_service.settle_from_response(reservation, resp)
+    )
     return (resp.content or "")[:_MAX_OUTPUT_CHARS]
 
 
@@ -502,20 +543,26 @@ def _parse_json(text: str) -> Any:
 
 
 async def _step_ai_prompt(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     prompt = _render(str(cfg.get("prompt", "")), context).strip()
     if not prompt:
         raise ValueError("ai_prompt step requires a 'prompt'.")
     system = _render(str(cfg.get("system", "")), context).strip()
-    text = await _chat(cfg, system, prompt, temperature=0.7)
+    text = await _chat(session, workflow, cfg, system, prompt, temperature=0.7)
     out_var = str(cfg.get("output_var") or "ai_output")
     context[out_var] = text
     return {"text": text, "output_var": out_var}
 
 
 async def _step_ai_classify(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     text_in = _render(str(cfg.get("input", cfg.get("text", ""))), context).strip()
     if not text_in:
@@ -532,7 +579,7 @@ async def _step_ai_classify(
         '{"category": <one of the list>, "confidence": <0-1>, "reason": <short>}.'
     )
     user = f"Allowed categories: {cats}\n\nText:\n{text_in}"
-    raw = await _chat(cfg, system, user)
+    raw = await _chat(session, workflow, cfg, system, user)
     parsed = _parse_json(raw) or {}
     category = str(parsed.get("category") or "").strip()
     if category not in [str(c) for c in categories]:
@@ -553,7 +600,10 @@ async def _step_ai_classify(
 
 
 async def _step_ai_extract(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     text_in = _render(str(cfg.get("input", cfg.get("text", ""))), context).strip()
     if not text_in:
@@ -570,7 +620,7 @@ async def _step_ai_extract(
         "field is not present."
     )
     user = f"Fields: {keys}\n\nText:\n{text_in}"
-    raw = await _chat(cfg, system, user)
+    raw = await _chat(session, workflow, cfg, system, user)
     data = _parse_json(raw)
     if not isinstance(data, dict):
         data = {}
@@ -587,7 +637,10 @@ async def _step_ai_extract(
 
 
 async def _step_ai_summarize(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     text_in = _render(str(cfg.get("input", cfg.get("text", ""))), context).strip()
     if not text_in:
@@ -596,14 +649,17 @@ async def _step_ai_summarize(
     system = (
         f"Summarise the text in at most {max_words} words. Be faithful and concise."
     )
-    text = await _chat(cfg, system, text_in)
+    text = await _chat(session, workflow, cfg, system, text_in)
     out_var = str(cfg.get("output_var") or "summary")
     context[out_var] = text
     return {"text": text, "output_var": out_var}
 
 
 async def _step_ai_sentiment(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     text_in = _render(str(cfg.get("input", cfg.get("text", ""))), context).strip()
     if not text_in:
@@ -612,7 +668,7 @@ async def _step_ai_sentiment(
         "Classify the sentiment of the text. Respond ONLY with JSON: "
         '{"sentiment": "positive"|"negative"|"neutral", "score": <-1..1>}.'
     )
-    raw = await _chat(cfg, system, text_in)
+    raw = await _chat(session, workflow, cfg, system, text_in)
     parsed = _parse_json(raw) or {}
     sentiment = str(parsed.get("sentiment") or "").lower().strip()
     if sentiment not in ("positive", "negative", "neutral"):
@@ -635,7 +691,10 @@ async def _step_ai_sentiment(
 
 
 async def _step_ai_translate(
-    workflow: Workflow, cfg: dict[str, Any], context: dict[str, Any]
+    session: AsyncSession,
+    workflow: Workflow,
+    cfg: dict[str, Any],
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     text_in = _render(str(cfg.get("input", cfg.get("text", ""))), context).strip()
     if not text_in:
@@ -645,7 +704,7 @@ async def _step_ai_translate(
         or "English"
     )
     system = f"Translate the user's text into {target}. Output only the translation."
-    text = await _chat(cfg, system, text_in)
+    text = await _chat(session, workflow, cfg, system, text_in)
     out_var = str(cfg.get("output_var") or "translation")
     context[out_var] = text
     return {"text": text, "target_language": target, "output_var": out_var}
@@ -801,7 +860,7 @@ _WEBHOOK_LOCAL_HOST = "localhost"
 
 
 def _is_development() -> bool:
-    return settings.environment == "development" and not settings.is_production
+    return settings.is_development
 
 
 def _is_blocked_address(raw: str) -> bool:

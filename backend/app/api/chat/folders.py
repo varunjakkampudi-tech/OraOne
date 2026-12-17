@@ -25,6 +25,7 @@ from app.schemas.chat import (
     PublicMessage,
 )
 from app.services.agent_runtime import sender_to_role
+from app.services.token_service import hash_token
 from app.services.audit import audit
 
 folders_router = APIRouter(prefix="/api/conversation-folders", tags=["chat-folders"])
@@ -180,9 +181,10 @@ async def public_conversation(
     session: AsyncSession = Depends(get_db),
 ) -> PublicConversation:
     """Read-only transcript view unlocked by a share token. No auth."""
+    # Rows store only the SHA-256 digest of the share token.
     conv = await session.scalar(
         select(Conversation)
-        .where(Conversation.share_token == token)
+        .where(Conversation.share_token == hash_token(token))
         .where(Conversation.deleted_at.is_(None))
     )
     if conv is None:

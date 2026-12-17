@@ -1,0 +1,20 @@
+# Gitleaks configuration. The repository is public, so CI fails on any
+# finding. The allowlist below covers ONLY documented placeholders and
+# throwaway CI values — never add a real credential pattern here; rotate
+# the credential and remove it from history instead.
+title = "OraOne gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented placeholders and throwaway CI-only values"
+paths = [
+  '''(^|/)\.env(\.production)?\.example$''',
+  '''(^|/)backend/\.env(\.production)?\.example$''',
+]
+regexes = [
+  '''(?i)ci-only-[a-z0-9-]+''',
+  '''(?i)<(fill|local-dev-password|db-password|random[^>]*)>''',
+  '''(?i)(placeholder|change-?me|your-[a-z-]+|example\.(com|local|org))''',
+]

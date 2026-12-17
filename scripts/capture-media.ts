@@ -11,7 +11,7 @@ import { mkdirSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 
-const APP = process.env["E2E_BASE_URL"] ?? "http://localhost:5180";
+const APP = process.env["E2E_BASE_URL"] ?? "http://localhost:5173";
 const API = process.env["API_URL"] ?? "http://localhost:8000";
 const [assistantId] = process.argv.slice(2);
 if (!assistantId) {

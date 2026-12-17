@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.services import assistants, rag_answer, rag_service
 
@@ -49,10 +50,14 @@ def api_client():
         return _ctx()
 
     app.dependency_overrides[get_current_organization] = _override
+    # Metering session: reserve/settle are stubbed by conftest, so a plain
+    # object is enough and no database is touched.
+    app.dependency_overrides[get_db] = lambda: object()
     try:
         yield AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
     finally:
         app.dependency_overrides.pop(get_current_organization, None)
+        app.dependency_overrides.pop(get_db, None)
 
 
 @pytest.mark.asyncio

@@ -1,7 +1,8 @@
 """Transactional email service.
 
-Renders the branded HTML templates under ``app/emails/templates`` and sends
-them over SMTP. Delivery is best-effort: when ``SMTP_HOST`` is not configured
+Renders the branded HTML templates under ``app/emails/templates``. Sign-in
+codes go through Resend when ``RESEND_API_KEY`` is set, with SMTP as the
+fallback; other mail uses SMTP. Delivery is best-effort: when ``SMTP_HOST`` is not configured
 the rendered email is logged as not sent and the call returns ``False``, so
 callers never crash because mail is not configured.
 
@@ -12,6 +13,7 @@ where each body template is injected.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import logging
 import os
@@ -24,7 +26,9 @@ from email.mime.text import MIMEText
 from functools import lru_cache
 from pathlib import Path
 
+from app.core.config import settings
 from app.core.log_redaction import redact_email
+from app.services import resend_client
 
 log = logging.getLogger("app.email")
 
@@ -51,8 +55,8 @@ def _smtp_config() -> dict | None:
 
 
 def delivery_configured() -> bool:
-    """True when SMTP settings are present, so mail can actually leave the server."""
-    return _smtp_config() is not None
+    """True when a mail provider is configured, so mail can actually leave."""
+    return bool(settings.resend_api_key) or _smtp_config() is not None
 
 
 def _send_via_smtp(*, to: str, subject: str, html_body: str, cfg: dict) -> bool:
@@ -157,13 +161,54 @@ def send_email(
 # ── typed convenience wrappers (one per template) ──────────────────────────
 
 
-def send_login_otp(to: str, *, code: str, expires_in: str = "10 minutes") -> bool:
+#: Sign-in codes expire after this long. Keep in step with ``auth_service``.
+LOGIN_OTP_EXPIRES_IN = "5 minutes"
+
+
+def _login_otp_text(code: str, expires_in: str) -> str:
+    """Plain-text part of the sign-in email (clients that do not render HTML)."""
+    return (
+        f"Your OraOne sign-in code is {code}.\n\n"
+        f"It expires in {expires_in} and works once. Do not share it with anyone.\n\n"
+        "If you did not ask to sign in, you can ignore this email. "
+        "No one can sign in without this code.\n"
+    )
+
+
+def send_login_otp(
+    to: str, *, code: str, expires_in: str = LOGIN_OTP_EXPIRES_IN
+) -> bool:
+    """Email a sign-in code. Resend is primary; SMTP is the fallback.
+
+    Returns True only when a provider accepted the message. The caller
+    treats False as "no code was delivered". Synchronous: async callers
+    must run it off the event loop (``asyncio.to_thread``).
+    """
+    subject = f"{code} is your OraOne sign-in code"
+    preheader = "Enter this code to finish signing in."
+    context = {"code": code, "expires_in": expires_in}
+    if settings.resend_api_key:
+        html_body = render("login_otp.html", subject, context, preheader=preheader)
+        # Same recipient and code always map to the same key, so a retried
+        # request cannot send a second copy of an identical code.
+        idempotency_key = hashlib.sha256(f"login-otp|{to}|{code}".encode()).hexdigest()
+        if resend_client.send(
+            api_key=settings.resend_api_key,
+            from_address=settings.resend_from,
+            to=to,
+            subject=subject,
+            html=html_body,
+            text=_login_otp_text(code, expires_in),
+            idempotency_key=idempotency_key,
+        ):
+            return True
+        log.warning("login_otp_resend_failed_falling_back_to_smtp")
     return send_email(
         to=to,
-        subject=f"{code} is your OraOne sign-in code",
+        subject=subject,
         template="login_otp.html",
-        preheader="Enter this code to finish signing in.",
-        context={"code": code, "expires_in": expires_in},
+        preheader=preheader,
+        context=context,
     )
 
 

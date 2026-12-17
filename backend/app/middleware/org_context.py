@@ -164,6 +164,13 @@ async def get_current_organization(
         )
 
     user, member, org = found
+    if user.status.value != "active":
+        # Disabled accounts lose tenant access immediately, even with a
+        # still-valid access token.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled.",
+        )
     ctx = OrgContext(
         user_id=user.id,
         auth_subject=auth_subject,

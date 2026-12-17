@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -60,6 +60,12 @@ const base: Escalation = {
   resolved_at: null,
 };
 
+const second: Escalation = {
+  ...base,
+  id: "esc-2",
+  question: "Can I change my delivery date?",
+};
+
 const summary = {
   open: 1,
   assigned: 0,
@@ -112,6 +118,79 @@ describe("EscalationsPage", () => {
       expect(addEscalationNote).toHaveBeenCalledWith("ws-1", "esc-1", "Called back."),
     );
     await waitFor(() => expect(screen.getByLabelText("Add a note")).toHaveValue(""));
+  });
+
+  it("keeps unsaved notes separate when switching between escalation cases", async () => {
+    vi.mocked(listEscalations).mockResolvedValue([base, second]);
+    render(<EscalationsPage />);
+
+    const firstCase = await screen.findByRole("button", { name: /Do you deliver to Goa/ });
+    const secondCase = screen.getByRole("button", { name: /Can I change my delivery date/ });
+    fireEvent.click(firstCase);
+    fireEvent.change(screen.getByLabelText("Add a note"), {
+      target: { value: "First case draft" },
+    });
+
+    fireEvent.click(secondCase);
+    expect(screen.getByLabelText("Add a note")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Add a note"), {
+      target: { value: "Second case draft" },
+    });
+
+    fireEvent.click(firstCase);
+    expect(screen.getByLabelText("Add a note")).toHaveValue("First case draft");
+    fireEvent.click(secondCase);
+    expect(screen.getByLabelText("Add a note")).toHaveValue("Second case draft");
+  });
+
+  it("does not clear another case's draft when an earlier note saves", async () => {
+    vi.mocked(listEscalations).mockResolvedValue([base, second]);
+    let resolveSave!: (result: Escalation) => void;
+    vi.mocked(addEscalationNote).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    render(<EscalationsPage />);
+
+    const firstCase = await screen.findByRole("button", { name: /Do you deliver to Goa/ });
+    fireEvent.click(firstCase);
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Send this" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    expect(addEscalationNote).toHaveBeenCalledWith("ws-1", "esc-1", "Send this");
+
+    fireEvent.click(screen.getByRole("button", { name: /Can I change my delivery date/ }));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Keep this" } });
+    await act(async () => {
+      resolveSave(base);
+    });
+    expect(screen.getByLabelText("Add a note")).toHaveValue("Keep this");
+
+    fireEvent.click(firstCase);
+    expect(screen.getByLabelText("Add a note")).toHaveValue("");
+  });
+
+  it("retains newer typing on the same case when the submitted text saves", async () => {
+    let resolveSave!: (result: Escalation) => void;
+    vi.mocked(addEscalationNote).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    render(<EscalationsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Do you deliver to Goa/ }));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Sent text" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "New text" } });
+
+    await act(async () => {
+      resolveSave(base);
+    });
+    expect(screen.getByLabelText("Add a note")).toHaveValue("New text");
   });
 
   it("tells the team plainly when no owner can be emailed", async () => {

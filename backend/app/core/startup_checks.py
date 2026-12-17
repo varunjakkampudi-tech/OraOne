@@ -1,9 +1,12 @@
 """Fail-fast configuration checks for production-like deployments.
 
-Runs once at application startup (called from the server lifespan). In
-``production``, ``prod`` or ``staging`` it refuses to boot when an enabled
-provider is missing a secret it cannot operate or verify webhooks without.
-Local development is never blocked.
+Runs once at application startup (called from the server lifespan). In every
+non-development environment (unset/unknown ENVIRONMENT included -- see
+:mod:`app.core.config`) it refuses to boot when an enabled provider is
+missing a secret it cannot operate or verify webhooks without, when no mail
+provider is configured (sign-in is passwordless, so mail is mandatory), or
+when no dedicated integrations encryption key is set. Explicit local
+development/test environments are never blocked.
 
 Error messages list only setting NAMES and the reason a setting is wrong.
 Values are never included, so the output is safe to put in logs.
@@ -11,11 +14,36 @@ Values are never included, so the output is safe to put in logs.
 
 from __future__ import annotations
 
+import base64
 import os
 from collections.abc import Mapping
 
-PRODUCTION_LIKE_ENVIRONMENTS = frozenset({"production", "prod", "staging"})
+from app.core.config import is_production_environment
+
 MIN_JWT_SECRET_LENGTH = 32
+
+#: Substrings that mark a value as an example/dummy placeholder. Production
+#: must never boot on placeholder secrets (the repo and its .env.example are
+#: public); development/test may use dummy values freely because these
+#: checks are only enforced in production-like environments.
+_PLACEHOLDER_MARKERS = (
+    "change-me",
+    "changeme",
+    "placeholder",
+    "example",
+    "test-only",
+    "not-a-secret",
+    "dummy",
+    "replace-me",
+    "your-",
+    "xxxx",
+    "todo",
+)
+
+
+def _is_placeholder(value: str) -> bool:
+    lowered = value.strip().lower()
+    return any(marker in lowered for marker in _PLACEHOLDER_MARKERS)
 
 
 class StartupConfigurationError(RuntimeError):
@@ -27,8 +55,9 @@ def _value(env: Mapping[str, str], name: str) -> str:
 
 
 def is_production_like(env: Mapping[str, str] | None = None) -> bool:
+    """Fail closed: only explicit development values are not production-like."""
     source = os.environ if env is None else env
-    return _value(source, "ENVIRONMENT").lower() in PRODUCTION_LIKE_ENVIRONMENTS
+    return is_production_environment(source.get("ENVIRONMENT"))
 
 
 def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[str]:
@@ -47,6 +76,8 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
     # Local access tokens are signed with this key; a short key is forgeable.
     if len(_value(source, "JWT_SECRET_KEY")) < MIN_JWT_SECRET_LENGTH:
         add("JWT_SECRET_KEY (missing or shorter than 32 characters)")
+    elif _is_placeholder(_value(source, "JWT_SECRET_KEY")):
+        add("JWT_SECRET_KEY (placeholder value; set a real secret)")
 
     # Twilio: any TWILIO_* setting being present means the integration is in use.
     twilio_in_use = any(
@@ -76,6 +107,65 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
     # AI replies need a model provider key.
     if not _value(source, "OPENROUTER_API_KEY"):
         add("OPENROUTER_API_KEY (required for AI replies)")
+    elif _is_placeholder(_value(source, "OPENROUTER_API_KEY")):
+        add("OPENROUTER_API_KEY (placeholder value; set a real key)")
+
+    # Passwordless sign-in is impossible without a mail provider: either a
+    # complete SMTP configuration or a Resend API key.
+    if _value(source, "RESEND_API_KEY") and _is_placeholder(
+        _value(source, "RESEND_API_KEY")
+    ):
+        add("RESEND_API_KEY (placeholder value; set a real key)")
+    elif not _value(source, "RESEND_API_KEY"):
+        smtp_missing = [
+            name
+            for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD")
+            if not _value(source, name)
+        ]
+        if smtp_missing:
+            add(
+                "mail provider (set RESEND_API_KEY or complete SMTP_HOST/"
+                "SMTP_USER/SMTP_PASSWORD; missing: " + ", ".join(smtp_missing) + ")"
+            )
+        if _value(source, "SMTP_PASSWORD") and _is_placeholder(
+            _value(source, "SMTP_PASSWORD")
+        ):
+            add("SMTP_PASSWORD (placeholder value; set a real password)")
+        if _value(source, "SMTP_HOST") and _is_placeholder(_value(source, "SMTP_HOST")):
+            add("SMTP_HOST (placeholder value; set a real mail host)")
+        smtp_port = _value(source, "SMTP_PORT")
+        if smtp_port:
+            try:
+                port = int(smtp_port)
+            except ValueError:
+                port = 0
+            if not 1 <= port <= 65535:
+                add("SMTP_PORT (must be a valid TCP port)")
+
+    # Integration secrets must use a dedicated encryption key in production.
+    # Deriving one from the JWT/secret key (the local-development fallback in
+    # app.core.crypto) reuses signing material for encryption and is refused.
+    encryption_key = _value(source, "INTEGRATIONS_ENCRYPTION_KEY")
+    if not encryption_key:
+        add(
+            "INTEGRATIONS_ENCRYPTION_KEY (required in production; "
+            "JWT-derived fallback is not allowed)"
+        )
+    else:
+        try:
+            decoded = base64.urlsafe_b64decode(encryption_key.encode("ascii"))
+        except Exception:  # noqa: BLE001 - any malformed key is one problem
+            decoded = b""
+        if decoded == bytes(32):
+            add(
+                "INTEGRATIONS_ENCRYPTION_KEY (placeholder all-zero key; "
+                "generate a real Fernet key)"
+            )
+        elif len(decoded) != 32:
+            add(
+                "INTEGRATIONS_ENCRYPTION_KEY (must be a urlsafe-base64 "
+                "32-byte Fernet key)"
+            )
 
     return problems
 
@@ -83,7 +173,8 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
 def validate_startup_configuration(env: Mapping[str, str] | None = None) -> None:
     """Raise :class:`StartupConfigurationError` in production-like environments.
 
-    Does nothing in development, so local runs need no provider secrets.
+    Does nothing in explicit development/test environments, so local runs
+    need no provider secrets. Unset/unknown ENVIRONMENT is production-like.
     """
     source = os.environ if env is None else env
     if not is_production_like(source):

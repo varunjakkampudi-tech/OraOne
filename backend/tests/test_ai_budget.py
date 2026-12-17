@@ -115,8 +115,9 @@ async def test_failed_call_is_refunded_in_full(monkeypatch):
         persona=None,
         project_id=uuid.uuid4(),
     )
-    # Both counters (daily and monthly) are settled, and each is refunded in full.
-    assert len(settled) == 2
+    # Token (daily+monthly), dollar (daily+monthly) and message counters
+    # are all refunded in full when the provider call fails.
+    assert len(settled) == 5
     assert all(actual == 0 for _reserved, actual in settled)
 
 

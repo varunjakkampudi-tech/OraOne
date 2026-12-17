@@ -5,7 +5,7 @@
 > `docs/PRODUCT-PORTFOLIO.md`, `docs/architecture/COMPLETE-PLAN.md` and
 > `src/content/site/marketing.ts`). It contains no customer claims, results, statistics or
 > dates. Do not publish it, or use it on the website or in sales material, until the owner
-> confirms it. The open decisions are listed at the end and in `blocker.txt`.
+> confirms it. The open decisions are listed at the end and in the archived `docs/archive/2026-10-stage-a/blocker.txt`.
 
 ## Vision (draft)
 
@@ -65,7 +65,7 @@ This is a status summary, not part of the vision. The detailed status is in
 2. Confirm the target customers. The draft says "businesses" on purpose.
 3. Confirm the data statements before they are published: data stored in India (the
    Mumbai server), and customer data not used to train models. Both are pending in
-   `blocker.txt` item 12.
+   archived `blocker.txt` item 12.
 4. Confirm whether "OraOne OS" is the name for the long-term vision, as the portfolio
    currently says.
 5. Confirm the public copy. `src/content/site/marketing.ts` says phone and WhatsApp are

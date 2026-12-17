@@ -25,7 +25,7 @@ import re
 from datetime import datetime, timezone
 from typing import Optional
 
-from app.core.config_registry import BY_NAME, runtime_environment
+from app.core.config_registry import BY_NAME
 
 log = logging.getLogger("app.config_overrides")
 
@@ -47,6 +47,20 @@ def _sync_dsn(url: str) -> str:
 
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", "").strip()
+
+
+def _console_environment() -> str:
+    """Map this process to the console's ``local``/``production`` buckets.
+
+    Fail closed via the canonical settings: only explicit development
+    environments read ``local`` overrides; unset/unknown ENVIRONMENT reads
+    ``production`` overrides, never the local ones. Imported lazily because
+    this module runs during :mod:`app.core.config` import, before the
+    ``settings`` object exists.
+    """
+    from app.core.config import settings
+
+    return "local" if settings.is_development else "production"
 
 
 def read_stored_overrides(
@@ -121,7 +135,7 @@ def apply_stored_overrides_at_startup() -> list[str]:
     url = database_url()
     if not url:
         return []
-    environment = runtime_environment(os.environ.get("ENVIRONMENT"))
+    environment = _console_environment()
     try:
         values = read_stored_overrides(url, environment)
     except Exception as exc:  # never block startup on the console store
@@ -137,6 +151,6 @@ async def reload_stored_overrides() -> list[str]:
     url = database_url()
     if not url:
         return []
-    environment = runtime_environment(os.environ.get("ENVIRONMENT"))
+    environment = _console_environment()
     values = await asyncio.to_thread(read_stored_overrides, url, environment)
     return apply_overrides(values)

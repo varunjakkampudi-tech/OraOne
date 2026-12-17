@@ -19,3 +19,11 @@
 - Real signed-in features live under src/routes/_authenticated/ (/studio); /app stays the sample workspace — keeps the demo intact while live data is RLS-scoped by workspace membership.
 - Auth is passwordless email code only; password recovery routes redirect to sign-in — there is no password to reset.
 - Share one dropdown selection per shell and derive sample details from visible records so menus and filtered details cannot diverge.
+
+## Repository rules
+
+- Work only on the `develop` branch. Do not create feature or other branches unless the owner explicitly changes this rule. Sync/promote to `main` only when the work is ready for release; deploys run only from `main`, manually.
+- Never mention the owner's name anywhere in the app, website, UI copy, placeholders, examples, documentation or credits. Use generic wording ("owner", "developer", "Your full name"). Unavoidable technical identifiers (for example the GitHub username in URLs or CODEOWNERS) are the only exception.
+- This repository is public with a proprietary, all-rights-reserved LICENSE (see LICENSE). Treat everything committed as public: no secrets, passwords, API keys, tokens, private keys, real environment values, server IPs or SSH details in code, docs, examples or commit messages. Use placeholders in templates (`.env.example`, `.env.production.example`) and keep real values only in git-ignored env files or the host's secret store.
+- Development seed accounts have no committed passwords: `backend/scripts/seed_dev_users.py` reads `SEED_DEV_PASSWORD` / `SEED_ADMIN_PASSWORD` or generates random passwords printed once, and refuses to run unless `ENVIRONMENT` is explicitly `development`. Never seed development accounts on a server, and never reintroduce well-known credentials.
+- Production deploys are manual only (`deploy.yml`, from `main`, through the `production` environment). Never add a deploy trigger on push or pull request, and never print environment values or `docker compose config` output (without `--quiet`) in logs, tickets or chat.

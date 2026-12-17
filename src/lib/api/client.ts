@@ -56,6 +56,18 @@ function refreshSession(): Promise<boolean> {
   return refreshInFlight;
 }
 
+/**
+ * FastAPI returns request-validation failures as `detail: [{ loc, msg, type }]`.
+ * Join the readable `msg` values, or return null when the shape is not that list.
+ */
+export function validationDetailMessage(detail: unknown): string | null {
+  if (!Array.isArray(detail)) return null;
+  const messages = detail
+    .map((item) => (item && typeof item === "object" ? (item as { msg?: unknown }).msg : undefined))
+    .filter((msg): msg is string => typeof msg === "string" && msg.length > 0);
+  return messages.length > 0 ? messages.join(". ") : null;
+}
+
 async function errorMessage(response: Response): Promise<string> {
   if (response.status === 429) return "Too many requests. Please wait a minute and try again.";
   const fallback =
@@ -82,6 +94,8 @@ async function errorMessage(response: Response): Promise<string> {
       const nested = (detail as { message?: unknown }).message;
       if (typeof nested === "string" && nested) return nested;
     }
+    const validation = validationDetailMessage(detail);
+    if (validation) return validation;
   } catch {
     // Non-JSON error bodies fall back to the generic message.
   }

@@ -16,9 +16,28 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.production.example
+.env.production
+backend/.env
+backend/.env.*
+!backend/.env.example
+!backend/.env.production.example
 *.local
 .dev.vars
-backend/.env
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Database dumps and backups
+*.dump
+*.sql.gz
+*.sql.bz2
+*.bak
+backups/
+backend/backups/
 
 # Python backend
 backend/.venv/
@@ -27,7 +46,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 backend/output/
-backend/backups/
 
 # Logs and editor files
 *.log

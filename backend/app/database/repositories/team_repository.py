@@ -110,7 +110,15 @@ class TeamRepository:
         session: AsyncSession, token: str
     ) -> Optional[OrganizationInvitation]:
         """Token lookup is intentionally NOT org-scoped (the accepting user
-        may not yet belong to the org)."""
+        may not yet belong to the org).
+
+        Rows store only the SHA-256 digest of the invite token, so the
+        presented raw token is hashed before comparison.
+        """
+        from app.services.token_service import hash_token
+
         return await session.scalar(
-            select(OrganizationInvitation).where(OrganizationInvitation.token == token)
+            select(OrganizationInvitation).where(
+                OrganizationInvitation.token == hash_token(token)
+            )
         )

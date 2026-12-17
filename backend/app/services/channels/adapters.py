@@ -23,6 +23,7 @@ import httpx
 from twilio.request_validator import RequestValidator
 
 from app.database.models.agent_channel import AgentChannel
+from app.services.channels import binding_secrets
 from app.services.channels.config import get_channels_config
 
 log = logging.getLogger("app.channels.adapters")
@@ -369,7 +370,12 @@ class TelegramAdapter(ChannelAdapter):
         )
 
     async def send(self, *, binding, parsed, text):
-        token = (binding.configuration or {}).get("bot_token") or parsed.bot_token
+        # Stored encrypted (bot_token_encrypted); legacy plaintext rows are
+        # still read by binding_secrets. The path token is the fallback.
+        token = (
+            binding_secrets.read_secret(binding.configuration, "bot_token")
+            or parsed.bot_token
+        )
         if not token or not text or parsed.reply_to is None:
             return False
         url = f"https://api.telegram.org/bot{token}/sendMessage"

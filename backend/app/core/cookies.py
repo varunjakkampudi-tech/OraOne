@@ -11,7 +11,6 @@ SameSite=Lax stops them being sent on cross-site requests.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 
 from fastapi import Response
@@ -25,11 +24,8 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
 def _is_production() -> bool:
-    """Unset ENVIRONMENT counts as production, so the secure defaults apply."""
-    raw = os.environ.get("ENVIRONMENT", "")
-    if not raw.strip():
-        return True
-    return raw.strip().lower() in ("production", "prod", "staging")
+    """Unset/unknown ENVIRONMENT is production, so secure defaults apply."""
+    return settings.is_production
 
 
 def cookie_origin_refused(

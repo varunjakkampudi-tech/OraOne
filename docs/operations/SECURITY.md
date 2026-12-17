@@ -91,7 +91,7 @@ Backend: `test_auth_cookies.py`, `test_email_code_auth.py`, `test_dev_login_gati
 
 ## 2. Accepted risks and open items
 
-Each item says who owns the decision. The owner items are also in `blocker.txt`.
+Each item says who owns the decision. The owner items are also in the archived `docs/archive/2026-10-stage-a/blocker.txt`.
 
 | #   | Risk or gap                                                                                                                                                                                                                             | Why it is accepted or open                                                                                                                                              | Owner or next step                                                                                                                       |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

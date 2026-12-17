@@ -106,7 +106,9 @@ async def idempotency_middleware(request: Request, call_next):
         cached = cache.get(f"resp:{scoped_key}")
     except Exception as e:  # noqa: BLE001
         log.error(
-            "idempotency_cache_unavailable path=%s err=%s", route_label(request), e
+            "idempotency_cache_unavailable path=%s err=%s",
+            route_label(request),
+            type(e).__name__,
         )
         return JSONResponse(
             status_code=503,
@@ -133,7 +135,9 @@ async def idempotency_middleware(request: Request, call_next):
         )
     except Exception as e:  # noqa: BLE001
         log.error(
-            "idempotency_cache_unavailable path=%s err=%s", route_label(request), e
+            "idempotency_cache_unavailable path=%s err=%s",
+            route_label(request),
+            type(e).__name__,
         )
         return JSONResponse(
             status_code=503,

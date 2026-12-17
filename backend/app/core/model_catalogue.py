@@ -126,6 +126,25 @@ def entitled_models(plan_code: str) -> list[dict]:
     return [m for m in MODEL_CATALOGUE if is_entitled(m, plan_code)]
 
 
+def is_allowed_model(model_id: str | None, plan_code: str) -> bool:
+    """True only for a catalogue model the plan may use (the allowlist).
+
+    Anything outside the catalogue — including arbitrary OpenRouter ids a
+    caller invents — is not allowed, whatever the plan. The free plan's
+    allowlist is therefore exactly the cheapest (``min_plan="free"``) tier.
+    """
+    model = get_model(model_id or "")
+    return model is not None and is_entitled(model, plan_code)
+
+
+def cheapest_entitled_model(plan_code: str) -> str:
+    """The cheapest catalogue model the plan may use (safe fallback)."""
+    allowed = entitled_models(plan_code)
+    if not allowed:
+        return SAFE_DEFAULT_MODEL
+    return min(allowed, key=blended_price)["id"]
+
+
 # Routing strategies the org may pick to bias model selection.
 ROUTING_STRATEGIES = ("balanced", "cheapest", "fastest", "quality")
 DEFAULT_ROUTING_STRATEGY = "balanced"

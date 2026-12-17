@@ -782,12 +782,12 @@ The admin area sits under `/admin` and is for platform staff only.
 - **Beta.** A product can have the `beta` status in the product model, and the entitlement key
   `beta_features` marks the opt-in beta surface. The feature-flag screen is a placeholder. The
   backend's `PATCH /api/super-admin/feature-flags/{key}` is not called by any screen. Beta testers
-  are not yet added through the console (see `blocker.txt` item 10).
+  are not yet added through the console (see archived `docs/archive/2026-10-stage-a/blocker.txt` item 10).
 
 ### What you need first
 
 - A platform account with the `super_admin` role. The first one is granted by an engineer on the
-  server (see `blocker.txt` item 8). The `admin` platform role does not get access to these routes.
+  server (see archived `blocker.txt` item 8). The `admin` platform role does not get access to these routes.
 - For saved values: `INTEGRATIONS_ENCRYPTION_KEY` set on the server. Saved values are encrypted with
   it. Changing it makes stored values unreadable.
 

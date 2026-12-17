@@ -36,10 +36,11 @@ Then install, migrate, seed the local accounts and start the server:
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt   # macOS/Linux: .venv/bin/python
-.venv/Scripts/python -m alembic upgrade head
-.venv/Scripts/python scripts/seed_dev_users.py
-.venv/Scripts/python -m uvicorn server:app --reload --port 8000
+# Linux/macOS: .venv/bin/python — Windows: .venv/Scripts/python
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python scripts/seed_dev_users.py
+.venv/bin/python -m uvicorn server:app --reload --port 8000
 ```
 
 ## 3. Start the web application
@@ -51,16 +52,19 @@ bun install
 bun run dev
 ```
 
-Open <http://localhost:5180>. The dev server forwards `/api` to port 8000.
+Open <http://localhost:5173>. The dev server forwards `/api` to port 8000.
 
 ## Local accounts
 
-| Account           | Password          | Role                         |
-| ----------------- | ----------------- | ---------------------------- |
-| `varun@oraone.in` | `varun@oraone.in` | user                         |
-| `admin@oraone.in` | `oraone.in`       | platform owner (super admin) |
+The seed script creates two generic local accounts: `dev@oraone.in` (user) and
+`admin@oraone.in` (platform owner / super admin). No password for them is stored
+in this repository. Set `SEED_DEV_PASSWORD` and `SEED_ADMIN_PASSWORD` in
+`backend/.env` before seeding (at least 12 characters each), or let the script
+generate random passwords and print them once at seed time — save those in a
+password manager, because re-running the script resets them.
 
-These accounts exist only in development. Password sign-in is enabled for them
-through `POST /api/auth/dev-login`, which is refused in every other environment.
+These accounts exist only in development. The seed script refuses to run unless
+`ENVIRONMENT` is explicitly `development`, and password sign-in for them through
+`POST /api/auth/dev-login` is refused in every other environment.
 
 Email sign-in codes are sent only when `SMTP_HOST` is configured.

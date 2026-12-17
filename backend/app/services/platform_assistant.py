@@ -457,16 +457,25 @@ async def ora_copilot(session: AsyncSession, question: str) -> dict[str, Any]:
         return base
     try:
         from app.providers import ChatMessage, DEFAULT_MODEL, get_provider
+        from app.services import usage_service
 
+        messages = [
+            ChatMessage(role="system", content=_COPILOT_SYSTEM),
+            ChatMessage(
+                role="user",
+                content=f"Platform snapshot JSON:\n{json.dumps(snap, default=str)[:8000]}\n\nQuestion: {question}",
+            ),
+        ]
+        # Cross-tenant operator tool: bounded by the platform daily AI cap
+        # instead of an org counter. No cap headroom -> honest fallback.
+        if not usage_service.reserve_platform_ai_call(
+            prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+            max_output_tokens=700,
+        ):
+            raise RuntimeError("platform AI daily cap reached")
         provider = get_provider()
         resp = await provider.chat(
-            [
-                ChatMessage(role="system", content=_COPILOT_SYSTEM),
-                ChatMessage(
-                    role="user",
-                    content=f"Platform snapshot JSON:\n{json.dumps(snap, default=str)[:8000]}\n\nQuestion: {question}",
-                ),
-            ],
+            messages,
             model=DEFAULT_MODEL,
             temperature=0.2,
             max_tokens=700,
@@ -573,31 +582,38 @@ async def generate_report(
     generated = False
     try:
         from app.providers import ChatMessage, DEFAULT_MODEL, get_provider
+        from app.services import usage_service
 
+        messages = [
+            ChatMessage(
+                role="system",
+                content=(
+                    "You are the OraOne platform analyst. Write a tight executive "
+                    f"{label.lower()} report from the JSON. 3-5 short paragraphs in "
+                    "markdown: highlights, what changed, risks, and recommended actions. "
+                    "Use the real numbers; do not invent any."
+                ),
+            ),
+            ChatMessage(
+                role="user",
+                content=json.dumps(
+                    {
+                        "period": label,
+                        "sections": sections,
+                        "recommendations": recommendations,
+                    },
+                    default=str,
+                )[:8000],
+            ),
+        ]
+        if not usage_service.reserve_platform_ai_call(
+            prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+            max_output_tokens=900,
+        ):
+            raise RuntimeError("platform AI daily cap reached")
         provider = get_provider()
         resp = await provider.chat(
-            [
-                ChatMessage(
-                    role="system",
-                    content=(
-                        "You are the OraOne platform analyst. Write a tight executive "
-                        f"{label.lower()} report from the JSON. 3-5 short paragraphs in "
-                        "markdown: highlights, what changed, risks, and recommended actions. "
-                        "Use the real numbers; do not invent any."
-                    ),
-                ),
-                ChatMessage(
-                    role="user",
-                    content=json.dumps(
-                        {
-                            "period": label,
-                            "sections": sections,
-                            "recommendations": recommendations,
-                        },
-                        default=str,
-                    )[:8000],
-                ),
-            ],
+            messages,
             model=DEFAULT_MODEL,
             temperature=0.3,
             max_tokens=900,

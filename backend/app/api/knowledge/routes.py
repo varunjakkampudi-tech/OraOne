@@ -63,7 +63,7 @@ from app.schemas.knowledge import (
     KnowledgeBaseUpdate,
     KnowledgeStats,
 )
-from app.services import storage
+from app.services import quotas, storage
 from app.services import usage_service
 from app.services.upload_limits import assert_office_package_safe, read_capped
 from app.services.audit import audit
@@ -443,6 +443,8 @@ async def upload_document(
     filename = file.filename or "upload.bin"
     # Chunked read that stops at the cap: an oversized body is never buffered whole.
     body = await read_capped(file, _DEFAULT_MAX_BYTES)
+    # Extension/content allowlist: only types the pipeline can parse.
+    quotas.validate_document_type(filename, file.content_type, body)
     # OOXML packages (.docx/.xlsx/.pptx) are zip archives: refuse zip bombs.
     assert_office_package_safe(filename, body)
 
@@ -477,6 +479,10 @@ async def upload_document(
         .where(Document.filename == filename)
         .where(Document.deleted_at.is_(None))
     )
+
+    # Per-org storage quota, checked before any bytes are stored. A new
+    # version keeps the old file, so the full incoming size counts.
+    await quotas.enforce_document_storage_quota(session, ctx.organization_id, len(body))
 
     key = storage.build_key(
         organization_id=str(ctx.organization_id),

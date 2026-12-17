@@ -3,6 +3,8 @@
 import os
 from urllib.parse import urlsplit
 
+from app.core.config import settings
+
 _LOCAL_ORIGINS = [
     f"http://{host}:{port}"
     for host in ("localhost", "127.0.0.1")
@@ -11,10 +13,11 @@ _LOCAL_ORIGINS = [
 
 
 def dashboard_origins() -> list[str]:
-    environment = os.environ.get("ENVIRONMENT", "development").strip().lower()
     raw = os.environ.get("CORS_ORIGINS", "").strip()
     if not raw:
-        if environment in {"production", "prod", "staging"}:
+        # Fail closed: unset/unknown ENVIRONMENT is production-like and
+        # never receives the credentialed localhost origin list.
+        if settings.is_production:
             raise RuntimeError(
                 "CORS_ORIGINS requires exact frontend origins in deployment environments."
             )

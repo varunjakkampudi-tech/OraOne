@@ -72,7 +72,7 @@ export function EscalationsPage() {
   const [summary, setSummary] = useState<EscalationSummary | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -102,6 +102,13 @@ export function EscalationsPage() {
   }, [projectId, filter, reloadKey]);
 
   const selected = items?.find((item) => item.id === selectedId) ?? null;
+  const draftKey = projectId && selected ? JSON.stringify([projectId, selected.id]) : null;
+  const draft = draftKey ? (drafts[draftKey] ?? "") : "";
+
+  function changeDraft(value: string) {
+    if (!draftKey) return;
+    setDrafts((previous) => ({ ...previous, [draftKey]: value }));
+  }
 
   // Apply a change to the server copy, then refresh the list and counts.
   async function act(action: () => Promise<Escalation>, failure: string) {
@@ -121,12 +128,20 @@ export function EscalationsPage() {
   }
 
   async function addNote() {
-    if (!projectId || !selected || !draft.trim()) return;
+    if (!projectId || !selected || !draftKey || !draft.trim()) return;
     const saved = await act(
       () => addEscalationNote(projectId, selected.id, draft.trim()),
       "Couldn't save the note. It was not added.",
     );
-    if (saved) setDraft("");
+    if (saved) {
+      setDrafts((previous) => {
+        // Only clear the exact draft that completed, not later typing or another case.
+        if (previous[draftKey] !== draft) return previous;
+        const next = { ...previous };
+        delete next[draftKey];
+        return next;
+      });
+    }
   }
 
   const live = items !== null && error === "";
@@ -303,7 +318,7 @@ export function EscalationsPage() {
                     className="min-h-20 rounded-lg border border-border bg-background p-2"
                     value={draft}
                     maxLength={1000}
-                    onChange={(event) => setDraft(event.target.value)}
+                    onChange={(event) => changeDraft(event.target.value)}
                   />
                 </label>
                 <Button variant="outline" disabled={busy || !draft.trim()} onClick={addNote}>

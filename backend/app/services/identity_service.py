@@ -51,7 +51,7 @@ def _derive_workspace_display(
     Priority:
       1. First whitespace-separated token of ``full_name``  ("John Doe" → "John")
       2. ``given_name``
-      3. Email local-part, title-cased                       ("varun@x.com" → "Varun")
+      3. Email local-part, title-cased                       ("alex@x.com" → "Alex")
 
     Anything UUID-shaped (e.g. an accidentally-leaked auth subject) is rejected
     at every step and we fall through to the next candidate.
@@ -110,6 +110,9 @@ class IdentityService:
         """
         existing = await self.users.get_by_auth_subject(auth_subject)
         is_new_user = existing is None
+        if existing is not None and existing.status.value != "active":
+            # A disabled account must not provision or re-enter a workspace.
+            raise ValueError("This account has been disabled.")
 
         user = await self.users.upsert_identity(
             auth_subject=auth_subject,

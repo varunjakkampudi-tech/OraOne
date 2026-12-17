@@ -443,6 +443,14 @@ async def _persist_and_answer(
     text: str,
 ) -> dict:
     """Persist the user message, run RAG, persist the answer. Returns payload."""
+    # Per-widget daily AI cap (denial-of-wallet): refuse before persisting
+    # anything or calling the model once today's allowance is used.
+    if not await widget_service.reserve_widget_daily_message(session, widget):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "This assistant has reached its daily message limit. "
+            "Please try again tomorrow or contact the business directly.",
+        )
     agent_id = await widget_service.resolve_agent_id(session, widget)
 
     # Cloud-service behaviour: a widget can stay published while its agent is

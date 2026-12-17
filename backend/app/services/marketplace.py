@@ -39,7 +39,7 @@ def _agent(
     featured=False,
     voice="emma",
     language="en",
-    model="openai/gpt-5.5",
+    model="google/gemini-2.5-flash",
     knowledge=None,
     workflow=None,
     integrations=None,

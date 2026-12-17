@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import crypto
 from app.database.models.agent_channel import AgentChannel
 from app.database.session import get_db
 from app.services import omnichannel_service
@@ -66,6 +67,12 @@ async def _resolve_binding(
         .where(AgentChannel.channel == binding_channel)
         .where(AgentChannel.enabled.is_(True))
     )
+    # Ownership-verified bindings only for identifier-routed providers:
+    # claiming a WhatsApp/Instagram/email/phone identifier never routes
+    # traffic until ownership is proven (see channels_service). SDK and
+    # Telegram authenticate with per-binding secrets instead.
+    if parsed.provider in ("twilio", "meta", "meta_instagram", "email"):
+        base = base.where(AgentChannel.identifier_verified.is_(True))
     if parsed.provider == "twilio" and parsed.to_address:
         # Match the business number this message was sent to.
         num = parsed.to_address
@@ -89,11 +96,7 @@ async def _resolve_binding(
             )
         )
     if parsed.provider == "telegram" and parsed.bot_token:
-        return await db.scalar(
-            base.where(
-                AgentChannel.configuration["bot_token"].astext == parsed.bot_token
-            )
-        )
+        return await _resolve_telegram_binding(db, base, parsed.bot_token)
     if parsed.provider == "email" and parsed.to_address:
         return await db.scalar(
             base.where(
@@ -110,6 +113,54 @@ async def _resolve_binding(
             )
         except (ValueError, TypeError):
             return None
+    return None
+
+
+async def _resolve_telegram_binding(db: AsyncSession, base, bot_token: str):
+    """Find the Telegram binding for a presented bot token.
+
+    The token is stored only as Fernet ciphertext plus a SHA-256 lookup
+    hash, so routing matches on the hash. Legacy rows that still carry a
+    plaintext ``bot_token`` (or ciphertext without a hash) are matched as a
+    fallback and lazily migrated; the caller commits after a handled
+    message, which persists the migration.
+    """
+    token_hash = crypto.lookup_hash(bot_token)
+    binding = await db.scalar(
+        base.where(AgentChannel.configuration["bot_token_hash"].astext == token_hash)
+    )
+    if binding is not None:
+        return binding
+    # Legacy plaintext rows: the plaintext key only exists on those rows.
+    binding = await db.scalar(
+        base.where(AgentChannel.configuration["bot_token"].astext == bot_token)
+    )
+    if binding is not None:
+        log.warning(
+            "telegram binding has a legacy plaintext bot token; "
+            "re-encrypting it at rest"
+        )
+        config = binding_secrets.with_secret(
+            binding.configuration, "bot_token", bot_token
+        )
+        config["bot_token_hash"] = token_hash
+        binding.configuration = config
+        return binding
+    # Ciphertext rows written before the lookup hash existed.
+    rows = (
+        await db.scalars(
+            base.where(
+                AgentChannel.configuration["bot_token_encrypted"].astext.is_not(None)
+            ).where(AgentChannel.configuration["bot_token_hash"].astext.is_(None))
+        )
+    ).all()
+    for row in rows:
+        stored = binding_secrets.read_secret(row.configuration, "bot_token")
+        if stored and hmac.compare_digest(stored, bot_token):
+            config = dict(row.configuration or {})
+            config["bot_token_hash"] = token_hash
+            row.configuration = config
+            return row
     return None
 
 
@@ -209,7 +260,12 @@ async def _process(
         meta=parsed.meta,
     )
     reply = await omnichannel_service.handle_inbound(db, msg)
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:  # noqa: BLE001
+        await db.rollback()
+        log.exception("inbound persistence failed provider=%s", provider)
+        return Response(status_code=503), None, None
     return None, (adapter, binding, parsed), reply
 
 

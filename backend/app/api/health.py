@@ -8,6 +8,7 @@ import os
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
 
+from app.core.config import settings
 from app.database.session import init_engine
 
 log = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ async def db_health() -> dict:
     except Exception as e:
         # Driver and network error text can name hosts, users or schema details.
         # Keep it in server logs only and return a fixed message to the client.
-        log.warning("DB health probe failed: %s: %s", type(e).__name__, e)
+        log.warning("DB health probe failed: %s", type(e).__name__)
         raise HTTPException(
             status_code=503,
             detail={
@@ -65,8 +66,8 @@ async def readiness() -> dict:
         checks["database"] = f"unreachable: {type(e).__name__}"
         ready = False  # Postgres is a hard dependency — not ready without it.
 
-    environment = os.environ.get("ENVIRONMENT", "development").strip().lower()
-    production_like = environment in {"production", "prod", "staging"}
+    # Fail closed: unset/unknown ENVIRONMENT requires Redis like production.
+    production_like = settings.is_production
     redis_url = os.environ.get("REDIS_URL", "").strip()
     if not redis_url:
         checks["redis"] = "not_configured"

@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database.models.agent import Agent
-from app.database.models.agent_channel import AgentChannel
+from app.database.models.agent_channel import AgentChannel, verification_status
 from app.database.models.widget import WidgetStatus
 from app.database.session import get_db
 from app.middleware.org_context import (
@@ -40,6 +40,8 @@ from app.schemas.channels import (
     PublishRequest,
     SecretRotation,
     Verification,
+    VerificationChallengeRead,
+    VerificationCodeIn,
 )
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.services import channels_service
@@ -88,6 +90,8 @@ def _channel_read(
         provider=row.provider,
         configuration=binding_secrets.public_settings(row.configuration),
         masked_secrets=binding_secrets.masked_secrets(row.configuration),
+        identifier_verified=bool(getattr(row, "identifier_verified", False)),
+        verification_status=verification_status(row),
         one_time_secret=one_time,
     )
 
@@ -215,6 +219,86 @@ async def rotate_channel_secret(
         secret=issued.value,
         masked=binding_secrets.masked_secrets(row.configuration).get(issued.name, ""),
     )
+
+
+@router.post(
+    "/{agent_id}/channels/{channel}/verification-challenge",
+    response_model=VerificationChallengeRead,
+    dependencies=[Depends(require_permission("agents.write"))],
+)
+async def issue_verification_challenge(
+    agent_id: uuid.UUID,
+    channel: str,
+    org: OrgContext = Depends(get_current_organization),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+):
+    """Start ownership proof for a claimed routing identifier."""
+    if not channels_service.is_valid_channel(channel):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Unknown channel")
+    agent = await _load_agent(
+        session,
+        agent_id=agent_id,
+        organization_id=org.organization_id,
+        project_id=pctx.project_id,
+    )
+    challenge = await channels_service.issue_verification_challenge(
+        session, agent, channel
+    )
+    audit(
+        "channel.verification.challenge",
+        resource="agent_channel",
+        organization_id=str(org.organization_id),
+        user_id=str(org.user_id),
+        resource_id=str(agent.id),
+        meta={"channel": channel, "delivered": challenge.delivered},
+    )
+    await session.commit()
+    return VerificationChallengeRead(
+        channel=challenge.channel,
+        verification_status=challenge.verification_status,
+        delivered=challenge.delivered,
+        instructions=challenge.instructions,
+        expires_at=challenge.expires_at,
+    )
+
+
+@router.post(
+    "/{agent_id}/channels/{channel}/verify",
+    response_model=ChannelRead,
+    dependencies=[Depends(require_permission("agents.write"))],
+)
+async def verify_channel(
+    agent_id: uuid.UUID,
+    channel: str,
+    payload: VerificationCodeIn,
+    org: OrgContext = Depends(get_current_organization),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+):
+    """Complete ownership proof (Meta Graph check or delivered code)."""
+    if not channels_service.is_valid_channel(channel):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Unknown channel")
+    agent = await _load_agent(
+        session,
+        agent_id=agent_id,
+        organization_id=org.organization_id,
+        project_id=pctx.project_id,
+    )
+    row = await channels_service.verify_channel_ownership(
+        session, agent, channel, code=payload.code
+    )
+    audit(
+        "channel.verification.verified",
+        resource="agent_channel",
+        organization_id=str(org.organization_id),
+        user_id=str(org.user_id),
+        resource_id=str(agent.id),
+        meta={"channel": channel},
+    )
+    await session.commit()
+    defn = next(d for d in channels_service.CHANNEL_DEFS if d["channel"] == channel)
+    return _channel_read(row, defn)
 
 
 # ─────────────────────────── deploy ───────────────────────────

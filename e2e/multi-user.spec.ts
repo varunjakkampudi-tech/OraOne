@@ -11,14 +11,17 @@ import {
 // Two people sign in from separate browser sessions. Each creates an assistant, and
 // neither may see the other's data in the UI or through the API. Each session has its
 // own cookies, so the two accounts never share a login.
-const SECOND_USER = { email: "admin@oraone.in", password: "oraone.in" } as const;
+const SECOND_USER = {
+  email: process.env["E2E_SECOND_EMAIL"] ?? "",
+  password: process.env["E2E_SECOND_PASSWORD"] ?? "",
+} as const;
 
 async function openSession(
   browser: Browser,
   account: { readonly email: string; readonly password: string },
 ) {
   const context: BrowserContext = await browser.newContext({
-    baseURL: process.env["E2E_BASE_URL"] ?? "http://localhost:5180",
+    baseURL: process.env["E2E_BASE_URL"] ?? "http://localhost:5173",
   });
   const page: Page = await context.newPage();
   await signInAsDevUser(page, account);

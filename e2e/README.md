@@ -12,7 +12,7 @@ npm run test:e2e
 
 - If the web app is already running on http://localhost:5173, the tests use it.
 - If nothing is running there, Playwright starts `npm run dev` for the run and stops it afterwards.
-- To test another address, set `E2E_BASE_URL`, for example `E2E_BASE_URL=http://localhost:5180 npm run test:e2e`.
+- To test another address, set `E2E_BASE_URL`, for example `E2E_BASE_URL=http://localhost:5173 npm run test:e2e`.
 - The browser is the Chromium build that is already installed on this machine (Playwright's `chromium-1248`). If it is missing on another machine, run `npx playwright install chromium` once. The tests do not download browsers on their own.
 - No backend is needed for the default run. The Studio and install pages get their data from a mock inside the browser.
 
