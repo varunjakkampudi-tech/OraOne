@@ -8,17 +8,19 @@ Commands assume the production Compose file. Set the environment file as in
 [DEPLOYMENT](DEPLOYMENT.md):
 
 ```bash
+# Env-file contract: .env.production + backend/.env.production (never `.env`).
+# IMAGE_TAG is the deployed commit SHA, recorded in .image-tag by the deploy.
 DC="docker compose --env-file .env.production -f docker-compose.prod.yml"
-$DC logs --tail=200 backend workers
+IMAGE_TAG="$(cat .image-tag)" $DC logs --tail=200 backend workers
 ```
 
 **Applying an environment change.** Settings are read when a process starts, and Compose
 gives a container its environment when the container is created. After you edit
-`.env.production` or `backend/.env`, recreate the containers with `up -d`. `restart`
+`.env.production` or `backend/.env.production`, recreate the containers with `up -d`. `restart`
 keeps the old environment:
 
 ```bash
-$DC up -d backend workers
+IMAGE_TAG="$(cat .image-tag)" $DC up -d backend workers
 ```
 
 Never paste logs or environment files into a ticket without removing phone numbers,
@@ -205,10 +207,10 @@ Read the first error in `docker compose ... logs backend`.
 
 **Cause.** `TRUSTED_PROXY_IPS` does not include the proxy's current address, so every request is counted against the proxy's own address. The proxy address can change when its container is recreated.
 
-**Fix.** Find the current proxy address (see [DEPLOYMENT](DEPLOYMENT.md), step 5), update `TRUSTED_PROXY_IPS` in `.env.production`, and recreate the backend:
+**Fix.** The proxy address is pinned (`172.28.0.10`); `TRUSTED_PROXY_IPS` must be exactly that in both env files (see [DEPLOYMENT](DEPLOYMENT.md), step 5). Correct it and recreate the backend:
 
 ```bash
-$DC up -d backend workers
+IMAGE_TAG="$(cat .image-tag)" $DC up -d backend workers
 ```
 
 ---
@@ -258,6 +260,64 @@ each change, the requester and the reason.
 
 ---
 
+## 14. Deploy refused, failed, or rolled back
+
+- **CI gate:** `verify-ci` fails when CI has no completed successful run for the
+  exact `main` SHA. Wait for/fix CI on that commit; there is no override.
+- **Host key mismatch:** SSH fails with `REMOTE HOST IDENTIFICATION HAS CHANGED`
+  or permission denied after a server rebuild. Do **not** delete the check:
+  verify the new host key fingerprint out-of-band (server console), then update
+  the `DEPLOY_KNOWN_HOSTS` secret deliberately (see the deploy workflow header).
+- **Pre-deploy backup abort:** deploy stops before the swap because
+  `ORAONE_BACKUP_DIR` / `ORAONE_BACKUP_PASSPHRASE_FILE` are unset or the backup
+  failed. The live copy is untouched. Fix backups
+  ([BACKUP-RESTORE](BACKUP-RESTORE.md)); `ORAONE_SKIP_PREDEPLOY_BACKUP=1` is a
+  deliberate temporary override that leaves a migrating release with no restore
+  point — remove it immediately after.
+- **Readiness rollback:** previous code/images are restored automatically, but
+  the **schema is not downgraded**. If the release migrated incompatibly, follow
+  [DEPLOYMENT](DEPLOYMENT.md) "Migration rollback plan" (restore the pre-deploy
+  backup). Inspect `/opt/oraone-failed` and `docker compose ... logs` before
+  retrying; check `.image-tag` to see which SHA is actually live.
+
+## 15. Backup failed or restore drill failed
+
+- Check the alert webhook / cron log first, then run
+  `scripts/backup.sh --dry-run` — it reports missing passphrase file, backup
+  directory, or a stopped postgres container without changing anything.
+- `pg_dump failed` / empty dump: postgres container unhealthy or disk full.
+  Check `df -h` (backups, images and logs share the host disk) and retention
+  (`ORAONE_BACKUP_KEEP`).
+- Drill checksum mismatch: that backup copy is corrupt/truncated — use another
+  copy (off-host) and investigate the copy path. Drill decryption failure:
+  wrong passphrase file. Drill restore failure with a good checksum: treat as
+  a release blocker until a drill passes; record evidence in
+  [BACKUP-RESTORE](BACKUP-RESTORE.md).
+
+## 16. Redis memory full / writes failing
+
+Redis runs with `--requirepass`, AOF persistence and `maxmemory 256mb` /
+`noeviction`: under memory pressure writes **fail loudly** instead of silently
+evicting sign-in codes or queue entries. Symptoms: readiness `redis:
+unreachable` is a connection problem, but sign-in/rate-limit errors with Redis
+up can be `OOM command not allowed`. Check
+`docker exec oraone-prod-redis sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning INFO memory'`.
+Fix by raising `maxmemory` + `REDIS_MEMORY_LIMIT` together (Compose file +
+`.env.production`) or finding the key leak; never switch to an eviction policy
+without accepting sign-in-code/queue loss. A `NOAUTH`/`WRONGPASS` error means
+`REDIS_PASSWORD` differs between the two env files — they must be identical.
+
+## 17. Monitoring alerts firing (or silent)
+
+Hooks are documented in [DEPLOYMENT](DEPLOYMENT.md) "Monitoring and alert
+hooks": external check on `/api/health/ready`, `ORAONE_ALERT_WEBHOOK_URL`
+dead-man's switch for backup/deploy, disk/container/TLS checks. If alerts are
+silent during a known outage, test the webhook URL and the uptime checker
+first — an untested alert path is assumed broken. Caddy access logging stays
+off on purpose (Telegram bot token in the webhook URL path); use backend logs.
+
+---
+
 ## Where to look first
 
 | Question                    | Look at                                                                         |
@@ -268,3 +328,5 @@ each change, the requester and the reason.
 | Why did a call fail?        | Campaign attempts (API), then `workers` and `backend` logs for `call_` lines    |
 | Why did a message not send? | The table in section 3, then `send failed` lines                                |
 | Restore the database        | [BACKUP-RESTORE](BACKUP-RESTORE.md)                                             |
+| Which release is live?      | `cat /opt/oraone/.image-tag` (commit SHA)                                       |
+| Deploy/backup failure       | Sections 14–15 above                                                            |

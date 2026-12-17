@@ -12,9 +12,10 @@ export const Route = createFileRoute("/admin/organizations/$id")({
   component: Page,
 });
 function Page() {
+  const { id } = Route.useParams();
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="Organization Details" pagePath="/admin/organizations/$id" />
+      <AdminPage title="Organization Details" pagePath="/admin/organizations/$id" recordId={id} />
     </Suspense>
   );
 }

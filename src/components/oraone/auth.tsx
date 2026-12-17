@@ -12,7 +12,13 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ApiError, apiRequest, messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
+import {
+  acceptInvitation,
+  previewInvitation,
+  type InviteAcceptResult,
+  type InvitePreview,
+} from "@/lib/api/team";
 import { Brand } from "./shell";
 import { EmailCodeForm } from "./email-code";
 import { DevSignIn } from "./dev-sign-in";
@@ -66,22 +72,6 @@ const descriptions: Record<string, { title: string; text: string; action: string
   },
 };
 
-type InvitePreview = {
-  valid: boolean;
-  organization_name?: string | null;
-  email?: string | null;
-  role?: string | null;
-  status?: string | null;
-  reason?: string | null;
-};
-
-type InviteAccept = {
-  organization_id: string;
-  organization_name: string;
-  role: string;
-  message: string;
-};
-
 /** Token from ?token=…, or the last path segment of a pasted invite link. */
 export function inviteTokenFrom(value: string): string {
   const trimmed = value.trim();
@@ -100,7 +90,7 @@ function InvitationPanel() {
   const navigate = useNavigate();
   const [token, setToken] = useState("");
   const [preview, setPreview] = useState<InvitePreview | null>(null);
-  const [accepted, setAccepted] = useState<InviteAccept | null>(null);
+  const [accepted, setAccepted] = useState<InviteAcceptResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -122,9 +112,7 @@ function InvitationPanel() {
     setNeedsSignIn(false);
     setPreview(null);
     try {
-      const result = await apiRequest<InvitePreview>(
-        `/team/invite/preview?token=${encodeURIComponent(value)}`,
-      );
+      const result = await previewInvitation(value);
       setPreview(result);
       if (!result.valid) {
         setError(
@@ -149,10 +137,7 @@ function InvitationPanel() {
     setBusy(true);
     setError("");
     try {
-      const result = await apiRequest<InviteAccept>("/team/invite/accept", {
-        method: "POST",
-        body: { token: value },
-      });
+      const result = await acceptInvitation(value);
       setAccepted(result);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

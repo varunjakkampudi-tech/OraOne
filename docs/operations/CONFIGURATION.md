@@ -27,7 +27,7 @@ missing from the code. Section 13 lists names the code reads without a registry 
   enforces it when `ENVIRONMENT` is `production`, `prod` or `staging`.
 - **Console** shows whether the admin configuration console can store a value for this
   key (see [ADMIN-CONFIG](../guides/ADMIN-CONFIG.md)). "No" means the value comes only
-  from the server's environment or `backend/.env`.
+  from the server's environment or `backend/.env.production`.
 - **Missing behaviour** uses four words:
   - _Refuse to start_: the process exits during import or startup.
   - _Fail closed_: the feature rejects requests or sends nothing. No unsafe fallback.
@@ -186,7 +186,7 @@ on the server. See [PRODUCTS](../guides/PRODUCTS.md).
 ## 13. Names the registry does not list
 
 These are read by the code but are not in `config_registry.py`. The console cannot
-set them, so set them in the server's environment or `backend/.env`. The OAuth names are read
+set them, so set them in the server's environment or `backend/.env.production`. The OAuth names are read
 by `backend/app/services/oauth_service.py`, which builds them from a prefix per provider:
 `GOOGLE_CALENDAR`, `GOOGLE_SHEETS`, `SLACK`, `NOTION` and `HUBSPOT` (the registry covers only the
 Google Drive pair `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`). Adding them to the registry is a code change.
@@ -229,7 +229,7 @@ Compose override values from `env_file`:
 - `UPLOAD_DIR=/var/lib/oraone/uploads`
 - `RUN_BACKGROUND_WORKERS` is `false` on migrate and backend, and `true` on workers
 
-The migrate, backend and workers services also read `./backend/.env` through `env_file`.
+The migrate, backend and workers services also read `./backend/.env.production` through `env_file`.
 That file must exist on the server.
 
 ## 15. Web application build and runtime

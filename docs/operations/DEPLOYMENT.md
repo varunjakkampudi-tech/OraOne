@@ -11,15 +11,15 @@ never written in this document.
 
 ## What runs
 
-| Container              | Image source                                              | Role                                                                                                                                                             |
-| ---------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `oraone-prod-proxy`    | `caddy:2.11.7-alpine` with [`Caddyfile`](../../Caddyfile) | The only public entry point. Ports 80 and 443. Obtains the TLS certificate for `CADDY_DOMAIN`. Sends `/api/*` to the backend and everything else to the web app. |
-| `oraone-prod-frontend` | [`frontend.Dockerfile`](../../frontend.Dockerfile)        | Web application (Node server on port 8080). Not published.                                                                                                       |
-| `oraone-prod-backend`  | [`backend/Dockerfile`](../../backend/Dockerfile)          | API under Gunicorn (port 8000). Not published. Runs `alembic upgrade head`, then starts.                                                                         |
-| `oraone-prod-workers`  | same image as backend                                     | Runs `worker.py`: the workflow scheduler and the webhook outbox. No HTTP port.                                                                                   |
-| `oraone-prod-migrate`  | same image as backend                                     | One-shot. Runs `alembic upgrade head`. The API and workers start only after it exits with code 0.                                                                |
-| `oraone-prod-postgres` | `pgvector/pgvector:pg16`                                  | Database. Not published.                                                                                                                                         |
-| `oraone-prod-redis`    | `redis:7.4.11-alpine`                                     | Shared cache, rate limits, sign-in codes. Not published.                                                                                                         |
+| Container              | Image source                                              | Role                                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oraone-prod-proxy`    | `caddy:2.11.7-alpine` with [`Caddyfile`](../../Caddyfile) | The only public entry point. Ports 80 and 443. Obtains the TLS certificate for `CADDY_DOMAIN`. Sends `/api/*` to the backend and everything else to the web app.  |
+| `oraone-prod-frontend` | [`frontend.Dockerfile`](../../frontend.Dockerfile)        | Web application (Node server on port 8080). Not published.                                                                                                        |
+| `oraone-prod-backend`  | [`backend/Dockerfile`](../../backend/Dockerfile)          | API under Gunicorn (port 8000). Not published. Runs `alembic upgrade head`, then starts.                                                                          |
+| `oraone-prod-workers`  | same image as backend                                     | Runs `worker.py`: the workflow scheduler and the webhook outbox. No HTTP port.                                                                                    |
+| `oraone-prod-migrate`  | same image as backend                                     | One-shot. Runs `alembic upgrade head`. The API and workers start only after it exits with code 0.                                                                 |
+| `oraone-prod-postgres` | `pgvector/pgvector:pg16`                                  | Database. Not published.                                                                                                                                          |
+| `oraone-prod-redis`    | `redis:7.4.11-alpine`                                     | Shared cache, rate limits, sign-in codes. Not published. Password required (`--requirepass`), AOF persistence on `oraone_redis_data`, `noeviction` memory policy. |
 
 The planned production host (Hostinger VPS, DNS, firewall, the `/opt/oraone` layout and rollback status)
 is described in [HOSTINGER-DEPLOYMENT](../HOSTINGER-DEPLOYMENT.md). The image tags above are
@@ -49,16 +49,29 @@ not inside a container.
 
 ## Step 1: write the two environment files on the server
 
-Compose reads two files:
+**Env-file contract — one name everywhere: `.env.production`.** There is no
+production `.env` and no `backend/.env`; do not create them. Compose reads
+exactly two files, both on the server only, both `chmod 600`, both git-ignored:
 
 - **`.env.production`** (passed with `--env-file`) supplies the values Compose uses to
-  build the stack: `DB_PASSWORD`, `OPENROUTER_API_KEY`, `TRUSTED_PROXY_IPS`,
-  `CADDY_DOMAIN`, and optionally `ORAONE_VERSION`.
-- **`backend/.env`** is read by the migrate, backend and workers containers through
-  `env_file`. It holds the application settings: `JWT_SECRET_KEY`, `FRONTEND_URL`,
-  `APP_URL`, `CORS_ORIGINS`, `SMTP_*`, `OPENROUTER_*`, `UPLOAD_DIR` and the optional
-  provider settings. Start from [`backend/.env.example`](../../backend/.env.example),
-  then change the values for production.
+  build the stack: `DB_PASSWORD`, `REDIS_PASSWORD`, `OPENROUTER_API_KEY`,
+  `TRUSTED_PROXY_IPS`, `CADDY_DOMAIN`, the backup/alert hooks, and optionally the
+  `*_MEMORY_LIMIT` / `*_CPU_LIMIT` resource limits. Start from
+  [`.env.production.example`](../../.env.production.example).
+- **`backend/.env.production`** is read by the migrate, backend and workers containers
+  through `env_file`. It holds the application settings: `JWT_SECRET_KEY`,
+  `FRONTEND_URL`, `APP_URL`, `CORS_ORIGINS`, `SMTP_*`, `OPENROUTER_*`, `UPLOAD_DIR`
+  and the optional provider settings. Start from
+  [`backend/.env.production.example`](../../backend/.env.production.example).
+
+`DB_PASSWORD`, `REDIS_PASSWORD` and `OPENROUTER_API_KEY` must be **identical in both
+files** (Compose builds `DATABASE_URL` / `REDIS_URL` from the root file and overrides
+the backend file). `DB_PASSWORD` and `REDIS_PASSWORD` must use URL-safe characters
+only — generate each with `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+
+The deploy script copies both files from the live copy into every new release and
+refuses to deploy if either is missing, so they are written once at provisioning and
+edited in place in `/opt/oraone` afterwards.
 
 Set these in production (see [CONFIGURATION](CONFIGURATION.md) sections 1 to 5):
 
@@ -80,8 +93,13 @@ Keep both files out of Git. Do not paste them into chat, tickets or logs.
 ## Step 2: check the interpolation without printing secrets
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+IMAGE_TAG="$(git rev-parse HEAD)" docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
 ```
+
+`IMAGE_TAG` is the commit SHA being deployed; it tags the
+`oraone-backend:<sha>` / `oraone-frontend:<sha>` images and is required —
+Compose refuses to interpolate without it, so a release can never silently
+reuse a stale `latest` tag. The automated deploy passes the SHA for you.
 
 Use `--quiet`. Without it, `docker compose config` prints the resolved configuration,
 including passwords and keys, so do not run it without `--quiet` in a shared terminal
@@ -92,7 +110,8 @@ If a required variable is missing, Compose stops with a message that names it.
 ## Step 3: build and start
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+IMAGE_TAG="$(git rev-parse HEAD)" docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+echo "$(git rev-parse HEAD)" > .image-tag   # record what is live (deploy script does this)
 ```
 
 Startup order, enforced by Compose:
@@ -101,7 +120,14 @@ Startup order, enforced by Compose:
 2. `migrate` runs `alembic upgrade head`. The stack waits until it exits with code 0. If it fails, nothing else starts. Read its logs with `docker compose ... logs migrate`.
 3. `backend` and `workers` start. The backend's own start command also runs `alembic upgrade head`, which does nothing when the schema is current.
 4. `frontend` starts.
-5. `proxy` (Caddy) starts once `backend` and `frontend` exist.
+5. `proxy` (Caddy) starts once `backend` and `frontend` are healthy.
+
+Every service has a healthcheck (postgres `pg_isready`, redis authenticated
+`PING`, backend `/api/health/ready`, workers process liveness, frontend HTTP,
+proxy Caddy admin API; `migrate` is one-shot and succeeds by exiting 0),
+CPU/memory limits (tunable via `*_CPU_LIMIT` / `*_MEMORY_LIMIT` in
+`.env.production`; defaults assume a host with at least 4 GB RAM), and
+json-file log rotation (10 MB × 5 files per container).
 
 If the API refuses to start, the log names the missing settings by name and not their values, for example
 `Refusing to start: incomplete configuration for a production-like environment. Missing or invalid settings (values not shown): ...`.
@@ -122,8 +148,8 @@ curl -fsS https://<your-domain>/api/health/ready    # readiness: 200 when databa
 Then check the other containers:
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml ps
-docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 backend workers
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env.production -f docker-compose.prod.yml ps
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 backend workers
 ```
 
 Confirm, in the logs, that the backend does not report `Redis unavailable` or `not initialised`.
@@ -137,16 +163,24 @@ Finally, confirm that development shortcuts are off:
 ## Step 5: confirm the proxy address for rate limits
 
 The API trusts `X-Forwarded-For` only when the request comes from an address listed in
-`TRUSTED_PROXY_IPS`. Find the proxy container's address on the Compose network:
+`TRUSTED_PROXY_IPS`. The proxy has a **pinned address** on the Compose network
+(`172.28.0.10`, subnet `172.28.0.0/24` in `docker-compose.prod.yml`), so set exactly
+this in both env files and it stays correct across container recreations:
+
+```text
+TRUSTED_PROXY_IPS=172.28.0.10
+```
+
+Verify after the first start (the address must match; if the `172.28.0.0/24` subnet
+collides with another network on the host, change the subnet, the proxy
+`ipv4_address` and `TRUSTED_PROXY_IPS` together):
 
 ```bash
 docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' oraone-prod-proxy
 ```
 
-Put that address (or a CIDR range that contains it) in `TRUSTED_PROXY_IPS` in
-`.env.production`. The address can change when the proxy container is recreated. After
-a recreation, repeat this check. A symptom of a wrong value is that rate limits affect
-all users at once. See [RUNBOOK](RUNBOOK.md).
+A symptom of a wrong value is that rate limits affect all users at once. See
+[RUNBOOK](RUNBOOK.md) section 10.
 
 ## Step 6: connect the provider webhooks
 
@@ -210,25 +244,114 @@ process user on Linux. `backend/Dockerfile` does not create `/var/lib/oraone/upl
 so a newly created named volume may be owned by root. Confirm it after the first start:
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml exec backend ls -ld /var/lib/oraone/uploads
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env.production -f docker-compose.prod.yml exec backend ls -ld /var/lib/oraone/uploads
 ```
 
-The owner should be UID 1000 (`oraone`). If it is not, fix the ownership of the volume
-on the host (or in a one-off container run as root) before users upload documents. This
-was not tested against a running stack in this review.
+The owner should be UID 1000 (`oraone`); `backend/Dockerfile` now creates the mount
+point with that ownership so a fresh named volume inherits it. If it is not, fix the
+ownership of the volume on the host (or in a one-off container run as root) before
+users upload documents. This was not tested against a running stack in this review.
 
-The Caddy certificates are stored on `oraone_caddy_data`. Losing that volume makes
-Caddy request new certificates, which can hit Let's Encrypt limits if repeated.
+The Caddy certificates are stored on `oraone_caddy_data` and its autosave config on
+`oraone_caddy_config`. Losing `oraone_caddy_data` makes Caddy request new
+certificates, which can hit Let's Encrypt limits if repeated. `scripts/backup.sh`
+archives both volumes together with the database and uploads. All volume names are
+pinned in `docker-compose.prod.yml` so backups do not depend on the Compose project
+(directory) name.
 
-## Updating
+## Updating (automated deploy)
 
-1. Check out the new release on the server and confirm the commit.
-2. Run the same `up -d --build` command. Compose rebuilds the images, runs `migrate`, then restarts the services in order.
-3. Repeat the checks in Step 4.
+Production deploys are manual and gated, end to end:
 
-Set `ORAONE_VERSION` to a new tag if you want the image tags to change with the release.
-Read the [release checklist](RELEASE-CHECKLIST.md) before routing live traffic.
-A rollback procedure is not written in this repository. Plan it before the release.
+1. Merge/promote to `main`. CI (`.github/workflows/ci.yml`) runs on the push.
+2. Dispatch **Deploy production** (`.github/workflows/deploy.yml`) from the Actions
+   tab, on `main`. The `verify-ci` job refuses to proceed unless CI has a completed,
+   successful run for the **exact commit SHA** being deployed — no override.
+3. The `production` environment protection rule waits for owner approval.
+4. The workflow connects over SSH with `StrictHostKeyChecking=yes` against the
+   **pinned host key** in the `DEPLOY_KNOWN_HOSTS` secret. It never runs
+   `ssh-keyscan` at deploy time; see the workflow header for how to capture and
+   verify the pinned key out-of-band when provisioning or rebuilding the server.
+5. On the host, `scripts/deploy-remote.sh deploy <sha>`:
+   - copies `.env.production` and `backend/.env.production` into the staged release,
+   - validates Compose interpolation (`config --quiet`),
+   - takes an **encrypted pre-deploy backup** (database + uploads + Caddy volumes,
+     `scripts/backup.sh --pre-deploy`) and aborts before touching the live copy if
+     backups are not configured or the backup fails,
+   - swaps the staged copy into `/opt/oraone`, records the SHA in `.image-tag`, and
+     starts the stack with `IMAGE_TAG=<sha>` (images `oraone-backend:<sha>`,
+     `oraone-frontend:<sha>`; the `migrate` service runs `alembic upgrade head`
+     before the API/workers start).
+6. The workflow polls `https://oraone.in/api/health/ready` for up to 2 minutes. On
+   failure it runs the rollback below automatically.
+
+Manual equivalent on the host: check out the release, run the pre-deploy backup,
+then the Step 3 command, and write the SHA to `.image-tag`.
+
+## Rollback
+
+`scripts/deploy-remote.sh rollback` (also run automatically when readiness fails)
+swaps `/opt/oraone-prev` back into place and restarts it with its recorded
+`.image-tag`, i.e. the **previous release's exact images** (kept on the host; only
+dangling images are pruned after a good deploy). The failed copy is kept at
+`/opt/oraone-failed` for inspection.
+
+**Rollback restarts previous code only. It does not downgrade the database schema.**
+Whether that is safe depends on the release's migrations — see the plan below.
+Never delete the previous SHA's images or `/opt/oraone-prev` until the new release
+has been healthy long enough that rollback is no longer plausible.
+
+## Migration rollback plan
+
+Migrations run forward-only in the deploy path (`alembic upgrade head` in the
+`migrate` service). Decide per release, **before dispatching**:
+
+1. **No migration, or additive-only migration** (new tables/columns/indexes the old
+   code ignores): code rollback above is sufficient. This is the preferred shape —
+   split schema changes into expand (additive, this release) and contract (drop/
+   rename, a later release after the old code is gone).
+2. **Incompatible migration** (dropped/renamed column, changed type, backfill the old
+   code cannot read): code rollback alone will break. The recovery path is restoring
+   the **pre-deploy backup** taken in step 5 above, per
+   [BACKUP-RESTORE](BACKUP-RESTORE.md), accepting loss of writes since the backup.
+   Announce downtime, stop writes first (stop `backend`/`workers`), restore database
+   and uploads together, then start the previous release.
+3. **Downgrade scripts** (`alembic downgrade`) are a last resort, not the plan: they
+   are only usable if that specific downgrade was rehearsed against a restored copy
+   (see drill evidence in [BACKUP-RESTORE](BACKUP-RESTORE.md); a full downgrade to
+   base is refused by design at migration `0043_drop_voice_platform`). Never run an
+   unrehearsed downgrade against production.
+
+Before any release with an incompatible migration: confirm the pre-deploy backup
+succeeded, run `scripts/restore-drill.sh` against it, and only then dispatch.
+
+## Monitoring and alert hooks
+
+No monitoring account is created by this repository; these are the hooks to wire up
+when the server exists, in order:
+
+1. **Uptime/readiness:** point any external uptime checker (owner's choice of
+   provider, or a cron on another host) at `https://oraone.in/api/health/ready`
+   every 1–5 minutes, alerting on non-200. `/api/health` is liveness only (process
+   up, dependencies unchecked) — alert on `ready`, not `health`. Do not expose any
+   other health/admin endpoint publicly; the Caddy admin API stays inside its
+   container.
+2. **Backup/deploy dead-man's switch:** set `ORAONE_ALERT_WEBHOOK_URL` in
+   `.env.production` to a webhook that alerts when a ping is _missed_ (and on
+   explicit `failed` status). `scripts/backup.sh` and `scripts/deploy-remote.sh`
+   POST a small JSON status (`event`, `mode`/`status`, timestamp, image tag — no
+   secrets, no user data) on success and failure. Schedule `scripts/backup.sh`
+   daily (cron/systemd timer) so a missed ping means the backup or the host died.
+3. **Host/container checks:** alert on disk usage (backups + images + logs),
+   container restarts/unhealthy status (`docker compose ps`), Redis memory
+   (`noeviction` means writes fail loudly when full — see RUNBOOK), and TLS
+   certificate expiry (Caddy renews automatically; alert if < 14 days remain).
+4. **Log shipping (optional, later):** containers log to Docker json-file with
+   rotation (10 MB × 5). If central logs are wanted, add a log driver/agent at the
+   host level (e.g. Docker `journald`/`syslog` driver or a vector/fluent-bit
+   sidecar) rather than changing application code. Keep the privacy rule: backend
+   logs never contain contact details or secrets, and Caddy access logging stays
+   **off** (the Telegram webhook URL contains the bot token).
 
 ## Release gate
 

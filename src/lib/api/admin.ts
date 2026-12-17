@@ -1,0 +1,217 @@
+import { apiRequest } from "./client";
+
+// Platform administration ("super-admin") API. Every endpoint below is gated
+// server-side on the account's platform role being super_admin or admin
+// (backend/app/api/super_admin/deps.py); the browser only displays what the
+// server returns and never decides access on its own. Configuration
+// (/admin/config, super_admin only), analytics, logs and beta flags have
+// their own helper modules.
+
+/** Platform roles the backend allows into the admin console. */
+export function isPlatformAdminRole(platformRole: string | undefined | null): boolean {
+  return platformRole === "super_admin" || platformRole === "admin";
+}
+
+export type AdminOverview = {
+  customers: {
+    total: number;
+    active: number;
+    enterprise: number;
+    trial: number;
+    new_signups_7d: number;
+  };
+  revenue: { mrr: number; arr: number; monthly_revenue: number; currency: string };
+  live: {
+    online_users: number;
+    concurrent_chats: number;
+    api_requests_per_sec: number;
+    llm_tokens_24h: number;
+  };
+  reliability: {
+    error_rate: number;
+    success_rate: number;
+    webhook_success: number;
+    api_requests_24h: number;
+  };
+  counts: Record<string, number>;
+  storage: { bytes: number; gb: number };
+  system: { cpu: number | null; ram: number | null; disk: number | null; source: string };
+  health: { status: string; error_rate: number };
+  generated_at: string;
+};
+
+export function getAdminOverview() {
+  return apiRequest<AdminOverview>("/super-admin/overview");
+}
+
+export type AdminOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string | null;
+  owner_email: string | null;
+  members: number;
+  agents: number;
+  conversations: number;
+  subscription_status: string | null;
+  logo_url: string | null;
+  created_at: string | null;
+};
+
+export type AdminOrganizationList = {
+  items: AdminOrganization[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export function listAdminOrganizations(limit = 100, offset = 0) {
+  return apiRequest<AdminOrganizationList>(
+    `/super-admin/customers?limit=${limit}&offset=${offset}`,
+  );
+}
+
+export type AdminOrganizationDetail = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string | null;
+  created_at: string | null;
+  owner: { email: string; full_name: string | null; last_login_at: string | null } | null;
+  counts: Record<string, number>;
+  members: { email: string; full_name: string | null; role: string; status: string }[];
+  recent_conversations: {
+    id: string;
+    channel: string | null;
+    status: string | null;
+    customer_name: string | null;
+    started_at: string | null;
+  }[];
+  usage: { metric: string; value: number }[];
+};
+
+export function getAdminOrganization(organizationId: string) {
+  return apiRequest<AdminOrganizationDetail>(
+    `/super-admin/customers/${encodeURIComponent(organizationId)}`,
+  );
+}
+
+export type AdminAuditEvent = {
+  id: string;
+  action: string | null;
+  resource: string | null;
+  resource_id: string | null;
+  created_at: string | null;
+  organization_name: string | null;
+  actor_email: string | null;
+};
+
+export function listAdminAuditLogs(limit = 100) {
+  return apiRequest<AdminAuditEvent[]>(`/super-admin/audit-logs?limit=${limit}`);
+}
+
+export type AdminUsage = {
+  totals: { metric: string; value: number }[];
+  top_organizations: { name: string; value: number }[];
+};
+
+export function getAdminUsage() {
+  return apiRequest<AdminUsage>("/super-admin/usage");
+}
+
+export type AdminBilling = {
+  mrr: number;
+  arr: number;
+  active_subscriptions: number;
+  total_subscriptions: number;
+  churn_rate: number;
+  by_status: { status: string | null; count: number }[];
+  by_plan: { plan: string | null; count: number }[];
+};
+
+export function getAdminBilling() {
+  return apiRequest<AdminBilling>("/super-admin/billing");
+}
+
+export type AdminSecurity = {
+  security_score: number;
+  by_severity: { severity: string | null; count: number }[];
+  by_type: { type: string | null; count: number }[];
+  recent: {
+    id: string;
+    severity: string | null;
+    event_type: string | null;
+    title: string | null;
+    ip_address: string | null;
+    created_at: string | null;
+    organization_name: string | null;
+  }[];
+};
+
+export function getAdminSecurity() {
+  return apiRequest<AdminSecurity>("/super-admin/security");
+}
+
+export type AdminInfrastructure = {
+  services: { name: string; category: string; status: string; latency_ms: number | null }[];
+  summary: { total: number; operational: number; down: number };
+  host: { cpu: number | null; ram: number | null; disk: number | null; source: string };
+  note: string;
+};
+
+export function getAdminInfrastructure() {
+  return apiRequest<AdminInfrastructure>("/super-admin/infrastructure");
+}
+
+export type AdminProduct = {
+  id: string;
+  key: string;
+  slug: string;
+  name: string;
+  display_name: string | null;
+  description: string;
+  status: string;
+  visibility: string;
+  version: string | null;
+  default_enabled: boolean;
+  updated_at: string | null;
+};
+
+export function listAdminProducts() {
+  return apiRequest<AdminProduct[]>("/super-admin/products");
+}
+
+export type AdminEntitlementsOverview = {
+  total_orgs: number;
+  products: {
+    key: string;
+    name: string;
+    status: string;
+    version: string | null;
+    default_enabled: boolean;
+    total_orgs: number;
+    enabled_orgs: number;
+    disabled_orgs: number;
+    overrides: number;
+    overrides_enabled: number;
+    overrides_disabled: number;
+  }[];
+};
+
+export function getAdminEntitlementsOverview() {
+  return apiRequest<AdminEntitlementsOverview>("/super-admin/entitlements/overview");
+}
+
+export type AdminGlobalFlag = {
+  id: string | null;
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  rollout_percentage: number;
+  environment: string;
+};
+
+export function listAdminGlobalFlags() {
+  return apiRequest<AdminGlobalFlag[]>("/super-admin/feature-flags");
+}

@@ -1,5 +1,9 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { getMe } from "@/lib/api/auth";
+import { isPlatformAdminRole } from "@/lib/api/admin";
+import { ApiError, messageOf } from "@/lib/api/client";
+import { AdminAccessProvider, type AdminAccess } from "@/components/oraone/admin-access";
 
 const KEY = "oraone-admin-design-preview";
 
@@ -13,76 +17,170 @@ export const Route = createFileRoute("/admin")({
 });
 
 // The design preview renders sample screens without any sign-in. It exists only for
-// local development; production builds always show the restricted notice.
+// local development; production builds always verify the signed-in account instead.
 const PREVIEW_ALLOWED = import.meta.env.DEV;
+
+type GateState =
+  | { kind: "checking" }
+  | { kind: "preview" }
+  | { kind: "verified"; access: Extract<AdminAccess, { mode: "verified" }> }
+  | { kind: "sign-in" }
+  | { kind: "restricted"; email: string }
+  | { kind: "error"; message: string };
 
 function AdminGate() {
   const { preview } = Route.useSearch();
-  const [mode, setMode] = useState<"checking" | "preview" | "locked">("checking");
+  const [state, setState] = useState<GateState>({ kind: "checking" });
+
+  const verify = useCallback(async () => {
+    setState({ kind: "checking" });
+    try {
+      const me = await getMe();
+      if (isPlatformAdminRole(me.platform_role)) {
+        setState({
+          kind: "verified",
+          access: { mode: "verified", email: me.email, platformRole: me.platform_role },
+        });
+      } else {
+        setState({ kind: "restricted", email: me.email });
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setState({ kind: "sign-in" });
+      } else {
+        setState({
+          kind: "error",
+          message: messageOf(
+            error,
+            "Your access could not be verified right now. Nothing was opened.",
+          ),
+        });
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!PREVIEW_ALLOWED) {
       sessionStorage.removeItem(KEY);
-      setMode("locked");
+    } else if (preview === "design") {
+      sessionStorage.setItem(KEY, "1");
+    }
+    if (PREVIEW_ALLOWED && sessionStorage.getItem(KEY) === "1") {
+      setState({ kind: "preview" });
       return;
     }
-    if (preview === "design") sessionStorage.setItem(KEY, "1");
-    setMode(sessionStorage.getItem(KEY) === "1" ? "preview" : "locked");
-  }, [preview]);
+    void verify();
+  }, [preview, verify]);
 
-  if (mode === "checking")
-    return <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true" />;
-  if (mode === "locked")
+  if (state.kind === "checking")
     return (
-      <main className="container" style={{ maxWidth: 560, padding: "5rem 1rem" }}>
-        <h1>Admin Console is restricted</h1>
-        <p>
-          Staff access must be verified by the OraOne identity service, which is not connected yet.
-          No one can open these pages as an administrator.
-        </p>
-        <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
-          <Link to="/" className="btn btn-primary">
-            Back to home
-          </Link>
-          {PREVIEW_ALLOWED ? (
-            <Link to="/admin" search={{ preview: "design" }} className="btn">
-              Open design preview
-            </Link>
-          ) : null}
-        </p>
+      <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true">
+        <p>Verifying your platform access…</p>
       </main>
     );
-  return (
-    <div className="admin-preview-frame">
-      <div
-        role="status"
-        style={{
-          background: "var(--warning, #f59e0b)",
-          color: "#0F172A",
-          padding: "8px 16px",
-          fontWeight: 600,
-          textAlign: "center",
-        }}
-      >
-        Design preview — not signed in, no admin permissions, all data is sample and actions are
-        disabled.{" "}
-        <button
-          type="button"
+
+  if (state.kind === "verified")
+    return (
+      <AdminAccessProvider access={state.access}>
+        <Outlet />
+      </AdminAccessProvider>
+    );
+
+  if (state.kind === "preview")
+    return (
+      <div className="admin-preview-frame">
+        <div
+          role="status"
           style={{
-            textDecoration: "underline",
-            background: "none",
-            border: 0,
-            font: "inherit",
-            cursor: "pointer",
-          }}
-          onClick={() => {
-            sessionStorage.removeItem(KEY);
-            setMode("locked");
+            background: "var(--warning, #f59e0b)",
+            color: "#0F172A",
+            padding: "8px 16px",
+            fontWeight: 600,
+            textAlign: "center",
           }}
         >
-          Exit preview
-        </button>
+          Design preview — not signed in, no admin permissions, all data is sample and actions are
+          disabled.{" "}
+          <button
+            type="button"
+            style={{
+              textDecoration: "underline",
+              background: "none",
+              border: 0,
+              font: "inherit",
+              cursor: "pointer",
+            }}
+            onClick={() => {
+              sessionStorage.removeItem(KEY);
+              void verify();
+            }}
+          >
+            Exit preview
+          </button>
+        </div>
+        <AdminAccessProvider access={{ mode: "preview" }}>
+          <Outlet />
+        </AdminAccessProvider>
       </div>
-      <Outlet />
-    </div>
+    );
+
+  const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(window.location.pathname)}`;
+  return (
+    <main className="container" style={{ maxWidth: 560, padding: "5rem 1rem" }}>
+      {state.kind === "sign-in" && (
+        <>
+          <h1>Sign in to open the Admin Console</h1>
+          <p>
+            The Admin Console is limited to platform administrator accounts. Sign in first, then
+            your platform role is verified before anything opens.
+          </p>
+          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
+            <a href={signInHref} className="btn btn-primary">
+              Sign in
+            </a>
+            <Link to="/" className="btn">
+              Back to home
+            </Link>
+            {PREVIEW_ALLOWED ? (
+              <Link to="/admin" search={{ preview: "design" }} className="btn">
+                Open design preview
+              </Link>
+            ) : null}
+          </p>
+        </>
+      )}
+      {state.kind === "restricted" && (
+        <>
+          <h1>Admin Console is restricted</h1>
+          <p>
+            You are signed in as {state.email}, but this account does not have a platform
+            administrator role, so the Admin Console stays closed. Organization roles do not grant
+            platform access.
+          </p>
+          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
+            <Link to="/studio" className="btn btn-primary">
+              Open your workspace
+            </Link>
+            <Link to="/" className="btn">
+              Back to home
+            </Link>
+          </p>
+        </>
+      )}
+      {state.kind === "error" && (
+        <>
+          <h1>Access could not be verified</h1>
+          <p role="alert">{state.message}</p>
+          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
+            <button type="button" className="btn btn-primary" onClick={() => void verify()}>
+              Try again
+            </button>
+            <Link to="/" className="btn">
+              Back to home
+            </Link>
+          </p>
+        </>
+      )}
+    </main>
   );
 }
