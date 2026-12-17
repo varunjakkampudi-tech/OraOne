@@ -9,9 +9,15 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-import { WorkspaceShell } from "@/components/oraone/shell";
-import { NavigationProgress } from "@/components/oraone/loading";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
+
+// The workspace shell (sidebar, command dialog, Radix) is only needed under
+// /app. Lazy-loading it keeps that code out of the initial bundle every
+// public page pays for; SSR still renders it for workspace routes.
+const WorkspaceShell = lazy(() =>
+  import("@/components/oraone/shell").then((m) => ({ default: m.WorkspaceShell })),
+);
 import appCss from "../styles.css?url";
 import polishCss from "../styles/polish.css?url";
 import designSystemCss from "../styles/design-system.css?url";
@@ -197,9 +203,11 @@ function RootComponent() {
       <NavigationProgress />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (
-        <WorkspaceShell>
-          <Outlet />
-        </WorkspaceShell>
+        <Suspense fallback={<PageSkeleton />}>
+          <WorkspaceShell>
+            <Outlet />
+          </WorkspaceShell>
+        </Suspense>
       ) : (
         <Outlet />
       )}
