@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.agent import Agent
 from app.database.models.integration import Integration
 from app.database.models.knowledge_base import KnowledgeBase
+from app.database.models.project import Project
 from app.database.models.organization_member import MemberStatus, OrganizationMember
 from app.database.models.usage import UsageCounter
 from app.database.models.workflow import Workflow
@@ -64,6 +65,9 @@ RESOURCE_METRICS: dict[str, dict] = {
         "limit_key": "integrations",
         "model": Integration,
     },
+    # Workspaces. The free plan advertises one; plans without an explicit
+    # limit stay unlimited (see _limit_for).
+    "projects": {"label": "Workspaces", "limit_key": "projects", "model": Project},
 }
 
 # Metered metrics: accumulating counters. ``granularity`` decides the bucket.
@@ -80,6 +84,10 @@ METERED_METRICS: dict[str, dict] = {
         "label": "AI Tokens / month",
         "limit_key": "ai_tokens_per_month",
         "granularity": "month",
+        # Fail closed like ai_messages: a plan that omits the limit gets the
+        # free-tier allowance, never unbounded model spend. Paid plans that
+        # intend no token cap set ai_tokens_per_month=-1 explicitly.
+        "default_limit": 250000,
     },
     "workflow_runs": {
         "label": "Workflow Runs / mo",

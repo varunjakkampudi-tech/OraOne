@@ -54,6 +54,7 @@ from app.schemas.chat import (
 from app.services.agent_runtime import AgentRuntime, sender_to_role
 from app.services.token_service import hash_token
 from app.services import grounding, rag_service
+from app.services.search_terms import ilike
 from app.services.audit import audit
 
 log = logging.getLogger("app.api.chat")
@@ -179,26 +180,31 @@ async def list_conversations(
         q_stmt = q_stmt.where(Conversation.is_favorite.is_(favorite))
     if pinned is not None:
         q_stmt = q_stmt.where(Conversation.is_pinned.is_(pinned))
-    if q:
-        term = f"%{q.strip()}%"
+    if q and q.strip():
         # Match the thread title OR any message body inside the thread.
+        # Wildcards in the query are literal (see search_terms).
         msg_match = exists().where(
-            (Message.conversation_id == Conversation.id) & (Message.message.ilike(term))
+            (Message.conversation_id == Conversation.id) & ilike(Message.message, q)
         )
-        q_stmt = q_stmt.where(or_(Conversation.title.ilike(term), msg_match))
+        q_stmt = q_stmt.where(or_(ilike(Conversation.title, q), msg_match))
 
     if sort == "created":
         q_stmt = q_stmt.order_by(
-            Conversation.is_pinned.desc(), Conversation.created_at.desc()
+            Conversation.is_pinned.desc(),
+            Conversation.created_at.desc(),
+            Conversation.id.desc(),
         )
     elif sort == "title":
         q_stmt = q_stmt.order_by(
-            Conversation.is_pinned.desc(), Conversation.title.asc()
+            Conversation.is_pinned.desc(),
+            Conversation.title.asc(),
+            Conversation.id.asc(),
         )
     else:  # recent — last activity first, falling back to created_at
         q_stmt = q_stmt.order_by(
             Conversation.is_pinned.desc(),
             func.coalesce(Conversation.last_message_at, Conversation.created_at).desc(),
+            Conversation.id.desc(),
         )
 
     q_stmt = q_stmt.limit(limit).offset(offset)
@@ -616,6 +622,7 @@ async def regenerate_last(
 async def list_messages(
     conversation_id: uuid.UUID,
     limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
 ) -> list[ChatMessageOut]:
@@ -625,8 +632,9 @@ async def list_messages(
     q = (
         select(Message)
         .where(Message.conversation_id == conversation_id)
-        .order_by(Message.created_at.asc())
+        .order_by(Message.created_at.asc(), Message.id.asc())
         .limit(limit)
+        .offset(offset)
     )
     rows = list((await session.scalars(q)).all())
     return [_msg_out(m) for m in rows]

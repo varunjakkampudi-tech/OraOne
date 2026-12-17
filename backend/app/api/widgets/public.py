@@ -32,7 +32,15 @@ import secrets
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Request,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,6 +75,7 @@ from app.services import assistant_profiles
 from app.services import widget_service
 from app.services import escalation_service
 from app.services import lead_service
+from app.services import notifications
 from app.services import visitor_service
 from app.services.rag_answer import answer_query
 
@@ -412,6 +421,11 @@ async def start_session(
                 "role": "assistant" if m.sender == MessageSender.agent else "user",
                 "content": m.message,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
+                # Citations stored with the reply, so a restored transcript
+                # shows the same sources the live answer carried.
+                "sources": (m.metadata_ or {}).get("sources") or []
+                if m.sender == MessageSender.agent
+                else [],
             }
             for m in rows
             if m.sender in (MessageSender.agent, MessageSender.customer)
@@ -591,6 +605,16 @@ async def _persist_and_answer(
 
     # False when the reply is a fallback (no model produced it). Carried to the response and metadata.
     generated = bool(result.get("generated", False))
+    sources = [
+        WidgetChatSource(
+            type=s.get("type", "document"),
+            title=s.get("title") or s.get("document"),
+            url=s.get("url"),
+            page=s.get("page"),
+            score=s.get("score"),
+        ).model_dump()
+        for s in (result.get("sources") or [])
+    ]
     answer_msg: Optional[Message] = None
     if conversation is not None:
         answer_msg = Message(
@@ -603,6 +627,9 @@ async def _persist_and_answer(
                 "model": result.get("model"),
                 "generated": generated,
                 "handoff": handoff,
+                # Persisted so the inbox/history shows the citations the
+                # visitor was given, not just the live response.
+                "sources": sources,
             },
         )
         session.add(answer_msg)
@@ -662,17 +689,6 @@ async def _persist_and_answer(
             "confidence": result.get("confidence"),
         },
     )
-
-    sources = [
-        WidgetChatSource(
-            type=s.get("type", "document"),
-            title=s.get("title") or s.get("document"),
-            url=s.get("url"),
-            page=s.get("page"),
-            score=s.get("score"),
-        ).model_dump()
-        for s in (result.get("sources") or [])
-    ]
 
     await session.flush()
     return {
@@ -809,6 +825,7 @@ async def widget_stream(
 async def widget_lead(
     payload: WidgetLeadRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     origin: Optional[str] = Header(default=None),
     referer: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
@@ -838,7 +855,7 @@ async def widget_lead(
     # Enrich the conversation's lead with the submitted contact details (or
     # create one if the visitor never chatted first). Deduped on the
     # conversation so we never end up with two leads for one visitor.
-    await lead_service.upsert_conversation_lead(
+    lead = await lead_service.upsert_conversation_lead(
         session,
         organization_id=widget.organization_id,
         project_id=widget.project_id,
@@ -867,6 +884,10 @@ async def widget_lead(
         },
     )
     await session.commit()
+    # Announce after the commit, off the response path. The helper is an
+    # honest no-op (logged) when mail is not configured.
+    if lead is not None and getattr(lead, "id", None) is not None:
+        background_tasks.add_task(notifications.notify_lead_captured_by_id, lead.id)
     return WidgetOk(detail="Lead captured.")
 
 

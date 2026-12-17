@@ -208,6 +208,12 @@ def _binding_request_is_authentic(
     return True
 
 
+# Meta can batch many messages into one delivery. The cap bounds the work a
+# single request can cause; anything beyond it is logged, never silently
+# treated as processed.
+MAX_BATCH_MESSAGES = 100
+
+
 async def _process(
     provider: str,
     request: Request,
@@ -215,58 +221,88 @@ async def _process(
     *,
     route_token: str | None = None,
 ):
+    """Process every message in one webhook delivery.
+
+    Returns ``(early_response, results, failures)``. ``results`` holds one
+    ``(adapter, binding, parsed, reply)`` per handled message, each committed
+    separately so one bad message cannot roll back its neighbours.
+    ``failures`` counts messages that could not be persisted; callers answer
+    503 when it is non-zero so the provider redelivers the batch, and the
+    per-message receipt dedupe stops already-handled messages replying twice.
+    """
     adapter = channel_adapters.get_adapter(provider)
     if adapter is None:
-        return {"ok": False, "error": "unsupported provider"}, None, None
+        return {"ok": False, "error": "unsupported provider"}, [], 0
 
     # Only the SDK signs the raw body. Read it before any form parsing: after request.form()
     # Starlette no longer exposes the raw bytes (Twilio's path has already parsed the form).
     raw_body = await request.body() if provider == "sdk" else b""
     form, body_json = await _read_payload(request)
-    parsed = adapter.parse(
+    batch = adapter.parse_all(
         form=form,
         json=body_json,
         headers=dict(request.headers),
         params=dict(request.query_params),
     )
-    if parsed is not None and route_token:
-        # The Telegram bot token comes from the webhook path, never from the query string.
-        parsed.bot_token = route_token
-    if parsed is None or not (parsed.text or "").strip():
-        return {"ok": True, "skipped": "no message"}, None, None
+    batch = [parsed for parsed in batch if (parsed.text or "").strip()]
+    if len(batch) > MAX_BATCH_MESSAGES:
+        log.warning(
+            "inbound batch truncated provider=%s dropped=%s",
+            provider,
+            len(batch) - MAX_BATCH_MESSAGES,
+        )
+        batch = batch[:MAX_BATCH_MESSAGES]
+    if route_token:
+        for parsed in batch:
+            # The Telegram bot token comes from the webhook path, never the query string.
+            parsed.bot_token = route_token
+    if not batch:
+        return {"ok": True, "skipped": "no message"}, [], 0
 
-    binding = await _resolve_binding(db, parsed)
-    if binding is None:
-        log.info("no agent bound for %s/%s", provider, parsed.channel)
-        return {"ok": True, "skipped": "no agent bound"}, None, None
+    results = []
+    failures = 0
+    for parsed in batch:
+        binding = await _resolve_binding(db, parsed)
+        if binding is None:
+            log.info("no agent bound for %s/%s", provider, parsed.channel)
+            continue
+        if not _binding_request_is_authentic(provider, binding, request, raw_body):
+            log.warning("inbound rejected: bad or missing secret provider=%s", provider)
+            return Response(status_code=401), [], failures
+        msg = omnichannel_service.InboundMessage(
+            channel=parsed.channel,
+            organization_id=binding.organization_id,
+            agent_id=binding.agent_id,
+            project_id=binding.project_id,
+            text=parsed.text,
+            name=parsed.name,
+            phone=parsed.phone,
+            email=parsed.email,
+            handle=parsed.handle,
+            external_id=parsed.external_id,
+            external_thread_id=parsed.external_thread_id,
+            provider_message_id=parsed.provider_message_id,
+            meta=parsed.meta,
+        )
+        try:
+            reply = await omnichannel_service.handle_inbound(db, msg)
+            await db.commit()
+        except Exception:  # noqa: BLE001 - isolate this message, keep the batch
+            await db.rollback()
+            failures += 1
+            log.exception("inbound persistence failed provider=%s", provider)
+            continue
+        results.append((adapter, binding, parsed, reply))
 
-    if not _binding_request_is_authentic(provider, binding, request, raw_body):
-        log.warning("inbound rejected: bad or missing secret provider=%s", provider)
-        return Response(status_code=401), None, None
+    if not results and failures == 0:
+        return {"ok": True, "skipped": "no agent bound"}, [], 0
+    return None, results, failures
 
-    msg = omnichannel_service.InboundMessage(
-        channel=parsed.channel,
-        organization_id=binding.organization_id,
-        agent_id=binding.agent_id,
-        project_id=binding.project_id,
-        text=parsed.text,
-        name=parsed.name,
-        phone=parsed.phone,
-        email=parsed.email,
-        handle=parsed.handle,
-        external_id=parsed.external_id,
-        external_thread_id=parsed.external_thread_id,
-        provider_message_id=parsed.provider_message_id,
-        meta=parsed.meta,
-    )
-    reply = await omnichannel_service.handle_inbound(db, msg)
-    try:
-        await db.commit()
-    except Exception:  # noqa: BLE001
-        await db.rollback()
-        log.exception("inbound persistence failed provider=%s", provider)
-        return Response(status_code=503), None, None
-    return None, (adapter, binding, parsed), reply
+
+async def _send_replies(results) -> None:
+    for adapter, binding, parsed, reply in results:
+        if reply.handled and reply.text:
+            await adapter.send(binding=binding, parsed=parsed, text=reply.text)
 
 
 @router.post("/telegram/{token}/inbound")
@@ -275,12 +311,14 @@ async def telegram_inbound(
 ):
     # The path token selects the binding; the X-Telegram-Bot-Api-Secret-Token header
     # authenticates the request against that binding's telegram_webhook_secret.
-    early, ctx, reply = await _process("telegram", request, db, route_token=token)
+    early, results, failures = await _process(
+        "telegram", request, db, route_token=token
+    )
     if early is not None:
         return early
-    adapter, binding, parsed = ctx
-    if reply.handled and reply.text:
-        await adapter.send(binding=binding, parsed=parsed, text=reply.text)
+    await _send_replies(results)
+    if failures:
+        return Response(status_code=503)
     return {"ok": True}
 
 
@@ -310,12 +348,13 @@ async def _handle_meta_inbound(provider: str, request: Request, db: AsyncSession
         cfg.meta_whatsapp_app_secret, raw, request.headers.get("x-hub-signature-256")
     ):
         return Response(status_code=401)
-    early, ctx, reply = await _process(provider, request, db)
+    early, results, failures = await _process(provider, request, db)
     if early is not None:
         return early
-    adapter, binding, parsed = ctx
-    if reply.handled and reply.text:
-        await adapter.send(binding=binding, parsed=parsed, text=reply.text)
+    await _send_replies(results)
+    if failures:
+        # Ask Meta to redeliver; receipts dedupe the messages that succeeded.
+        return Response(status_code=503)
     return {"ok": True}
 
 
@@ -362,11 +401,13 @@ async def channel_inbound(
         return Response(status_code=401)
     if provider == "email" and not _email_request_is_authentic(request):
         return Response(status_code=401)
-    early, ctx, reply = await _process(provider, request, db)
+    early, results, failures = await _process(provider, request, db)
     if early is not None:
         # SDK clients expect a JSON reply even on skip.
         return early
-    adapter, binding, parsed = ctx
+    if failures and not results:
+        return Response(status_code=503)
+    adapter, binding, parsed, reply = results[0]
 
     # The native SDK is synchronous — return the reply in the HTTP response.
     if provider == "sdk":
@@ -379,10 +420,12 @@ async def channel_inbound(
             "grounded": reply.grounded,
             "confidence": reply.confidence,
             "generated": bool(getattr(reply, "generated", False)),
+            "sources": getattr(reply, "sources", []) or [],
         }
 
-    if reply.handled and reply.text:
-        await adapter.send(binding=binding, parsed=parsed, text=reply.text)
+    await _send_replies(results)
+    if failures:
+        return Response(status_code=503)
 
     # Twilio messaging expects a 2xx (empty TwiML is fine — we already replied
     # via the REST API inside adapter.send).

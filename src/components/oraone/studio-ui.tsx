@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { citationLabel, type Citation } from "@/lib/citations";
 
 // Shared pieces of the /studio screens. Tailwind utilities and src/components/ui only.
 
@@ -114,6 +115,42 @@ export function EmptyState({
       <p className="font-medium">{title}</p>
       {children && <p className="text-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * Sources a grounded answer cited, exactly as the API returned them.
+ * Renders nothing when there are no citations — never invents a source.
+ * Only http(s) URLs become links; anything else is shown as plain text.
+ */
+export function CitationList({ citations }: { citations: Citation[] }) {
+  if (citations.length === 0) return null;
+  return (
+    <div className="mt-2 border-t border-border/60 pt-2">
+      <p className="text-xs font-medium text-muted-foreground">Sources</p>
+      <ul className="mt-1 grid gap-1 text-xs text-muted-foreground">
+        {citations.map((citation, i) => {
+          const label = citationLabel(citation);
+          const safeUrl = citation.url && /^https?:\/\//i.test(citation.url) ? citation.url : null;
+          return (
+            <li key={`${label}-${i}`} className="break-words">
+              {safeUrl ? (
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {label}
+                </a>
+              ) : (
+                label
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

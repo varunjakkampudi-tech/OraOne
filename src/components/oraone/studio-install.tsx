@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Copy, Globe, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiRequest, messageOf } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { getAgent, type Agent } from "@/lib/api/studio";
 import {
   createWidget,
   getWidgetAnalytics,
   listWidgets,
   setWidgetPublished,
+  updateWidgetBranding,
   updateWidgetDomains,
   type Widget,
 } from "@/lib/api/widgets";
@@ -215,9 +216,8 @@ function WidgetSettings({ widget, onChange }: { widget: Widget; onChange: (w: Wi
   );
 }
 
-// Widget branding. PUT /widgets/{id} replaces theme/settings wholesale (missing
-// keys fall back to backend defaults), so the full merged object is sent back
-// with only the edited fields changed.
+// Widget branding. updateWidgetBranding merges the edited fields into the
+// current theme/settings, because PUT /widgets/{id} replaces them wholesale.
 function themeValue(widget: Widget, key: string, fallback: string): string {
   const value = widget.theme?.[key];
   return typeof value === "string" && value ? value : fallback;
@@ -250,23 +250,14 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
     setMessage("");
     setError("");
     try {
-      const updated = await apiRequest<Widget>(`/widgets/${widget.id}`, {
-        method: "PUT",
-        body: {
-          theme: {
-            ...(widget.theme ?? {}),
-            primary_color: primary,
-            bubble_color: bubble,
-            mode,
-          },
-          settings: {
-            ...(widget.settings ?? {}),
-            company_name: company.trim() || null,
-            agent_name: agentName.trim() || "Ora AI",
-            welcome_message: welcome.trim(),
-            input_placeholder: placeholder.trim() || "Ask a question…",
-            show_branding: showBranding,
-          },
+      const updated = await updateWidgetBranding(widget, {
+        theme: { primary_color: primary, bubble_color: bubble, mode },
+        settings: {
+          company_name: company.trim() || null,
+          agent_name: agentName.trim() || "Ora AI",
+          welcome_message: welcome.trim(),
+          input_placeholder: placeholder.trim() || "Ask a question…",
+          show_branding: showBranding,
         },
       });
       onChange(updated);

@@ -1,10 +1,10 @@
 """Transactional email service.
 
-Renders the branded HTML templates under ``app/emails/templates``. Sign-in
-codes go through Resend when ``RESEND_API_KEY`` is set, with SMTP as the
-fallback; other mail uses SMTP. Delivery is best-effort: when ``SMTP_HOST`` is not configured
-the rendered email is logged as not sent and the call returns ``False``, so
-callers never crash because mail is not configured.
+Renders the branded HTML templates under ``app/emails/templates``. Mail goes
+through Resend when ``RESEND_API_KEY`` is set, with SMTP as the fallback.
+Delivery is best-effort: when neither provider is configured the email is
+logged as not sent and the call returns ``False``, so callers never crash
+because mail is not configured, and nothing is reported as delivered.
 
 The renderer is dependency-free. Templates use ``{{ name }}`` placeholders whose
 values are HTML-escaped. A single ``__CONTENT__`` marker in ``_base.html`` is
@@ -20,6 +20,7 @@ import os
 import re
 import smtplib
 import ssl
+import uuid
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -116,6 +117,17 @@ def render(
     return shell.replace("__CONTENT__", body)
 
 
+def _html_to_text(html_body: str) -> str:
+    """Crude plain-text part for clients that do not render HTML."""
+    text = re.sub(r"(?is)<(script|style).*?</\1>", " ", html_body)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|h1|h2|tr|table)>", "\n\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    return "\n".join(line for line in lines if line).strip()
+
+
 def send_email(
     *,
     to: str,
@@ -123,13 +135,46 @@ def send_email(
     template: str,
     context: dict,
     preheader: str = "",
+    idempotency_key: str | None = None,
+    allow_resend: bool = True,
 ) -> bool:
     """Render and send an email. Returns True if handed off to a provider, else False.
 
-    Never raises on delivery failure — logs and returns False so callers can
-    fire-and-forget notifications without guarding every call site.
+    Resend is primary when configured; SMTP is the fallback. Never raises on
+    delivery failure — logs and returns False so callers can fire-and-forget
+    notifications without guarding every call site. ``idempotency_key``
+    lets a caller that retries (worker alerts) avoid a duplicate Resend
+    send; without one each call is a distinct message.
     """
     html_body = render(template, subject, context, preheader=preheader)
+
+    if allow_resend and settings.resend_api_key:
+        try:
+            sent = resend_client.send(
+                api_key=settings.resend_api_key,
+                from_address=settings.resend_from,
+                to=to,
+                subject=subject,
+                html=html_body,
+                text=_html_to_text(html_body),
+                idempotency_key=idempotency_key or uuid.uuid4().hex,
+            )
+        except Exception as exc:  # noqa: BLE001 - fall through to SMTP
+            log.warning(
+                "resend send failed -> to=%s template=%r error_type=%s",
+                redact_email(to),
+                template,
+                type(exc).__name__,
+            )
+            sent = False
+        if sent:
+            log.info(
+                "email sent via Resend -> to=%s template=%r",
+                redact_email(to),
+                template,
+            )
+            return True
+        log.warning("email_resend_failed_falling_back_to_smtp template=%r", template)
 
     smtp_cfg = _smtp_config()
     if smtp_cfg:
@@ -151,7 +196,7 @@ def send_email(
             )
 
     log.info(
-        "email (SMTP_HOST not configured) → to=%s template=%r [not sent]",
+        "email (no mail provider configured) -> to=%s template=%r [not sent]",
         redact_email(to),
         template,
     )
@@ -209,6 +254,7 @@ def send_login_otp(
         template="login_otp.html",
         preheader=preheader,
         context=context,
+        allow_resend=False,
     )
 
 

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { apiRequest, messageOf } from "@/lib/api/client";
-import { getMe, type Me } from "@/lib/api/auth";
+import { messageOf } from "@/lib/api/client";
+import { getMe, logoutAll, type Me } from "@/lib/api/auth";
 import { updateProfileName } from "@/lib/api/account";
 import {
   createApiKey,
@@ -350,7 +350,7 @@ export function AccountPage() {
     setSigningOut(true);
     setSessionError("");
     try {
-      await apiRequest<{ message: string }>("/auth/logout-all", { method: "POST", body: {} });
+      await logoutAll();
       navigate({ to: "/auth/sign-in", replace: true });
     } catch (err) {
       setSessionError(

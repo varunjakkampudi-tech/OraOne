@@ -1,6 +1,6 @@
 # Public media review
 
-Status: **not visually reviewed.** No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
+Status: **not visually reviewed** (brand assets below were generated from the logo component in Phase 2). No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
 
 ## Images used on the public site
 
@@ -26,6 +26,21 @@ These files exist in `public/media/generated` but no source file references them
 
 They are not visible to visitors. They are left in place (not deleted). Do not reference them on a public page until the owner has viewed them.
 
-## Related files outside this set
+## Studio screenshots — deleted in Phase 2
 
-The product screens `public/media/studio-inbox.jpg`, `studio-install.jpg`, `studio-assistant-editor.jpg`, `studio-knowledge.jpg` and `studio-leads.jpg` are captures of the running app shown in the public product page (`templates.tsx`). They are not generated images and were not reviewed here. Because they are captures of sample data, the owner should check that they show no real names, phone numbers or email addresses.
+The product-screen captures that used to live at `public/media/studio-inbox.jpg`,
+`studio-install.jpg`, `studio-assistant-editor.jpg`, `studio-assistants.jpg`,
+`studio-knowledge.jpg` and `studio-leads.jpg` were **deleted in Phase 2** (with the old
+logo and workspace-preview PNGs). They showed a personal account email in the header, so
+they must not be restored or republished. The public site now frames the product with
+labelled sample-data mockups instead (`src/components/site/images.ts` records this rule).
+Any future screenshot must be captured from a generic sample workspace, checked for real
+names, phone numbers and email addresses, and added to this review before publishing.
+
+## Brand assets (Phase 2)
+
+- `public/favicon.svg` / `public/favicon.png` and `public/og-image.png` carry the Ink &
+  Amber mark (ink tile, paper "O" ring, amber dot); the source component is
+  `src/components/oraone/logo.tsx`. No people, customers or third-party logos.
+- `public/fonts/` holds self-hosted Inter and Sora variable fonts with their licence
+  file (`public/fonts/LICENSE.txt`).

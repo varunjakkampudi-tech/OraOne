@@ -1,16 +1,19 @@
 # OraOne interface design system
 
 This document records implementation rules for migrating approved OraOne
-screens into the existing application. `DESIGN_SYSTEM.md` remains the
-canonical visual and shell specification; the linked Stitch project is the
-design-source reference. Keep the current logo, colors, typography, and
+screens into the existing application. **Phase 2 superseded the palette and
+typography below with Ink & Amber** (ink navy + single amber accent, warm paper
+ground, Sora display + Inter body, self-hosted fonts; tokens in `src/styles.css`
+and `src/styles/design-system.css`, logo in `src/components/oraone/logo.tsx`).
+The layout, truthful-status, responsive and interaction rules below still apply;
+the blue/cyan colour roles do not. Keep the current logo, Ink & Amber tokens and
 authenticated shell intact while connecting page designs to the FastAPI-backed
 application.
 
 ## Visual direction
 
-Calm, high-clarity enterprise software: a navy workspace frame, white task
-surfaces, restrained blue actions, and cyan reserved for AI-specific signals.
+Calm, high-clarity enterprise software: an ink workspace frame, warm paper task
+surfaces, restrained ink actions, and amber reserved as the single brand signal.
 Use density where it helps people scan operational records; use open space to
 separate page purpose from secondary controls. Product concepts must be
 visibly distinguished from released, connected services.

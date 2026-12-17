@@ -21,23 +21,29 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { ApiError, apiRequest, messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
+import { normalizeCitations, type Citation } from "@/lib/citations";
 import { getMe, logout, type Me } from "@/lib/api/auth";
 import {
   createAgent,
   createConversation,
   createProject,
+  deleteAgent,
+  getAgent,
+  listAgentModels,
   listAgents,
   listProjects,
   sendMessage,
+  updateAgent,
   updateProjectSettings,
   type Agent,
+  type AgentModelOption,
   type Project,
 } from "@/lib/api/studio";
 import { listKnowledgeBases, type KnowledgeBase } from "@/lib/api/knowledge";
 import type { ChannelPageKey } from "@/lib/studio-os";
 import { Brand } from "./shell";
-import { EmptyState, ErrorNotice, Notice, PageHeader } from "./studio-ui";
+import { CitationList, EmptyState, ErrorNotice, Notice, PageHeader } from "./studio-ui";
 
 // ---------------------------------------------------------------------------
 // Active workspace (project) shared by every /studio screen.
@@ -160,7 +166,12 @@ export function canOpenAdminConsole(platformRole: string | undefined): boolean {
 
 type Workspace = { id: string; name: string; website: string | null };
 type Assistant = { id: string; name: string; purpose: string; instructions: string };
-type ChatTurn = { role: "user" | "assistant"; content: string; generated?: boolean };
+type ChatTurn = {
+  role: "user" | "assistant";
+  content: string;
+  generated?: boolean;
+  citations?: Citation[];
+};
 
 const FALLBACK_REPLY_NOTICE =
   "This reply was a fallback because the AI model is not available right now.";
@@ -761,9 +772,8 @@ export function StudioHome() {
 }
 
 // ---------------------------------------------------------------------------
-// Assistant editor. The shared API client type does not carry model, greeting,
-// language or knowledge binding yet, so those fields go through apiRequest
-// directly against the same backend routes (GET/PUT/DELETE /agents/{id},
+// Assistant editor. Model, greeting, language and knowledge binding go
+// through the typed helpers in lib/api/studio (GET/PUT/DELETE /agents/{id},
 // GET /agents/models). Nothing here invents a field the backend rejects.
 // ---------------------------------------------------------------------------
 
@@ -789,12 +799,9 @@ const LANGUAGES = [
   { value: "bn-IN", label: "Bengali" },
 ] as const;
 
-type AgentFull = Agent & {
-  knowledge_base_ids?: string[] | null;
-  is_ready?: boolean;
-};
+type AgentFull = Agent;
 
-type ModelOption = { id: string; label: string; vendor: string; tier: string };
+type ModelOption = AgentModelOption;
 
 const INPUT_CLASS =
   "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -835,7 +842,7 @@ export function StudioAssistant({ id }: { id: string }) {
     let cancelled = false;
     setAgent(undefined);
     setLoadError("");
-    apiRequest<AgentFull>(`/agents/${id}`)
+    getAgent(id)
       .then((found) => {
         if (cancelled) return;
         setAgent(found);
@@ -860,7 +867,7 @@ export function StudioAssistant({ id }: { id: string }) {
           setAgent(null);
         }
       });
-    apiRequest<{ models: ModelOption[]; default_model: string }>("/agents/models")
+    listAgentModels()
       .then((res) => {
         if (!cancelled) setModels(Array.isArray(res.models) ? res.models : []);
       })
@@ -908,10 +915,9 @@ export function StudioAssistant({ id }: { id: string }) {
     }
     setSaving(true);
     try {
-      const updated = await apiRequest<AgentFull>(`/agents/${id}`, {
-        method: "PUT",
-        ...(workspace.id ? { projectId: workspace.id } : {}),
-        body: {
+      const updated = await updateAgent(
+        id,
+        {
           name: draft.name.trim(),
           description: draft.purpose,
           system_prompt: draft.instructions,
@@ -924,7 +930,8 @@ export function StudioAssistant({ id }: { id: string }) {
           // explicit list is stored, so the UI says so below.
           ...(kbSelection !== null ? { knowledge_base_ids: kbSelection } : {}),
         },
-      });
+        workspace.id ?? undefined,
+      );
       setAgent(updated);
       setKbSelection(updated.knowledge_base_ids ?? null);
       setSaved("Saved.");
@@ -939,7 +946,7 @@ export function StudioAssistant({ id }: { id: string }) {
     setDeleting(true);
     setSaveError("");
     try {
-      await apiRequest<void>(`/agents/${id}`, { method: "DELETE" });
+      await deleteAgent(id);
       navigate({ to: "/studio/assistants", replace: true });
     } catch (err) {
       setSaveError(messageOf(err, "Couldn't delete this assistant. It has not been deleted."));
@@ -970,6 +977,7 @@ export function StudioAssistant({ id }: { id: string }) {
           role: "assistant",
           content: result.assistant_message.content,
           generated: result.generated !== false,
+          citations: normalizeCitations(result.sources),
         },
       ]);
     } catch (err) {
@@ -1321,6 +1329,7 @@ export function StudioAssistant({ id }: { id: string }) {
                 {m.generated === false && (
                   <p className="mt-1 text-xs text-muted-foreground">{FALLBACK_REPLY_NOTICE}</p>
                 )}
+                {m.citations && <CitationList citations={m.citations} />}
               </div>
             ))}
             {thinking && (

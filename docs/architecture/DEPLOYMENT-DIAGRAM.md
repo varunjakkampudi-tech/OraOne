@@ -1,6 +1,10 @@
 # Deployment diagram
 
-How the production host is laid out, how names and certificates are set up, and how a release
+> **Current status (December 2026): no production server exists yet.** This diagram
+> describes the planned host layout for when a server is provisioned; nothing below
+> is currently serving traffic.
+
+How the planned production host is laid out, how names and certificates are set up, and how a release
 reaches the server. The server's IP address is deliberately not written in this repository. Use
 "the VPS IP" and keep the address in the DNS panel and the owner's records.
 
@@ -15,7 +19,7 @@ reaches the server. The server's IP address is deliberately not written in this 
 
 | Item                  | Value                                                                                                                                                                                | Source                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Host                  | Hostinger VPS, Mumbai region                                                                                                                                                         | Owner                                                        |
+| Host                  | Hostinger VPS (region to confirm when provisioned)                                                                                                                                   | Owner                                                        |
 | Operating system      | Ubuntu 26.04                                                                                                                                                                         | Owner                                                        |
 | Application directory | `/opt/oraone` (live copy, Compose runs here)                                                                                                                                         | Repo (`scripts/deploy-remote.sh`)                            |
 | Staged release        | `/opt/oraone-new` (extracted from the uploaded archive)                                                                                                                              | Repo (`scripts/deploy-remote.sh`)                            |

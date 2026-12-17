@@ -169,6 +169,11 @@ async def whoami(ctx: OrgContext = Depends(get_current_organization)) -> dict:
 async def list_conversations(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     agent_id: Optional[uuid.UUID] = Query(default=None),
+    q: Optional[str] = Query(
+        default=None,
+        max_length=200,
+        description="Search title, customer name/email/phone and message content.",
+    ),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     pctx: ProjectContext = Depends(get_current_project),
@@ -181,6 +186,7 @@ async def list_conversations(
         status=parsed_status,
         agent_id=agent_id,
         project_id=pctx.project_id,
+        search=q,
         limit=limit,
         offset=offset,
     )
@@ -257,6 +263,7 @@ async def get_conversation(
 async def list_messages(
     conversation_id: uuid.UUID,
     limit: int = Query(default=500, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
 ) -> list[MessageOut]:
@@ -268,7 +275,9 @@ async def list_messages(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
 
     msg_repo = OrgScopedMessageRepository(session, ctx)
-    msgs = await msg_repo.list_in_conversation(conversation_id, limit=limit)
+    msgs = await msg_repo.list_in_conversation(
+        conversation_id, limit=limit, offset=offset
+    )
     return [_message_out(m) for m in msgs]
 
 

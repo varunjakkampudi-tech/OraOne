@@ -8,7 +8,10 @@ without owner/legal approval.
 Read the relevant architecture and security documentation first
 ([docs/README.md](docs/README.md), [SECURITY.md](SECURITY.md)). Keep tenant
 boundaries and PostgreSQL authority intact, and use Conventional Commit-style
-messages such as `docs: clarify local setup`.
+messages such as `docs: clarify local setup`. Record user-visible changes in
+[CHANGELOG.md](CHANGELOG.md) under **Unreleased**.
+
+For access or licensing questions, email founder@oraone.in.
 
 ## Branch workflow
 
@@ -25,6 +28,11 @@ messages such as `docs: clarify local setup`.
   templates with placeholders only.
 - Never mention the owner's name in UI copy, placeholders, examples or
   documentation; use generic wording.
+- Keep public claims truthful: website AI chat + lead capture is the product
+  today; WhatsApp, voice and Telugu are roadmap until live-tested. No invented
+  prices, customers, testimonials or availability claims, in code or docs.
+- Follow the Ink & Amber design system (tokens in `src/styles.css`, logo in
+  `src/components/oraone/logo.tsx`); see [docs/design/README.md](docs/design/README.md).
 - Development seed accounts have no committed passwords (see
   `backend/scripts/seed_dev_users.py`); never reintroduce well-known
   credentials.

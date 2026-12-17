@@ -65,6 +65,11 @@ export function getIdentity() {
   return apiRequest<Identity>("/auth/identity");
 }
 
+/** Revoke every session for the caller, signing out every device. */
+export function logoutAll() {
+  return apiRequest<{ message: string }>("/auth/logout-all", { method: "POST", body: {} });
+}
+
 export function logout() {
   return apiRequest<{ message: string }>("/auth/logout", { method: "POST", body: {} });
 }
@@ -79,4 +84,11 @@ export type LegalVersions = {
 
 export function getLegalVersions() {
   return apiRequest<LegalVersions>("/auth/legal");
+}
+
+/** Legal gate status: versions in force plus whether sign-ups may open. */
+export type LegalStatus = LegalVersions;
+
+export function getLegalStatus() {
+  return getLegalVersions();
 }

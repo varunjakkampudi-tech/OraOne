@@ -1,8 +1,13 @@
 # Hostinger production deployment (oraone.in)
 
-This page describes the production host that serves `oraone.in`: a Hostinger VPS in the
-Mumbai region, the DNS records, the server hardening, the Docker Compose stack, and how to
-deploy, check and roll back. The generic stack steps (environment files, startup checks,
+> **Current status (December 2026): there is no production server yet.** No host is
+> currently provisioned or serving `oraone.in`; the previous VPS is gone and a new
+> server will be provisioned when the product is ready to deploy. Everything below
+> is the deployment plan and checklist for that future server — read present-tense
+> statements about "the server" as "the server, once provisioned", and verify each
+> owner-stated fact on the new host before relying on it.
+
+This page describes the planned production host for `oraone.in`: a Hostinger VPS, the DNS records, the server hardening, the Docker Compose stack, and how to deploy, check and roll back. The generic stack steps (environment files, startup checks,
 provider webhooks) are in [DEPLOYMENT](operations/DEPLOYMENT.md). This page does not repeat
 them.
 
@@ -22,14 +27,14 @@ Every fact has one of three sources:
 
 | Item                    | Value                                                                                                                              | Source                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Host                    | Hostinger VPS, Mumbai (India) region                                                                                               | Owner. `blocker.txt` item 12 also refers to a Mumbai server                                                    |
+| Host                    | Hostinger VPS (region to confirm when provisioned; Mumbai was the earlier plan)                                                    | Owner. `blocker.txt` item 12 also refers to a Mumbai server                                                    |
 | Operating system        | Ubuntu 26.04                                                                                                                       | Owner                                                                                                          |
 | Public site             | `https://oraone.in`                                                                                                                | Repo: `CADDY_DOMAIN` is required by `docker-compose.prod.yml`; `VITE_SITE_URL` defaults to `https://oraone.in` |
 | Public entry point      | Caddy, ports 80 and 443 only                                                                                                       | Repo: `docker-compose.prod.yml` (`proxy`), `Caddyfile`                                                         |
 | Application directory   | `/opt/oraone`                                                                                                                      | Owner (`blocker.txt` items 1 and 3)                                                                            |
 | Container orchestration | Docker Compose, file `docker-compose.prod.yml`                                                                                     | Repo                                                                                                           |
 | Release                 | Build on the server, from a checked-out commit (manual) or a git archive of `HEAD` (`deploy.yml`); image tag from `ORAONE_VERSION` | Repo: `docker-compose.prod.yml`, `.github/workflows/deploy.yml`                                                |
-| Mail for sign-in codes  | Not configured                                                                                                                     | Owner (archived `blocker.txt` item 1). See section 8                                                           |
+| Mail for sign-in codes  | Not configured (Resend is primary in code, SMTP fallback; neither is set up for production yet)                                    | Owner (archived `blocker.txt` item 1). See section 8                                                           |
 | Backups                 | Not configured                                                                                                                     | Repo: `docs/operations/BACKUP-RESTORE.md`. See section 8                                                       |
 | Deploy workflow         | `deploy.yml` exists. Manual only, from `main`. Needs the `production` secrets                                                      | Repo: `.github/workflows/deploy.yml`. Section 8 lists what is still to set up                                  |
 

@@ -19,9 +19,9 @@ Every section starts with a **Status in this code** line. The statuses are:
   through Studio or the API. Ask the engineering team before you promise it to a customer.
 - **Not built**: no code in this repository.
 
-These statuses describe the code at commit `e69494d` on branch `feat/product1-launch`. Uncommitted
-working-tree changes present at the review (the business scope guard and assistant profiles) are not
-counted. Committed code is not the same as a live
+These statuses were first checked against commit `e69494d` on branch `feat/product1-launch`
+(October 2026); Phase 1/2 work has landed on `develop` since (see [CHANGELOG](../../CHANGELOG.md)),
+so re-verify a status against current code before promising it. Committed code is not the same as a live
 service. Nothing here is a launch date or a claim that the product is live for customers.
 Production readiness is tracked in [PRODUCT-PORTFOLIO](../PRODUCT-PORTFOLIO.md), which uses the
 three portfolio labels: **Built**, **Live-needs-account** and **Planned**. The mapping is:

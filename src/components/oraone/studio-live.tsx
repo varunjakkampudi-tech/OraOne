@@ -2,18 +2,23 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronDown, ChevronRight, Loader2, Search, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ApiError, apiRequest, messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
+import { citationsFromMetadata } from "@/lib/citations";
 import {
   getConversation,
   listConversations,
   listMessages,
+  replyToConversation,
+  updateConversationStatus,
   type ConversationSummary,
+  type InboxReplyResult,
   type Message,
 } from "@/lib/api/inbox";
 import {
   LEAD_STATUSES,
   getLeadStats,
   listLeads,
+  patchLead,
   updateLeadStatus,
   type Lead,
   type LeadStats,
@@ -22,7 +27,15 @@ import { listMembers, type TeamMember } from "@/lib/api/team";
 import { StudioFrame, useStudioWorkspace } from "./studio";
 import { LeadImportDialog } from "./studio-lead-import";
 import { ProductGuide } from "./product-guide";
-import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
+import {
+  CitationList,
+  EmptyState,
+  ErrorNotice,
+  ListSkeleton,
+  Loading,
+  Notice,
+  PageHeader,
+} from "./studio-ui";
 import { importConsentLine } from "@/lib/lead-consent";
 import { when } from "@/lib/studio-helpers";
 
@@ -87,13 +100,8 @@ export function InboxPage() {
   useEffect(() => {
     let cancelled = false;
     setError("");
-    // Search runs on the server (title + message text) when a query is submitted;
-    // the shared client helper has no query parameter, so call the route directly.
-    const request = submittedQuery
-      ? apiRequest<ConversationSummary[]>(
-          `/conversations?limit=100&sort=recent&q=${encodeURIComponent(submittedQuery)}`,
-        )
-      : listConversations();
+    // Search runs on the server (title + message text) when a query is submitted.
+    const request = listConversations(100, submittedQuery || undefined);
     request
       .then((items) => {
         if (!cancelled) setConversations(Array.isArray(items) ? items : []);
@@ -284,7 +292,7 @@ export function InboxPage() {
   );
 }
 
-type ReplyResult = { message_id: string; delivery: string; reason?: string | null };
+type ReplyResult = InboxReplyResult;
 
 /** Honest wording for the delivery outcome the backend reports. Never claims "sent" early. */
 export function replyDeliveryMessage(result: ReplyResult): string {
@@ -351,10 +359,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
     setReplyError("");
     setReplyStatus("");
     try {
-      const result = await apiRequest<ReplyResult>(
-        `/inbox/conversations/${conversationId}/replies`,
-        { method: "POST", body: { text }, projectId: workspace.id },
-      );
+      const result = await replyToConversation(workspace.id, conversationId, text);
       setMessages((rows) => [
         ...(rows ?? []),
         {
@@ -382,10 +387,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
     setStatusMessage("");
     setReplyError("");
     try {
-      const updated = await apiRequest<ConversationSummary>(`/conversations/${conversationId}`, {
-        method: "PATCH",
-        body: { status },
-      });
+      const updated = await updateConversationStatus(conversationId, status);
       setConversation(updated);
       setStatusMessage(status === "completed" ? "Conversation closed." : "Conversation reopened.");
     } catch (err) {
@@ -462,6 +464,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
                     {m.role === "user" ? "Visitor" : "Assistant / team"} · {when(m.created_at)}
                   </span>
                   {m.content}
+                  <CitationList citations={citationsFromMetadata(m.metadata)} />
                 </li>
               ))}
             </ol>
@@ -524,7 +527,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
   );
 }
 
-type LeadFull = Lead & { assigned_to?: string | null; tags?: string[] };
+type LeadFull = Lead;
 
 function LeadDetail({
   lead,
@@ -556,18 +559,14 @@ function LeadDetail({
     setMessage("");
     setError("");
     try {
-      const updated = await apiRequest<LeadFull>(`/leads/${lead.id}`, {
-        method: "PATCH",
-        projectId: workspace.id,
-        body: {
-          notes: notes.trim(),
-          temperature,
-          // The API stores an assignee id; clearing needs an explicit null,
-          // which the update schema accepts as "leave unchanged", so only
-          // send a chosen member. Unassigning is not offered until the API
-          // can express it.
-          ...(assignedTo ? { assigned_to: assignedTo } : {}),
-        },
+      const updated = await patchLead(workspace.id, lead.id, {
+        notes: notes.trim(),
+        temperature,
+        // The API stores an assignee id; clearing needs an explicit null,
+        // which the update schema accepts as "leave unchanged", so only
+        // send a chosen member. Unassigning is not offered until the API
+        // can express it.
+        ...(assignedTo ? { assigned_to: assignedTo } : {}),
       });
       onSaved(updated);
       setMessage("Lead details saved.");

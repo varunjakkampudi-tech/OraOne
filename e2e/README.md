@@ -62,3 +62,16 @@ These checks need a real environment and are not covered by this suite:
 ## Older suites in this folder
 
 The other `*.spec.ts` files in this folder (for example `critical.spec.ts`, `multi-user.spec.ts`, `visual.spec.ts`) were written for a live backend, a different port and several browsers. They are not part of `npm run test:e2e`, which runs only the five files above. They are kept as they were and can be run separately once their backend and accounts are set up.
+
+## Real-backend journey (`journey.spec.ts`)
+
+`journey.spec.ts` walks the whole product against a real backend: sign-up
+legal gate, email-code sign-in, workspace and assistant creation, knowledge
+upload and binding, a cited playground answer, widget publish, lead capture
+through the public widget API, and an inbox reply. It is deliberately not in
+the default `testMatch`, because CI does not yet provide its services:
+Postgres (pgvector) + Redis, a migrated dev backend with document workers, a
+seeded account, a mock-mail capture service (`E2E_OTP_MAILBOX_URL`), and a
+mock OpenRouter (chat + embeddings via `OPENROUTER_BASE_URL`). The spec header
+lists the exact contract for each. Without `E2E_REAL_BACKEND=1` and those
+services every journey test skips with the reason; a skip is not a pass.

@@ -49,6 +49,7 @@ from app.schemas.leads import (
     LeadUpdate,
 )
 from app.services import lead_import_service, lead_service
+from app.services.search_terms import ilike
 from app.services.audit import audit
 from app.services.lead_import_service import LeadImportError
 
@@ -173,14 +174,15 @@ async def list_leads(
         filters.append(Lead.status == _parse_status(status_))
     if temperature:
         filters.append(Lead.temperature == _parse_temperature(temperature))
-    if q:
-        like = f"%{q.strip()}%"
+    if q and q.strip():
         filters.append(
             or_(
-                Lead.name.ilike(like),
-                Lead.email.ilike(like),
-                Lead.company.ilike(like),
-                Lead.phone.ilike(like),
+                ilike(Lead.name, q),
+                ilike(Lead.email, q),
+                ilike(Lead.company, q),
+                ilike(Lead.phone, q),
+                ilike(Lead.intent, q),
+                ilike(Lead.message, q),
             )
         )
 
@@ -197,7 +199,8 @@ async def list_leads(
         await session.scalars(
             select(Lead)
             .where(*filters)
-            .order_by(sort_dir(col))
+            # id tiebreaker keeps offset pagination stable between pages.
+            .order_by(sort_dir(col), sort_dir(Lead.id))
             .limit(limit)
             .offset(offset)
         )

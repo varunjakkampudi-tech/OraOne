@@ -41,12 +41,14 @@ These follow from behaviour the code and the public copy already describe.
 This is a status summary, not part of the vision. The detailed status is in
 [PRODUCT-PORTFOLIO](PRODUCT-PORTFOLIO.md).
 
-- **Website AI chat** is built and is the starting point of the platform. It is not yet
-  launched to customers. Production needs a mail service for sign-in codes and an AI
-  provider account.
-- **Phone, WhatsApp and Instagram** code is in the repository. None of them can be switched
-  on by a customer yet, because the link between a number or account and an assistant has
-  no screen or API.
+- **Website AI chat + lead capture** is built and is the product offered today. It is not yet
+  launched to customers: OraOne is not deployed and there is no production server yet.
+  Production needs a server, a mail service for sign-in codes (Resend primary, SMTP
+  fallback) and an AI provider account. Billing is off; no paid pricing is announced.
+- **Phone, WhatsApp, Instagram and Telugu-language chat** are roadmap for customers.
+  Channel code exists in the repository and bindings can be set in Studio or through the
+  channel API, but none of them can be switched on for a customer until provider accounts,
+  business verification and live testing are done.
 - **The omnichannel inbox, workflows and marketplace** are partly built.
 - **OraOne OS** is a long-term vision. It is not a product in this repository.
 
@@ -63,10 +65,12 @@ This is a status summary, not part of the vision. The detailed status is in
 
 1. Confirm or replace the vision and mission wording above.
 2. Confirm the target customers. The draft says "businesses" on purpose.
-3. Confirm the data statements before they are published: data stored in India (the
-   Mumbai server), and customer data not used to train models. Both are pending in
-   archived `blocker.txt` item 12.
+3. Confirm the data statements before they are published: where data will be stored
+   (no production server exists yet, so no region can be claimed), and customer data not
+   used to train models.
 4. Confirm whether "OraOne OS" is the name for the long-term vision, as the portfolio
    currently says.
-5. Confirm the public copy. `src/content/site/marketing.ts` says phone and WhatsApp are
-   "planned", while the portfolio records them as built with setup gaps. One of them must change.
+5. Public copy vs. portfolio: resolved in Phase 2 — `src/content/site/marketing.ts`
+   presents website chat + leads as the product and WhatsApp/voice/Telugu as roadmap,
+   while the portfolio records the underlying code status. Keep both wordings aligned
+   that way; do not upgrade public claims until a channel is live-tested.

@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest } from "@/lib/api/client";
 import { getLegalVersions } from "@/lib/api/auth";
-import { getConversation, listMessages } from "@/lib/api/inbox";
+import { getConversation, listMessages, replyToConversation } from "@/lib/api/inbox";
 import { canOpenAdminConsole, pickWorkspaceId } from "./studio";
 import { inviteTokenFrom } from "./auth";
 import { EmailCodeForm } from "./email-code";
@@ -61,6 +60,8 @@ vi.mock("@/lib/api/inbox", () => ({
   getConversation: vi.fn(),
   listConversations: vi.fn(),
   listMessages: vi.fn(),
+  replyToConversation: vi.fn(),
+  updateConversationStatus: vi.fn(),
 }));
 
 vi.mock("@/lib/api/leads", async (importOriginal) => {
@@ -70,7 +71,7 @@ vi.mock("@/lib/api/leads", async (importOriginal) => {
 
 vi.mock("@/lib/api/team", () => ({ listMembers: vi.fn() }));
 
-const mockApiRequest = vi.mocked(apiRequest);
+const mockReply = vi.mocked(replyToConversation);
 const mockLegal = vi.mocked(getLegalVersions);
 const mockConversation = vi.mocked(getConversation);
 const mockMessages = vi.mocked(listMessages);
@@ -173,22 +174,31 @@ describe("inbox thread reply", () => {
         content: "Do you deliver on Sunday?",
         created_at: "2026-12-17T10:05:00Z",
       },
+      {
+        id: "m0b",
+        conversation_id: "conv-1",
+        role: "assistant",
+        content: "Yes, Sunday delivery runs 9 to 1.",
+        metadata: {
+          sources: [{ document: "Delivery guide", page: 2, section: "Sunday" }],
+        },
+        created_at: "2026-12-17T10:05:30Z",
+      },
     ]);
-    mockApiRequest.mockResolvedValue({
+    mockReply.mockResolvedValue({
       message_id: "m1",
       delivery: "not_configured",
       reason: "WhatsApp is not connected.",
     });
     render(<InboxThreadPage conversationId="conv-1" />);
+    // Citations stored on the assistant message are shown as Sources.
+    expect(await screen.findByText("Sources")).toBeInTheDocument();
+    expect(screen.getByText("Delivery guide · p. 2 · Sunday")).toBeInTheDocument();
     const box = await screen.findByLabelText("Reply as your team");
     fireEvent.change(box, { target: { value: "Yes, between 9 and 1." } });
     fireEvent.click(screen.getByRole("button", { name: /send reply/i }));
     await waitFor(() =>
-      expect(mockApiRequest).toHaveBeenCalledWith("/inbox/conversations/conv-1/replies", {
-        method: "POST",
-        body: { text: "Yes, between 9 and 1." },
-        projectId: "ws-1",
-      }),
+      expect(mockReply).toHaveBeenCalledWith("ws-1", "conv-1", "Yes, between 9 and 1."),
     );
     expect(await screen.findByText(/not sent to the customer/i)).toBeInTheDocument();
     expect(screen.getByText("Yes, between 9 and 1.")).toBeInTheDocument();

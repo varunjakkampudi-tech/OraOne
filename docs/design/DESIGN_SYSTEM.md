@@ -1,8 +1,16 @@
 # OraOne design system reference
 
+> **Superseded in part (Phase 2):** the Ink & Amber system in code is now canonical —
+> ink navy (`--ink`), single amber brand accent (`--brand`), warm paper ground,
+> Sora display + Inter body (self-hosted), logo component
+> `src/components/oraone/logo.tsx`, tokens in `src/styles.css` /
+> `src/styles/design-system.css`. The blue-accent palette and external design-tool
+> tokens described below are historical. Navigation structure, truthful product
+> representation and interaction rules below still apply.
+
 ## Authority and scope
 
-The user-designated approved OraOne dashboard is the canonical shell reference. Preserve its logo/wordmark, navy header, workspace switcher, sidebar structure, icon style, typography, spacing, blue accent, content background, and card treatment. Change only page content and the appropriate single active navigation state unless the user authorizes a shell change.
+The user-designated approved OraOne dashboard is the canonical shell reference. Preserve its logo/wordmark, ink header, workspace switcher, sidebar structure, icon style, typography, spacing, amber accent, content background, and card treatment. Change only page content and the appropriate single active navigation state unless the user authorizes a shell change.
 
 The existing Stitch project is `OraOne Unified AI Design System`: <https://stitch.withgoogle.com/projects/3000613067453175610>. Its listed tokens are Primary `#2563EB`, Secondary `#0F172A`, Tertiary `#06B6D4`, Neutral `#F8F7F4`, and Inter. Existing OraOne logo assets are in that project; do not generate a replacement logo. Confirm repository asset usage before implementation.
 

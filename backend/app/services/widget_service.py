@@ -213,7 +213,7 @@ DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP = 100
 
 def widget_daily_ai_cap(widget: Widget) -> int:
     """Effective daily AI-message cap for one widget."""
-    raw = (widget.settings or {}).get("daily_ai_message_cap")
+    raw = (getattr(widget, "settings", None) or {}).get("daily_ai_message_cap")
     if raw is None:
         raw = os.environ.get("WIDGET_DAILY_AI_MESSAGE_CAP", "")
     try:

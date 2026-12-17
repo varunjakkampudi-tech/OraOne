@@ -24,19 +24,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import redact_email, scrub_text
 from app.database.models.escalation import Escalation, EscalationStatus, NotifyStatus
-from app.database.models.organization_member import (
-    MemberRole,
-    MemberStatus,
-    OrganizationMember,
-)
-from app.database.models.user import User
-from app.services import email_service
+from app.services import email_service, notifications
 from app.services.visitor_service import normalize_email, normalize_phone
 
 log = logging.getLogger("app.escalations")
@@ -160,20 +154,7 @@ def _refresh(
 
 
 async def _recipients(session: AsyncSession, organization_id: uuid.UUID) -> list[str]:
-    rows = await session.execute(
-        select(User.email)
-        .join(OrganizationMember, OrganizationMember.user_id == User.id)
-        .where(OrganizationMember.organization_id == organization_id)
-        .where(OrganizationMember.status == MemberStatus.active)
-        .where(
-            or_(
-                OrganizationMember.role == MemberRole.owner,
-                OrganizationMember.role == MemberRole.admin,
-            )
-        )
-        .where(OrganizationMember.deleted_at.is_(None))
-    )
-    return sorted({email for (email,) in rows.all() if email})
+    return await notifications.org_admin_recipients(session, organization_id)
 
 
 def _alert_body(row: Escalation) -> dict:
@@ -260,6 +241,7 @@ async def deliver_due(
                 template="escalation_alert.html",
                 preheader="The assistant could not answer a visitor question.",
                 context=body,
+                idempotency_key=f"escalation:{row.id}:{address}",
             )
             if ok:
                 already.add(address)

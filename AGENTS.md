@@ -27,3 +27,13 @@
 - This repository is public with a proprietary, all-rights-reserved LICENSE (see LICENSE). Treat everything committed as public: no secrets, passwords, API keys, tokens, private keys, real environment values, server IPs or SSH details in code, docs, examples or commit messages. Use placeholders in templates (`.env.example`, `.env.production.example`) and keep real values only in git-ignored env files or the host's secret store.
 - Development seed accounts have no committed passwords: `backend/scripts/seed_dev_users.py` reads `SEED_DEV_PASSWORD` / `SEED_ADMIN_PASSWORD` or generates random passwords printed once, and refuses to run unless `ENVIRONMENT` is explicitly `development`. Never seed development accounts on a server, and never reintroduce well-known credentials.
 - Production deploys are manual only (`deploy.yml`, from `main`, through the `production` environment). Never add a deploy trigger on push or pull request, and never print environment values or `docker compose config` output (without `--quiet`) in logs, tickets or chat.
+
+## Design system (Ink & Amber, Phase 2)
+
+- Ink & Amber is canonical: deep ink navy (`--ink`) carries text and primary actions, warm amber (`--brand`) is the single brand accent, and the ground is warm paper white. Tokens live in `src/styles.css` and `src/styles/design-system.css` — use the tokens, never hard-code a competing palette (no generic SaaS blue/cyan) in components or docs.
+- Use amber sparingly as a signal (logo dot, eyebrows, focus ring, highlights), never as a wash or large fill; check contrast whenever amber carries text.
+- Typography is self-hosted Sora (display) + Inter (body) from `public/fonts/`; do not add webfont CDN links. Keep the font licence file with the fonts.
+- The logo is the SVG component `src/components/oraone/logo.tsx` (ink tile, paper "O" ring, amber dot); `public/favicon.svg` and `public/og-image.png` derive from it. Do not generate or commit replacement logo artwork.
+- Truthful wedge in every surface (site, Studio, docs, README): website AI chat + lead capture is the product today; WhatsApp, voice calls and Telugu are roadmap until provider setup and live testing are done. Billing is off — no invented prices, customers, testimonials, uptime or availability claims. Sample/demo data must be labelled as such.
+- No studio screenshots in public pages or docs unless captured from a generic sample workspace and checked for real names/emails/phones (Phase 2 deleted the old captures for exactly this reason; see `docs/operations/MEDIA-REVIEW.md`).
+- Keep status language consistent with `docs/PRODUCT-PORTFOLIO.md` (Built / Live-needs-account / Planned) and record user-visible changes in `CHANGELOG.md` under Unreleased.

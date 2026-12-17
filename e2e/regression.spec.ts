@@ -35,8 +35,8 @@ test.describe("@regression navigation and interactions", () => {
 
   test("home page labels each capability with its status @regression", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Available", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("In development", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Available today", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Roadmap — not live yet", { exact: true }).first()).toBeVisible();
   });
 
   test("unknown route shows the not-found page @regression", async ({ page }) => {

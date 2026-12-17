@@ -64,6 +64,7 @@ from app.schemas.knowledge import (
     KnowledgeStats,
 )
 from app.services import quotas, storage
+from app.services.search_terms import ilike
 from app.services import usage_service
 from app.services.upload_limits import assert_office_package_safe, read_capped
 from app.services.audit import audit
@@ -245,10 +246,9 @@ async def list_knowledge_bases(
         KnowledgeBase.project_id == pctx.project_id,
         KnowledgeBase.deleted_at.is_(None),
     ]
-    if q:
-        like = f"%{q.strip()}%"
+    if q and q.strip():
         filters.append(
-            or_(KnowledgeBase.name.ilike(like), KnowledgeBase.description.ilike(like))
+            or_(ilike(KnowledgeBase.name, q), ilike(KnowledgeBase.description, q))
         )
     if status_:
         filters.append(
@@ -272,7 +272,7 @@ async def list_knowledge_bases(
         await session.scalars(
             select(KnowledgeBase)
             .where(*filters)
-            .order_by(sort_dir(col))
+            .order_by(sort_dir(col), sort_dir(KnowledgeBase.id))
             .limit(limit)
             .offset(offset)
         )
@@ -592,8 +592,8 @@ async def list_documents(
         filters.append(
             Document.status == _parse_enum(DocumentStatus, status_, field="status")
         )
-    if q:
-        filters.append(Document.filename.ilike(f"%{q.strip()}%"))
+    if q and q.strip():
+        filters.append(ilike(Document.filename, q))
 
     total = int(
         await session.scalar(select(func.count(Document.id)).where(*filters)) or 0
@@ -603,7 +603,7 @@ async def list_documents(
         await session.scalars(
             select(Document)
             .where(*filters)
-            .order_by(desc(Document.created_at))
+            .order_by(desc(Document.created_at), desc(Document.id))
             .limit(limit)
             .offset(offset)
         )

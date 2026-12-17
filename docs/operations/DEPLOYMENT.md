@@ -1,5 +1,9 @@
 # Production deployment
 
+> **Current status (December 2026): OraOne is not deployed and there is no
+> production server yet.** This guide is the procedure to follow when a server is
+> provisioned; completing it is a release gate, not a description of a live system.
+
 This guide deploys the production stack defined in
 [`docker-compose.prod.yml`](../../docker-compose.prod.yml) on one server. Every
 variable named here is listed in [CONFIGURATION](CONFIGURATION.md). Values are
@@ -17,7 +21,7 @@ never written in this document.
 | `oraone-prod-postgres` | `pgvector/pgvector:pg16`                                  | Database. Not published.                                                                                                                                         |
 | `oraone-prod-redis`    | `redis:7.4.11-alpine`                                     | Shared cache, rate limits, sign-in codes. Not published.                                                                                                         |
 
-The production host (Hostinger VPS, DNS, firewall, the `/opt/oraone` layout and rollback status)
+The planned production host (Hostinger VPS, DNS, firewall, the `/opt/oraone` layout and rollback status)
 is described in [HOSTINGER-DEPLOYMENT](../HOSTINGER-DEPLOYMENT.md). The image tags above are
 those in `docker-compose.prod.yml`.
 
@@ -33,7 +37,7 @@ not inside a container.
 2. **Accounts you will need.** These are needed for the features you enable:
    - PostgreSQL is in the stack. No external account is needed.
    - An OpenRouter account, for AI replies (required; the startup check refuses to start without it).
-   - An SMTP mail account, for sign-in codes (required in practice).
+   - A Resend account (primary) or SMTP mail account (fallback), for sign-in codes (one of them is required in practice).
    - A Twilio account, for SMS, WhatsApp, AI Voice and outbound calls (optional).
    - A Meta developer app, for WhatsApp Cloud API and Instagram (optional).
    - Google Cloud OAuth clients, for Google Drive, Google Calendar and Google Sheets (optional).

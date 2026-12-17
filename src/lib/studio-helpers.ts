@@ -7,7 +7,15 @@ import { listProjects } from "@/lib/api/studio";
 export const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
 
-/** The first workspace for the signed-in account (created at first sign-in). */
+/**
+ * The first workspace for the signed-in account (created at first sign-in).
+ *
+ * @deprecated Use `useStudioWorkspace` from components/oraone/studio instead:
+ * it honours the workspace switcher selection shared by every Studio screen,
+ * while this hook always returns the first workspace and can disagree with
+ * what the user selected. Kept only until remaining callers migrate; no
+ * Studio component should add new uses.
+ */
 export function useWorkspaceId() {
   const [state, setState] = useState<{ id: string | null; error: string; loaded: boolean }>({
     id: null,

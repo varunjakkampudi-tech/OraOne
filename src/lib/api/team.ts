@@ -63,3 +63,32 @@ export function createInvitation(input: { email: string; role: TeamRole }) {
 export function revokeInvitation(invitationId: string) {
   return apiRequest<unknown>(`/team/invitations/${invitationId}`, { method: "DELETE" });
 }
+
+export type InvitePreview = {
+  valid: boolean;
+  organization_name?: string | null;
+  email?: string | null;
+  role?: string | null;
+  status?: string | null;
+  reason?: string | null;
+};
+
+export type InviteAcceptResult = {
+  organization_id: string;
+  organization_name: string;
+  role: string;
+  message: string;
+};
+
+/** Check an invitation without accepting it. Requires a signed-in session. */
+export function previewInvitation(token: string) {
+  return apiRequest<InvitePreview>(`/team/invite/preview?token=${encodeURIComponent(token)}`);
+}
+
+/** Accept an invitation for the signed-in account. */
+export function acceptInvitation(token: string) {
+  return apiRequest<InviteAcceptResult>("/team/invite/accept", {
+    method: "POST",
+    body: { token },
+  });
+}

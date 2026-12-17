@@ -8,9 +8,12 @@ test.describe("@critical sign-in and session", () => {
     await expect(page).toHaveURL(/\/auth\/sign-in/, { timeout: 20_000 });
   });
 
-  test("development sign-in opens the workspace list @critical", async ({ page }) => {
+  test("development sign-in opens the studio hub and assistants @critical", async ({ page }) => {
     await signInAsDevUser(page);
     await page.goto("/studio");
+    await waitForAppReady(page);
+    await expect(page.getByRole("heading", { name: "OraOne OS" })).toBeVisible();
+    await page.goto("/studio/assistants");
     await waitForAppReady(page);
     await expect(page.getByRole("heading", { name: "Your assistants" })).toBeVisible();
   });

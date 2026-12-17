@@ -1,62 +1,78 @@
+<div align="center">
+
+<img src="public/favicon.svg" alt="OraOne logo" width="72" height="72" />
+
 # OraOne
 
-OraOne is an AI chat platform for websites. Businesses build assistants, teach them
-from their own documents, test them in a playground and review conversations and
-leads. **Product 1, the OraOne AI Chat Platform, is this repository.**
+**A website AI chat assistant that answers from your own documents — and captures the lead when it can't.**
 
-## Local dashboard preview
+[![CI](https://github.com/varunjakkampudi-tech/OraOne/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/varunjakkampudi-tech/OraOne/actions/workflows/ci.yml)
+[![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-0c1421)](LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-0c1421)](https://react.dev)
+[![TanStack Start](https://img.shields.io/badge/TanStack-Start-0c1421)](https://tanstack.com/start)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.12-0c1421)](https://fastapi.tiangolo.com)
+[![PostgreSQL + pgvector](https://img.shields.io/badge/PostgreSQL-pgvector-0c1421)](https://github.com/pgvector/pgvector)
 
-![Local OraOne dashboard with workspace setup steps and empty activity metrics](docs/assets/screenshots/product1-dashboard-local-2026-10-14.png)
+<img src="public/og-image.png" alt="OraOne — website AI chat and lead capture" width="720" />
 
-This is an October 2026 capture of the running local demo, not AI-generated
-artwork, the current production interface, or evidence of live customer
-activity. The screenshot shows fictional workspace data; the current feature
-status is listed below. For media provenance and review limits, see the
-[public media review](docs/operations/MEDIA-REVIEW.md).
+</div>
 
-## What it includes
+OraOne is **Product 1: the OraOne AI Chat Platform**, and this repository is that product.
+A business creates an assistant, teaches it from its own documents, tests it in a
+playground, embeds it on its website with one script tag, and then reviews conversations
+and leads in Studio. Answers are grounded in the uploaded documents with citations; when
+the documents don't cover a question, the assistant says so and captures the enquiry for
+the team instead of inventing an answer.
 
-Status uses the portfolio labels: **Built** (code and tests exist), and **Live-needs-account** (the
-code is built, but a service needs accounts, mail or a setup step before customers can use it).
+> **Honest status:** the code is built and tested, but OraOne is **not deployed yet** —
+> there is currently no production server, so nothing here is live for customers today.
+> Billing is off in the code (free access); no paid pricing has been announced.
+> WhatsApp, voice calls and Telugu-language chat are **roadmap**, not live features.
+> The sample workspace (`/app`) uses example data only and is labelled as a demo.
 
-| Area                                                  | Status                                                                                   |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Passwordless sign-in with email codes                 | Built. Live-needs-account: production needs a mail server for sign-in codes              |
-| Workspaces (projects) and organizations               | Built                                                                                    |
-| Assistants: configuration and playground              | Built. Live-needs-account: AI replies need an OpenRouter key                             |
-| Website chat: script tag, browser SDK, React and REST | Built, see the [website guide](docs/guides/WEBSITE-WIDGET.md)                            |
-| Conversations inbox                                   | Built                                                                                    |
-| Leads and import                                      | Built                                                                                    |
-| Knowledge documents and search                        | Built                                                                                    |
-| Team, billing and usage, analytics, API keys, account | Built. Billing is off (free access)                                                      |
-| Public marketing site, documentation and legal pages  | Built                                                                                    |
-| Configuration console (staff)                         | Built. Other platform administration pages are empty states until their services connect |
+## What works today vs. what is roadmap
 
-The repository also contains code for AI voice, WhatsApp, Instagram, the omnichannel
-inbox, workflows, marketing campaigns, the marketplace, integrations and calls. Several of
-these are Live-needs-account: they need a provider account and a setup step that Studio does not
-yet offer. Mobile applications are not in this repository, and OraOne OS is a long-term vision.
-The status and blockers of each are in [PRODUCTS](docs/guides/PRODUCTS.md) and
-[PRODUCT-PORTFOLIO](docs/PRODUCT-PORTFOLIO.md).
+Status labels are defined in the [product portfolio](docs/PRODUCT-PORTFOLIO.md):
+**Built** = code and automated tests exist here; **Live-needs-account** = built, but a
+provider account, mail service or setup step is still required before customers can use
+it; **Planned** = not built in this repository. Built is never a claim of being live.
+
+| Area                                                               | Status                                                                                                   |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                           |
+| Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                             |
+| Conversations inbox, leads and lead import                         | Built                                                                                                    |
+| Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                  |
+| Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                    |
+| Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                    |
+| Billing                                                            | Built but **off** (free access). No prices are published                                                 |
+| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                           |
+| Configuration console (staff)                                      | Built. Other admin pages are empty states until their services connect                                   |
+| WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing |
+| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                       |
+| Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                             |
+| Mobile applications                                                | Planned — not in this repository                                                                         |
+| OraOne OS                                                          | Long-term vision, not a product yet                                                                      |
 
 ## Architecture
 
-| Path                      | What it is                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `src/`                    | Web application (TanStack Start and React), server-rendered by Nitro.            |
-| `backend/`                | FastAPI API, PostgreSQL models, Alembic migrations, background worker and tests. |
-| `e2e/`                    | Playwright end-to-end suites.                                                    |
-| `docs/`                   | Architecture, guides and operations documentation.                               |
-| `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis.                                           |
-| `docker-compose.prod.yml` | Production stack behind Caddy.                                                   |
+| Path                      | What it is                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/`                    | Web application (TanStack Start + React 19), server-rendered by Nitro. Ink & Amber design system; logo in `src/components/oraone/logo.tsx` |
+| `backend/`                | FastAPI API, PostgreSQL models, Alembic migrations, background worker, tests                                                               |
+| `public/widget.js`        | Embeddable website chat loader (Shadow DOM, no secrets)                                                                                    |
+| `e2e/`                    | Playwright end-to-end suites                                                                                                               |
+| `docs/`                   | Architecture, guides and operations documentation                                                                                          |
+| `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis                                                                                                      |
+| `docker-compose.prod.yml` | Production stack behind Caddy (not currently deployed)                                                                                     |
 
-The Compose topology below describes shipped configuration, not a claim about the live
-environment. The browser uses one origin for the web app and API; the worker is not
-an HTTP service.
+The browser talks to one origin: the web app and `/api` share it, sessions are httpOnly
+cookies, and no token is stored in the browser. Every AI model call goes through
+[OpenRouter](https://openrouter.ai); no other AI provider is used.
 
 ```mermaid
 flowchart LR
-  Browser["Browser or embedded widget"] --> Edge["Caddy"]
+  Browser["Browser or embedded widget"] --> Edge["Caddy (production edge)"]
   Edge -->|Web and widget.js| Web["TanStack Start / Nitro"]
   Edge -->|/api/*| API["FastAPI"]
   API --> DB[("PostgreSQL + pgvector")]
@@ -67,107 +83,166 @@ flowchart LR
   Worker --> Uploads
   API --> Provider["OpenRouter"]
   Worker --> Provider
+  API --> Mail["Resend / SMTP<br/>(sign-in codes)"]
 ```
 
-See the [architecture and flow diagrams](docs/architecture/DIAGRAMS.md) for
-sign-in, assistant replies, the widget lifecycle, and model routing.
+### Sign-in (passwordless email code)
 
-The web application calls the API through its own origin at `/api`. Sessions are
-httpOnly cookies, so no token is stored in the browser.
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant W as Web app
+  participant A as API
+  participant M as Resend / SMTP
+  U->>W: Enter email
+  W->>A: POST /api/auth/email-code/request
+  A->>M: Send six-digit code (10 min, single use)
+  A-->>W: 200 for known and unknown emails alike
+  U->>W: Enter code
+  W->>A: POST /api/auth/email-code/verify
+  A-->>W: Set httpOnly access and refresh cookies
+  W->>A: GET /api/auth/identity
+  A-->>W: User, organization and workspace
+  W-->>U: Open Studio
+```
 
-**AI provider:** every model call goes through [OpenRouter](https://openrouter.ai).
-No other AI provider is used.
+### Assistant reply and widget lifecycle
+
+```mermaid
+flowchart TD
+  Install["Owner creates assistant + widget in Studio,<br/>pastes script tag on their site"] --> Load["widget.js loads config,<br/>opens a visitor session"]
+  Load --> Ask["Visitor asks a question"]
+  Ask --> Check{"Widget published,<br/>domain allowed,<br/>within rate limit?"}
+  Check -- no --> Silent["Nothing is shown / request refused"]
+  Check -- yes --> Search["Search knowledge documents<br/>(pgvector)"]
+  Search --> Found{"Relevant sources found?"}
+  Found -- yes --> Answer["OpenRouter answer grounded<br/>in sources, with citations"]
+  Found -- no --> Honest["Say it isn't covered;<br/>offer to capture the enquiry"]
+  Answer --> Save["Save conversation, usage, audit event"]
+  Honest --> Lead["Capture lead details for the team"]
+  Lead --> Save
+  Save --> Inbox["Team reviews in Studio inbox / leads"]
+```
+
+More diagrams (model routing, widget runtime, deployment, RBAC) are in
+[docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md).
 
 ## Quick start
 
-The full instructions are in [docs/guides/QUICKSTART.md](docs/guides/QUICKSTART.md).
+Prerequisites: Bun 1.4+, Node.js 22+, Python 3.11+ (3.12 in CI), Docker.
+Full guide: [docs/guides/QUICKSTART.md](docs/guides/QUICKSTART.md).
+
+| Service                            | Local address           |
+| ---------------------------------- | ----------------------- |
+| Web app (Vite dev server)          | <http://localhost:5173> |
+| API (FastAPI / uvicorn)            | <http://localhost:8000> |
+| PostgreSQL (pgvector, via Compose) | `localhost:5433`        |
+| Redis (via Compose)                | `localhost:6379`        |
+
+**1. Database and cache** (all platforms):
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d postgres redis
+```
 
+**2. API** — Linux / macOS:
+
+```bash
 cd backend
-cp .env.example .env            # set JWT_SECRET_KEY and ALLOW_DEV_PASSWORD_LOGIN=true
-python -m venv .venv
-# Linux/macOS: .venv/bin/python — Windows: .venv/Scripts/python
+cp .env.example .env   # set JWT_SECRET_KEY and ALLOW_DEV_PASSWORD_LOGIN=true
+python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m alembic upgrade head
 .venv/bin/python scripts/seed_dev_users.py
 .venv/bin/python -m uvicorn server:app --reload --port 8000
-
-# in a second terminal, from the repository root
-bun install
-bun run dev                      # http://localhost:5173
 ```
+
+**2. API** — Windows (PowerShell):
+
+```powershell
+cd backend
+Copy-Item .env.example .env   # set JWT_SECRET_KEY and ALLOW_DEV_PASSWORD_LOGIN=true
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python scripts\seed_dev_users.py
+.venv\Scripts\python -m uvicorn server:app --reload --port 8000
+```
+
+**3. Web app** (second terminal, repository root, all platforms):
+
+```bash
+bun install
+bun run dev   # http://localhost:5173 — /api is proxied to port 8000
+```
+
+Set `OPENROUTER_API_KEY` in `backend/.env` to enable assistant replies. Every variable
+is documented in one place: [docs/operations/CONFIGURATION.md](docs/operations/CONFIGURATION.md).
 
 ### Local accounts
 
 The seed script creates two generic local accounts: `dev@oraone.in` (user) and
-`admin@oraone.in` (platform owner). No password for them is stored in this
-repository. Set `SEED_DEV_PASSWORD` and `SEED_ADMIN_PASSWORD` in `backend/.env`
-before seeding, or let the script generate random passwords and print them once
-at seed time — save those in a password manager, because re-running the script
-resets them.
-
-Use the **Developer sign-in** panel on the sign-in page. It appears only in
-development builds, and these accounts exist only in development. The seed script
-refuses to run unless `ENVIRONMENT` is explicitly `development`. Never seed these
-accounts on a server.
+`admin@oraone.in` (platform owner). No password for them is stored in this repository.
+Set `SEED_DEV_PASSWORD` and `SEED_ADMIN_PASSWORD` in `backend/.env` before seeding, or
+let the script generate random passwords and print them once — save those in a password
+manager, because re-running the script resets them. Use the **Developer sign-in** panel
+on the sign-in page (development builds only). The seed script refuses to run unless
+`ENVIRONMENT` is explicitly `development`. Never seed these accounts on a server.
 
 ## Commands
 
 | Task                    | Command                                                                          |
 | ----------------------- | -------------------------------------------------------------------------------- |
 | Type check              | `bun run typecheck`                                                              |
-| Lint                    | `bun run lint`                                                                   |
-| Format check            | `bun run format:check`                                                           |
-| Format and fix          | `bun run format` and `bun run lint:fix`                                          |
+| Lint                    | `bun run lint` (fix: `bun run lint:fix`)                                         |
+| Format check            | `bun run format:check` (fix: `bun run format`)                                   |
 | Unit tests              | `bun run test`                                                                   |
 | Production build        | `bun run build`                                                                  |
 | Backend tests           | `cd backend && python -m pytest -q`                                              |
 | Backend format and lint | `cd backend && ruff format . && ruff check .`                                    |
 | End-to-end, all suites  | `bun run test:e2e`                                                               |
 | Single end-to-end suite | `bun run test:e2e:smoke` (also `:sanity`, `:critical`, `:regression`, `:visual`) |
+| Full local verification | `bun run verify`                                                                 |
 
 See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suites.
 
-## Continuous integration
+## Continuous integration and deployment
 
-| Workflow             | Purpose                                                                                                                                                                                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ci.yml`             | On pull requests and pushes to `main`, `develop` and `dev`. Web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, plus a secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
-| `deploy.yml`         | Manual only (`workflow_dispatch`), and only from `main`. Uses the `production` environment and the secrets `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY`.                                                                                                                                    |
-| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                               |
+| Workflow             | Purpose                                                                                                                                                                                                                                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On pull requests and pushes to `main`, `develop` and `dev`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
+| `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                                |
+| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                        |
 
-Image build and boot checks verify containers on the CI runner; they do not prove production readiness.
-Nothing deploys on a push or a pull request. The deploy workflow runs only when someone starts it
-from the Actions tab. See [HOSTINGER-DEPLOYMENT](docs/HOSTINGER-DEPLOYMENT.md) for the server and the
-secrets that must be set first.
+Nothing deploys on a push or a pull request, and image build/boot checks on a CI runner
+do not prove production readiness. **There is no production server yet**: the Compose
+production stack, Caddy edge and deploy workflow are ready in the repository, but no host
+is currently provisioned or serving traffic. When a server is provisioned, follow
+[docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and
+[docs/HOSTINGER-DEPLOYMENT.md](docs/HOSTINGER-DEPLOYMENT.md), then complete the
+[release checklist](docs/operations/RELEASE-CHECKLIST.md) before claiming anything is live.
+
+Development happens on the `develop` branch; `main` is updated only when a release is ready.
 
 ## Documentation
 
-- [Vision and mission (draft for owner review)](docs/VISION-AND-MISSION.md)
-- [Product portfolio: status and blockers](docs/PRODUCT-PORTFOLIO.md)
-- [Products guide: what each part does and how to set it up](docs/guides/PRODUCTS.md)
-- [Architecture and flow diagrams](docs/architecture/DIAGRAMS.md)
-- [Quickstart](docs/guides/QUICKSTART.md)
-- [Add OraOne to your website](docs/guides/WEBSITE-WIDGET.md)
-- [Configuration reference (every environment variable)](docs/operations/CONFIGURATION.md)
-- [Authentication and authorization](docs/architecture/AUTHENTICATION-RBAC.md)
-- [Testing](docs/guides/TESTING.md)
-- [Deployment (generic Compose steps)](docs/operations/DEPLOYMENT.md)
-- [Hostinger production deployment](docs/HOSTINGER-DEPLOYMENT.md)
-- [Backup and restore](docs/operations/BACKUP-RESTORE.md)
-- [Troubleshooting and runbook](docs/operations/RUNBOOK.md)
-- [Security controls and accepted risks](docs/operations/SECURITY.md)
-- [Security model](docs/security/SECURITY-MODEL.md)
-- [Admin and configuration guide](docs/guides/ADMIN-CONFIG.md)
-- [Security reporting](SECURITY.md)
+Start at the [documentation map](docs/README.md). The essentials:
+
+- [Product portfolio: status and blockers](docs/PRODUCT-PORTFOLIO.md) · [Roadmap](docs/ROADMAP.md) · [Vision and mission (draft)](docs/VISION-AND-MISSION.md)
+- [Quickstart](docs/guides/QUICKSTART.md) · [Add OraOne to your website](docs/guides/WEBSITE-WIDGET.md) · [Products guide](docs/guides/PRODUCTS.md)
+- [Configuration reference (every environment variable)](docs/operations/CONFIGURATION.md) · [Admin and configuration guide](docs/guides/ADMIN-CONFIG.md)
+- [Architecture and flow diagrams](docs/architecture/DIAGRAMS.md) · [Authentication and RBAC](docs/architecture/AUTHENTICATION-RBAC.md) · [Design system](docs/design/README.md)
+- [Testing](docs/guides/TESTING.md) · [Deployment](docs/operations/DEPLOYMENT.md) · [Backup and restore](docs/operations/BACKUP-RESTORE.md) · [Runbook](docs/operations/RUNBOOK.md)
+- [Security model](docs/security/SECURITY-MODEL.md) · [Security controls and accepted risks](docs/operations/SECURITY.md) · [Report a vulnerability](SECURITY.md)
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md)
+
+## Contact
+
+Questions about the product, beta access or licensing: **founder@oraone.in**.
 
 ## Licence
 
-See [LICENSE](LICENSE). This repository is publicly visible for viewing and
-evaluation only; all rights are reserved by OraOne Technologies Pvt. Ltd. and
-public access grants no license to use, copy, modify or distribute the code.
-
-Development happens on the `develop` branch; `main` is updated only when a
-release is ready.
+See [LICENSE](LICENSE). This repository is publicly visible for viewing and evaluation
+only; all rights are reserved by OraOne Technologies Pvt. Ltd. and public access grants
+no license to use, copy, modify or distribute the code.
