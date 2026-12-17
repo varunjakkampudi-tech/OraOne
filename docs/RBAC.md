@@ -63,7 +63,7 @@ Before deployment:
 1. From the production host, record the database host/database identity and
    current Alembic revision using a read-only connection.
 2. Create an encrypted `pg_dump` backup and complete
-   `scripts/backup_restore_drill.py` against a disposable restore database.
+   `scripts/restore-drill.sh` against a disposable restore container.
 3. Preserve the backup and restore evidence outside the application host.
 4. Set `ALEMBIC_DATABASE_URL` explicitly to the verified deployment database,
    review the generated migration SQL, and run `alembic upgrade head`.
