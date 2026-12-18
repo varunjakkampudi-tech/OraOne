@@ -50,11 +50,12 @@ python -m pytest -q   # backend test suite
 ## End-to-end tests (Playwright)
 
 ```bash
-bun run test:e2e              # all suites
-bun run test:e2e:smoke        # also :sanity, :critical, :regression, :visual
+bun run test:e2e              # default suites (mocked API, no backend needed)
 ```
 
-Suites are tagged in `e2e/`; see `e2e/README.md` for setup details.
+Only the spec files in `testMatch` in `playwright.config.ts` run by default.
+The older tagged suites in `e2e/` need a live API stack and are not wired
+into the default config; see `docs/guides/TESTING.md` and `e2e/README.md`.
 
 ## Before opening a pull request
 

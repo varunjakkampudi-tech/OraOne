@@ -7,6 +7,33 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Backend test suite hermetic and green without Postgres (18 December 2026)
+
+- The long-standing "36 failed + 1 error (Postgres not configured)" local
+  baseline was mostly not Postgres: 27 failures were ambient proxy
+  environment poisoning. httpx parses `NO_PROXY` at client construction, and
+  a bare `::1` entry makes it raise `InvalidURL` before any request, so
+  provider-send tests failed on proxied machines while CI stayed green.
+  `backend/conftest.py` now clears the proxy variables for every test, the
+  same hermetic treatment the mail provider already had.
+- The remaining failures were test wiring, not product code: the widget
+  daily-cap counter (`reserve_counter`) is now stubbed alongside the AI
+  budget reservation; webhook signature-rejection tests override the DB
+  dependency with a dummy session (rejection happens before any DB use);
+  and one workflow crash-recovery test was missing its Postgres-only skip
+  marker.
+- Result, verified locally with no Postgres and the proxy environment
+  intact: **1726 passed, 105 skipped, 0 failed**. The skipped tests are the
+  genuine Postgres-backed ones; CI provides Postgres and runs them.
+- Browser tests: two stale assertions fixed against the current UI (admin
+  Users live panel disabled in design preview; sample-demo CTA now points
+  to `/demo`), each re-run green at 390 px. The `test:e2e:<tag>` scripts
+  matched zero tests in the default Playwright config — the tagged legacy
+  suites are not in `testMatch` — so the scripts were removed and the
+  testing guide, README and development docs now describe the default
+  mocked-API suites, the real-backend journey config, and the legacy
+  suites' actual status truthfully.
+
 ### Internal completion: Studio hub labels, admin support inbox, cleanup (18 December 2026)
 
 - Studio hub cards for Inbox, Marketing, Marketplace, Integrations and Calls

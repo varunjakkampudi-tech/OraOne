@@ -263,6 +263,8 @@ async def test_durable_delay_in_progress_is_left_for_the_wait_resumer(
     assert steps[0].status == RunStepStatus.running
 
 
+@db_only
+@pytest.mark.asyncio
 async def test_a_recent_run_is_not_touched(db_session, monkeypatch):
     run_id = await _seed_run(
         db_session,

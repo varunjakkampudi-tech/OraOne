@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.omnichannel import routes as omni_routes
+from app.database.session import get_db
 from app.services.channels import adapters
 
 APP_SECRET = "test-app-secret"
@@ -237,6 +238,9 @@ def client(monkeypatch):
     monkeypatch.setattr(omni_routes, "get_channels_config", lambda: _cfg())
     app = FastAPI()
     app.include_router(omni_routes.router)
+    # Signature rejection happens before any DB use; the dummy session keeps
+    # these tests runnable without Postgres configured.
+    app.dependency_overrides[get_db] = lambda: object()
     return TestClient(app)
 
 

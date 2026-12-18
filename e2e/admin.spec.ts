@@ -28,7 +28,12 @@ test.describe("admin design preview", () => {
     await waitForHydration(page);
 
     await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
-    await expect(page.getByText("No records loaded · Data source not connected")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Live panel disabled in design preview" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("The design preview never calls the API", { exact: false }),
+    ).toBeVisible();
     await expectNoHorizontalScroll(page);
     expect(errors, "no uncaught page errors").toEqual([]);
   });

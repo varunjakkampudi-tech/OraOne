@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.omnichannel import routes as omni_routes
+from app.database.session import get_db
 from app.services.channels import adapters
 
 AUTH_TOKEN = "12345"
@@ -56,6 +57,9 @@ def client(monkeypatch):
     monkeypatch.setattr(adapters, "get_channels_config", lambda: cfg)
     app = FastAPI()
     app.include_router(omni_routes.router)
+    # Signature rejection happens before any DB use; the dummy session keeps
+    # these tests runnable without Postgres configured.
+    app.dependency_overrides[get_db] = lambda: object()
     return TestClient(app)
 
 
@@ -89,6 +93,7 @@ def test_missing_public_url_fails_closed(monkeypatch):
     monkeypatch.setattr(omni_routes, "get_channels_config", lambda: cfg)
     app = FastAPI()
     app.include_router(omni_routes.router)
+    app.dependency_overrides[get_db] = lambda: object()
     response = TestClient(app).post(
         "/api/channels/twilio/inbound",
         data={"From": "x", "To": "y", "Body": "hi"},

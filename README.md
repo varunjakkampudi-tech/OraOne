@@ -217,18 +217,17 @@ on the sign-in page (development builds only). The seed script refuses to run un
 
 ## Commands
 
-| Task                    | Command                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| Type check              | `bun run typecheck`                                                              |
-| Lint                    | `bun run lint` (fix: `bun run lint:fix`)                                         |
-| Format check            | `bun run format:check` (fix: `bun run format`)                                   |
-| Unit tests              | `bun run test`                                                                   |
-| Production build        | `bun run build`                                                                  |
-| Backend tests           | `cd backend && python -m pytest -q`                                              |
-| Backend format and lint | `cd backend && ruff format . && ruff check .`                                    |
-| End-to-end, all suites  | `bun run test:e2e`                                                               |
-| Single end-to-end suite | `bun run test:e2e:smoke` (also `:sanity`, `:critical`, `:regression`, `:visual`) |
-| Full local verification | `bun run verify`                                                                 |
+| Task                    | Command                                                           |
+| ----------------------- | ----------------------------------------------------------------- |
+| Type check              | `bun run typecheck`                                               |
+| Lint                    | `bun run lint` (fix: `bun run lint:fix`)                          |
+| Format check            | `bun run format:check` (fix: `bun run format`)                    |
+| Unit tests              | `bun run test`                                                    |
+| Production build        | `bun run build`                                                   |
+| Backend tests           | `cd backend && python -m pytest -q`                               |
+| Backend format and lint | `cd backend && ruff format . && ruff check .`                     |
+| End-to-end (browser)    | `bun run test:e2e` (default mocked-API suites; see testing guide) |
+| Full local verification | `bun run verify`                                                  |
 
 See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suites.
 
