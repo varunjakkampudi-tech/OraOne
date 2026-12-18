@@ -101,21 +101,23 @@ describe("areaStatus", () => {
     );
   });
 
-  it("uses the site STATUS vocabulary for areas that have a roadmap status", () => {
-    expect(areaStatus(area("omnichannel-inbox"), READY_CHAT)).toEqual({
-      label: "Planned",
-      tone: "planned",
-    });
-    expect(areaStatus(area("ai-studio"), READY_CHAT)).toEqual({
-      label: "Available today",
-      tone: "available",
-    });
-    expect(areaStatus(area("marketplace"), READY_CHAT).label).toBe("Planned");
-  });
-
-  it("shows Not connected yet for an area with no known status", () => {
-    expect(areaStatus(area("marketing"), READY_CHAT).label).toBe("Not connected yet");
-    expect(areaStatus(area("integrations"), READY_CHAT).label).toBe("Not connected yet");
+  it("marks every area with a working screen as available, never planned", () => {
+    // Inbox, AI Studio, Marketing, Marketplace, Integrations and Calls all
+    // have real Studio screens; labelling them "Planned" or "Not connected
+    // yet" was out of date (docs/guides/PRODUCTS.md section 13).
+    for (const id of [
+      "omnichannel-inbox",
+      "ai-studio",
+      "marketing",
+      "marketplace",
+      "integrations",
+      "calls",
+    ]) {
+      expect(areaStatus(area(id), READY_CHAT)).toEqual({
+        label: "Available today",
+        tone: "available",
+      });
+    }
   });
 
   it("never shows Live for any area in any load state", () => {
@@ -139,20 +141,16 @@ describe("areaAction", () => {
     expect(areaAction(website, areaStatus(website, READY_CHAT)).label).toBe("Open");
   });
 
-  it("opens the existing screen for page areas", () => {
-    expect(areaAction(area("calls"), { label: "Planned", tone: "planned" })).toEqual({
+  it("opens the existing screen for page areas, including marketing", () => {
+    expect(areaAction(area("calls"), { label: "Available today", tone: "available" })).toEqual({
       label: "Open",
       kind: "page",
       to: "/studio/calls",
     });
-  });
-
-  it("offers no destination for marketing, because its screen does not exist yet", () => {
-    expect(
-      areaAction(area("marketing"), { label: "Not connected yet", tone: "not-connected" }),
-    ).toEqual({
-      label: "Set up",
-      kind: "none",
+    expect(areaAction(area("marketing"), { label: "Available today", tone: "available" })).toEqual({
+      label: "Open",
+      kind: "page",
+      to: "/studio/marketing",
     });
   });
 });

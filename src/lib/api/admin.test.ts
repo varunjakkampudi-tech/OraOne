@@ -5,6 +5,7 @@ import {
   getAdminOverview,
   isPlatformAdminRole,
   listAdminAuditLogs,
+  listAdminContactSubmissions,
   listAdminOrganizations,
   listAdminOrgEntitlements,
   listAdminUsers,
@@ -80,5 +81,16 @@ describe("super-admin API helpers", () => {
     );
     await listAdminUsers(50, 0, "   ");
     expect(mock).toHaveBeenCalledWith("/super-admin/users?limit=50&offset=0");
+  });
+});
+
+describe("support inbox helper", () => {
+  it("lists contact submissions paginated, with optional search and type", async () => {
+    await listAdminContactSubmissions();
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions?limit=50&offset=0");
+    await listAdminContactSubmissions(50, 50, "  a+b@example.test ", "demo");
+    expect(mock).toHaveBeenCalledWith(
+      "/super-admin/contact-submissions?limit=50&offset=50&q=a%2Bb%40example.test&type=demo",
+    );
   });
 });

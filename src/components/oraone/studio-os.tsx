@@ -70,21 +70,6 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
           </Link>
         </Button>
       )}
-      {action.kind === "none" && (
-        <div className="grid gap-1">
-          <Button
-            disabled
-            variant="outline"
-            className="w-full sm:w-auto sm:justify-self-start"
-            aria-label={`${area.name}: screen not available yet`}
-          >
-            Set up
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            The {area.name} screen is not available yet.
-          </p>
-        </div>
-      )}
     </article>
   );
 }

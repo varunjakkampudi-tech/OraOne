@@ -19,6 +19,7 @@ import {
   type InviteAcceptResult,
   type InvitePreview,
 } from "@/lib/api/team";
+import { inviteTokenFrom } from "@/lib/invite-token";
 import { Brand } from "./shell";
 import { EmailCodeForm } from "./email-code";
 import { DevSignIn } from "./dev-sign-in";
@@ -71,20 +72,6 @@ const descriptions: Record<string, { title: string; text: string; action: string
     action: "Return to sign in",
   },
 };
-
-/** Token from ?token=…, or the last path segment of a pasted invite link. */
-export function inviteTokenFrom(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  try {
-    const url = new URL(trimmed);
-    const fromQuery = url.searchParams.get("token");
-    if (fromQuery) return fromQuery;
-    return url.pathname.split("/").filter(Boolean).at(-1) ?? "";
-  } catch {
-    return trimmed;
-  }
-}
 
 function InvitationPanel() {
   const navigate = useNavigate();

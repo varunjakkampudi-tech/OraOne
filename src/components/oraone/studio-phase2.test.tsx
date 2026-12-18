@@ -12,10 +12,11 @@ import {
 } from "@/lib/api/inbox";
 import { listMembers } from "@/lib/api/team";
 import { ApiError } from "@/lib/api/client";
-import { canOpenAdminConsole, pickWorkspaceId } from "./studio";
-import { inviteTokenFrom } from "./auth";
+import { canOpenAdminConsole, pickWorkspaceId } from "@/lib/studio-workspace";
+import { inviteTokenFrom } from "@/lib/invite-token";
 import { EmailCodeForm } from "./email-code";
-import { InboxThreadPage, replyDeliveryMessage } from "./studio-live";
+import { replyDeliveryMessage } from "@/lib/reply-delivery";
+import { InboxThreadPage } from "./studio-live";
 
 vi.mock("@tanstack/react-router", async () => {
   const { createElement } = await import("react");
@@ -33,6 +34,13 @@ vi.mock("./studio", async (importOriginal) => {
     ...actual,
     StudioFrame: ({ children }: { children?: ReactNode }) =>
       createElement(Fragment, null, children),
+  };
+});
+
+vi.mock("@/lib/studio-workspace", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/studio-workspace")>();
+  return {
+    ...actual,
     useStudioWorkspace: () => ({
       id: "ws-1",
       name: "Workspace One",

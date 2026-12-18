@@ -14,7 +14,8 @@ import {
   type EscalationSummary,
 } from "@/lib/api/escalations";
 
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 
 const FILTERS: { value: EscalationFilter; label: string }[] = [

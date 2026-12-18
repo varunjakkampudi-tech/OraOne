@@ -11,6 +11,7 @@ import {
   getAdminSecurity,
   getAdminUsage,
   listAdminAuditLogs,
+  listAdminContactSubmissions,
   listAdminGlobalFlags,
   listAdminOrganizations,
   listAdminOrgEntitlements,
@@ -1261,6 +1262,145 @@ export function AdminLiveUsers() {
               variant="outline"
               disabled={offset + d.items.length >= d.total}
               onClick={() => setOffset(offset + USERS_PAGE_SIZE)}
+            >
+              Next
+            </Button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+const SUPPORT_PAGE_SIZE = 50;
+const SUPPORT_TYPES = [
+  { value: "", label: "All types" },
+  { value: "contact", label: "Contact" },
+  { value: "demo", label: "Demo" },
+  { value: "sales", label: "Sales" },
+] as const;
+
+/**
+ * Support inbox: the public contact/demo/sales submissions stored by
+ * POST /api/contact, newest first. Read-only — replying happens from the
+ * team's mailbox (the mailto link), and no ticket state is invented here.
+ */
+export function AdminLiveSupport() {
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [type, setType] = useState("");
+  const state = useLoad(
+    () =>
+      listAdminContactSubmissions(
+        SUPPORT_PAGE_SIZE,
+        offset,
+        submittedQuery || undefined,
+        type || undefined,
+      ),
+    [offset, submittedQuery, type],
+  );
+  return (
+    <Panel
+      title="Support inbox"
+      summary="Contact, demo and sales requests sent from the public site, newest first. This list is read-only: reply from the team mailbox, and nothing here marks a request as handled."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <form
+            className="admin-filter"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setOffset(0);
+              setSubmittedQuery(query.trim());
+            }}
+          >
+            <label>
+              Search name, email, company or message{" "}
+              <input
+                type="search"
+                value={query}
+                maxLength={200}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <label>
+              Type{" "}
+              <select
+                value={type}
+                onChange={(e) => {
+                  setOffset(0);
+                  setType(e.target.value);
+                }}
+              >
+                {SUPPORT_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" size="sm" variant="outline">
+              Search
+            </Button>
+            {(submittedQuery || type) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setQuery("");
+                  setOffset(0);
+                  setSubmittedQuery("");
+                  setType("");
+                }}
+              >
+                Clear
+              </Button>
+            )}
+          </form>
+          <Table
+            columns={["Received", "Type", "From", "Message", "Reply"]}
+            emptyText={
+              submittedQuery || type
+                ? "No requests match this filter."
+                : "No contact, demo or sales requests have been received yet."
+            }
+            rows={d.items.map((s) => ({
+              id: s.id,
+              cells: [
+                when(s.created_at),
+                s.type,
+                s.company ? `${s.name} (${s.email}, ${s.company})` : `${s.name} (${s.email})`,
+                s.message,
+                <a key="reply" href={`mailto:${s.email}`}>
+                  Reply by email
+                </a>,
+              ],
+            }))}
+          />
+          <div className="admin-pagination">
+            <p className="text-sm text-muted-foreground">
+              {d.total === 0
+                ? "Showing 0 requests."
+                : `Showing ${num(d.offset + 1)}–${num(d.offset + d.items.length)} of ${num(d.total)} requests.`}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - SUPPORT_PAGE_SIZE))}
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={offset + d.items.length >= d.total}
+              onClick={() => setOffset(offset + SUPPORT_PAGE_SIZE)}
             >
               Next
             </Button>

@@ -24,7 +24,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (~81% deployment-ready, 18 December 2026):** an internal estimate
+> **Honest status (~85% deployment-ready, 18 December 2026):** an internal estimate
 > against the full deployment-ready definition (all phases complete, production-ready
 > wording, code cleanup done) — not a marketing claim and not 100%. The code is built
 > and tested, but OraOne is **not deployed yet**: there is currently no production
@@ -51,7 +51,7 @@ the team instead of inventing an answer.
 > and DNS; verified sign-in mail (Resend domain verification / SMTP) and an
 > OpenRouter key; provider accounts, business verification and live testing for
 > WhatsApp, Instagram, voice (Twilio/ElevenLabs); counsel-approved legal text to open
-> sign-up; a billing/pricing decision; backup/restore and deployment drills on the
+> sign-up; backup/restore and deployment drills on the
 > real host; and Telugu-language setup and testing with real business documents.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.
 
@@ -62,22 +62,22 @@ Status labels are defined in the [product portfolio](docs/PRODUCT-PORTFOLIO.md):
 provider account, mail service or setup step is still required before customers can use
 it; **Planned** = not built in this repository. Built is never a claim of being live.
 
-| Area                                                               | Status                                                                                                                                                                     |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                                                                                             |
-| Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                                                                                               |
-| Conversations inbox, leads and lead import                         | Built                                                                                                                                                                      |
-| Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                                                                                    |
-| Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                      |
-| Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                      |
-| Billing                                                            | Built but **off** (free beta, `ORAONE_FREE_ACCESS_ONLY=true` default). No paid checkout, no prices published; AI caps in [decisions](docs/DECISIONS.md)                    |
-| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                             |
-| Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support and a few panels still show honest empty states |
-| WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                   |
-| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                                                                                         |
-| Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                                                                                               |
-| Mobile applications                                                | Planned — not in this repository                                                                                                                                           |
-| OraOne OS                                                          | Long-term vision, not a product yet                                                                                                                                        |
+| Area                                                               | Status                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                                                                                                                                                                   |
+| Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                                                                                                                                                                     |
+| Conversations inbox, leads and lead import                         | Built                                                                                                                                                                                                                                            |
+| Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                                                                                                                                                          |
+| Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                                                                                            |
+| Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                                                                                            |
+| Billing                                                            | Built but **off** (free beta, `ORAONE_FREE_ACCESS_ONLY=true` default). No paid checkout, no prices published; AI caps in [decisions](docs/DECISIONS.md)                                                                                          |
+| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                                                                                                   |
+| Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support inbox lists public contact/demo/sales submissions; AI-provider and settings panels point to the configuration console |
+| WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                                                                                         |
+| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                                                                                                                                                               |
+| Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                                                                                                                                                                     |
+| Mobile applications                                                | Planned — not in this repository                                                                                                                                                                                                                 |
+| OraOne OS                                                          | Long-term vision, not a product yet                                                                                                                                                                                                              |
 
 ## Architecture
 

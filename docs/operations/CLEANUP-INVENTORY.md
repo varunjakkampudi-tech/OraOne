@@ -22,6 +22,9 @@ code lands.
   `backend/app/services/webhook_service.py`.
 - `requests` / `httpx2` moved to `backend/requirements-dev.txt` (no backend
   module imports either), so the runtime image no longer carries them.
+  `alert-dialog` is used); re-add a primitive only with a screen that uses it.
+  2026-12-18: unreferenced October capture from a superseded theme; the
+  media-review rule is that such captures are not published.
 - The superseded 19 October goal/spec set lives under
   `docs/governance/goals/archive/2026-10-19/`; the amended
   `docs/governance/goals/2026-10-20/` set stays in place.
@@ -30,16 +33,13 @@ code lands.
 
 | Item                                                                  | Evidence                                                                                                                                                                                           |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/ui/alert.tsx`                                         | No importer (`grep -rl 'components/ui/alert"' src e2e` → 0; only `alert-dialog` is used). Delete, or keep deliberately as a design-system primitive for planned screens.                           |
-| `docs/assets/screenshots/product1-dashboard-local-2026-10-14.png`     | 148 KB October 2026 capture, referenced nowhere except this inventory. Archive or delete; do not publish (see [MEDIA-REVIEW](MEDIA-REVIEW.md)).                                                    |
 | `docs/architecture/diagram.html` + `assets/oraone-complete-plan.webp` | Referenced from the architecture index / COMPLETE-PLAN, but the Mermaid diagrams in `docs/architecture/DIAGRAMS.md` are the maintained source. Decide whether the static overview is still wanted. |
 | `scripts/generate-images.ts`                                          | Referenced in MEDIA-REVIEW as the prompt source for generated images — keep while those images exist.                                                                                              |
 | `docs/CONFIGURATION.md`, `docs/guides/ENVIRONMENT.md`                 | Intentional pointer stubs to the canonical [operations/CONFIGURATION.md](CONFIGURATION.md) — verified, not duplication. Keep.                                                                      |
 
 ## Checked and clean (2026-12-18)
 
-- Every remaining `src/components/ui/` primitive except `alert.tsx` has at
-  least one importer.
+- Every remaining `src/components/ui/` primitive has at least one importer.
 - No `TODO` / `FIXME` / `XXX` markers in `src/` or `backend/app/`.
 - Studio screenshot JPGs and old logo PNGs were deleted in Phase 2;
   MEDIA-REVIEW records that.

@@ -38,7 +38,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { products } from "@/lib/oraone";
-import { useAdminAccess } from "./admin-access";
+import { useAdminAccess } from "@/lib/admin-access";
 import {
   AdminLiveAudit,
   AdminLiveBilling,
@@ -52,6 +52,7 @@ import {
   AdminLiveOverview,
   AdminLiveProducts,
   AdminLiveSecurity,
+  AdminLiveSupport,
   AdminLiveUsage,
   AdminNeedsSetup,
 } from "./admin-live";
@@ -144,11 +145,11 @@ const tableDefinitions: Record<string, TableDefinition> = {
     filters: ["All actions", "Identity", "Membership", "Configuration"],
   },
   support: {
-    columns: ["Ticket", "Organization", "Priority", "Status", "Updated"],
-    summary: "Requests from customers that the support team is working on.",
-    text: "Support tickets require verified platform access and a connected support service.",
-    filterLabel: "Status",
-    filters: ["All statuses", "Open", "In progress", "Resolved"],
+    columns: ["Received", "Type", "From", "Message"],
+    summary: "Contact, demo and sales requests sent from the public site.",
+    text: "The support inbox requires verified platform access. Requests are never shown in the design preview.",
+    filterLabel: "Type",
+    filters: ["All types", "Contact", "Demo", "Sales"],
   },
 };
 
@@ -395,7 +396,7 @@ function AdminLiveBody({
     return (
       <AdminNeedsSetup
         title="User details"
-        text="The backend has no platform user directory endpoint yet, so individual account details, suspension and sign-out controls are not available here. Nothing is simulated."
+        text="The platform user directory is on the Users page, but there is no per-user detail endpoint yet, so individual account details, suspension and sign-out controls are not available here. Nothing is simulated."
         linkTo="/admin/organizations"
         linkLabel="Open organizations"
       />
@@ -430,18 +431,13 @@ function AdminLiveBody({
       return (
         <AdminNeedsSetup
           title="Users"
-          text="The backend has no platform user directory endpoint yet, so user records and role changes are not available here. Registered-user totals are on the overview, and organization members are listed on each organization page."
+          text="User records are listed on the Users page. Role changes and suspension are not offered in this console. Registered-user totals are on the overview, and organization members are listed on each organization page."
           linkTo="/admin/organizations"
           linkLabel="Open organizations"
         />
       );
     case "support":
-      return (
-        <AdminNeedsSetup
-          title="Support cases"
-          text="No support ticket service is connected to the platform API yet, so there are no cases to show here."
-        />
-      );
+      return <AdminLiveSupport />;
     case "ai-models":
       return (
         <AdminNeedsSetup
@@ -515,17 +511,17 @@ function AdminOverview() {
             {
               title: "Audit activity",
               path: "/admin/audit",
-              text: "Verified event history unavailable",
+              text: "Requires verified platform access",
             },
             {
               title: "Errors to investigate",
               path: "/admin/errors",
-              text: "Error telemetry unavailable",
+              text: "Requires verified platform access",
             },
             {
               title: "Support activity",
               path: "/admin/support",
-              text: "Support service unavailable",
+              text: "Requires verified platform access",
             },
           ].map((i) => (
             <Link to={i.path} key={i.path}>

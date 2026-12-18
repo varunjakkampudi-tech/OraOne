@@ -19,6 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.super_admin.deps import PlatformAdminContext, get_platform_admin
+from app.database.models.contact import ContactSubmission
 from app.database.models.user import User
 from app.database.session import get_db
 from app.services import entitlements as ent
@@ -190,6 +191,85 @@ async def get_users(
                 ),
             }
             for user in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Support inbox (public contact / demo / sales submissions)                   #
+# --------------------------------------------------------------------------- #
+@router.get("/contact-submissions")
+async def get_contact_submissions(
+    q: Optional[str] = Query(None, max_length=200),
+    type: Optional[str] = Query(None, max_length=20),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Paginated public-form submissions (``super_admin``/``admin`` only).
+
+    These are the rows ``POST /api/contact`` stores (contact, demo and sales
+    requests). Until now they were only visible in the database or in the
+    optional notification email; this is the read path behind the admin
+    Support page. The audit record carries the filter shape only, never
+    submission content.
+    """
+    conditions = []
+    if type and type.strip():
+        conditions.append(ContactSubmission.type == type.strip())
+    if q and q.strip():
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        pattern = f"%{escaped}%"
+        conditions.append(
+            or_(
+                ContactSubmission.name.ilike(pattern, escape="\\"),
+                ContactSubmission.email.ilike(pattern, escape="\\"),
+                ContactSubmission.company.ilike(pattern, escape="\\"),
+                ContactSubmission.message.ilike(pattern, escape="\\"),
+            )
+        )
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(ContactSubmission).where(*conditions)
+        )
+        or 0
+    )
+    rows = (
+        await db.scalars(
+            select(ContactSubmission)
+            .where(*conditions)
+            .order_by(ContactSubmission.created_at.desc(), ContactSubmission.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    _audit(
+        admin,
+        "read",
+        "contact_submissions",
+        q=q,
+        type=type,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "items": [
+            {
+                "id": str(row.id),
+                "name": row.name,
+                "email": row.email,
+                "company": row.company,
+                "message": row.message,
+                "type": row.type,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in rows
         ],
         "total": total,
         "limit": limit,

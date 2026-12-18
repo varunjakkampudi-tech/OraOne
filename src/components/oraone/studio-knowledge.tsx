@@ -43,7 +43,8 @@ import {
 } from "@/lib/api/websites";
 import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 
 // Live knowledge screen under /studio. Documents are listed per knowledge base;
 // only processed documents answer search. Failures are shown as they are.

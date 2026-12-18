@@ -333,3 +333,32 @@ export function listAdminUsers(limit = 50, offset = 0, query?: string) {
     `/super-admin/users?limit=${limit}&offset=${offset}${search}`,
   );
 }
+
+/**
+ * One public contact/demo/sales submission as listed by
+ * GET /super-admin/contact-submissions (the rows POST /api/contact stores).
+ */
+export type AdminContactSubmission = {
+  id: string;
+  name: string;
+  email: string;
+  company: string | null;
+  message: string;
+  type: string;
+  created_at: string | null;
+};
+
+export type AdminContactSubmissionList = {
+  items: AdminContactSubmission[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export function listAdminContactSubmissions(limit = 50, offset = 0, query?: string, type?: string) {
+  const search = query?.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
+  const kind = type?.trim() ? `&type=${encodeURIComponent(type.trim())}` : "";
+  return apiRequest<AdminContactSubmissionList>(
+    `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}`,
+  );
+}

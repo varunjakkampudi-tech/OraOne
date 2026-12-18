@@ -26,7 +26,8 @@ import {
 import { ProductGuide } from "./product-guide";
 import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 
 // Live integrations and webhooks under /studio. Connecting uses the provider's
 // real OAuth flow; nothing is marked connected unless the API says so.

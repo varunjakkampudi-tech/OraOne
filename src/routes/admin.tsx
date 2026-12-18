@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getMe } from "@/lib/api/auth";
 import { isPlatformAdminRole } from "@/lib/api/admin";
 import { ApiError, messageOf } from "@/lib/api/client";
-import { AdminAccessProvider, type AdminAccess } from "@/components/oraone/admin-access";
+import { AdminAccessProvider } from "@/components/oraone/admin-access";
+import type { AdminAccess } from "@/lib/admin-access";
 
 const KEY = "oraone-admin-design-preview";
 

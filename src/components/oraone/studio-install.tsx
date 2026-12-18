@@ -16,7 +16,8 @@ import {
 import { ProductGuide } from "./product-guide";
 import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 
 // Connects one assistant to a website. The owner creates a chat widget for the
 // assistant, lists the domains allowed to load it, publishes it, and copies the

@@ -10,7 +10,8 @@ import {
 } from "@/lib/api/marketplace";
 
 import { LISTING_STATUS_LABEL, listingStatus, type ListingStatus } from "@/lib/marketplace-status";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
 
 // Marketplace under /studio. Templates come from the server catalogue; the badge and the

@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api/client";
 import {
   getAdminEntitlementsOverview,
   listAdminGlobalFlags,
+  listAdminContactSubmissions,
   listAdminOrganizations,
   listAdminOrgEntitlements,
   listAdminProducts,
@@ -18,6 +19,7 @@ import {
   AdminLiveEntitlements,
   AdminLiveFeatureFlags,
   AdminLiveProducts,
+  AdminLiveSupport,
   AdminLiveUsers,
 } from "./admin-live";
 
@@ -38,6 +40,7 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminSecurity: vi.fn(),
   getAdminUsage: vi.fn(),
   listAdminAuditLogs: vi.fn(),
+  listAdminContactSubmissions: vi.fn(),
   listAdminGlobalFlags: vi.fn(),
   listAdminOrganizations: vi.fn(),
   listAdminOrgEntitlements: vi.fn(),
@@ -284,5 +287,49 @@ describe("platform users list", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "does not have platform administrator access",
     );
+  });
+});
+
+describe("support inbox", () => {
+  it("shows stored contact requests with a mailto reply, and an honest empty state", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
+      items: [
+        {
+          id: "sub-1",
+          name: "Example Visitor",
+          email: "visitor@example.test",
+          company: "Example Co",
+          message: "Please show me a demo.",
+          type: "demo",
+          created_at: "2026-12-18T00:00:00+00:00",
+        },
+      ],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    });
+    render(<AdminLiveSupport />);
+    expect(await screen.findByText("Please show me a demo.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Example Visitor \(visitor@example\.test, Example Co\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reply by email" })).toHaveAttribute(
+      "href",
+      "mailto:visitor@example.test",
+    );
+    expect(screen.getByText("Showing 1–1 of 1 requests.")).toBeInTheDocument();
+  });
+
+  it("says plainly when no requests have been received", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
+      items: [],
+      total: 0,
+      limit: 50,
+      offset: 0,
+    });
+    render(<AdminLiveSupport />);
+    expect(
+      await screen.findByText("No contact, demo or sales requests have been received yet."),
+    ).toBeInTheDocument();
   });
 });

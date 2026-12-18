@@ -63,7 +63,7 @@ These checks need a real environment and are not covered by this suite:
 
 ## Older suites in this folder
 
-The other `*.spec.ts` files in this folder (for example `critical.spec.ts`, `multi-user.spec.ts`, `visual.spec.ts`) were written for a live backend, a different port and several browsers. They are not part of `bun run test:e2e`, which runs only the seven files in `playwright.config.ts` `testMatch` above. They are kept as they were and can be run separately once their backend and accounts are set up.
+The other `*.spec.ts` files in this folder (for example `critical.spec.ts`, `multi-user.spec.ts`, `visual.spec.ts`) were written for a live backend, a different port and several browsers. They are not part of `bun run test:e2e`, which runs only the seven files in `playwright.config.ts` `testMatch` above. They are kept as they were and can be run separately once their backend and accounts are set up. The old `visual.spec.ts` screenshot baselines were deleted on 18 December 2026: they were Windows/Firefox/WebKit captures of a superseded theme for browser projects that no longer exist in the config, so the first visual run on a real setup must create and review fresh baselines.
 
 ## Real-backend journey (`journey.spec.ts`)
 

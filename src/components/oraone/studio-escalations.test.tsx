@@ -16,6 +16,13 @@ vi.mock("./studio", async () => {
   return {
     StudioFrame: ({ children }: { children?: ReactNode }) =>
       createElement(Fragment, null, children),
+  };
+});
+
+vi.mock("@/lib/studio-workspace", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/studio-workspace")>();
+  return {
+    ...actual,
     useStudioWorkspace: () => ({
       id: "ws-1",
       name: "Workspace One",

@@ -16,7 +16,7 @@ import { getMe } from "@/lib/api/auth";
 import { updateProfileName } from "@/lib/api/account";
 import { createAgent, createProject, listProjects, updateProjectSettings } from "@/lib/api/studio";
 import { Brand } from "./shell";
-import { refreshStudioWorkspaces } from "./studio";
+import { refreshStudioWorkspaces } from "@/lib/studio-workspace";
 import { onboardingSteps } from "@/lib/phase2";
 
 // Onboarding. Signed in, each step writes to the real APIs (profile name,

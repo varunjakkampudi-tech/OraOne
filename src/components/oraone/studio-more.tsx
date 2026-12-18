@@ -27,7 +27,8 @@ import {
   type ScopeOption,
 } from "@/lib/api/api-keys";
 import { getAnalyticsOverview, type AnalyticsOverview } from "@/lib/api/analytics";
-import { StudioFrame, canOpenAdminConsole, useStudioWorkspace } from "./studio";
+import { canOpenAdminConsole, useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 import { ErrorNotice, Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { simplifyUserAgent } from "@/lib/session-device";

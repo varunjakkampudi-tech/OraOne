@@ -7,6 +7,36 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Internal completion: Studio hub labels, admin support inbox, cleanup (18 December 2026)
+
+- Studio hub cards for Inbox, Marketing, Marketplace, Integrations and Calls
+  now read "Available today" (their screens exist) instead of the out-of-date
+  "Planned" / "Not connected yet" labels, and the Marketing card opens the
+  real `/studio/marketing` screen instead of a disabled "Set up" button.
+  "Available today" still does not claim provider setup behind a screen.
+- Admin Support page is now a live support inbox: verified platform admins
+  can list, search and filter the contact/demo/sales submissions stored by
+  `POST /api/contact` (`GET /api/super-admin/contact-submissions`, reads
+  audited without submission content). Read-only; replies go from the team
+  mailbox and no ticket status is invented.
+- Cleanup decisions closed: unused `alert` UI primitive and the unreferenced
+  October dashboard screenshot deleted; architecture complete-plan status
+  table corrected (contact forms, assignment, internal notes, channel code);
+  README/portfolio status restated to ~85% with the closed billing decision
+  removed from the external-blocker list.
+
+### Provider activation dry-run check (18 December 2026)
+
+- New operator script `backend/scripts/check_provider_config.py`: a
+  no-network, no-spend dry run that reports OpenRouter, Resend/SMTP,
+  WhatsApp, Instagram, Twilio, ElevenLabs and Turnstile as configured,
+  off, or partially configured, checks value formats and placeholder
+  values, and flags shared keys that differ between the root and backend
+  production env files. It never prints a setting value, so its output is
+  safe to share. Covered by `backend/tests/test_provider_config_check.py`.
+  It proves configuration shape only; each provider still needs its live
+  test before it can be called live.
+
 ### Decisions recorded: free beta, AI caps, licence, Turnstile (18 December 2026)
 
 - New [decisions record](docs/DECISIONS.md) is the durable source for these

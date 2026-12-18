@@ -13,7 +13,8 @@ import {
 } from "@/lib/api/calls";
 import { listLeads, type Lead } from "@/lib/api/leads";
 import { when } from "@/lib/studio-helpers";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 

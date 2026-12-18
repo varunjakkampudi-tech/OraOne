@@ -20,36 +20,36 @@ The target architecture is shown in [oraone-complete-plan.webp](assets/oraone-co
 
 ## Status in this repository
 
-| Area         | Plan item                                                           | Status                                                            |
-| ------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Sources      | Phone calls                                                         | Not built                                                         |
-| Sources      | WhatsApp                                                            | Not built                                                         |
-| Sources      | Website contact forms and chat widget                               | Chat widget built; contact forms not built                        |
-| Sources      | Callback requests                                                   | Not built                                                         |
-| Sources      | Integration layer: script tag, JS SDK, REST API                     | Built                                                             |
-| Sources      | Integration layer: NPM package                                      | Not built                                                         |
-| Sources      | Email (inquiries, support, forwarded leads)                         | Not built                                                         |
-| Sources      | Social media                                                        | Not built                                                         |
-| Sources      | Other sources (Google Business, marketplaces, manual import)        | Not built                                                         |
-| Agent        | Intent detection                                                    | Partly built (RAG answers; no intent classification)              |
-| Agent        | File and CV parsing                                                 | Not built (document upload exists for knowledge)                  |
-| Agent        | Lead enrichment                                                     | Not built                                                         |
-| Agent        | Qualification and lead score                                        | Partly built (score and status on leads)                          |
-| Agent        | Auto reply in the same channel                                      | Built for web chat only                                           |
-| Agent        | Smart routing (AI or human)                                         | Partly built (escalation setting and endpoint)                    |
-| Conversation | AI handles conversation                                             | Built for web chat                                                |
-| Conversation | Human handles conversation (notifications, history, AI suggestions) | Partly built (inbox and history; no notifications or suggestions) |
-| CRM          | Lead profile, conversation history, parsed details                  | Partly built (web only; no parsed details)                        |
-| CRM          | Attached files (CV, documents, images)                              | Partly built (knowledge documents only)                           |
-| CRM          | Status and owner                                                    | Partly built (status; no owner assignment)                        |
-| CRM          | Tasks and reminders                                                 | Not built                                                         |
-| CRM          | Analytics and conversion tracking                                   | Partly built (analytics page; no conversion tracking)             |
-| Outcomes     | Book meeting                                                        | Not built                                                         |
-| Outcomes     | Create task                                                         | Not built                                                         |
-| Outcomes     | Send follow-up (WhatsApp, email, SMS)                               | Not built                                                         |
-| Outcomes     | Manage deal through pipeline                                        | Partly built (lead status only)                                   |
-| Outcomes     | Collaborate (internal notes, mentions)                              | Not built                                                         |
-| Outcomes     | Reports                                                             | Partly built (analytics page)                                     |
+| Area         | Plan item                                                           | Status                                                                                             |
+| ------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Sources      | Phone calls                                                         | Code exists (Twilio voice); roadmap for customers until provider setup and a live call test        |
+| Sources      | WhatsApp                                                            | Code exists (Meta/Twilio); roadmap for customers until provider setup and live testing             |
+| Sources      | Website contact forms and chat widget                               | Built (contact/demo/sales forms store submissions; admin support inbox reads them)                 |
+| Sources      | Callback requests                                                   | Not built                                                                                          |
+| Sources      | Integration layer: script tag, JS SDK, REST API                     | Built                                                                                              |
+| Sources      | Integration layer: NPM package                                      | Not built                                                                                          |
+| Sources      | Email (inquiries, support, forwarded leads)                         | Not built                                                                                          |
+| Sources      | Social media                                                        | Instagram code exists; roadmap until Meta account setup and live testing. Other networks not built |
+| Sources      | Other sources (Google Business, marketplaces, manual import)        | Manual lead import built (CSV/XLSX); Google Business and marketplaces not built                    |
+| Agent        | Intent detection                                                    | Partly built (RAG answers; no intent classification)                                               |
+| Agent        | File and CV parsing                                                 | Not built (document upload exists for knowledge)                                                   |
+| Agent        | Lead enrichment                                                     | Not built                                                                                          |
+| Agent        | Qualification and lead score                                        | Partly built (score and status on leads)                                                           |
+| Agent        | Auto reply in the same channel                                      | Built for web chat only                                                                            |
+| Agent        | Smart routing (AI or human)                                         | Partly built (escalation setting and endpoint)                                                     |
+| Conversation | AI handles conversation                                             | Built for web chat                                                                                 |
+| Conversation | Human handles conversation (notifications, history, AI suggestions) | Partly built (inbox and history; no notifications or suggestions)                                  |
+| CRM          | Lead profile, conversation history, parsed details                  | Partly built (web only; no parsed details)                                                         |
+| CRM          | Attached files (CV, documents, images)                              | Partly built (knowledge documents only)                                                            |
+| CRM          | Status and owner                                                    | Built (status plus teammate assignment; assignment is routing, not an access grant)                |
+| CRM          | Tasks and reminders                                                 | Not built                                                                                          |
+| CRM          | Analytics and conversion tracking                                   | Partly built (analytics page; no conversion tracking)                                              |
+| Outcomes     | Book meeting                                                        | Not built                                                                                          |
+| Outcomes     | Create task                                                         | Not built                                                                                          |
+| Outcomes     | Send follow-up (WhatsApp, email, SMS)                               | Partly built (marketing campaigns and workflow send steps; each channel needs its provider setup)  |
+| Outcomes     | Manage deal through pipeline                                        | Partly built (lead status only)                                                                    |
+| Outcomes     | Collaborate (internal notes, mentions)                              | Partly built (internal notes on escalations; no mentions)                                          |
+| Outcomes     | Reports                                                             | Partly built (analytics page)                                                                      |
 
 ## Notes
 

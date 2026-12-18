@@ -700,18 +700,18 @@ signed-in home page (`/studio`). It is not a separate product. The long-term vis
 
 The hub lists ten areas. Each shows its status and one primary action:
 
-| Area              | Status shown                                                  | Action                               |
-| ----------------- | ------------------------------------------------------------- | ------------------------------------ |
-| Website chat      | From the channel rows: Connected, Paused or Not connected yet | Set up or Open (channel setup page)  |
-| AI Voice          | As above                                                      | Set up or Open                       |
-| WhatsApp          | As above                                                      | Set up or Open                       |
-| Instagram         | As above                                                      | Set up or Open                       |
-| Omnichannel inbox | Planned (roadmap label)                                       | Open (inbox)                         |
-| AI Studio         | Available (roadmap label)                                     | Open (assistants)                    |
-| Marketing         | Not connected yet                                             | Set up, with no screen behind it yet |
-| Marketplace       | Planned (roadmap label)                                       | Open (marketplace)                   |
-| Integrations      | Not connected yet                                             | Open (integrations)                  |
-| Calls             | Planned (roadmap label)                                       | Open (calls)                         |
+| Area              | Status shown                                                  | Action                              |
+| ----------------- | ------------------------------------------------------------- | ----------------------------------- |
+| Website chat      | From the channel rows: Connected, Paused or Not connected yet | Set up or Open (channel setup page) |
+| AI Voice          | As above                                                      | Set up or Open                      |
+| WhatsApp          | As above                                                      | Set up or Open                      |
+| Instagram         | As above                                                      | Set up or Open                      |
+| Omnichannel inbox | Available today                                               | Open (inbox)                        |
+| AI Studio         | Available today                                               | Open (assistants)                   |
+| Marketing         | Available today                                               | Open (marketing)                    |
+| Marketplace       | Available today                                               | Open (marketplace)                  |
+| Integrations      | Available today                                               | Open (integrations)                 |
+| Calls             | Available today                                               | Open (calls)                        |
 
 Channel areas read the channel rows for the workspace's first assistant. If that request is still
 loading, the card says "Checking…". If it fails, the card says "Not connected yet". Nothing is shown
@@ -737,9 +737,9 @@ call a provider.
 
 - A channel shows as connected only when its row is enabled and active. The setting each channel
   needs (for example the WhatsApp phone number ID or the AI Voice phone number) is in its section.
-- The Marketing card has no screen behind it.
-- The roadmap labels for the Omnichannel inbox, Marketplace and Calls read "Planned". Those screens
-  work for the data they hold, so the label is out of date.
+- "Available today" means the screen exists in the workspace; it is not a claim that every
+  provider behind it is connected. Marketing sends, call campaigns and integration sync still
+  need their channel/provider setup, and each screen says so where that applies.
 
 ### How it is tested
 
@@ -753,8 +753,10 @@ Frontend: `src/lib/studio-os.test.ts` (area status and actions, channel status r
 **Status in this code: Partly available.** The configuration console and most administration
 panels are live for verified platform admins (overview, users directory, organizations, audit
 logs, usage, billing/free-access, security, infrastructure, monitoring, errors, products,
-entitlements, feature flags, analytics, logs, beta). Support and a few remaining panels show
-honest empty states. Nothing on those pages is simulated.
+entitlements, feature flags, analytics, logs, beta, and the support inbox of public
+contact/demo/sales submissions). The remaining panels (AI providers, platform settings) point
+to the configuration console instead of inventing a separate service. Nothing on those pages
+is simulated.
 
 ### What it does
 
@@ -771,8 +773,12 @@ The admin area sits under `/admin` and is for platform staff only.
 - **Live panels** (overview, users, organizations, subscriptions/billing, usage, audit logs,
   monitoring, infrastructure, security, products, entitlements, feature flags, errors) call the
   super-admin/platform endpoints and show real records to verified platform admins, with
-  confirmed write actions where offered. Support, AI providers and a few remaining panels still
-  show an honest empty state until their service exists.
+  confirmed write actions where offered.
+- **Support inbox** (`/admin/support`) lists the contact, demo and sales submissions stored by
+  `POST /api/contact` (`GET /api/super-admin/contact-submissions`, platform-admin only, reads
+  audited without submission content), newest first, with search and a type filter. It is
+  read-only: replying happens from the team mailbox (each row links to it), and no ticket
+  status is invented. AI providers and platform settings point to the configuration console.
 
 ### Logs, analytics and beta
 
@@ -814,12 +820,11 @@ The full rules, including the audit records, history and key rotation, are in
 
 ### What it does not do yet
 
-- No audit-log screen. The Audit Logs page is an empty state.
-- No feature-flag or beta-tester screen. No screen for the entitlements overview.
-- This section describes commit `e69494d`. The error log viewer and the analytics page are in that
-  commit. Uncommitted work present at the review is not counted here.
+- No per-user detail screen: the users directory is live, but role changes, suspension and
+  sign-out controls for an individual account are not offered in this console.
+- The support inbox has no ticket workflow (no assignment, status or in-console reply);
+  requests are answered from the team mailbox.
 - No single sign-on for administrators. Sign-in is by email code, like every other account.
-- Other admin pages cannot show data until their services are connected.
 
 ### How it is tested
 

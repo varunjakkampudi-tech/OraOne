@@ -24,7 +24,6 @@ import {
   updateConversationStatus,
   type ConversationExportFormat,
   type ConversationSummary,
-  type InboxReplyResult,
   type Message,
 } from "@/lib/api/inbox";
 import {
@@ -37,7 +36,9 @@ import {
   type LeadStats,
 } from "@/lib/api/leads";
 import { listMembers, type TeamMember } from "@/lib/api/team";
-import { StudioFrame, useStudioWorkspace } from "./studio";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { replyDeliveryMessage } from "@/lib/reply-delivery";
+import { StudioFrame } from "./studio";
 import { LeadImportDialog } from "./studio-lead-import";
 import { ProductGuide } from "./product-guide";
 import {
@@ -303,24 +304,6 @@ export function InboxPage() {
       </div>
     </StudioFrame>
   );
-}
-
-type ReplyResult = InboxReplyResult;
-
-/** Honest wording for the delivery outcome the backend reports. Never claims "sent" early. */
-export function replyDeliveryMessage(result: ReplyResult): string {
-  switch (result.delivery) {
-    case "delivered":
-      return "Reply added to the conversation. The visitor reads it in the chat thread.";
-    case "sent":
-      return "Reply sent. The channel provider accepted it.";
-    case "not_configured":
-      return `Reply saved in this thread, but not sent to the customer. ${result.reason ?? "That channel is not set up for replies yet."}`;
-    case "failed":
-      return `Reply saved in this thread, but sending failed. ${result.reason ?? "Try again, or contact the customer directly."}`;
-    default:
-      return "Reply saved in this thread.";
-  }
 }
 
 export function InboxThreadPage({ conversationId }: { conversationId: string }) {
