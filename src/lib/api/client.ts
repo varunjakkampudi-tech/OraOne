@@ -138,3 +138,47 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/**
+ * Downloads a non-JSON response (for example a conversation transcript) with
+ * the same cookie session and one silent refresh retry as apiRequest.
+ * Returns the file body and the filename the backend chose, when it sent one.
+ */
+export async function apiDownload(
+  path: string,
+  options: { projectId?: string; retried?: boolean } = {},
+): Promise<{ blob: Blob; filename: string | null }> {
+  const headers: Record<string, string> = {};
+  if (options.projectId) headers["X-Project-Id"] = options.projectId;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "GET",
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "OraOne can't be reached right now. Check your connection and try again.",
+    );
+  }
+
+  if (
+    response.status === 401 &&
+    !options.retried &&
+    !NO_REFRESH_PATHS.some((p) => path.startsWith(p))
+  ) {
+    if (await refreshSession()) {
+      return apiDownload(path, { ...options, retried: true });
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorMessage(response));
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return { blob: await response.blob(), filename: match?.[1] ?? null };
+}

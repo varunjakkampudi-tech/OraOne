@@ -165,7 +165,15 @@ export function canOpenAdminConsole(platformRole: string | undefined): boolean {
 }
 
 type Workspace = { id: string; name: string; website: string | null };
-type Assistant = { id: string; name: string; purpose: string; instructions: string };
+type Assistant = {
+  id: string;
+  name: string;
+  purpose: string;
+  /** Card subtitle: the stored description when there is one, never a bare "Other". */
+  summary: string;
+  status: string;
+  instructions: string;
+};
 type ChatTurn = {
   role: "user" | "assistant";
   content: string;
@@ -189,6 +197,10 @@ const toAssistant = (a: Agent): Assistant => ({
   id: a.id,
   name: a.name,
   purpose: PURPOSES.includes(a.description ?? "") ? (a.description as string) : "Other",
+  // Assistants created outside the purpose picker carry a free-text description;
+  // show that text on the card instead of collapsing it to "Other".
+  summary: a.description?.trim() ? a.description.trim() : "Website assistant",
+  status: a.status,
   instructions: a.system_prompt ?? "",
 });
 
@@ -267,7 +279,7 @@ const NAV_ACTIVE = {
 } as const;
 
 const NAV_ITEM_CLASS =
-  "inline-block rounded-md px-3 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "block rounded-md px-3 py-1.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   if ("channel" in item) {
@@ -288,7 +300,7 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
       <span
         aria-disabled="true"
         title="Not connected yet"
-        className="inline-block rounded-md px-3 py-2 text-muted-foreground"
+        className="block rounded-md px-3 py-1.5 text-muted-foreground"
       >
         {item.label}
       </span>
@@ -379,7 +391,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
         Skip to studio content
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/studio"
@@ -418,31 +430,8 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         </div>
-        <nav
-          aria-label="Studio sections"
-          className="mx-auto max-w-6xl px-3 pb-2 text-sm font-medium"
-        >
-          <div className="hidden gap-x-6 gap-y-3 md:grid">
-            {STUDIO_NAV_GROUPS.map((group) => (
-              <section
-                key={group.title}
-                aria-label={group.title}
-                className="grid grid-cols-[7.5rem_1fr] items-baseline gap-2"
-              >
-                <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  {group.title}
-                </p>
-                <ul className="flex flex-wrap gap-1">
-                  {group.items.map((item) => (
-                    <li key={item.label}>
-                      <StudioNavItem item={item} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-          <div className="flex items-center justify-between gap-3 md:hidden">
+        <div className="mx-auto max-w-[90rem] px-3 pb-2 text-sm font-medium md:hidden">
+          <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 truncate px-2 text-sm text-muted-foreground">
               {me?.email ?? "Studio"}
             </span>
@@ -478,15 +467,38 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
               </SheetContent>
             </Sheet>
           </div>
-        </nav>
+        </div>
       </header>
-      <main
-        id="studio-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-6xl px-4 py-8 text-base outline-none sm:px-5"
-      >
-        {children}
-      </main>
+      <div className="mx-auto flex w-full max-w-[90rem] items-start">
+        <nav
+          aria-label="Studio sections"
+          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border px-3 py-5 text-sm font-medium md:block"
+        >
+          <div className="grid gap-5">
+            {STUDIO_NAV_GROUPS.map((group) => (
+              <section key={group.title} aria-label={group.title} className="grid gap-1">
+                <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  {group.title}
+                </p>
+                <ul className="grid gap-0.5">
+                  {group.items.map((item) => (
+                    <li key={item.label}>
+                      <StudioNavItem item={item} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </nav>
+        <main
+          id="studio-content"
+          tabIndex={-1}
+          className="w-full min-w-0 max-w-6xl flex-1 px-4 py-8 text-base outline-none sm:px-6"
+        >
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -656,9 +668,20 @@ export function StudioHome() {
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent">
                         <Bot className="size-5" aria-hidden="true" />
                       </span>
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <strong className="block truncate text-base">{a.name}</strong>
-                        <span className="text-sm text-muted-foreground">{a.purpose}</span>
+                        <span className="line-clamp-2 text-sm text-muted-foreground">
+                          {a.summary}
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                          a.status === "active"
+                            ? "bg-(--success-soft) text-(--success)"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {a.status}
                       </span>
                     </Link>
                   </li>

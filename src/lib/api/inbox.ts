@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiDownload, apiRequest } from "./client";
 
 // Conversations are scoped to the organization. Each row is one chat thread
 // with an assistant (agent).
@@ -14,6 +14,8 @@ export type ConversationSummary = {
   updated_at: string;
   last_message_at: string | null;
   is_archived: boolean;
+  /** Teammate responsible for follow-up; null/missing means not assigned. */
+  assigned_to?: string | null;
 };
 
 export type Message = {
@@ -61,4 +63,33 @@ export function getConversation(conversationId: string) {
 
 export function listMessages(conversationId: string) {
   return apiRequest<Message[]>(`/conversations/${conversationId}/messages?limit=500`);
+}
+
+export type ConversationExportFormat = "markdown" | "json";
+
+/**
+ * Downloads the transcript the backend renders (GET
+ * /conversations/{id}/export). Owner-scoped like the rest of this surface:
+ * a conversation the caller does not own answers 404.
+ */
+export function exportConversation(conversationId: string, format: ConversationExportFormat) {
+  return apiDownload(`/conversations/${conversationId}/export?format=${format}`);
+}
+
+/**
+ * Assigns the conversation to a teammate, or unassigns with null
+ * (POST /conversations/{id}/assign). Owner-scoped like the rest of this
+ * surface; the backend rejects an assignee who is not an active member of
+ * the organization with 422.
+ */
+export function assignConversation(conversationId: string, userId: string | null) {
+  return apiRequest<ConversationSummary>(`/conversations/${conversationId}/assign`, {
+    method: "POST",
+    body: { user_id: userId },
+  });
+}
+
+/** Soft-deletes the conversation (DELETE /conversations/{id}, 204). */
+export function deleteConversation(conversationId: string) {
+  return apiRequest<void>(`/conversations/${conversationId}`, { method: "DELETE" });
 }

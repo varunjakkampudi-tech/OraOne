@@ -3,12 +3,23 @@ import { API_BASE } from "@/lib/api/client";
 import {
   createKnowledgeBase,
   deleteDocument,
+  hasProcessingDocuments,
   listDocuments,
   listKnowledgeBases,
   searchKnowledge,
   updateKnowledgeBaseStatus,
   uploadDocument,
 } from "@/lib/api/knowledge";
+import {
+  cancelWebsiteCrawl,
+  crawlWebsite,
+  createWebsite,
+  deleteWebsite,
+  hasCrawlingWebsites,
+  listWebsites,
+  pauseWebsite,
+  resumeWebsite,
+} from "@/lib/api/websites";
 
 function stubFetch(body: unknown = {}, status = 200) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -97,5 +108,69 @@ describe("knowledge base status", () => {
     expect(calls[0]?.url).toBe(`${API_BASE}/knowledge-bases/kb-9`);
     expect(calls[0]?.init.method).toBe("PUT");
     expect(calls[0]?.init.body).toBe(JSON.stringify({ status: "active" }));
+  });
+});
+
+describe("website ingest API", () => {
+  it("lists websites for one knowledge base in the workspace", async () => {
+    const calls = stubFetch({ items: [], total: 0, limit: 100, offset: 0 });
+    await listWebsites("ws-1", "kb-9");
+    expect(calls[0]?.url).toBe(`${API_BASE}/websites?knowledge_base_id=kb-9&limit=100`);
+    expect(new Headers(calls[0]?.init.headers).get("X-Project-Id")).toBe("ws-1");
+  });
+
+  it("creates a website (starting its crawl) scoped to the workspace", async () => {
+    const calls = stubFetch({ id: "site-1", status: "crawling" }, 201);
+    await createWebsite("ws-1", {
+      knowledge_base_id: "kb-9",
+      base_url: "https://example.com/help",
+      crawl_mode: "single",
+    });
+    expect(calls[0]?.url).toBe(`${API_BASE}/websites`);
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      knowledge_base_id: "kb-9",
+      base_url: "https://example.com/help",
+      crawl_mode: "single",
+    });
+    expect(new Headers(calls[0]?.init.headers).get("X-Project-Id")).toBe("ws-1");
+  });
+
+  it("posts crawl lifecycle actions to the website endpoints", async () => {
+    const calls = stubFetch({ id: "site-1" });
+    await crawlWebsite("site-1");
+    await pauseWebsite("site-1");
+    await resumeWebsite("site-1");
+    await cancelWebsiteCrawl("site-1");
+    expect(calls.map((c) => c.url.replace(API_BASE, ""))).toEqual([
+      "/websites/site-1/crawl",
+      "/websites/site-1/pause",
+      "/websites/site-1/resume",
+      "/websites/site-1/cancel",
+    ]);
+    expect(calls.every((c) => c.init.method === "POST")).toBe(true);
+  });
+
+  it("deletes a website by id", async () => {
+    const calls = stubFetch(undefined, 204);
+    await expect(deleteWebsite("site-1")).resolves.toBeUndefined();
+    expect(calls[0]?.url).toBe(`${API_BASE}/websites/site-1`);
+    expect(calls[0]?.init.method).toBe("DELETE");
+  });
+});
+
+describe("knowledge polling states", () => {
+  it("keeps polling only while documents are pending or processing", () => {
+    expect(hasProcessingDocuments([{ status: "processed" }, { status: "failed" }])).toBe(false);
+    expect(hasProcessingDocuments([{ status: "processed" }, { status: "pending" }])).toBe(true);
+    expect(hasProcessingDocuments([{ status: "processing" }])).toBe(true);
+    expect(hasProcessingDocuments([])).toBe(false);
+  });
+
+  it("keeps polling only while a website is waiting or crawling", () => {
+    expect(hasCrawlingWebsites([{ status: "ready" }, { status: "paused" }])).toBe(false);
+    expect(hasCrawlingWebsites([{ status: "failed" }, { status: "crawling" }])).toBe(true);
+    expect(hasCrawlingWebsites([{ status: "pending" }])).toBe(true);
+    expect(hasCrawlingWebsites([])).toBe(false);
   });
 });

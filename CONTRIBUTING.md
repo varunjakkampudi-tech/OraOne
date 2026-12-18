@@ -31,8 +31,10 @@ For access or licensing questions, email founder@oraone.in.
 - Keep public claims truthful: website AI chat + lead capture is the product
   today; WhatsApp, voice and Telugu are roadmap until live-tested. No invented
   prices, customers, testimonials or availability claims, in code or docs.
-- Follow the Ink & Amber design system (tokens in `src/styles.css`, logo in
+- Follow the Theme v3 design system (white / ink / indigo, Inter everywhere;
+  tokens in `src/styles.css` and `src/styles/design-system.css`, logo in
   `src/components/oraone/logo.tsx`); see [docs/design/README.md](docs/design/README.md).
+  The earlier Ink & Amber theme is superseded — do not reintroduce it.
 - Development seed accounts have no committed passwords (see
   `backend/scripts/seed_dev_users.py`); never reintroduce well-known
   credentials.

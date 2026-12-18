@@ -68,7 +68,13 @@ export default defineConfig(({ command, mode }) => {
         server: { entry: "server" },
       }),
       // The production preset comes from NITRO_PRESET (frontend.Dockerfile sets node-server).
-      ...(command === "build" ? [nitro()] : []),
+      // Pre-compress public assets (JS/CSS/font) so the frontend serves
+      // brotli/gzip itself; Caddy in front then passes the encoded response
+      // through instead of compressing on the fly, and a direct frontend
+      // port is no longer served uncompressed.
+      ...(command === "build"
+        ? [nitro({ compressPublicAssets: { gzip: true, brotli: true } })]
+        : []),
       viteReact(),
     ],
     server: { proxy: apiProxy },

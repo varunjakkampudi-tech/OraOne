@@ -34,6 +34,7 @@ from app.database.models.conversation import (
 )
 from app.database.models.conversation_folder import ConversationFolder
 from app.database.models.message import Message, MessageSender
+from app.database.models.organization_member import MemberStatus, OrganizationMember
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
@@ -43,6 +44,7 @@ from app.providers.base import ChatMessage
 from app.schemas.chat import (
     ChatConversationOut,
     ChatMessageOut,
+    ConversationAssign,
     ConversationCreate,
     ConversationPatch,
     ConversationRename,
@@ -329,6 +331,57 @@ async def patch_conversation(
     await session.commit()
     await session.refresh(conv)
     _audit("update", ctx, resource_id=str(conv.id), meta=changed)
+    return conv
+
+
+# ──────────────────────── assignment ───────────────────────────
+
+
+@router.post(
+    "/{conversation_id}/assign",
+    response_model=ChatConversationOut,
+    dependencies=[Depends(require_permission(Permission.CHAT_USE))],
+)
+async def assign_conversation(
+    conversation_id: uuid.UUID,
+    payload: ConversationAssign,
+    ctx: OrgContext = Depends(get_current_organization),
+    session: AsyncSession = Depends(get_db),
+) -> Conversation:
+    """Assign this conversation to a teammate, or unassign with ``null``.
+
+    Access follows the rest of this surface: the caller must own the thread
+    in their organization (``_load_thread``), so a conversation belonging to
+    someone else answers 404. The assignee must be an active member of the
+    conversation's organization — the same membership check escalation
+    assignment uses. Assignment records who is responsible for follow-up;
+    it does not widen read access, which stays owner-scoped.
+    """
+    conv = await _load_thread(session, ctx, conversation_id)
+    if conv is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
+    if payload.user_id is not None:
+        member = await session.scalar(
+            select(OrganizationMember.id)
+            .where(OrganizationMember.organization_id == conv.organization_id)
+            .where(OrganizationMember.user_id == payload.user_id)
+            .where(OrganizationMember.status == MemberStatus.active)
+            .where(OrganizationMember.deleted_at.is_(None))
+        )
+        if member is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Assignee is not an active member of this organization.",
+            )
+    conv.assigned_to = payload.user_id
+    await session.commit()
+    await session.refresh(conv)
+    _audit(
+        "assigned" if payload.user_id is not None else "unassigned",
+        ctx,
+        resource_id=str(conv.id),
+        meta={"assigned_to": str(payload.user_id) if payload.user_id else None},
+    )
     return conv
 
 

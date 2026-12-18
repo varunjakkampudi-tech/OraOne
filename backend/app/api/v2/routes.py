@@ -126,6 +126,7 @@ def _conversation_out(c: Conversation, rollup: Optional[dict]) -> ConversationOu
         agent_id=c.agent_id,
         channel=c.channel.value if hasattr(c.channel, "value") else str(c.channel),
         status=c.status.value if hasattr(c.status, "value") else str(c.status),
+        assigned_to=c.assigned_to,
         title=c.title,
         customer_name=c.customer_name,
         customer_email=c.customer_email,

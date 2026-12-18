@@ -1,11 +1,24 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Loader2, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  Globe,
+  Loader2,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
   KNOWLEDGE_BASE_STATUSES,
+  KNOWLEDGE_POLL_INTERVAL_MS,
   createKnowledgeBase,
   deleteDocument,
+  hasProcessingDocuments,
   listDocuments,
   listKnowledgeBases,
   searchKnowledge,
@@ -16,6 +29,18 @@ import {
   type KnowledgeBaseStatusValue,
   type KnowledgeHit,
 } from "@/lib/api/knowledge";
+import {
+  cancelWebsiteCrawl,
+  crawlWebsite,
+  createWebsite,
+  deleteWebsite,
+  hasCrawlingWebsites,
+  listWebsites,
+  pauseWebsite,
+  resumeWebsite,
+  type CrawlMode,
+  type WebsiteRecord,
+} from "@/lib/api/websites";
 import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { StudioFrame, useStudioWorkspace } from "./studio";
@@ -31,6 +56,14 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const MAX_UPLOAD_MB = 25;
+
+const WEBSITE_STATUS_LABELS: Record<string, string> = {
+  pending: "Waiting to crawl",
+  crawling: "Crawling…",
+  ready: "Ready",
+  failed: "Failed",
+  paused: "Paused",
+};
 
 export function KnowledgePage() {
   const workspace = useStudioWorkspace();
@@ -57,6 +90,15 @@ export function KnowledgePage() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
+
+  const [websites, setWebsites] = useState<WebsiteRecord[] | null>(null);
+  const [websitesError, setWebsitesError] = useState("");
+  const [siteUrl, setSiteUrl] = useState("");
+  const [crawlMode, setCrawlMode] = useState<CrawlMode>("single");
+  const [addingSite, setAddingSite] = useState(false);
+  const [siteError, setSiteError] = useState("");
+  const [siteBusyId, setSiteBusyId] = useState<string | null>(null);
+  const [siteConfirmId, setSiteConfirmId] = useState<string | null>(null);
 
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -103,10 +145,61 @@ export function KnowledgePage() {
     };
   }, [kbId, docsKey]);
 
+  // Websites crawled into the selected knowledge base.
+  useEffect(() => {
+    if (!kbId || !workspace.id) return;
+    let cancelled = false;
+    setWebsitesError("");
+    listWebsites(workspace.id, kbId)
+      .then((res) => {
+        if (!cancelled) setWebsites(res.items);
+      })
+      .catch((err) => {
+        if (!cancelled) setWebsitesError(messageOf(err, "Couldn't load websites."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kbId, workspace.id, docsKey]);
+
+  // While an upload is processing or a crawl is running, re-check on an
+  // interval so statuses move to Ready/Failed without a manual refresh.
+  // Polling stops as soon as everything reaches a final state, and a failed
+  // poll keeps the last known state instead of blanking the screen.
+  const polling =
+    (docs !== null && hasProcessingDocuments(docs)) ||
+    (websites !== null && hasCrawlingWebsites(websites));
+  const pollTarget = useRef({ kbId, workspaceId: workspace.id });
+  pollTarget.current = { kbId, workspaceId: workspace.id };
+  useEffect(() => {
+    if (!polling) return;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const { kbId: kb, workspaceId } = pollTarget.current;
+      if (!kb) return;
+      listDocuments(kb)
+        .then((res) => {
+          setDocs(res.items);
+          setDocsTotal(res.total);
+        })
+        .catch(() => undefined);
+      if (workspaceId) {
+        listWebsites(workspaceId, kb)
+          .then((res) => setWebsites(res.items))
+          .catch(() => undefined);
+      }
+    }, KNOWLEDGE_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [polling]);
+
   function selectBase(id: string) {
     setKbId(id);
     setDocs(null);
     setDocsError("");
+    setWebsites(null);
+    setWebsitesError("");
+    setSiteError("");
+    setSiteConfirmId(null);
     setConfirmId(null);
     setHits(null);
     setSearchError("");
@@ -186,6 +279,72 @@ export function KnowledgePage() {
     }
   }
 
+  async function addWebsite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const baseUrl = siteUrl.trim();
+    if (!workspace.id || !kbId || !baseUrl) return;
+    setAddingSite(true);
+    setSiteError("");
+    try {
+      // Creating a website starts its first crawl; the row then shows the
+      // real crawl status, refreshed by polling until it finishes.
+      const site = await createWebsite(workspace.id, {
+        knowledge_base_id: kbId,
+        base_url: baseUrl,
+        crawl_mode: crawlMode,
+      });
+      setSiteUrl("");
+      setWebsites((rows) => [site, ...(rows ?? [])]);
+    } catch (err) {
+      setSiteError(messageOf(err, "Couldn't add this website."));
+    } finally {
+      setAddingSite(false);
+    }
+  }
+
+  async function siteAction(site: WebsiteRecord, action: "crawl" | "pause" | "resume" | "cancel") {
+    setSiteBusyId(site.id);
+    setSiteError("");
+    try {
+      if (action === "crawl") {
+        await crawlWebsite(site.id);
+        setWebsites(
+          (rows) =>
+            rows?.map((r) => (r.id === site.id ? { ...r, status: "crawling", error: null } : r)) ??
+            rows,
+        );
+      } else {
+        const updated =
+          action === "pause"
+            ? await pauseWebsite(site.id)
+            : action === "resume"
+              ? await resumeWebsite(site.id)
+              : await cancelWebsiteCrawl(site.id);
+        setWebsites(
+          (rows) => rows?.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)) ?? rows,
+        );
+      }
+    } catch (err) {
+      setSiteError(messageOf(err, "That website action couldn't be completed."));
+    } finally {
+      setSiteBusyId(null);
+    }
+  }
+
+  async function removeWebsite(site: WebsiteRecord) {
+    setSiteBusyId(site.id);
+    setSiteError("");
+    try {
+      await deleteWebsite(site.id);
+      setWebsites((rows) => rows?.filter((r) => r.id !== site.id) ?? rows);
+      setSiteConfirmId(null);
+    } catch (err) {
+      setSiteError(messageOf(err, "Couldn't delete this website."));
+    } finally {
+      setSiteBusyId(null);
+    }
+  }
+
   async function runSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = query.trim();
@@ -258,7 +417,7 @@ export function KnowledgePage() {
                 </label>
                 <select
                   id="kb-select"
-                  className="rounded-md border border-input bg-background px-3 py-2"
+                  className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
                   value={kbId}
                   onChange={(e) => selectBase(e.target.value)}
                 >
@@ -275,14 +434,14 @@ export function KnowledgePage() {
                     </label>
                     <select
                       id="kb-status"
-                      className="rounded-md border border-input bg-background px-3 py-2"
+                      className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
                       value={selected.status}
                       disabled={statusSaving}
                       onChange={(e) => changeStatus(e.target.value as KnowledgeBaseStatusValue)}
                     >
                       {KNOWLEDGE_BASE_STATUSES.map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {s.charAt(0).toUpperCase() + s.slice(1)}
                         </option>
                       ))}
                     </select>
@@ -311,7 +470,7 @@ export function KnowledgePage() {
               <label className="grid gap-1 text-sm">
                 Name
                 <input
-                  className="rounded-md border border-input bg-background px-3 py-2"
+                  className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
                   value={newName}
                   maxLength={160}
                   placeholder="Help center"
@@ -362,6 +521,12 @@ export function KnowledgePage() {
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 PDF, DOCX, TXT or Markdown, up to {MAX_UPLOAD_MB} MB.
+                {polling && (
+                  <span role="status" className="ml-2 inline-flex items-center gap-1">
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    Processing in progress — this list updates automatically.
+                  </span>
+                )}
               </p>
 
               {uploadError && (
@@ -394,8 +559,8 @@ export function KnowledgePage() {
                         <tr className="border-b border-border text-muted-foreground">
                           <th className="py-2 pr-4 font-medium">Document</th>
                           <th className="py-2 pr-4 font-medium">Status</th>
-                          <th className="py-2 pr-4 font-medium">Chunks</th>
-                          <th className="py-2 pr-4 font-medium">Uploaded</th>
+                          <th className="hidden py-2 pr-4 font-medium sm:table-cell">Chunks</th>
+                          <th className="hidden py-2 pr-4 font-medium sm:table-cell">Uploaded</th>
                           <th className="py-2 font-medium">
                             <span className="sr-only">Actions</span>
                           </th>
@@ -405,16 +570,22 @@ export function KnowledgePage() {
                         {docs.map((doc) => (
                           <tr key={doc.id} className="border-b border-border align-top">
                             <td className="py-2 pr-4">
-                              <span className="font-medium">{doc.filename}</span>
+                              <span className="font-medium [overflow-wrap:anywhere]">
+                                {doc.filename}
+                              </span>
                               {doc.processing_error && (
                                 <span className="block text-sm text-destructive">
                                   {doc.processing_error}
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 pr-4">{STATUS_LABELS[doc.status] ?? doc.status}</td>
-                            <td className="py-2 pr-4">{doc.chunk_count}</td>
-                            <td className="py-2 pr-4">{when(doc.created_at)}</td>
+                            <td className="py-2 pr-4 whitespace-nowrap">
+                              {STATUS_LABELS[doc.status] ?? doc.status}
+                            </td>
+                            <td className="hidden py-2 pr-4 sm:table-cell">{doc.chunk_count}</td>
+                            <td className="hidden py-2 pr-4 whitespace-nowrap sm:table-cell">
+                              {when(doc.created_at)}
+                            </td>
                             <td className="py-2 text-right">
                               {confirmId === doc.id ? (
                                 <span className="inline-flex gap-2">
@@ -454,6 +625,186 @@ export function KnowledgePage() {
                   </div>
                 ) : null}
               </div>
+
+              <section className="mt-10" aria-labelledby="kb-websites-heading">
+                <h2 id="kb-websites-heading" className="text-xl font-semibold">
+                  Websites in {selected.name}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Add a public web page or site and OraOne crawls it into this knowledge base. Pages
+                  answer search only after the crawl finishes and shows Ready.
+                </p>
+                <form onSubmit={addWebsite} className="mt-3 flex flex-wrap items-end gap-3">
+                  <label className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-md">
+                    Website address
+                    <input
+                      type="url"
+                      className="rounded-md border border-input bg-background px-3 py-2"
+                      placeholder="https://example.com/help"
+                      value={siteUrl}
+                      maxLength={2048}
+                      onChange={(e) => setSiteUrl(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    Crawl
+                    <select
+                      className="rounded-md border border-input bg-background px-3 py-2"
+                      value={crawlMode}
+                      onChange={(e) => setCrawlMode(e.target.value as CrawlMode)}
+                    >
+                      <option value="single">This page only</option>
+                      <option value="entire">Whole site</option>
+                    </select>
+                  </label>
+                  <Button type="submit" disabled={addingSite || !siteUrl.trim()}>
+                    {addingSite ? <Loader2 className="animate-spin" /> : <Globe />}
+                    {addingSite ? "Adding…" : "Add website"}
+                  </Button>
+                </form>
+                {siteError && (
+                  <div className="mt-3">
+                    <Notice kind="error">{siteError}</Notice>
+                  </div>
+                )}
+                {websitesError && (
+                  <div className="mt-3">
+                    <Notice kind="error">{websitesError}</Notice>
+                  </div>
+                )}
+                <div className="mt-4">
+                  {websites === null && !websitesError ? (
+                    <Loading label="Loading websites…" />
+                  ) : websites && websites.length === 0 ? (
+                    <p className="text-muted-foreground">
+                      No websites yet. Add one above to crawl its pages into this knowledge base.
+                    </p>
+                  ) : websites ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-border text-muted-foreground">
+                            <th className="py-2 pr-4 font-medium">Website</th>
+                            <th className="py-2 pr-4 font-medium">Status</th>
+                            <th className="py-2 pr-4 font-medium">Pages</th>
+                            <th className="py-2 pr-4 font-medium">Last crawled</th>
+                            <th className="py-2 font-medium">
+                              <span className="sr-only">Actions</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {websites.map((site) => {
+                            const busy = siteBusyId === site.id;
+                            const crawling =
+                              site.status === "crawling" || site.status === "pending";
+                            return (
+                              <tr key={site.id} className="border-b border-border align-top">
+                                <td className="py-2 pr-4">
+                                  <span className="font-medium">{site.name}</span>
+                                  <span className="block break-all text-muted-foreground">
+                                    {site.base_url}
+                                  </span>
+                                  {site.error && (
+                                    <span className="block text-sm text-destructive">
+                                      {site.error}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 pr-4">
+                                  {WEBSITE_STATUS_LABELS[site.status] ?? site.status}
+                                </td>
+                                <td className="py-2 pr-4">{site.pages_count}</td>
+                                <td className="py-2 pr-4">
+                                  {site.last_crawled_at ? when(site.last_crawled_at) : "Not yet"}
+                                </td>
+                                <td className="py-2 text-right">
+                                  {siteConfirmId === site.id ? (
+                                    <span className="inline-flex gap-2">
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        disabled={busy}
+                                        onClick={() => removeWebsite(site)}
+                                      >
+                                        {busy ? "Deleting…" : "Confirm delete"}
+                                      </Button>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={busy}
+                                        onClick={() => setSiteConfirmId(null)}
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex flex-wrap justify-end gap-2">
+                                      {crawling ? (
+                                        <>
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={busy}
+                                            onClick={() => siteAction(site, "pause")}
+                                          >
+                                            <Pause />
+                                            Pause
+                                          </Button>
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={busy}
+                                            onClick={() => siteAction(site, "cancel")}
+                                          >
+                                            <X />
+                                            Cancel crawl
+                                          </Button>
+                                        </>
+                                      ) : site.status === "paused" ? (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          disabled={busy}
+                                          onClick={() => siteAction(site, "resume")}
+                                        >
+                                          <Play />
+                                          Resume
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          disabled={busy}
+                                          onClick={() => siteAction(site, "crawl")}
+                                        >
+                                          <RefreshCw />
+                                          {site.status === "failed" ? "Retry crawl" : "Recrawl"}
+                                        </Button>
+                                      )}
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={busy}
+                                        aria-label={`Delete ${site.name}`}
+                                        onClick={() => setSiteConfirmId(site.id)}
+                                      >
+                                        <Trash2 />
+                                        Delete
+                                      </Button>
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                </div>
+              </section>
 
               <section className="mt-10" aria-labelledby="kb-search-heading">
                 <h2 id="kb-search-heading" className="text-xl font-semibold">

@@ -1,15 +1,28 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ChevronDown, ChevronRight, Loader2, Search, Send } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  Loader2,
+  Search,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError, messageOf } from "@/lib/api/client";
 import { citationsFromMetadata } from "@/lib/citations";
 import {
+  assignConversation,
+  deleteConversation,
+  exportConversation,
   getConversation,
   listConversations,
   listMessages,
   replyToConversation,
   updateConversationStatus,
+  type ConversationExportFormat,
   type ConversationSummary,
   type InboxReplyResult,
   type Message,
@@ -80,7 +93,7 @@ function channelLabel(channel: string | null | undefined): string {
 }
 
 const FIELD_CLASS =
-  "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm";
+  "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm";
 
 export function InboxPage() {
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
@@ -165,7 +178,7 @@ export function InboxPage() {
           setSubmittedQuery(query.trim());
         }}
       >
-        <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-sm">
+        <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
           <label htmlFor="inbox-search">Search conversations</label>
           <input
             id="inbox-search"
@@ -312,6 +325,7 @@ export function replyDeliveryMessage(result: ReplyResult): string {
 
 export function InboxThreadPage({ conversationId }: { conversationId: string }) {
   const workspace = useStudioWorkspace();
+  const navigate = useNavigate();
   const [conversation, setConversation] = useState<ConversationSummary | null | undefined>(
     undefined,
   );
@@ -323,6 +337,14 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
   const [replyError, setReplyError] = useState("");
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const [exporting, setExporting] = useState<ConversationExportFormat | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [members, setMembers] = useState<TeamMember[] | null>(null);
+  const [membersError, setMembersError] = useState("");
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignMessage, setAssignMessage] = useState("");
+  const [assignError, setAssignError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -346,6 +368,47 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
       cancelled = true;
     };
   }, [conversationId]);
+
+  // Team members for the assignee picker, loaded once the thread is open.
+  useEffect(() => {
+    if (!conversation || members !== null) return;
+    let cancelled = false;
+    listMembers()
+      .then((res) => {
+        if (!cancelled) setMembers(res.items);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setMembers([]);
+          setMembersError(messageOf(err, "Team members couldn't be loaded."));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversation, members]);
+
+  async function changeAssignee(value: string) {
+    const userId = value || null;
+    if (assignBusy || userId === (conversation?.assigned_to ?? null)) return;
+    setAssignBusy(true);
+    setAssignMessage("");
+    setAssignError("");
+    try {
+      const updated = await assignConversation(conversationId, userId);
+      setConversation((prev) => (prev ? { ...prev, ...updated } : updated));
+      const member = members?.find((m) => m.user_id === userId);
+      setAssignMessage(
+        userId
+          ? `Assigned to ${member?.full_name || member?.email || "the selected teammate"}.`
+          : "Conversation unassigned.",
+      );
+    } catch (err) {
+      setAssignError(messageOf(err, "The assignment was not changed. Please try again."));
+    } finally {
+      setAssignBusy(false);
+    }
+  }
 
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
@@ -397,6 +460,45 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
     }
   }
 
+  async function downloadExport(format: ConversationExportFormat) {
+    if (exporting) return;
+    setExporting(format);
+    setReplyError("");
+    try {
+      const { blob, filename } = await exportConversation(conversationId, format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download =
+        filename ?? `conversation-${conversationId}.${format === "json" ? "json" : "md"}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setStatusMessage(
+        format === "json" ? "Conversation exported as JSON." : "Conversation exported as Markdown.",
+      );
+    } catch (err) {
+      setReplyError(messageOf(err, "The export couldn't be downloaded. Please try again."));
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  async function removeConversation() {
+    if (deleting) return;
+    setDeleting(true);
+    setReplyError("");
+    try {
+      await deleteConversation(conversationId);
+      await navigate({ to: "/studio/inbox" });
+    } catch (err) {
+      setReplyError(messageOf(err, "The conversation was not deleted. Please try again."));
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
+
   const closed = conversation?.status?.toLowerCase() === "completed";
   return (
     <StudioFrame>
@@ -431,15 +533,68 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
               )}
             </div>
             {conversation && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={statusBusy}
-                onClick={() => setStatus(closed ? "active" : "completed")}
-              >
-                {statusBusy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-                {closed ? "Reopen conversation" : "Close conversation"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={statusBusy}
+                  onClick={() => setStatus(closed ? "active" : "completed")}
+                >
+                  {statusBusy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                  {closed ? "Reopen conversation" : "Close conversation"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exporting !== null}
+                  onClick={() => downloadExport("markdown")}
+                >
+                  {exporting === "markdown" ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download aria-hidden="true" />
+                  )}
+                  Export Markdown
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exporting !== null}
+                  onClick={() => downloadExport("json")}
+                >
+                  {exporting === "json" ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download aria-hidden="true" />
+                  )}
+                  Export JSON
+                </Button>
+                {confirmDelete ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={deleting}
+                      onClick={removeConversation}
+                    >
+                      {deleting ? "Deleting…" : "Confirm delete"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={deleting}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 aria-hidden="true" />
+                    Delete conversation
+                  </Button>
+                )}
+              </div>
             )}
           </div>
           {statusMessage && (
@@ -470,6 +625,72 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
             </ol>
           )}
           {conversation && (
+            <section
+              aria-label="Conversation assignment"
+              className="mt-6 grid gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
+            >
+              <label htmlFor="conversation-assignee" className="text-base font-semibold">
+                Assigned to
+              </label>
+              <p className="text-sm text-muted-foreground">
+                Choose who is responsible for following up this conversation. The assignment is
+                saved on the conversation; it does not change who can open this thread.
+              </p>
+              {members && members.length > 0 ? (
+                <select
+                  id="conversation-assignee"
+                  className={FIELD_CLASS}
+                  value={conversation.assigned_to ?? ""}
+                  disabled={assignBusy}
+                  onChange={(e) => changeAssignee(e.target.value)}
+                >
+                  <option value="">Not assigned</option>
+                  {conversation.assigned_to &&
+                  !members.some(
+                    (m) => m.user_id === conversation.assigned_to && m.status === "active",
+                  ) ? (
+                    <option value={conversation.assigned_to}>
+                      Current assignee (not in the active team list)
+                    </option>
+                  ) : null}
+                  {members
+                    .filter((m) => m.status === "active")
+                    .map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {m.full_name || m.email}
+                        {m.is_you ? " (you)" : ""}
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {membersError
+                    ? `${membersError} Assignment is unavailable right now.${
+                        conversation.assigned_to
+                          ? " This conversation is currently assigned to a teammate."
+                          : ""
+                      }`
+                    : "Loading team members…"}
+                </p>
+              )}
+              {assignBusy && (
+                <p role="status" className="text-sm">
+                  Saving assignment…
+                </p>
+              )}
+              {assignMessage && (
+                <p role="status" className="text-sm">
+                  {assignMessage}
+                </p>
+              )}
+              {assignError && (
+                <p role="alert" className="text-sm font-medium text-destructive">
+                  {assignError}
+                </p>
+              )}
+            </section>
+          )}
+          {conversation && (
             <form
               onSubmit={sendReply}
               className="mt-6 grid gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
@@ -480,11 +701,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
               <p className="text-sm text-muted-foreground">
                 The reply is saved in this thread first. Website visitors read it in the chat; other
                 channels are sent only when that channel is set up, and the result below says
-                exactly what happened. To assign a conversation to a teammate, use{" "}
-                <Link to="/studio/escalations" className="font-medium underline">
-                  Escalations
-                </Link>{" "}
-                — conversations themselves have no assignee yet.
+                exactly what happened.
               </p>
               <textarea
                 id="inbox-reply"
@@ -868,7 +1085,7 @@ export function LeadsPage() {
       )}
       {workspace.id && (
         <div className="mt-6 flex flex-wrap items-end gap-3">
-          <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-sm">
+          <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
             <label htmlFor="lead-search">Search leads</label>
             <input
               id="lead-search"

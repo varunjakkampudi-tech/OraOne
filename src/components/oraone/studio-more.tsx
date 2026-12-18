@@ -1,9 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
 import { getMe, logoutAll, type Me } from "@/lib/api/auth";
-import { updateProfileName } from "@/lib/api/account";
+import {
+  deleteAccount,
+  exportAccountData,
+  updateProfileName,
+  type DeleteAccountResult,
+} from "@/lib/api/account";
 import {
   createApiKey,
   deleteApiKey,
@@ -299,6 +304,218 @@ export function AnalyticsPage() {
   );
 }
 
+/**
+ * Self-serve account data controls: JSON export download and confirmed
+ * account deletion, wired to GET /api/auth/account/export and
+ * DELETE /api/auth/account. Copy states the backend's real scope and
+ * retention behaviour — no hard-erasure claim.
+ */
+export function AccountDataSection({
+  email,
+  onDeleted,
+}: {
+  email: string;
+  onDeleted?: () => void;
+}) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [confirmWord, setConfirmWord] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteBlocked, setDeleteBlocked] = useState(false);
+  const [deleted, setDeleted] = useState<DeleteAccountResult | null>(null);
+
+  const field =
+    "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const emailMatches = confirmEmail.trim().toLowerCase() === email.trim().toLowerCase();
+  const canDelete = emailMatches && confirmWord === "DELETE" && !deleting;
+
+  async function downloadExport() {
+    setExportError("");
+    setExportStatus("");
+    setExporting(true);
+    try {
+      const data = await exportAccountData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "oraone-account-export.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setExportStatus("Your account export has downloaded as oraone-account-export.json.");
+    } catch (err) {
+      setExportError(messageOf(err, "Couldn't prepare your export. Please try again."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function confirmDelete(e: FormEvent) {
+    e.preventDefault();
+    if (!canDelete) return;
+    setDeleteError("");
+    setDeleteBlocked(false);
+    setDeleting(true);
+    try {
+      const result = await deleteAccount(confirmEmail.trim());
+      setDeleted(result);
+      onDeleted?.();
+    } catch (err) {
+      // 409 means a real blocker (workspace with other active members, or
+      // last platform super-admin); the backend message says what to do first.
+      setDeleteBlocked(err instanceof ApiError && err.status === 409);
+      setDeleteError(messageOf(err, "Couldn't delete your account. Please try again."));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="acc-data-heading"
+      className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <h2 id="acc-data-heading" className="text-xl font-semibold">
+        Your data
+      </h2>
+      {deleted ? (
+        <div className="grid gap-3">
+          <Notice>
+            {deleted.message} {deleted.retention_note}
+          </Notice>
+          <p className="text-sm text-muted-foreground">
+            Workspaces deleted: {deleted.organizations_deleted} · Memberships removed:{" "}
+            {deleted.memberships_removed} · API keys revoked: {deleted.api_keys_revoked} ·
+            Invitations revoked: {deleted.invitations_revoked}. Every session has been signed out.
+          </p>
+          <Button asChild className="justify-self-start">
+            <a href="/auth/sign-in">Go to sign-in</a>
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-1">
+            <h3 className="text-base font-semibold">Export your data</h3>
+            <p className="text-sm text-muted-foreground">
+              Download a JSON file with your account profile, your recorded signup consents, and the
+              workspaces and projects you belong to. It never includes secrets (password hash,
+              session tokens, API keys or provider credentials), other members' personal data, or
+              workspace content such as conversations, leads and knowledge documents — the file
+              states its own scope and exclusions.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-1 justify-self-start"
+              disabled={exporting}
+              onClick={downloadExport}
+            >
+              {exporting ? "Preparing export…" : "Download my data (JSON)"}
+            </Button>
+            {exportStatus && (
+              <p role="status" className="text-sm">
+                {exportStatus}
+              </p>
+            )}
+            {exportError && (
+              <div className="mt-1">
+                <Notice kind="error">{exportError}</Notice>
+              </div>
+            )}
+          </div>
+          <div className="grid gap-1 border-t border-border pt-3">
+            <h3 className="text-base font-semibold">Delete your account</h3>
+            <p className="text-sm text-muted-foreground">
+              Deleting removes your sign-in identity and revokes every session. Workspaces only you
+              belong to are deleted and become inaccessible, your memberships are removed, and API
+              keys and pending invitations tied to you are revoked. Signup-consent and audit records
+              are retained without your name or email; permanent erasure of retained records and
+              backups follows the retention policy, so this is not a claim that every copy is
+              hard-erased instantly.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Deletion is refused while you own a workspace with other active members, or while you
+              are the only active platform super-admin — transfer ownership, remove the other
+              members, or appoint another super-admin first.
+            </p>
+            {deleteOpen ? (
+              <form onSubmit={confirmDelete} className="mt-2 grid gap-3">
+                <label htmlFor="acc-delete-email" className="text-sm font-medium">
+                  Type your account email to confirm
+                </label>
+                <input
+                  id="acc-delete-email"
+                  type="email"
+                  autoComplete="off"
+                  className={field}
+                  value={confirmEmail}
+                  onChange={(e) => setConfirmEmail(e.target.value)}
+                  placeholder="Your account email"
+                  aria-describedby="acc-delete-hint"
+                />
+                <label htmlFor="acc-delete-word" className="text-sm font-medium">
+                  Type DELETE to confirm
+                </label>
+                <input
+                  id="acc-delete-word"
+                  autoComplete="off"
+                  className={field}
+                  value={confirmWord}
+                  onChange={(e) => setConfirmWord(e.target.value)}
+                  placeholder="DELETE"
+                  aria-describedby="acc-delete-hint"
+                />
+                <p id="acc-delete-hint" className="text-sm text-muted-foreground">
+                  Both must match exactly before the delete button works. This cannot be undone from
+                  here.
+                </p>
+                {deleteError && (
+                  <Notice kind="error">
+                    {deleteBlocked ? `Deletion blocked: ${deleteError}` : deleteError}
+                  </Notice>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" variant="destructive" disabled={!canDelete}>
+                    {deleting ? "Deleting…" : "Delete my account"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={deleting}
+                    onClick={() => {
+                      setDeleteOpen(false);
+                      setConfirmEmail("");
+                      setConfirmWord("");
+                      setDeleteError("");
+                      setDeleteBlocked(false);
+                    }}
+                  >
+                    Keep my account
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-1 justify-self-start"
+                onClick={() => setDeleteOpen(true)}
+              >
+                Delete my account…
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function AccountPage() {
   const navigate = useNavigate();
   const workspace = useStudioWorkspace();
@@ -310,6 +527,7 @@ export function AccountPage() {
   const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [sessionError, setSessionError] = useState("");
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -388,151 +606,133 @@ export function AccountPage() {
       )}
       {me && (
         <div className="mt-6 grid max-w-2xl gap-6">
-          <form
-            onSubmit={save}
-            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-          >
-            <h2 className="text-xl font-semibold">Profile</h2>
-            <label htmlFor="acc-email" className="text-sm font-medium">
-              Email
-            </label>
-            <input
-              id="acc-email"
-              className={`${field} bg-muted`}
-              value={me.email}
-              readOnly
-              aria-describedby="acc-email-hint"
-            />
-            <p id="acc-email-hint" className="text-sm text-muted-foreground">
-              Sign-in codes go to this address. Changing it is not available yet — contact support
-              if you need a different email.
-            </p>
-            <label htmlFor="acc-name" className="text-sm font-medium">
-              Full name
-            </label>
-            <input
-              id="acc-name"
-              className={field}
-              value={name}
-              maxLength={120}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your full name"
-            />
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-muted-foreground">Workspace role</dt>
-                <dd className="font-medium capitalize">{me.role}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Plan</dt>
-                <dd className="font-medium capitalize">{me.plan}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Account status</dt>
-                <dd className="font-medium capitalize">{me.status}</dd>
-              </div>
-            </dl>
-            {canOpenAdminConsole(me.platform_role) && (
-              <p className="text-sm">
-                This account has platform admin access.{" "}
-                <Link to="/admin" className="font-medium underline">
-                  Open the admin console
-                </Link>
-                .
+          {!accountDeleted && (
+            <form
+              key="profile"
+              onSubmit={save}
+              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+            >
+              <h2 className="text-xl font-semibold">Profile</h2>
+              <label htmlFor="acc-email" className="text-sm font-medium">
+                Email
+              </label>
+              <input
+                id="acc-email"
+                className={`${field} bg-muted`}
+                value={me.email}
+                readOnly
+                aria-describedby="acc-email-hint"
+              />
+              <p id="acc-email-hint" className="text-sm text-muted-foreground">
+                Sign-in codes go to this address. Changing it is not available yet — contact support
+                if you need a different email.
               </p>
-            )}
-            <Button type="submit" disabled={busy} className="justify-self-start">
-              Save
-            </Button>
-            {status && (
-              <p role="status" className="text-sm">
-                {status}
-              </p>
-            )}
-          </form>
+              <label htmlFor="acc-name" className="text-sm font-medium">
+                Full name
+              </label>
+              <input
+                id="acc-name"
+                className={field}
+                value={name}
+                maxLength={120}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your full name"
+              />
+              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-muted-foreground">Workspace role</dt>
+                  <dd className="font-medium capitalize">{me.role}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Plan</dt>
+                  <dd className="font-medium capitalize">{me.plan}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Account status</dt>
+                  <dd className="font-medium capitalize">{me.status}</dd>
+                </div>
+              </dl>
+              {canOpenAdminConsole(me.platform_role) && (
+                <p className="text-sm">
+                  This account has platform admin access.{" "}
+                  <Link to="/admin" className="font-medium underline">
+                    Open the admin console
+                  </Link>
+                  .
+                </p>
+              )}
+              <Button type="submit" disabled={busy} className="justify-self-start">
+                Save
+              </Button>
+              {status && (
+                <p role="status" className="text-sm">
+                  {status}
+                </p>
+              )}
+            </form>
+          )}
 
-          <section
-            aria-labelledby="acc-sessions-heading"
-            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-          >
-            <h2 id="acc-sessions-heading" className="text-xl font-semibold">
-              Sessions
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              OraOne signs you in with an emailed code, so there is no password to change. A list of
-              individual devices is not available yet, but you can end every session at once —
-              including this one — if a device is lost.
-            </p>
-            {confirmSignOutAll ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">
-                  Sign out everywhere, including this device?
-                </span>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={signingOut}
-                  onClick={signOutEverywhere}
-                >
-                  Yes, sign out everywhere
-                </Button>
+          {!accountDeleted && (
+            <section
+              key="sessions"
+              aria-labelledby="acc-sessions-heading"
+              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+            >
+              <h2 id="acc-sessions-heading" className="text-xl font-semibold">
+                Sessions
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                OraOne signs you in with an emailed code, so there is no password to change. A list
+                of individual devices is not available yet, but you can end every session at once —
+                including this one — if a device is lost.
+              </p>
+              {confirmSignOutAll ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">
+                    Sign out everywhere, including this device?
+                  </span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={signingOut}
+                    onClick={signOutEverywhere}
+                  >
+                    Yes, sign out everywhere
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={signingOut}
+                    onClick={() => setConfirmSignOutAll(false)}
+                  >
+                    Stay signed in
+                  </Button>
+                </div>
+              ) : (
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  disabled={signingOut}
-                  onClick={() => setConfirmSignOutAll(false)}
+                  className="justify-self-start"
+                  onClick={() => setConfirmSignOutAll(true)}
                 >
-                  Stay signed in
+                  Sign out everywhere
                 </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                className="justify-self-start"
-                onClick={() => setConfirmSignOutAll(true)}
-              >
-                Sign out everywhere
-              </Button>
-            )}
-            {sessionError && (
-              <p role="alert" className="text-sm font-medium text-destructive">
-                {sessionError}
-              </p>
-            )}
-          </section>
+              )}
+              {sessionError && (
+                <p role="alert" className="text-sm font-medium text-destructive">
+                  {sessionError}
+                </p>
+              )}
+            </section>
+          )}
 
-          <section
-            aria-labelledby="acc-data-heading"
-            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-          >
-            <h2 id="acc-data-heading" className="text-xl font-semibold">
-              Your data
-            </h2>
-            <div className="grid gap-1">
-              <h3 className="text-base font-semibold">Export your data</h3>
-              <p className="text-sm text-muted-foreground">
-                Self-serve account export is not set up yet, so there is no download to offer here.
-                Ask support and the team will prepare your data manually.
-              </p>
-              <Button asChild variant="outline" className="mt-1 justify-self-start">
-                <Link to="/help/contact">Request a data export</Link>
-              </Button>
-            </div>
-            <div className="grid gap-1 border-t border-border pt-3">
-              <h3 className="text-base font-semibold">Delete your account</h3>
-              <p className="text-sm text-muted-foreground">
-                Account deletion is not self-serve yet and nothing here deletes your account.
-                Contact support to request deletion; the team verifies ownership before removing
-                anything.
-              </p>
-              <Button asChild variant="outline" className="mt-1 justify-self-start">
-                <Link to="/help/contact">Request account deletion</Link>
-              </Button>
-            </div>
-          </section>
+          <AccountDataSection
+            key="data"
+            email={me.email}
+            onDeleted={() => setAccountDeleted(true)}
+          />
         </div>
       )}
     </StudioFrame>

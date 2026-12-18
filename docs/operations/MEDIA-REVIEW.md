@@ -1,6 +1,6 @@
 # Public media review
 
-Status: **not visually reviewed** (brand assets below were generated from the logo component in Phase 2). No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
+Status: **not visually reviewed** (brand assets below derive from the Theme v3 logo component; the favicon SVG was checked in code — indigo tile, white ring/dot — but no image was visually inspected). No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
 
 ## Images used on the public site
 
@@ -17,14 +17,11 @@ No image in this list is known to show a person or a client logo, so no replacem
 
 ## Generated images not referenced by the public site
 
-These files exist in `public/media/generated` but no source file references them (checked by searching `src/`, `docs/` and `e2e/`):
-
-- `hero-home.webp`, `hero-product.webp`
-- `feature-widget.webp`, `feature-knowledge.webp`, `feature-inbox.webp`, `feature-leads.webp`
-- `use-dental.webp`, `use-plumbing.webp`, `use-fitness.webp`, `use-shop.webp`, `use-legal.webp`, `use-letting.webp`
-- `about-mission.webp`
-
-They are not visible to visitors. They are left in place (not deleted). Do not reference them on a public page until the owner has viewed them.
+None remain: the 13 previously unreferenced generated images (`hero-*`, `feature-*`,
+`use-*`, `about-mission.webp`) were deleted in the December 2026 cleanup (see
+[CLEANUP-INVENTORY](CLEANUP-INVENTORY.md)). `public/media/generated/` now holds only
+the four referenced `solution-*.webp` files above. Do not add new generated images to
+a public page until the owner has viewed them.
 
 ## Studio screenshots — deleted in Phase 2
 
@@ -37,10 +34,11 @@ labelled sample-data mockups instead (`src/components/site/images.ts` records th
 Any future screenshot must be captured from a generic sample workspace, checked for real
 names, phone numbers and email addresses, and added to this review before publishing.
 
-## Brand assets (Phase 2)
+## Brand assets (Theme v3)
 
-- `public/favicon.svg` / `public/favicon.png` and `public/og-image.png` carry the Ink &
-  Amber mark (ink tile, paper "O" ring, amber dot); the source component is
-  `src/components/oraone/logo.tsx`. No people, customers or third-party logos.
-- `public/fonts/` holds self-hosted Inter and Sora variable fonts with their licence
-  file (`public/fonts/LICENSE.txt`).
+- `public/favicon.svg` / `public/favicon.png` and `public/og-image.png` carry the
+  Theme v3 mark (indigo `#4F46E5` tile, white "O" ring and dot); the source
+  component is `src/components/oraone/logo.tsx`. No people, customers or third-party
+  logos.
+- `public/fonts/` holds the self-hosted Inter variable font (the only family; Sora
+  was removed with Theme v3) with its licence file (`public/fonts/LICENSE.txt`).

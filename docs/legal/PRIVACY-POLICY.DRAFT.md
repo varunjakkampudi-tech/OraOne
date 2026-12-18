@@ -60,7 +60,7 @@ Sign-in codes are stored only as keyed digests. Sessions use signed access token
 
 ## 7. Your rights
 
-Depending on where you live, you may have the right to access, correct, export or delete your personal data, to withdraw consent, and to complain to a regulator. [OWNER TO CONFIRM: how requests are made, identity checks, response times. Backend endpoints for account data export and confirmed account deletion exist (`GET /api/auth/account/export`, `DELETE /api/auth/account`), but the self-serve UI is not wired yet and hard-erasure/retention rules are undecided; this paragraph must not be published until counsel approves it and the workflow is complete.]
+Depending on where you live, you may have the right to access, correct, export or delete your personal data, to withdraw consent, and to complain to a regulator. [OWNER TO CONFIRM: how requests are made, identity checks, response times. Backend endpoints for account data export and confirmed account deletion exist (`GET /api/auth/account/export`, `DELETE /api/auth/account`), and the self-serve UI is wired in Studio account settings (JSON export download; confirmed deletion with blockers and a retention note), but hard-erasure/retention rules are undecided; this paragraph must not be published until counsel approves it and the retention workflow is complete.]
 
 ## 8. Children
 

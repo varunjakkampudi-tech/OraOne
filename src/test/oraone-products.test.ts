@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { products } from "@/lib/oraone";
 import { createRouter } from "@tanstack/react-router";
-import { QueryClient } from "@tanstack/react-query";
 import { routeTree } from "@/routeTree.gen";
 import manifest from "@/lib/route-manifest.json";
 describe("OraOne portfolio rules", () => {
@@ -23,7 +22,7 @@ describe("OraOne portfolio rules", () => {
     );
   });
   it("matches every declared page including contextual deep links", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const router = createRouter({ routeTree });
     for (const row of manifest) {
       const path = row.path.replace(/\$[A-Za-z]+/g, "sample-id");
       const matches = router.matchRoutes(path);

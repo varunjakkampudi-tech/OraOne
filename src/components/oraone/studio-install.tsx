@@ -102,7 +102,7 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
       <pre
         tabIndex={0}
         aria-label={label}
-        className="overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed"
+        className="overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
       >
         <code>{code}</code>
       </pre>
@@ -384,7 +384,7 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-1 size-4 shrink-0"
+          className="mt-1 size-4 shrink-0 accent-primary"
           checked={showBranding}
           onChange={(e) => setShowBranding(e.target.checked)}
         />

@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  createRootRouteWithContext,
+  createRootRoute,
   useRouter,
   useRouterState,
   HeadContent,
@@ -18,9 +17,7 @@ import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
 const WorkspaceShell = lazy(() =>
   import("@/components/oraone/shell").then((m) => ({ default: m.WorkspaceShell })),
 );
-import appCss from "../styles.css?url";
-import polishCss from "../styles/polish.css?url";
-import designSystemCss from "../styles/design-system.css?url";
+import appCss from "../styles/app.css?url";
 
 function NotFoundComponent() {
   return (
@@ -82,7 +79,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -130,8 +127,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         crossOrigin: "anonymous",
       },
       { rel: "stylesheet", href: appCss },
-      { rel: "stylesheet", href: polishCss },
-      { rel: "stylesheet", href: designSystemCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
@@ -187,12 +182,11 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const workspace = pathname === "/app" || pathname.startsWith("/app/");
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <>
       <NavigationProgress />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (
@@ -204,6 +198,6 @@ function RootComponent() {
       ) : (
         <Outlet />
       )}
-    </QueryClientProvider>
+    </>
   );
 }

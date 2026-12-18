@@ -30,4 +30,4 @@
 
 RBAC and security records remain authoritative for their named scope.
 
-October 2026 audit and status records are archived under [archive/2026-10-stage-a](archive/2026-10-stage-a/README.md) and are superseded — do not treat their statuses, counts or blocker list as current. Phase 1/2 changes are recorded in the [CHANGELOG](../CHANGELOG.md). OraOne is not deployed yet and there is no production server; deployment documents describe the planned host and the release procedure. Keep historical local results dated and separate from new CI, deployment, and live-runtime evidence.
+October 2026 audit and status records are archived under [archive/2026-10-stage-a](archive/2026-10-stage-a/README.md) and are superseded — do not treat their statuses, counts or blocker list as current. Phase 1/2 and Theme v3 (white / ink / indigo, selected 18 December 2026, superseding Ink & Amber) changes are recorded in the [CHANGELOG](../CHANGELOG.md). OraOne is not deployed yet and there is no production server; deployment documents describe the planned host and the release procedure. Keep historical local results dated and separate from new CI, deployment, and live-runtime evidence.

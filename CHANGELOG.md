@@ -7,6 +7,29 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Performance and documentation truthfulness (December 2026)
+
+- Frontend assets are now served pre-compressed (gzip/brotli) by the app
+  server itself, unused React Query provider removed, home page no longer
+  bundles all marketing/docs content, and the three stylesheets ship as
+  one file in the same cascade order. Home preloaded assets drop from
+  ~782KB to ~728KB raw (~153KB brotli).
+- Theme v3 documented as canonical across README and design docs,
+  superseding Ink & Amber/Sora references; README status updated with
+  external blockers; homepage/status copy states sign-up is closed until
+  legal approval; stale media review and Sora font licence removed.
+
+### Studio live-verification fixes (December 2026)
+
+- Studio desktop navigation is now a left sidebar instead of a four-row
+  sticky header, so content starts near the top of the viewport.
+- Assistant cards show the assistant's real description and status instead
+  of collapsing every non-picker description to "Other".
+- Knowledge document table fits phone widths (chunk count and upload date
+  move out of the small-screen table; the delete action is no longer
+  clipped), inbox/leads search fields no longer overlap their controls,
+  and the widget embed code wraps instead of clipping on phones.
+
 ### Theme v3 — white / ink / indigo (December 2026)
 
 - Complete visual redesign to the selected Stripe-like theme: white ground,
@@ -17,6 +40,13 @@ below is under **Unreleased** until the first release is tagged.
 - Primary call to action is now "Request access" while sign-ups stay
   closed until legal documents are approved; billing remains free/off
   with payments disabled, stated plainly on the billing screen.
+- Self-serve account data controls wired into Studio account settings:
+  download the account export as JSON (scope and exclusions stated in the
+  UI and the file), and delete the account after re-typing the account
+  email plus `DELETE`, with backend blockers (workspace with other active
+  members, last platform super-admin) shown plainly and the honest
+  retention note after deletion. Hard-erasure retention rules remain an
+  owner/legal decision.
 
 ### Non-UI truthfulness and hardening (December 2026)
 
@@ -42,6 +72,20 @@ below is under **Unreleased** until the first release is tagged.
   (response body is just `token_type`/`expires_in`).
 - Stale documentation corrected (cleanup inventory, e2e README, portfolio,
   product guide, roadmap, security and Hostinger guides).
+- Knowledge screen: website ingest is now wired to the crawl backend (add a
+  page or whole site, real pending/crawling/ready/failed/paused states,
+  pause/resume/cancel/recrawl/delete), and document processing plus crawls
+  poll automatically until they finish instead of needing a manual refresh.
+- Inbox thread: export a conversation as Markdown or JSON and delete it
+  (with confirmation), wired to the existing backend endpoints.
+  Conversations can now be assigned to a teammate (or unassigned) from the
+  thread: `POST /conversations/{id}/assign` is owner-scoped like the rest
+  of the conversation surface, the assignee must be an active member of
+  the organization, and `assigned_to` is returned in conversation
+  list/detail responses. Assignment records follow-up responsibility; it
+  does not change who can open the thread.
+- Sales page call-to-action copy now matches the "Request access" action
+  (it previously said "then sign in" while sign-ups are closed).
 - Account data export and deletion backend. The export endpoint returns the
   signed-in caller's account record, recorded signup consents and
   organization/project memberships, with its scope and exclusions stated in
@@ -52,7 +96,7 @@ below is under **Unreleased** until the first release is tagged.
   super-admin, then soft-deletes solely-owned workspaces, removes
   memberships, revokes API keys and pending invitations, anonymises the
   user row and revokes every session. Typed frontend API helpers added;
-  self-serve UI wiring waits for the theme selection, and hard-erasure
+  self-serve UI wiring followed with Theme v3 (above); hard-erasure
   retention rules remain an owner/legal decision.
 
 ### Phase 3–5 — Product completeness, deployment artifacts, premium repo (December 2026)

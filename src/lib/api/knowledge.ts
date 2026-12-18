@@ -101,6 +101,14 @@ export function searchKnowledge(query: string, knowledgeBaseId?: string, topK = 
   });
 }
 
+/** How often the knowledge screen re-checks in-flight processing/crawls. */
+export const KNOWLEDGE_POLL_INTERVAL_MS = 5000;
+
+/** True while an upload may still change state, so the UI should keep polling. */
+export function hasProcessingDocuments(documents: readonly { status: string }[]): boolean {
+  return documents.some((d) => d.status === "pending" || d.status === "processing");
+}
+
 export const KNOWLEDGE_BASE_STATUSES = ["draft", "active", "archived"] as const;
 export type KnowledgeBaseStatusValue = (typeof KNOWLEDGE_BASE_STATUSES)[number];
 

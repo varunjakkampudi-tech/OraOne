@@ -230,6 +230,36 @@ test.describe("studio with mocked API", () => {
     await expect(page.getByRole("option", { name: "All channels" })).toBeAttached();
   });
 
+  test("account page downloads the data export and gates account deletion", async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    await page.goto("/studio/account");
+    await waitForHydration(page);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
+    await expect(page.getByText(/never includes secrets/)).toBeVisible();
+    await expect(page.getByText(/not a claim that every copy is hard-erased/)).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my data (JSON)" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("oraone-account-export.json");
+    await expect(page.getByText(/has downloaded as oraone-account-export\.json/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Delete my account…" }).click();
+    const submit = page.getByRole("button", { name: "Delete my account", exact: true });
+    await expect(submit).toBeDisabled();
+    await page.getByLabel("Type your account email to confirm").fill("mock.user@example.test");
+    await expect(submit).toBeDisabled();
+    await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+    await expect(submit).toBeEnabled();
+    // The mock API is read-only, so the deletion itself is not submitted here;
+    // confirmation, blocker and success states are covered by Vitest.
+
+    await expectNoHorizontalScroll(page);
+    expect(errors, "no uncaught page errors").toEqual([]);
+  });
+
   test("calls page shows its empty state", async ({ page }) => {
     await page.goto("/studio/calls");
     await waitForHydration(page);

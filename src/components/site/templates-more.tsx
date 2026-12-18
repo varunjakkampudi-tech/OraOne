@@ -428,7 +428,7 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
 }
 
 const GROUP_NOTE: Partial<Record<Status, string>> = {
-  available: "Working today in the free beta.",
+  available: "Built and in free beta. Sign-up is closed until legal approval.",
   active: "In free beta today. Sign-up is closed until legal approval.",
   "in-development": "Being built now. Not live yet.",
   planned: "On the roadmap. Needs setup and testing; no dates promised.",

@@ -21,9 +21,9 @@ import {
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
 import { Button } from "@/components/ui/button";
-import { sitePage } from "@/content/site";
+import { homePage } from "@/content/site/home";
 import { STATUS_LABEL } from "@/content/site/navigation";
-import type { LandingPage, Status } from "@/content/site/types";
+import type { Status } from "@/content/site/types";
 import { pageHead } from "@/lib/oraone";
 
 // Theme v3 homepage: white ground, ink type, indigo actions, and a built
@@ -327,9 +327,7 @@ function ProductPanel() {
 }
 
 function HomePage() {
-  const page = sitePage("/");
-  if (page.kind !== "landing") throw new Error("Home content is not a landing page");
-  const home: LandingPage = page;
+  const home = homePage;
   const { hero } = home;
 
   return (

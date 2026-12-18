@@ -5,8 +5,11 @@ active foundational product in this repository. The statuses below describe what
 today. They are not a release claim.
 
 Originally checked against commit `e69494d` on branch `feat/product1-launch` (October 2026);
-Phase 1 security hardening and Phase 2 (Ink & Amber brand, truthful wedge marketing, premium
-Studio) have landed on `develop` since — see [CHANGELOG](../CHANGELOG.md). A commit is not a
+Phase 1 security hardening, Phase 2 (truthful wedge marketing, premium Studio) and
+Theme v3 (white / ink / indigo, Inter everywhere; owner-selected 18 December 2026,
+superseding the Phase 2 Ink & Amber brand) have landed on `develop` since — see
+[CHANGELOG](../CHANGELOG.md). Internal deployment-ready estimate: ~81% (18 December
+2026); the remaining gap is the external gates below, not a live-availability claim. A commit is not a
 live service: **OraOne is not deployed and there is no production server yet.** The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
 is the product offered today; WhatsApp, voice and Telugu are presented as roadmap even where
@@ -84,4 +87,4 @@ billing and usage concepts, design-system components, reusable integrations, uni
 and cross-product interoperability. These are architectural direction, not proof that every product or
 capability exists today.
 
-Do not publish fictional release dates, completion percentages, customer numbers, or availability claims.
+Do not publish fictional release dates, customer numbers, or availability claims. The dated ~81% figure above and in the README is an internal deployment-ready estimate for tracking only — never use it in marketing copy or as an availability claim.

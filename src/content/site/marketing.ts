@@ -1,149 +1,15 @@
 import { PRIMARY_CTA, SECONDARY_CTA } from "@/components/site/layout";
-import type { SitePage, UseCase } from "./types";
+import { homePage, USE_CASES } from "./home";
+import type { SitePage } from "./types";
 
 // Marketing pages. Plain language, short copy, and an honest status on every capability.
 // Use cases are illustrative examples of the intended workflow, not customers or results.
-
-const USE_CASES: UseCase[] = [
-  {
-    industry: "Dental clinic",
-    problem: "Patients message at night about hours and treatments",
-    assistant:
-      "answers from the clinic's own FAQ, then collects a name, phone number and preferred time.",
-    team: "gets a request to confirm the next morning. The assistant never confirms appointments.",
-  },
-  {
-    industry: "Plumbing and heating",
-    problem: "Callers ask about service areas and call-out fees mid-job",
-    assistant:
-      "explains the areas and fees you have published, then takes the address and a job summary.",
-    team: "gets a lead with the job details, ready to dispatch.",
-  },
-  {
-    industry: "Fitness studio",
-    problem: "The same questions about classes, trials and memberships",
-    assistant: "answers from your timetable and price list, and offers a trial booking request.",
-    team: "gets interested prospects in one inbox, and fewer repeat questions at the front desk.",
-  },
-  {
-    industry: "Online shop",
-    problem: "Shoppers ask about delivery times, returns and sizing",
-    assistant: "answers from your policy pages and passes order-specific problems to a person.",
-    team: "gets a short list of questions that need a human, and sees which questions come up most.",
-  },
-  {
-    industry: "Accountancy or law practice",
-    problem: "Prospects want to know if you can take on their matter",
-    assistant:
-      "describes your practice areas and what to prepare. It gives no legal or tax advice.",
-    team: "gets a structured intake summary to review.",
-  },
-  {
-    industry: "Letting agency",
-    problem: "Tenants ask about deposits, pets and the application steps",
-    assistant: "answers from your written policies and takes viewing requests.",
-    team: "gets viewing requests in the inbox, and a record of common questions for your listings.",
-  },
-];
 
 const SAMPLE = SECONDARY_CTA;
 const SIGNUP = PRIMARY_CTA;
 
 export const marketingPages: SitePage[] = [
-  {
-    kind: "landing",
-    path: "/",
-    title: "OraOne | AI chat for your website",
-    eyebrow: "Website AI chat · Free beta",
-    hero: {
-      title: "Your website answers questions and captures leads, even after hours",
-      lead: "OraOne trains a chat assistant on your own business documents. It answers visitors on your website, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
-      primary: SIGNUP,
-      secondary: SAMPLE,
-      note: "Free while in beta — no payment details. WhatsApp, voice calls and Telugu are on the roadmap, not live today.",
-    },
-    statusLine: [],
-    outcomes: [],
-    steps: [
-      {
-        title: "Add your documents",
-        text: "Upload the PDF, Word, text or Markdown files your answers already live in — price lists, FAQs, policies, service details.",
-      },
-      {
-        title: "Test the answers",
-        text: "Ask the questions your customers actually ask in the playground. Check the cited source, then adjust the instructions.",
-      },
-      {
-        title: "Add the chat to your site",
-        text: "Allow your domain, paste one line of code and publish. Leads and conversations land in your inbox.",
-      },
-    ],
-    capabilities: [
-      {
-        title: "Website chat",
-        text: "A chat bubble for your site with a welcome message and suggested questions, added with one line of code.",
-        status: "available",
-      },
-      {
-        title: "Answers from your documents",
-        text: "Replies are grounded in the files you upload and cite the document they came from. No source, no made-up answer.",
-        status: "available",
-      },
-      {
-        title: "Team inbox and leads",
-        text: "Every conversation and captured enquiry in one inbox, with history, lead status and score.",
-        status: "available",
-      },
-      {
-        title: "Staff replies from the inbox",
-        text: "Write back to a website-chat visitor from inside OraOne; they read it in the chat thread. Replies on WhatsApp, Instagram or email need that channel set up first.",
-        status: "available",
-      },
-      {
-        title: "WhatsApp",
-        text: "The same assistant on WhatsApp. Needs Meta business setup and approval before it can go live.",
-        status: "planned",
-      },
-      {
-        title: "Telugu and voice",
-        text: "Telugu-language chat and assistants that answer phone calls. Both need setup and testing before release.",
-        status: "planned",
-      },
-    ],
-    useCases: USE_CASES.slice(0, 6),
-    faqs: [
-      {
-        q: "What works today?",
-        a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta, so expect rough edges.",
-      },
-      {
-        q: "Where do the answers come from?",
-        a: "From the documents you upload. Each reply cites its source, and if your documents do not cover a question, the assistant says so instead of guessing.",
-      },
-      {
-        q: "Do I need a developer?",
-        a: "No. Paste one line of code into your site. A developer can use the browser SDK, React component or REST API instead.",
-      },
-      {
-        q: "How much does it cost?",
-        a: "Nothing during the beta, and no payment details are collected. Paid pricing will be announced in advance — see the pricing page.",
-      },
-      {
-        q: "Does it work on WhatsApp, in Telugu, or by phone?",
-        a: "Not yet. WhatsApp, Telugu-language chat and voice calls are on the roadmap and each needs setup and testing first. They are labelled as planned wherever they appear on this site.",
-      },
-      {
-        q: "Can my team reply from the inbox?",
-        a: "Yes, for website chat: your team replies in the inbox and the visitor reads it in the chat thread. Replying on WhatsApp, Instagram or email needs that channel set up first.",
-      },
-    ],
-    showcase: true,
-    cta: {
-      title: "Put an assistant on your website",
-      text: "Request access to add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
-      primary: SIGNUP,
-    },
-  },
+  homePage,
   {
     kind: "hub",
     path: "/products",
@@ -540,7 +406,7 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Explore with your own material",
-      text: "Try the demo, then sign in.",
+      text: "Request access during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },

@@ -49,6 +49,7 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         Index("ix_conversations_status", "status"),
         Index("ix_conversations_started_at", "started_at"),
         Index("ix_conversations_user_id", "user_id"),
+        Index("ix_conversations_assigned_to", "assigned_to"),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -81,6 +82,16 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     # conversations (created without a logged-in owner) keep working.
     # An AI chat thread is a conversation with ``user_id`` set.
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Teammate responsible for following up this thread. Distinct from
+    # ``user_id`` (the owner who can open it on the owner-scoped chat
+    # surface): assigning records responsibility, it does not change who
+    # can read the conversation. NULL == not assigned; deleting the user
+    # clears the assignment instead of deleting the thread.
+    assigned_to: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,

@@ -161,6 +161,26 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
   const agentById = path.match(/^\/agents\/([^/]+)$/);
 
   if (path === "/auth/me") return json(route, 200, MOCK_ME);
+  if (path === "/auth/account/export")
+    return json(route, 200, {
+      format_version: 1,
+      exported_at: "2026-01-01T00:00:00Z",
+      account: {
+        id: MOCK_USER_ID,
+        email: "mock.user@example.test",
+        full_name: "Mock User",
+        avatar_url: null,
+        role: "owner",
+        status: "active",
+        is_email_verified: true,
+        created_at: "2026-01-01T00:00:00Z",
+        last_login_at: null,
+      },
+      signup_consents: [],
+      organizations: [],
+      scope: ["account profile"],
+      excluded: ["secrets are never exported"],
+    });
   if (path === "/auth/identity") return json(route, 200, MOCK_IDENTITY);
   if (path === "/projects") return json(route, 200, { items: [MOCK_PROJECT], total: 1 });
   if (path === "/conversations") return json(route, 200, overrides.conversations ?? []);
