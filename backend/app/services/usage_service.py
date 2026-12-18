@@ -77,8 +77,10 @@ METERED_METRICS: dict[str, dict] = {
         "limit_key": "ai_messages_per_day",
         "granularity": "day",
         # Fail closed: a plan that omits the limit gets the free-tier cap,
-        # never unlimited AI messages.
+        # never unlimited AI messages. Operators may tune the default with
+        # AI_DAILY_MESSAGE_CAP; a plan's explicit limit still wins.
         "default_limit": 100,
+        "default_env": "AI_DAILY_MESSAGE_CAP",
     },
     "ai_tokens": {
         "label": "AI Tokens / month",
@@ -87,7 +89,9 @@ METERED_METRICS: dict[str, dict] = {
         # Fail closed like ai_messages: a plan that omits the limit gets the
         # free-tier allowance, never unbounded model spend. Paid plans that
         # intend no token cap set ai_tokens_per_month=-1 explicitly.
+        # Operators may tune the default with AI_MONTHLY_TOKEN_CAP.
         "default_limit": 250000,
+        "default_env": "AI_MONTHLY_TOKEN_CAP",
     },
     "workflow_runs": {
         "label": "Workflow Runs / mo",
@@ -104,13 +108,44 @@ METERED_METRICS: dict[str, dict] = {
 
 
 def _usd_cap_micro(env_key: str, default_usd: float) -> int:
-    """Parse a USD cap env var into micro-USD. Invalid values use the default."""
+    """Parse a USD cap env var into micro-USD.
+
+    Invalid or negative values use the default: a mistyped cap must never
+    silently become "unlimited" (or, for a negative, a confusing zero that
+    looks like an outage). An explicit 0 is honoured and blocks all spend.
+    """
     raw = os.environ.get(env_key, "").strip()
     try:
         usd = float(raw) if raw else default_usd
     except ValueError:
         usd = default_usd
+    if usd < 0 or not math.isfinite(usd):
+        usd = default_usd
     return max(0, int(round(usd * 1_000_000)))
+
+
+def _env_default_limit(spec: dict) -> int:
+    """A metric's default limit, tuned by its env var when one is set.
+
+    Read live (not at import) so console-saved overrides apply on restart
+    exactly like other settings, and tests can pin values. Invalid or
+    negative values fall back to the code default — never to unlimited.
+    An explicit 0 is honoured and blocks the metric entirely.
+    """
+    env_key = spec.get("default_env")
+    default = int(spec.get("default_limit", UNLIMITED))
+    if not env_key:
+        return default
+    raw = os.environ.get(env_key, "").strip()
+    if not raw:
+        return default
+    if spec.get("default_env_usd"):
+        return _usd_cap_micro(env_key, default / 1_000_000)
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= 0 else default
 
 
 # Dollar caps (denial-of-wallet). Estimated spend is reserved before a call
@@ -122,13 +157,19 @@ METERED_METRICS["ai_cost_micro_usd_daily"] = {
     "label": "AI Cost (micro-USD) / day",
     "limit_key": "ai_cost_micro_usd_per_day",
     "granularity": "day",
-    "default_limit": _usd_cap_micro("AI_DAILY_USD_CAP", 1.0),
+    # Code default $1/day; AI_DAILY_USD_CAP tunes it (read live).
+    "default_limit": 1_000_000,
+    "default_env": "AI_DAILY_USD_CAP",
+    "default_env_usd": True,
 }
 METERED_METRICS["ai_cost_micro_usd"] = {
     "label": "AI Cost (micro-USD) / month",
     "limit_key": "ai_cost_micro_usd_per_month",
     "granularity": "month",
-    "default_limit": _usd_cap_micro("AI_MONTHLY_USD_CAP", 5.0),
+    # Code default $5/month; AI_MONTHLY_USD_CAP tunes it (read live).
+    "default_limit": 5_000_000,
+    "default_env": "AI_MONTHLY_USD_CAP",
+    "default_env_usd": True,
 }
 
 
@@ -361,7 +402,7 @@ def _metered_limit(limits: dict, spec: dict) -> int:
     """
     if spec["limit_key"] in limits:
         return _limit_for(limits, spec["limit_key"])
-    default = int(spec.get("default_limit", UNLIMITED))
+    default = _env_default_limit(spec)
     if spec.get("cap_default_at_monthly") and default != UNLIMITED:
         monthly = _limit_for(limits, METERED_METRICS["ai_tokens"]["limit_key"])
         if monthly != UNLIMITED:
@@ -431,14 +472,17 @@ async def settle_metered(
 
 # ── daily AI token cap ─────────────────────────────────────────────────────
 # A per-organization daily ceiling on AI tokens. A plan can set its own value
-# with "ai_tokens_per_day"; -1 removes the cap. The default is a placeholder
-# until the owner sets the real value (blocker item 34).
+# with "ai_tokens_per_day"; -1 removes the cap. Operators may tune the
+# default with AI_DAILY_TOKEN_CAP. The default is also capped at the plan's
+# monthly allowance (see _metered_limit), so the free plan's 250k/month is
+# the effective daily ceiling there.
 DEFAULT_DAILY_AI_TOKENS = 500_000
 METERED_METRICS["ai_tokens_daily"] = {
     "label": "AI Tokens / day",
     "limit_key": "ai_tokens_per_day",
     "granularity": "day",
     "default_limit": DEFAULT_DAILY_AI_TOKENS,
+    "default_env": "AI_DAILY_TOKEN_CAP",
     "cap_default_at_monthly": True,
 }
 

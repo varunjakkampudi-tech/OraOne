@@ -7,6 +7,34 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Decisions recorded: free beta, AI caps, licence, Turnstile (18 December 2026)
+
+- New [decisions record](docs/DECISIONS.md) is the durable source for these
+  choices; README, configuration and deployment docs now point to it.
+- Billing stays a free beta: `ORAONE_FREE_ACCESS_ONLY=true` by default, no
+  paid checkout and no published prices until legal approval, a production
+  server and a payment provider are all ready. Pricing copy remains honest
+  free-beta / request-access wording.
+- Free-plan AI caps documented with their verified values: 100 AI
+  messages/day, 250,000 tokens/month, and estimated-spend caps of US$1/day
+  and US$5/month per organization (`AI_DAILY_USD_CAP` /
+  `AI_MONTHLY_USD_CAP`, environment-tunable), with
+  `google/gemini-2.5-flash` as the cheap default model. Caps are a hard
+  stop with an honest message, reserved before any model call.
+- `LICENSE` holder is now named generically as OraOne only (proprietary,
+  all rights reserved, viewing/evaluation only, contact founder@oraone.in);
+  the previous company-entity name was removed from the LICENSE, README and
+  licensing audit because no such entity has been confirmed.
+- Cloudflare Turnstile is the chosen CAPTCHA, optional and off unless
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are configured; without
+  keys the existing rate limits and email-code sign-in apply. The Cloudflare
+  account and keys are an external owner step.
+- Conversation `assigned_to` is documented as workflow routing only: read
+  access stays owner-scoped and assignment grants no access.
+- Account self-service: email change (new address verified by code before
+  it becomes the sign-in identity) and session list/revoke (see your own
+  active sessions, revoke a session so its refresh token is rejected).
+
 ### Performance and documentation truthfulness (December 2026)
 
 - Frontend assets are now served pre-compressed (gzip/brotli) by the app

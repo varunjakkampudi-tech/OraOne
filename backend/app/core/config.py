@@ -96,6 +96,17 @@ class Settings:
     resend_api_key: str = os.environ.get("RESEND_API_KEY", "").strip()
     resend_from: str = os.environ.get("RESEND_FROM", "OraOne <auth@oraone.in>").strip()
 
+    # Optional Cloudflare Turnstile captcha (see app/services/turnstile.py).
+    # Read live so console-saved overrides and tests see current values.
+    # The secret is server-side only; the site key is public by design.
+    @property
+    def turnstile_site_key(self) -> str:
+        return os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+
+    @property
+    def turnstile_secret_key(self) -> str:
+        return os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+
     # Legal document versions shown at signup. A version starting with
     # "draft" is not approved: production refuses to create accounts until
     # approved versions are set.

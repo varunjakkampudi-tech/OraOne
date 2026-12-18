@@ -387,6 +387,23 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Auth and email",
         "Marketing-consent wording version recorded at signup. A draft version keeps production signup closed.",
     ),
+    _key(
+        "TURNSTILE_SITE_KEY",
+        "Auth and email",
+        "Public Cloudflare Turnstile site key the browser renders the captcha widget with. The widget is enabled only when the secret key is also set.",
+    ),
+    _key(
+        "TURNSTILE_SECRET_KEY",
+        "Auth and email",
+        "Cloudflare Turnstile secret key that verifies captcha tokens server-side. When set, sign-in code, email-change and contact requests must pass the captcha. Server-side only; never shown in the console.",
+        secret=True,
+        console_managed=False,
+    ),
+    _key(
+        "SUPPORT_NOTIFICATION_EMAIL",
+        "Auth and email",
+        "Inbox emailed about website contact-form enquiries. Unset means submissions are stored only.",
+    ),
     # ---- AI models --------------------------------------------------------
     _key(
         "OPENROUTER_API_KEY",
@@ -606,6 +623,46 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "RATE_LIMIT_API_PER_MINUTE",
         "Limits",
         "General API requests allowed per client each minute. Default 120.",
+    ),
+    _key(
+        "WIDGET_DAILY_AI_MESSAGE_CAP",
+        "Limits",
+        "AI messages one widget may answer per day. Default 100; a widget can set its own lower cap.",
+    ),
+    _key(
+        "AI_DAILY_MESSAGE_CAP",
+        "Limits",
+        "Default AI messages per organisation per day for plans that do not set their own limit. Default 100.",
+    ),
+    _key(
+        "AI_MONTHLY_TOKEN_CAP",
+        "Limits",
+        "Default AI tokens per organisation per month for plans that do not set their own limit. Default 250000.",
+    ),
+    _key(
+        "AI_DAILY_TOKEN_CAP",
+        "Limits",
+        "Default AI tokens per organisation per day for plans that do not set their own limit. Default 500000, never above the monthly allowance.",
+    ),
+    _key(
+        "AI_DAILY_USD_CAP",
+        "Limits",
+        "Default AI spend cap per organisation per day, in US dollars. Default 1.",
+    ),
+    _key(
+        "AI_MONTHLY_USD_CAP",
+        "Limits",
+        "Default AI spend cap per organisation per month, in US dollars. Default 5.",
+    ),
+    _key(
+        "AI_PLATFORM_DAILY_CALLS",
+        "Limits",
+        "AI calls per day allowed for operator tools that belong to no organisation. Default 50.",
+    ),
+    _key(
+        "AI_PLATFORM_DAILY_TOKENS",
+        "Limits",
+        "Estimated AI tokens per day allowed for operator tools that belong to no organisation. Default 200000.",
     ),
 )
 

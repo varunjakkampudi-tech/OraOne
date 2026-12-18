@@ -35,7 +35,14 @@ type RequestOptions = {
 };
 
 // Paths where a 401 must not trigger a silent session refresh.
-const NO_REFRESH_PATHS = ["/auth/email-code/", "/auth/refresh", "/auth/logout"];
+const NO_REFRESH_PATHS = [
+  "/auth/email-code/",
+  "/auth/email-change/",
+  "/auth/captcha-config",
+  "/auth/refresh",
+  "/auth/logout",
+  "/contact",
+];
 
 let refreshInFlight: Promise<boolean> | null = null;
 

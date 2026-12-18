@@ -15,6 +15,48 @@ class EmailCodeRequest(BaseModel):
     email: EmailStr
     # Used only when the address is new and an account is created from this request.
     name: Optional[str] = Field(default=None, max_length=120)
+    # Cloudflare Turnstile token. Required only when Turnstile is configured
+    # (see GET /api/auth/captcha-config); ignored otherwise.
+    turnstile_token: Optional[str] = Field(default=None, max_length=4096)
+
+
+class CaptchaConfigResponse(BaseModel):
+    """Returned by ``GET /api/auth/captcha-config``.
+
+    ``site_key`` is the public Turnstile key the browser renders the widget
+    with; it is present only when ``enabled`` is true.
+    """
+
+    enabled: bool
+    site_key: Optional[str] = None
+
+
+class EmailChangeRequest(BaseModel):
+    """Start an email change: a one-time code is sent to the new address."""
+
+    new_email: EmailStr
+    turnstile_token: Optional[str] = Field(default=None, max_length=4096)
+
+
+class EmailChangeVerifyRequest(BaseModel):
+    """Confirm an email change with the code sent to the new address."""
+
+    code: str = Field(..., min_length=6, max_length=6, pattern=SIGN_IN_CODE_PATTERN)
+
+
+class SessionInfo(BaseModel):
+    """One signed-in session (refresh-token family) of the caller.
+
+    ``created_at`` / ``last_seen_at`` / ``user_agent`` are null for sessions
+    issued before session metadata was recorded. No token material and no
+    IP address are ever included.
+    """
+
+    id: str
+    created_at: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
+    user_agent: Optional[str] = None
+    current: bool = False
 
 
 class VerifyLoginOtpRequest(BaseModel):

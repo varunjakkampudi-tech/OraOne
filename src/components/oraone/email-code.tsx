@@ -11,6 +11,7 @@ import {
   verifyEmailCode,
   type LegalVersions,
 } from "@/lib/api/auth";
+import { useTurnstile } from "./use-turnstile";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -32,6 +33,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [termsOk, setTermsOk] = useState(false);
   const [privacyOk, setPrivacyOk] = useState(false);
   const [marketingOk, setMarketingOk] = useState(false);
+  const turnstile = useTurnstile("email-code");
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -79,15 +81,23 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       setError("Accept the Terms of Service and the Privacy Policy to create an account.");
       return;
     }
+    if (turnstile.guardMessage) {
+      setError(turnstile.guardMessage);
+      return;
+    }
     setBusy(true);
     try {
       await requestEmailCode({
         email: email.trim(),
         ...(signingUp && { name: name.trim() }),
+        ...(turnstile.token ? { turnstile_token: turnstile.token } : {}),
       });
       setStep("code");
       setCooldown(RESEND_SECONDS);
+      // Tokens are single-use: render a fresh check for any resend.
+      turnstile.reset();
     } catch (err) {
+      turnstile.reset();
       setError(
         err instanceof ApiError && err.status === 429
           ? err.message
@@ -302,6 +312,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           </div>
         </>
       )}
+      {turnstile.element}
       {error && (
         <p
           id="auth-error"

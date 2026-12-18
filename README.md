@@ -30,8 +30,15 @@ the team instead of inventing an answer.
 > and tested, but OraOne is **not deployed yet**: there is currently no production
 > server, so nothing here is live for customers today. Sign-up is **closed** until the
 > legal documents are approved (the legal pages are drafts); access is by request via
-> founder@oraone.in, the only confirmed mailbox. Billing is off in the code (free
-> access); no paid pricing has been announced. WhatsApp, voice calls and
+> founder@oraone.in, the only confirmed mailbox. Billing is off in the code: OraOne
+> is a **free beta** (`ORAONE_FREE_ACCESS_ONLY=true` by default), there is no paid
+> checkout, and no paid pricing has been announced — pricing copy says free beta /
+> request access only. Free-plan AI use is capped (100 AI messages/day, 250,000
+> tokens/month, and estimated-spend caps of US$1/day and US$5/month per
+> organization, tunable via `AI_DAILY_USD_CAP` / `AI_MONTHLY_USD_CAP`); see
+> [decisions](docs/DECISIONS.md). Cloudflare Turnstile CAPTCHA is optional and
+> only active when its keys are configured; without them the existing rate
+> limits and email-code sign-in apply. WhatsApp, voice calls and
 > Telugu-language chat are **roadmap**, not live features. The sample workspace
 > (`/app`) uses example data only and is labelled as a demo.
 >
@@ -63,7 +70,7 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                                                                                    |
 | Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                      |
 | Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                      |
-| Billing                                                            | Built but **off** (free access). No prices are published                                                                                                                   |
+| Billing                                                            | Built but **off** (free beta, `ORAONE_FREE_ACCESS_ONLY=true` default). No paid checkout, no prices published; AI caps in [decisions](docs/DECISIONS.md)                    |
 | Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                             |
 | Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support and a few panels still show honest empty states |
 | WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                   |
@@ -247,7 +254,7 @@ Development happens on the `develop` branch; `main` is updated only when a relea
 
 Start at the [documentation map](docs/README.md). The essentials:
 
-- [Product portfolio: status and blockers](docs/PRODUCT-PORTFOLIO.md) · [Roadmap](docs/ROADMAP.md) · [Vision and mission (draft)](docs/VISION-AND-MISSION.md)
+- [Decisions record (free beta, AI caps, licence, Turnstile)](docs/DECISIONS.md) · [Product portfolio: status and blockers](docs/PRODUCT-PORTFOLIO.md) · [Roadmap](docs/ROADMAP.md) · [Vision and mission (draft)](docs/VISION-AND-MISSION.md)
 - [Quickstart](docs/guides/QUICKSTART.md) · [Add OraOne to your website](docs/guides/WEBSITE-WIDGET.md) · [Products guide](docs/guides/PRODUCTS.md)
 - [Configuration reference (every environment variable)](docs/operations/CONFIGURATION.md) · [Admin and configuration guide](docs/guides/ADMIN-CONFIG.md)
 - [Architecture and flow diagrams](docs/architecture/DIAGRAMS.md) · [Authentication and RBAC](docs/architecture/AUTHENTICATION-RBAC.md) · [Design system](docs/design/README.md)
@@ -262,5 +269,5 @@ Questions about the product, beta access or licensing: **founder@oraone.in**.
 ## Licence
 
 See [LICENSE](LICENSE). This repository is publicly visible for viewing and evaluation
-only; all rights are reserved by OraOne Technologies Pvt. Ltd. and public access grants
+only; all rights are reserved by OraOne and public access grants
 no license to use, copy, modify or distribute the code.

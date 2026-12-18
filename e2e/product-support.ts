@@ -161,6 +161,26 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
   const agentById = path.match(/^\/agents\/([^/]+)$/);
 
   if (path === "/auth/me") return json(route, 200, MOCK_ME);
+  if (path === "/auth/captcha-config") return json(route, 200, { enabled: false, site_key: null });
+  if (path === "/auth/sessions")
+    return json(route, 200, [
+      {
+        id: "mock-session-current",
+        created_at: "2026-01-01T09:00:00Z",
+        last_seen_at: "2026-01-01T10:00:00Z",
+        user_agent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+        current: true,
+      },
+      {
+        id: "mock-session-other",
+        created_at: "2025-12-31T09:00:00Z",
+        last_seen_at: "2025-12-31T10:00:00Z",
+        user_agent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        current: false,
+      },
+    ]);
   if (path === "/auth/account/export")
     return json(route, 200, {
       format_version: 1,

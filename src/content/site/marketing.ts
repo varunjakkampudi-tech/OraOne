@@ -463,12 +463,13 @@ export const marketingPages: SitePage[] = [
     path: "/pricing",
     title: "Pricing | OraOne",
     eyebrow: "Pricing",
-    lead: "OraOne is free while the website chat assistant is in beta. Billing is off and no payment details are collected. Paid pricing will be announced later, in advance.",
+    lead: "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected. Request access and we will reply by email.",
     plans: [
       {
         name: "Free beta",
         price: "Free",
-        summary: "Everything that works today, while the product is in beta.",
+        summary:
+          "Access is by request while the website chat assistant is in beta. Everything that works today is included at no charge.",
         items: [
           "Assistants and knowledge uploads",
           "Website widget and browser SDK",
@@ -479,18 +480,23 @@ export const marketingPages: SitePage[] = [
       },
     ],
     notes: [
+      "Paid plans are not yet available. There is nothing to buy and no checkout on this page.",
       "No payment details are collected during the beta, and nothing is charged.",
       "Paid plans and usage limits will be published before any charge starts, with notice to account owners.",
-      "Questions about pricing or beta access? Email founder@oraone.in.",
+      "Request beta access through the contact page, or email founder@oraone.in directly.",
     ],
     faqs: [
       {
-        q: "Will I be charged later?",
-        a: "Not without notice. Pricing is not final yet; any paid plan will be announced in advance and you can decide then.",
+        q: "Are paid plans available?",
+        a: "No. Paid plans are not yet available and pricing is not final. The free beta is the only way to use OraOne today, and access is by request.",
       },
       {
-        q: "Who do I talk to about pricing?",
-        a: "Email founder@oraone.in and you will get a direct answer, including what is free today and what is still on the roadmap.",
+        q: "How do I get access?",
+        a: "Request access through the contact page or email founder@oraone.in. Tell us about your business and we will reply by email.",
+      },
+      {
+        q: "Will I be charged later?",
+        a: "Not without notice. Any paid plan will be announced in advance and you can decide then.",
       },
       {
         q: "Can I keep my data if plans change?",
@@ -690,13 +696,13 @@ export const marketingPages: SitePage[] = [
     path: "/contact",
     title: "Contact | OraOne",
     eyebrow: "Contact",
-    lead: "Email founder@oraone.in directly, or use this form — it opens a ready-to-send email in your own mail app.",
+    lead: "Request beta access, ask about pricing, or ask anything else. Send this form, or email founder@oraone.in directly.",
     fields: ["name", "email", "company", "message"],
     messageLabel: "Your message",
-    submitLabel: "Open in my email app",
+    submitLabel: "Send message",
     notice:
-      "This form does not send anything by itself. It prepares an email to founder@oraone.in in your mail app, and nothing is sent until you press send there.",
-    emailSubject: "OraOne enquiry",
+      "This form sends your message to OraOne and we reply to the email address you give. Prefer your own mail app? Email founder@oraone.in directly.",
+    submitType: "contact",
   },
   {
     kind: "form",
@@ -706,10 +712,10 @@ export const marketingPages: SitePage[] = [
     lead: "See how the assistant, inbox and leads fit together. Everything on this page and in the sample workspace is example data — not real customers or results.",
     fields: ["name", "email", "company", "message"],
     messageLabel: "What would you like to see with your own documents?",
-    submitLabel: "Open in my email app",
+    submitLabel: "Request a demo",
     notice:
-      "Want a walkthrough with your own documents in mind? This form prepares an email to founder@oraone.in in your mail app; nothing is sent until you press send there.",
-    emailSubject: "OraOne demo request",
+      "Want a walkthrough with your own documents in mind? Send this form and we reply to the email address you give. You can also email founder@oraone.in directly.",
+    submitType: "demo",
     sample: true,
   },
 ];

@@ -63,6 +63,7 @@ vi.mock("@/lib/api/auth", () => ({
   verifyEmailCode: vi.fn(),
   getMe: vi.fn(),
   logout: vi.fn(),
+  getCaptchaConfig: vi.fn(async () => ({ enabled: false, site_key: null })),
 }));
 
 vi.mock("@/lib/api/inbox", () => ({

@@ -43,7 +43,11 @@ not inside a container.
    - Google Cloud OAuth clients, for Google Drive, Google Calendar and Google Sheets (optional).
    - Slack, Notion and HubSpot OAuth apps (optional).
    - An ElevenLabs account, for more natural spoken replies on AI Voice (optional).
-   - A Stripe account (optional; billing stays off unless enabled).
+   - A Stripe account (not needed for the free beta; billing stays off with
+     `ORAONE_FREE_ACCESS_ONLY=true`, the default, and there is no paid checkout).
+   - A Cloudflare account for Turnstile CAPTCHA (optional; only if you want
+     CAPTCHA — set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without
+     them, rate limits and email-code sign-in apply as before).
 3. **A server** with Docker and Docker Compose, and a clone of this repository at the
    release you are deploying. Check the release tag or commit before you build.
 
@@ -83,7 +87,16 @@ Set these in production (see [CONFIGURATION](CONFIGURATION.md) sections 1 to 5):
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_SSL`.
 - `UPLOAD_DIR`: set this to a directory the container user can write, for example the path the volume uses (`/var/lib/oraone/uploads`). Compose already sets it.
 - `ALLOW_DEV_PASSWORD_LOGIN`: leave unset or `false`.
-- `ORAONE_FREE_ACCESS_ONLY`: leave at the default unless billing is intended.
+- `ORAONE_FREE_ACCESS_ONLY`: leave at the default (`true`, free beta, no paid
+  checkout) until legal approval, a production server and a payment provider
+  are all ready — see [DECISIONS](../DECISIONS.md).
+- `AI_DAILY_USD_CAP` / `AI_MONTHLY_USD_CAP`: optional per-organization AI spend
+  caps in USD; defaults are `1` (US$1/day) and `5` (US$5/month). Free-plan AI
+  use is also capped at 100 messages/day and 250,000 tokens/month.
+- `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`: optional Cloudflare Turnstile
+  CAPTCHA. Set both to enable it; leave both unset to keep only the existing
+  rate-limit and email-code protections. The secret key goes in the server env
+  file / secret store only.
 - `INTEGRATIONS_ENCRYPTION_KEY`: set it explicitly (a Fernet key) if you use integrations, so that rotating `JWT_SECRET_KEY` does not make stored integration tokens unreadable.
 - Provider settings only if you use that feature: the Twilio, Meta and Google groups.
   For Twilio, `PUBLIC_API_BASE_URL` must be `https://<your-domain>` and is required by the startup check.

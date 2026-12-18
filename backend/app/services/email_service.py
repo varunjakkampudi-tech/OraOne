@@ -258,6 +258,56 @@ def send_login_otp(
     )
 
 
+def _email_change_otp_text(code: str, expires_in: str) -> str:
+    """Plain-text part of the email-change verification email."""
+    return (
+        f"Your OraOne email change code is {code}.\n\n"
+        f"It expires in {expires_in} and works once. Do not share it with anyone.\n\n"
+        "If you did not ask to change the email address on an OraOne account, "
+        "you can ignore this email. Nothing changes without this code.\n"
+    )
+
+
+def send_email_change_otp(
+    to: str, *, code: str, expires_in: str = LOGIN_OTP_EXPIRES_IN
+) -> bool:
+    """Email an email-change confirmation code to the new address.
+
+    Same delivery contract as :func:`send_login_otp`: Resend primary, SMTP
+    fallback, True only when a provider accepted the message. Synchronous:
+    async callers must run it off the event loop (``asyncio.to_thread``).
+    """
+    subject = f"{code} is your OraOne email change code"
+    preheader = "Enter this code to confirm your new email address."
+    context = {"code": code, "expires_in": expires_in}
+    if settings.resend_api_key:
+        html_body = render(
+            "email_change_otp.html", subject, context, preheader=preheader
+        )
+        idempotency_key = hashlib.sha256(
+            f"email-change-otp|{to}|{code}".encode()
+        ).hexdigest()
+        if resend_client.send(
+            api_key=settings.resend_api_key,
+            from_address=settings.resend_from,
+            to=to,
+            subject=subject,
+            html=html_body,
+            text=_email_change_otp_text(code, expires_in),
+            idempotency_key=idempotency_key,
+        ):
+            return True
+        log.warning("email_change_otp_resend_failed_falling_back_to_smtp")
+    return send_email(
+        to=to,
+        subject=subject,
+        template="email_change_otp.html",
+        preheader=preheader,
+        context=context,
+        allow_resend=False,
+    )
+
+
 def send_team_invite(
     to: str,
     *,

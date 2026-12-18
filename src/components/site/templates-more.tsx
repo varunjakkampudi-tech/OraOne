@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTurnstile } from "@/components/oraone/use-turnstile";
+import { submitContact } from "@/lib/api/contact";
+import { messageOf } from "@/lib/api/client";
 import { DOCS_TREE } from "@/content/site/navigation";
 import type {
   ArticlePage,
@@ -168,8 +171,8 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                   <SecondaryLink link={SECONDARY_CTA} />
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                  No card, no payment details, nothing charged during the beta. Sign-up is closed
-                  until legal approval — request access and we reply by email.
+                  No card, no payment details, nothing charged during the beta, and no paid
+                  checkout. Access is by request — we reply by email.
                 </p>
               </article>
             ))}
@@ -183,20 +186,21 @@ function PricingTemplate({ page }: { page: PricingPage }) {
             </ul>
           </div>
           <aside className="rounded-2xl border border-border bg-background p-6 md:p-8 lg:col-span-5">
-            <h2 className="text-xl font-semibold tracking-tight">Talk to the founder</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Request access</h2>
             <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
-              Pricing is not final, so there is no price list to hide behind. Email us about your
-              business and you will get a straight answer on what is free today, what is planned,
-              and what paid plans are likely to cover.
+              Paid plans are not yet available, so there is no price list to hide behind. Request
+              free beta access and tell us about your business — you will get a straight answer on
+              what is free today and what is still planned.
             </p>
-            <p className="mt-5">
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <PrimaryLink link={PRIMARY_CTA} />
               <a
-                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne pricing question")}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-[15px] font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne beta access request")}`}
+                className="inline-flex min-h-11 items-center gap-2 break-all rounded-lg border border-border px-5 py-2.5 text-[15px] font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Email {CONTACT_EMAIL}
               </a>
-            </p>
+            </div>
             <p className="mt-4 text-base text-muted-foreground">
               Already have an account? Use Sign in at the top of the page.
             </p>
@@ -563,7 +567,10 @@ function HubTemplate({ page }: { page: HubPage }) {
 }
 
 function FormTemplate({ page }: { page: FormPage }) {
-  const [opened, setOpened] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState("");
+  const [formError, setFormError] = useState("");
+  const turnstile = useTurnstile(page.submitType === "demo" ? "demo-request" : "contact");
   const label: Record<FormPage["fields"][number], string> = {
     name: "Full name",
     email: "Work email",
@@ -615,7 +622,7 @@ function FormTemplate({ page }: { page: FormPage }) {
               <h2 className="text-lg font-semibold">Email us directly</h2>
               <ul className="mt-3 grid gap-2">
                 {mailboxes.map((box) => (
-                  <li key={box.email} className="flex flex-wrap gap-x-3 text-[17px]">
+                  <li key={box.label} className="flex flex-wrap gap-x-3 text-[17px]">
                     <span className="text-muted-foreground">{box.label}:</span>
                     <a
                       href={`mailto:${box.email}`}
@@ -631,22 +638,44 @@ function FormTemplate({ page }: { page: FormPage }) {
         </div>
         <form
           className="grid min-w-0 gap-5 self-start rounded-2xl border border-border bg-background p-6 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-8 lg:col-span-6 lg:col-start-7"
-          onSubmit={(event) => {
-            // No form backend: compose a real email in the visitor's mail app instead of
-            // pretending a message was sent.
+          onSubmit={async (event) => {
             event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const lines = [
-              `Name: ${String(data.get("name") ?? "")}`,
-              `Email: ${String(data.get("email") ?? "")}`,
-              `Company: ${String(data.get("company") ?? "")}`,
-              "",
-              String(data.get("message") ?? ""),
-            ];
-            window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-              page.emailSubject,
-            )}&body=${encodeURIComponent(lines.join("\n"))}`;
-            setOpened(true);
+            setFormError("");
+            setSentTo("");
+            if (turnstile.guardMessage) {
+              setFormError(turnstile.guardMessage);
+              return;
+            }
+            const form = event.currentTarget;
+            const data = new FormData(form);
+            const email = String(data.get("email") ?? "").trim();
+            const message = String(data.get("message") ?? "").trim();
+            setSending(true);
+            try {
+              await submitContact({
+                name: String(data.get("name") ?? "").trim(),
+                email,
+                ...(String(data.get("company") ?? "").trim()
+                  ? { company: String(data.get("company")).trim() }
+                  : {}),
+                message: page.path === "/help/contact" ? `Support request:\n\n${message}` : message,
+                type: page.submitType,
+                ...(turnstile.token ? { turnstile_token: turnstile.token } : {}),
+              });
+              form.reset();
+              setSentTo(email);
+              turnstile.reset();
+            } catch (err) {
+              turnstile.reset();
+              setFormError(
+                messageOf(
+                  err,
+                  "Your message couldn't be sent right now. Please try again, or email us directly.",
+                ),
+              );
+            } finally {
+              setSending(false);
+            }
           }}
         >
           {page.fields.map((field) => {
@@ -681,21 +710,37 @@ function FormTemplate({ page }: { page: FormPage }) {
               </div>
             );
           })}
+          {turnstile.element}
+          {formError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-[15px] leading-relaxed text-destructive"
+            >
+              {formError} You can also email{" "}
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="font-medium underline underline-offset-4"
+              >
+                {CONTACT_EMAIL}
+              </a>{" "}
+              directly.
+            </p>
+          )}
           <Button
             type="submit"
             size="lg"
+            disabled={sending}
             className="h-11 justify-self-start rounded-lg px-5 text-[15px] font-medium shadow-none"
           >
-            {page.submitLabel}
+            {sending ? "Sending…" : page.submitLabel}
             <ArrowRight aria-hidden="true" />
           </Button>
-          {opened && (
+          {sentTo && (
             <p
               role="status"
               className="rounded-lg border border-border bg-muted/40 p-4 text-[15px] leading-relaxed"
             >
-              Your email app should now show a draft addressed to {CONTACT_EMAIL}. Nothing has been
-              sent yet — press send in your email app to reach us. If nothing opened, email{" "}
+              Message received. We will reply to {sentTo}. If you do not hear back, email{" "}
               {CONTACT_EMAIL} directly.
             </p>
           )}

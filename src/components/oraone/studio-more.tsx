@@ -1,8 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ApiError, messageOf } from "@/lib/api/client";
-import { getMe, logoutAll, type Me } from "@/lib/api/auth";
+import {
+  getMe,
+  listSessions,
+  logoutAll,
+  requestEmailChange,
+  revokeSession,
+  verifyEmailChange,
+  type AuthSession,
+  type Me,
+} from "@/lib/api/auth";
+import { useTurnstile } from "./use-turnstile";
 import {
   deleteAccount,
   exportAccountData,
@@ -18,8 +28,9 @@ import {
 } from "@/lib/api/api-keys";
 import { getAnalyticsOverview, type AnalyticsOverview } from "@/lib/api/analytics";
 import { StudioFrame, canOpenAdminConsole, useStudioWorkspace } from "./studio";
-import { Loading, Notice } from "./studio-ui";
+import { ErrorNotice, Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
+import { simplifyUserAgent } from "@/lib/session-device";
 
 // API keys, analytics and account screens under /studio. Each reads from or
 // writes to the API; nothing is simulated.
@@ -516,17 +527,370 @@ export function AccountDataSection({
   );
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Change the account email: a code is emailed to the new address and only
+ * verifying it applies the change. The backend revokes every session on
+ * verify, so success signs this device out too and returns to sign-in.
+ */
+export function EmailChangeSection({
+  currentEmail,
+  onSignedOut,
+}: {
+  currentEmail: string;
+  onSignedOut: () => void;
+}) {
+  const [step, setStep] = useState<"email" | "code" | "done">("email");
+  const [newEmail, setNewEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const turnstile = useTurnstile("email-change");
+  const field =
+    "rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  useEffect(() => {
+    if (step !== "done") return;
+    const timer = setTimeout(onSignedOut, 3000);
+    return () => clearTimeout(timer);
+  }, [step, onSignedOut]);
+
+  async function requestCode(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    const target = newEmail.trim();
+    if (!EMAIL_PATTERN.test(target)) return setError("Enter a valid new email address.");
+    if (target.toLowerCase() === currentEmail.trim().toLowerCase())
+      return setError("That is already your account email. Enter a different address.");
+    if (turnstile.guardMessage) return setError(turnstile.guardMessage);
+    setBusy(true);
+    try {
+      await requestEmailChange({
+        new_email: target,
+        ...(turnstile.token ? { turnstile_token: turnstile.token } : {}),
+      });
+      setNewEmail(target);
+      setCode("");
+      setStep("code");
+      turnstile.reset();
+    } catch (err) {
+      turnstile.reset();
+      setError(messageOf(err, "Couldn't send a code to the new address. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!/^\d{6}$/.test(code.trim())) return setError("Enter the 6-digit code from your email.");
+    setBusy(true);
+    try {
+      await verifyEmailChange({ code: code.trim() });
+      setStep("done");
+    } catch (err) {
+      setError(
+        messageOf(err, "That code is invalid or has expired. Request a new code and try again."),
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="acc-email-change-heading"
+      className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <h2 id="acc-email-change-heading" className="text-xl font-semibold">
+        Change email
+      </h2>
+      {step === "done" ? (
+        <div className="grid gap-3">
+          <Notice>
+            Your email has been changed to {newEmail}. For your security you have been signed out
+            everywhere, including this device. Sign in with your new email address.
+          </Notice>
+          <Button type="button" className="justify-self-start" onClick={onSignedOut}>
+            Go to sign-in
+          </Button>
+        </div>
+      ) : step === "email" ? (
+        <form onSubmit={requestCode} className="grid gap-3">
+          <p className="text-sm text-muted-foreground">
+            We email a one-time code to the new address. Your email only changes after you enter
+            that code, and changing it signs out every session.
+          </p>
+          <label htmlFor="acc-new-email" className="text-sm font-medium">
+            New email address
+          </label>
+          <input
+            id="acc-new-email"
+            type="email"
+            autoComplete="email"
+            className={field}
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            placeholder="you@company.com"
+            aria-invalid={Boolean(error)}
+          />
+          {turnstile.element}
+          {error && <Notice kind="error">{error}</Notice>}
+          <Button type="submit" disabled={busy} className="justify-self-start">
+            {busy ? "Sending code…" : "Email me a code"}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={verify} className="grid gap-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            If <strong className="text-foreground">{newEmail}</strong> can receive mail, a code is
+            on its way. Enter it to confirm the change. This signs out every session, including this
+            one.
+          </p>
+          <label htmlFor="acc-email-code" className="text-sm font-medium">
+            Code sent to your new email
+          </label>
+          <input
+            id="acc-email-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            className={`${field} max-w-56 text-center text-lg font-semibold tracking-[0.35em]`}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            placeholder="6-digit code"
+            aria-invalid={Boolean(error)}
+          />
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Verifying…" : "Verify and change email"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError("");
+              }}
+            >
+              Use a different email
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Active sessions for the account, with per-session revoke and the
+ * sign-out-everywhere control. Load failures degrade to an honest error with
+ * retry; the sign-out-everywhere control stays available either way.
+ */
+export function SessionsSection({ onSignedOut }: { onSignedOut: () => void }) {
+  const [sessions, setSessions] = useState<AuthSession[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [status, setStatus] = useState("");
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const load = useCallback(() => {
+    setLoadError("");
+    listSessions()
+      .then(setSessions)
+      .catch((err) =>
+        setLoadError(messageOf(err, "Couldn't load your sessions. Please try again.")),
+      );
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function revoke(session: AuthSession) {
+    setActionError("");
+    setStatus("");
+    setRevokingId(session.id);
+    try {
+      await revokeSession(session.id);
+      if (session.current) {
+        onSignedOut();
+        return;
+      }
+      setSessions((current) => (current ?? []).filter((item) => item.id !== session.id));
+      setConfirmRevokeId(null);
+      setStatus("That session has been signed out.");
+    } catch (err) {
+      setActionError(messageOf(err, "Couldn't sign out that session. Please try again."));
+    } finally {
+      setRevokingId(null);
+    }
+  }
+
+  async function signOutEverywhere() {
+    setSigningOut(true);
+    setActionError("");
+    try {
+      await logoutAll();
+      onSignedOut();
+    } catch (err) {
+      setActionError(
+        messageOf(err, "Couldn't sign out other sessions. You are still signed in here."),
+      );
+      setSigningOut(false);
+      setConfirmSignOutAll(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="acc-sessions-heading"
+      className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <h2 id="acc-sessions-heading" className="text-xl font-semibold">
+        Sessions
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        OraOne signs you in with an emailed code, so there is no password to change. These are the
+        devices currently signed in to your account. Sign out any you do not recognise.
+      </p>
+      {loadError ? (
+        <ErrorNotice message={loadError} onRetry={load} />
+      ) : sessions === null ? (
+        <Loading label="Loading sessions…" />
+      ) : sessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No active sessions were returned for this account.
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {sessions.map((session) => (
+            <li key={session.id} className="grid gap-2 rounded-lg border border-border px-3.5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex flex-wrap items-center gap-2 font-medium">
+                  {simplifyUserAgent(session.user_agent)}
+                  {session.current && (
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                      Current
+                    </span>
+                  )}
+                </span>
+                {confirmRevokeId !== session.id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmRevokeId(session.id);
+                      setActionError("");
+                      setStatus("");
+                    }}
+                  >
+                    Sign out
+                  </Button>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Signed in {when(session.created_at)} · Last active {when(session.last_seen_at)}
+              </p>
+              {confirmRevokeId === session.id && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">
+                    {session.current
+                      ? "Sign out this device? You will need a new code to sign back in."
+                      : "Sign out this session?"}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={revokingId === session.id}
+                    onClick={() => revoke(session)}
+                  >
+                    {revokingId === session.id ? "Signing out…" : "Yes, sign out"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={revokingId === session.id}
+                    onClick={() => setConfirmRevokeId(null)}
+                  >
+                    Keep session
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {status && (
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+      )}
+      <div className="border-t border-border pt-3">
+        {confirmSignOutAll ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">Sign out everywhere, including this device?</span>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={signingOut}
+              onClick={signOutEverywhere}
+            >
+              Yes, sign out everywhere
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={signingOut}
+              onClick={() => setConfirmSignOutAll(false)}
+            >
+              Stay signed in
+            </Button>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() => setConfirmSignOutAll(true)}
+          >
+            Sign out everywhere
+          </Button>
+        )}
+      </div>
+      {actionError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {actionError}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function AccountPage() {
   const navigate = useNavigate();
+  const goToSignIn = useCallback(
+    () => navigate({ to: "/auth/sign-in", replace: true }),
+    [navigate],
+  );
   const workspace = useStudioWorkspace();
   const [me, setMe] = useState<Me | null>(null);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [sessionError, setSessionError] = useState("");
   const [accountDeleted, setAccountDeleted] = useState(false);
 
   useEffect(() => {
@@ -561,21 +925,6 @@ export function AccountPage() {
       setError(messageOf(err, "Couldn't save your name."));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function signOutEverywhere() {
-    setSigningOut(true);
-    setSessionError("");
-    try {
-      await logoutAll();
-      navigate({ to: "/auth/sign-in", replace: true });
-    } catch (err) {
-      setSessionError(
-        messageOf(err, "Couldn't sign out other sessions. You are still signed in here."),
-      );
-      setSigningOut(false);
-      setConfirmSignOutAll(false);
     }
   }
 
@@ -624,8 +973,8 @@ export function AccountPage() {
                 aria-describedby="acc-email-hint"
               />
               <p id="acc-email-hint" className="text-sm text-muted-foreground">
-                Sign-in codes go to this address. Changing it is not available yet — contact support
-                if you need a different email.
+                Sign-in codes go to this address. To use a different address, use Change email
+                below.
               </p>
               <label htmlFor="acc-name" className="text-sm font-medium">
                 Full name
@@ -673,60 +1022,14 @@ export function AccountPage() {
           )}
 
           {!accountDeleted && (
-            <section
-              key="sessions"
-              aria-labelledby="acc-sessions-heading"
-              className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-            >
-              <h2 id="acc-sessions-heading" className="text-xl font-semibold">
-                Sessions
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                OraOne signs you in with an emailed code, so there is no password to change. A list
-                of individual devices is not available yet, but you can end every session at once —
-                including this one — if a device is lost.
-              </p>
-              {confirmSignOutAll ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">
-                    Sign out everywhere, including this device?
-                  </span>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={signingOut}
-                    onClick={signOutEverywhere}
-                  >
-                    Yes, sign out everywhere
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={signingOut}
-                    onClick={() => setConfirmSignOutAll(false)}
-                  >
-                    Stay signed in
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="justify-self-start"
-                  onClick={() => setConfirmSignOutAll(true)}
-                >
-                  Sign out everywhere
-                </Button>
-              )}
-              {sessionError && (
-                <p role="alert" className="text-sm font-medium text-destructive">
-                  {sessionError}
-                </p>
-              )}
-            </section>
+            <EmailChangeSection
+              key="email-change"
+              currentEmail={me.email}
+              onSignedOut={goToSignIn}
+            />
           )}
+
+          {!accountDeleted && <SessionsSection key="sessions" onSignedOut={goToSignIn} />}
 
           <AccountDataSection
             key="data"
