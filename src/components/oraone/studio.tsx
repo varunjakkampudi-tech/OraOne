@@ -378,7 +378,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       >
         Skip to studio content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link
@@ -651,7 +651,7 @@ export function StudioHome() {
                     <Link
                       to="/studio/assistants/$id"
                       params={{ id: a.id }}
-                      className="flex h-full items-center gap-4 rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex h-full items-center gap-4 rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent">
                         <Bot className="size-5" aria-hidden="true" />
@@ -669,7 +669,7 @@ export function StudioHome() {
               <form
                 id="new-assistant-form"
                 onSubmit={createAssistant}
-                className="grid max-w-xl gap-3 rounded-xl border border-border bg-card p-5"
+                className="grid max-w-xl gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
               >
                 <h3 className="text-base font-semibold">New assistant</h3>
                 <label htmlFor="a-name" className="text-sm font-medium">
@@ -1043,7 +1043,7 @@ export function StudioAssistant({ id }: { id: string }) {
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <form
           onSubmit={save}
-          className="grid content-start gap-2 rounded-xl border border-border bg-card p-5"
+          className="grid content-start gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
         >
           <h2 className="text-xl font-semibold">Configuration</h2>
           <label htmlFor="c-name" className="text-sm font-medium">
@@ -1309,7 +1309,7 @@ export function StudioAssistant({ id }: { id: string }) {
           </div>
         </form>
         <section
-          className="flex min-h-[28rem] flex-col rounded-xl border border-border bg-card p-5"
+          className="flex min-h-[28rem] flex-col rounded-xl border border-border bg-card p-5 shadow-sm"
           aria-label="Playground"
         >
           <h2 className="text-xl font-semibold">Playground</h2>

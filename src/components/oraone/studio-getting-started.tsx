@@ -236,7 +236,7 @@ export function GettingStartedPage() {
       )}
 
       <section aria-labelledby="use-case-heading" className="mt-8 grid gap-4">
-        <h2 id="use-case-heading" className="text-xl font-semibold">
+        <h2 id="use-case-heading" className="text-xl font-semibold tracking-[-0.02em]">
           What do you want to do?
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -248,7 +248,7 @@ export function GettingStartedPage() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => choose(item.id)}
-                  className={`flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border p-4 text-left transition-colors ${selected ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted"}`}
+                  className={`flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-primary bg-brand-soft shadow-sm" : "border-border bg-card hover:border-primary/40 hover:bg-muted/60"}`}
                 >
                   <span className="font-semibold break-words">{item.title}</span>
                   <span className="text-sm text-muted-foreground break-words">{item.forWho}</span>
@@ -261,7 +261,7 @@ export function GettingStartedPage() {
 
       <section aria-labelledby="steps-heading" className="mt-8 grid gap-4">
         <div className="grid gap-2">
-          <h2 id="steps-heading" className="text-xl font-semibold break-words">
+          <h2 id="steps-heading" className="text-xl font-semibold tracking-[-0.02em] break-words">
             Steps for {useCase.title.toLowerCase()}
           </h2>
           <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -275,7 +275,7 @@ export function GettingStartedPage() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={loading ? undefined : progress.percent}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
           >
             <div
               className="h-full rounded-full bg-primary transition-[width]"
@@ -295,7 +295,7 @@ export function GettingStartedPage() {
             return (
               <li
                 key={item.step.id}
-                className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-start"
+                className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-start sm:p-5"
               >
                 <div className="grid min-w-0 gap-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -315,7 +315,7 @@ export function GettingStartedPage() {
       </section>
 
       <section aria-labelledby="limits-heading" className="mt-8 grid gap-2">
-        <h2 id="limits-heading" className="text-xl font-semibold">
+        <h2 id="limits-heading" className="text-xl font-semibold tracking-[-0.02em]">
           What OraOne will not do
         </h2>
         <p className="text-sm text-muted-foreground break-words">{useCase.limits}</p>

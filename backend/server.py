@@ -118,7 +118,21 @@ async def lifespan(app: FastAPI):
 
 
 # ---------- App ----------
-app = FastAPI(title="OraOne API", version="2.0.0", lifespan=lifespan)
+# Interactive API docs are a development aid only. In every production-like
+# environment (anything not explicitly development/dev/local/test) the
+# Swagger UI, ReDoc and the OpenAPI schema are not served at all, so the full
+# API surface is never published unauthenticated.
+from app.core.config import settings as _settings  # noqa: E402
+
+_docs_enabled = _settings.is_development
+app = FastAPI(
+    title="OraOne API",
+    version="2.0.0",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 api = APIRouter(prefix="/api")
 
 

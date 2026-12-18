@@ -259,7 +259,7 @@ export function InboxPage() {
                   <Link
                     to="/studio/inbox/$conversationId"
                     params={{ conversationId: c.id }}
-                    className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">
@@ -472,7 +472,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
           {conversation && (
             <form
               onSubmit={sendReply}
-              className="mt-6 grid gap-2 rounded-xl border border-border bg-card p-5"
+              className="mt-6 grid gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
             >
               <label htmlFor="inbox-reply" className="text-base font-semibold">
                 Reply as your team
@@ -859,7 +859,7 @@ export function LeadsPage() {
               ["Won", stats.won],
             ] as const
           ).map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-border bg-card p-4">
+            <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
               <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="mt-1 text-2xl font-semibold">{value}</dd>
             </div>
@@ -931,7 +931,7 @@ export function LeadsPage() {
               return (
                 <li
                   key={lead.id}
-                  className="grid gap-3 rounded-xl border border-border bg-card p-4"
+                  className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-sm"
                 >
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="min-w-0">

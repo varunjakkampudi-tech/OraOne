@@ -25,6 +25,7 @@ section heading, source file).
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import logging
@@ -658,7 +659,8 @@ async def _run_pipeline(session: AsyncSession, document_id: uuid.UUID) -> None:
         embeddings: list[Optional[list[float]]] = [None] * len(chunk_texts)
         provider = get_embedding_provider()
         if getattr(provider, "name", "") == "hash" or not chunk_texts:
-            embeddings = _embed_chunks(chunk_texts)
+            # Embedding may call a provider over HTTP; never block the loop.
+            embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
         else:
             from app.services import usage_service
 
@@ -673,7 +675,7 @@ async def _run_pipeline(session: AsyncSession, document_id: uuid.UUID) -> None:
             if reservation is None:
                 log.warning("embed skipped doc=%s: AI allowance exhausted", doc.id)
             else:
-                embeddings = _embed_chunks(chunk_texts)
+                embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
                 await usage_service.settle_ai_call(
                     session,
                     reservation,

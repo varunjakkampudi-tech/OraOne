@@ -21,9 +21,9 @@ pydantic[email]>=2.6,<3.0       # pulls in email-validator for EmailStr
 python-dotenv>=1.0,<2.0
 
 # ---- HTTP clients ----
-requests>=2.31,<3.0
 httpx>=0.27,<1.0                 # used by connectors + website crawler
-httpx2>=2.0,<3.0                # Starlette TestClient compatibility
+# requests/httpx2 have no import anywhere in the backend; they live in
+# requirements-dev.txt so the runtime image does not carry them.
 
 # ---- PostgreSQL (system-of-record) ----
 SQLAlchemy[asyncio]>=2.0,<2.1

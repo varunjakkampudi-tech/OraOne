@@ -128,14 +128,17 @@ export function AdminConfigPanel() {
       {state.kind === "ready" && state.data.restart_required && (
         <div
           role="status"
-          className="mb-4 rounded-md border border-amber-500 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"
+          className="mb-4 rounded-xl border border-border bg-[var(--brand-soft)] p-4 text-sm text-foreground"
         >
           <strong>Restart required.</strong> Published changes apply when the API restarts. Restart
           every API worker, then reload this page.
         </div>
       )}
       {notice && (
-        <div role="status" className="mb-4 rounded-md border p-4 text-sm">
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-border bg-card p-4 text-sm shadow-sm"
+        >
           {notice}
         </div>
       )}
@@ -154,7 +157,10 @@ export function AdminConfigPanel() {
       )}
 
       {state.kind === "error" && (
-        <div role="alert" className="rounded-md border border-destructive p-4 text-sm">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive bg-card p-4 text-sm shadow-sm"
+        >
           <p>{state.message}</p>
           <Button
             type="button"
@@ -218,7 +224,7 @@ export function AdminConfigPanel() {
               <h3 id={`cfg-${slug(section.group)}`} className="mb-2 text-base font-semibold">
                 {section.group}
               </h3>
-              <ul className="divide-y rounded-md border">
+              <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-sm">
                 {section.items.map((item) => (
                   <ConfigRow
                     key={item.name}
@@ -281,7 +287,7 @@ function ConfigRow({
   const status = statusLabel(item);
   const toneClass =
     status.tone === "ok"
-      ? "text-emerald-700 dark:text-emerald-300"
+      ? "text-[var(--success)]"
       : status.tone === "missing"
         ? "text-destructive"
         : "text-muted-foreground";
@@ -298,7 +304,7 @@ function ConfigRow({
           )}
           <span className={`text-xs font-medium ${toneClass}`}>{status.label}</span>
           {item.draft_pending && (
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
+            <span className="rounded bg-[var(--brand-soft)] px-1.5 py-0.5 text-xs font-medium text-foreground">
               Draft pending
             </span>
           )}

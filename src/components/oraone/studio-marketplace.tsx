@@ -54,10 +54,10 @@ function describeInstall(
 }
 
 const PILL_TONE: Record<ListingStatus | "installed", string> = {
-  installable: "border-emerald-600 text-emerald-700 dark:text-emerald-400",
+  installable: "border-[var(--success)] text-[var(--success)]",
   requires_integration: "border-border text-foreground",
   not_supported: "border-destructive text-destructive",
-  installed: "border-emerald-600 text-emerald-700 dark:text-emerald-400",
+  installed: "border-[var(--success)] text-[var(--success)]",
 };
 
 function Pill({ tone, children }: { tone: keyof typeof PILL_TONE; children: string }) {

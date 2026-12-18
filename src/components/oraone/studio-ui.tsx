@@ -16,7 +16,7 @@ export function Notice({
   return (
     <p
       role={kind === "error" ? "alert" : "status"}
-      className={`rounded-lg border px-4 py-3 text-sm ${kind === "error" ? "border-destructive text-destructive" : "border-border bg-muted"}`}
+      className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${kind === "error" ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-border bg-accent text-foreground"}`}
     >
       {children}
     </p>
@@ -32,7 +32,7 @@ export function ErrorNotice({
   onRetry?: (() => void) | undefined;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive px-4 py-3 text-sm text-destructive">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
       <span role="alert">{message}</span>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
@@ -45,8 +45,8 @@ export function ErrorNotice({
 
 export function Loading({ label }: { label: string }) {
   return (
-    <p className="flex items-center gap-2 text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+    <p role="status" className="flex items-center gap-2 text-muted-foreground">
+      <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
       {label}
     </p>
   );
@@ -58,7 +58,7 @@ export function ListSkeleton({ rows = 3, label }: { rows?: number; label: string
     <div role="status" aria-label={label} className="grid gap-3">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-16 w-full rounded-xl" />
+        <Skeleton key={i} className="h-16 w-full rounded-xl border border-border" />
       ))}
     </div>
   );
@@ -68,8 +68,8 @@ export function ListSkeleton({ rows = 3, label }: { rows?: number; label: string
 export function LiveBadge({ live }: { live: boolean }) {
   if (!live) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
-      <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-(--success-soft) px-2.5 py-0.5 text-xs font-medium text-(--success)">
+      <span className="size-1.5 rounded-full bg-(--success)" aria-hidden="true" />
       Live
     </span>
   );
@@ -90,10 +90,12 @@ export function PageHeader({
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] sm:text-[28px]">{title}</h1>
           <LiveBadge live={live} />
         </div>
-        <p className="mt-2 max-w-2xl text-muted-foreground">{description}</p>
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       </div>
       {action && <div className="w-full sm:w-auto">{action}</div>}
     </div>
@@ -111,7 +113,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="grid justify-items-start gap-2 rounded-xl border border-dashed border-border p-6">
+    <div className="grid justify-items-start gap-2 rounded-xl border border-dashed border-border bg-card p-6 shadow-sm">
       <p className="font-medium">{title}</p>
       {children && <p className="text-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
@@ -140,7 +142,7 @@ export function CitationList({ citations }: { citations: Citation[] }) {
                   href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline underline-offset-2"
+                  className="rounded-sm text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {label}
                 </a>

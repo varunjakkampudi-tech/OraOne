@@ -46,7 +46,7 @@ export const legalPages: SitePage[] = [
       {
         heading: "Your choices",
         body: [
-          "You can ask to see, correct or delete personal information we hold about you by emailing privacy@oraone.in.",
+          "You can ask to see, correct or delete personal information we hold about you by emailing founder@oraone.in.",
         ],
       },
       {
@@ -58,7 +58,7 @@ export const legalPages: SitePage[] = [
       {
         heading: "Contact",
         body: [
-          "Questions about this draft: email privacy@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
+          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
         ],
       },
     ],
@@ -136,7 +136,7 @@ export const legalPages: SitePage[] = [
       {
         heading: "Contact",
         body: [
-          "Questions about this draft: email privacy@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
+          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
         ],
       },
     ],

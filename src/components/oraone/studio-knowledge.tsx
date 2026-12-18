@@ -243,7 +243,7 @@ export function KnowledgePage() {
                 ["Ready in this base", processed],
               ] as const
             ).map(([label, value]) => (
-              <div key={label} className="rounded-lg border border-border bg-card p-4">
+              <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
                 <dt className="text-sm text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-2xl font-semibold">{value}</dd>
               </div>
@@ -493,7 +493,7 @@ export function KnowledgePage() {
                         {hits.items.map((hit, i) => (
                           <li
                             key={`${hit.document_id ?? hit.website_page_id ?? "hit"}-${i}`}
-                            className="rounded-lg border border-border bg-card p-4"
+                            className="rounded-lg border border-border bg-card p-4 shadow-sm"
                           >
                             <span className="block text-sm font-medium">{hit.document}</span>
                             <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">

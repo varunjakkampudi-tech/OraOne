@@ -113,7 +113,7 @@ export function ApiKeysPage() {
         <div className="mt-8 grid gap-6 md:grid-cols-[1fr_1.2fr]">
           <form
             onSubmit={create}
-            className="grid content-start gap-3 rounded-xl border border-border bg-card p-5"
+            className="grid content-start gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
           >
             <h2 className="text-xl font-semibold">Create a key</h2>
             <label htmlFor="key-name" className="text-sm">
@@ -143,7 +143,7 @@ export function ApiKeysPage() {
               Create key
             </Button>
           </form>
-          <section className="rounded-xl border border-border bg-card p-5">
+          <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <h2 className="text-xl font-semibold">Existing keys</h2>
             {keys === null && !error ? (
               <div className="mt-3">
@@ -257,14 +257,14 @@ export function AnalyticsPage() {
         <>
           <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Totals">
             {totals.map(([label, value]) => (
-              <div key={label} className="rounded-lg border border-border bg-card p-4">
+              <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
                 <dt className="text-sm text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-2xl font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <section className="rounded-xl border border-border bg-card p-5">
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
               <h2 className="text-xl font-semibold">Conversations by status</h2>
               <ul className="mt-3 grid gap-1 text-sm">
                 {Object.entries(data.breakdowns.conversations_by_status).map(([k, v]) => (
@@ -278,7 +278,7 @@ export function AnalyticsPage() {
                 )}
               </ul>
             </section>
-            <section className="rounded-xl border border-border bg-card p-5">
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
               <h2 className="text-xl font-semibold">Top assistants</h2>
               <ul className="mt-3 grid gap-1 text-sm">
                 {data.top_agents.map((a) => (
@@ -388,7 +388,10 @@ export function AccountPage() {
       )}
       {me && (
         <div className="mt-6 grid max-w-2xl gap-6">
-          <form onSubmit={save} className="grid gap-3 rounded-xl border border-border bg-card p-5">
+          <form
+            onSubmit={save}
+            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+          >
             <h2 className="text-xl font-semibold">Profile</h2>
             <label htmlFor="acc-email" className="text-sm font-medium">
               Email
@@ -450,7 +453,7 @@ export function AccountPage() {
 
           <section
             aria-labelledby="acc-sessions-heading"
-            className="grid gap-3 rounded-xl border border-border bg-card p-5"
+            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
           >
             <h2 id="acc-sessions-heading" className="text-xl font-semibold">
               Sessions
@@ -503,7 +506,7 @@ export function AccountPage() {
 
           <section
             aria-labelledby="acc-data-heading"
-            className="grid gap-3 rounded-xl border border-border bg-card p-5"
+            className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
           >
             <h2 id="acc-data-heading" className="text-xl font-semibold">
               Your data

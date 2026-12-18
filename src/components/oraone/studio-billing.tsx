@@ -62,6 +62,12 @@ export function BillingPage() {
     <StudioFrame>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Billing</h1>
       <p className="mt-2 text-muted-foreground">Your plan, subscription and usage this period.</p>
+      <div className="mt-4">
+        <Notice>
+          Billing is free right now and payments are off. Nothing on this screen charges you, and
+          plan changes are not available yet.
+        </Notice>
+      </div>
       <ProductGuide
         whatItDoes="Shows your current plan, subscription status, and usage for this billing period. Nothing on this screen changes your plan or charges you."
         needs={[
@@ -78,7 +84,7 @@ export function BillingPage() {
           {subscription.error ? (
             <Notice kind="error">{subscription.error}</Notice>
           ) : current ? (
-            <dl className="grid gap-3 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-2">
+            <dl className="grid gap-3 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-2 shadow-sm">
               <div>
                 <dt className="text-muted-foreground">Plan</dt>
                 <dd className="font-medium">{current.plan?.name ?? "Not available"}</dd>
@@ -120,7 +126,10 @@ export function BillingPage() {
             ) : (
               <ul className="grid gap-3" aria-label="Usage metrics">
                 {usage.data.metrics.map((m) => (
-                  <li key={m.metric} className="rounded-lg border border-border bg-card p-4">
+                  <li
+                    key={m.metric}
+                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
+                  >
                     <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                       <span className="font-medium">{m.label}</span>
                       <span className="text-muted-foreground">
@@ -167,7 +176,10 @@ export function BillingPage() {
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2" aria-label="Plans">
                 {plans.data.map((plan) => (
-                  <li key={plan.id} className="rounded-lg border border-border bg-card p-4">
+                  <li
+                    key={plan.id}
+                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-semibold">{plan.name}</h3>
                       {current?.plan_id === plan.id && (

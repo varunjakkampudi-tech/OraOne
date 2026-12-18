@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_BASE } from "@/lib/api/client";
 import { createApiKey, deleteApiKey, listApiKeys } from "@/lib/api/api-keys";
 import { getAnalyticsOverview } from "@/lib/api/analytics";
-import { updateProfileName } from "@/lib/api/account";
+import { deleteAccount, exportAccountData, updateProfileName } from "@/lib/api/account";
 
 function stubFetch(body: unknown = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -59,5 +59,22 @@ describe("analytics and account calls", () => {
     expect(calls[0]?.url).toBe(`${API_BASE}/auth/profile`);
     expect(calls[0]?.init.method).toBe("PATCH");
     expect(calls[0]?.init.body).toBe(JSON.stringify({ full_name: "Ada" }));
+  });
+
+  it("exports the caller's own account data", async () => {
+    const calls = stubFetch({ account: { email: "ada@example.com" } });
+    await exportAccountData();
+    expect(calls[0]?.url).toBe(`${API_BASE}/auth/account/export`);
+    expect(calls[0]?.init.method).toBe("GET");
+  });
+
+  it("deletes the account with the typed confirmation", async () => {
+    const calls = stubFetch({ message: "Your account has been deleted." });
+    await deleteAccount("ada@example.com");
+    expect(calls[0]?.url).toBe(`${API_BASE}/auth/account`);
+    expect(calls[0]?.init.method).toBe("DELETE");
+    expect(calls[0]?.init.body).toBe(
+      JSON.stringify({ confirm_email: "ada@example.com", confirmation: "DELETE" }),
+    );
   });
 });

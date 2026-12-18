@@ -234,7 +234,7 @@ export const docsPages: SitePage[] = [
       },
       {
         title: "Sign-in codes",
-        text: "Codes expire after ten minutes. Request a new one if needed.",
+        text: "Codes expire after five minutes. Request a new one if needed.",
         to: "/auth/sign-in",
       },
       {
@@ -254,7 +254,7 @@ export const docsPages: SitePage[] = [
     messageLabel: "What happened?",
     submitLabel: "Open in my email app",
     notice:
-      "This form prepares an email to founder@oraone.in in your mail app. Nothing is sent until you press send there. You can also email support@oraone.in directly.",
+      "This form prepares an email to founder@oraone.in in your mail app. Nothing is sent until you press send there. You can also email founder@oraone.in directly.",
     emailSubject: "OraOne support request",
   },
 ];

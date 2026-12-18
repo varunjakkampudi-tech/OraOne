@@ -37,22 +37,22 @@ Status labels are defined in the [product portfolio](docs/PRODUCT-PORTFOLIO.md):
 provider account, mail service or setup step is still required before customers can use
 it; **Planned** = not built in this repository. Built is never a claim of being live.
 
-| Area                                                               | Status                                                                                                   |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                           |
-| Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                             |
-| Conversations inbox, leads and lead import                         | Built                                                                                                    |
-| Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                  |
-| Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                    |
-| Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                    |
-| Billing                                                            | Built but **off** (free access). No prices are published                                                 |
-| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                           |
-| Configuration console (staff)                                      | Built. Other admin pages are empty states until their services connect                                   |
-| WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing |
-| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                       |
-| Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                             |
-| Mobile applications                                                | Planned — not in this repository                                                                         |
-| OraOne OS                                                          | Long-term vision, not a product yet                                                                      |
+| Area                                                               | Status                                                                                                                                                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                                                                                             |
+| Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                                                                                               |
+| Conversations inbox, leads and lead import                         | Built                                                                                                                                                                      |
+| Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                                                                                    |
+| Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                      |
+| Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                      |
+| Billing                                                            | Built but **off** (free access). No prices are published                                                                                                                   |
+| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                             |
+| Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support and a few panels still show honest empty states |
+| WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                   |
+| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                                                                                         |
+| Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                                                                                               |
+| Mobile applications                                                | Planned — not in this repository                                                                                                                                           |
+| OraOne OS                                                          | Long-term vision, not a product yet                                                                                                                                        |
 
 ## Architecture
 
@@ -97,7 +97,7 @@ sequenceDiagram
   participant M as Resend / SMTP
   U->>W: Enter email
   W->>A: POST /api/auth/email-code/request
-  A->>M: Send six-digit code (10 min, single use)
+  A->>M: Send six-digit code (5 min, single use)
   A-->>W: 200 for known and unknown emails alike
   U->>W: Enter code
   W->>A: POST /api/auth/email-code/verify

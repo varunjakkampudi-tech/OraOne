@@ -53,7 +53,7 @@ class ProviderSpec:
     connector_cls: Type[BaseConnector]
     auth: str = "oauth"  # oauth | api_key | webhook
     icon: str = "Plug"  # lucide-react icon name for the UI
-    color: str = "#2563EB"
+    color: str = "#4F46E5"
     description: str = ""
     # ``available`` = real connector is implemented for provider auth/sync;
     # other providers are catalog-only. Explicit mock connections exist only

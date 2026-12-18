@@ -10,6 +10,8 @@ Endpoints:
     GET  /api/auth/me                   profile of the signed-in user
     PATCH /api/auth/profile             update the display name
     GET  /api/auth/identity             provision and read the account identity
+    GET  /api/auth/account/export       export the caller's own account data
+    DELETE /api/auth/account            delete the caller's own account
 
 Routes stay thin: the rules live in :mod:`app.services.auth_service`.
 """
@@ -25,6 +27,9 @@ from app.core.cookies import REFRESH_COOKIE_NAME, clear_auth_cookies, set_auth_c
 from app.database.session import get_db
 from app.middleware.jwt_auth import get_current_user_claims
 from app.schemas.auth import (
+    AccountExportResponse,
+    DeleteAccountRequest,
+    DeleteAccountResponse,
     EmailCodeRequest,
     IdentityMembership,
     IdentityOrganization,
@@ -33,12 +38,12 @@ from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
     RefreshTokenRequest,
-    TokensResponse,
+    SessionResponse,
     UpdateProfileRequest,
     UserProfile,
     VerifyLoginOtpRequest,
 )
-from app.services import IdentityService, auth_service, user_service
+from app.services import IdentityService, account_service, auth_service, user_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -82,21 +87,21 @@ async def legal_versions():
     }
 
 
-@router.post("/email-code/verify", response_model=TokensResponse)
+@router.post("/email-code/verify", response_model=SessionResponse)
 async def email_code_verify(
     payload: VerifyLoginOtpRequest,
     response: Response,
     session: AsyncSession = Depends(get_db),
 ):
-    """Exchange the emailed code for an httpOnly session cookie and tokens."""
+    """Exchange the emailed code for an httpOnly session cookie."""
     tokens = await auth_service.verify_email_code(session, payload)
     set_auth_cookies(
         response, access_token=tokens.access_token, refresh_token=tokens.refresh_token
     )
-    return tokens
+    return SessionResponse(token_type=tokens.token_type, expires_in=tokens.expires_in)
 
 
-@router.post("/dev-login", response_model=TokensResponse)
+@router.post("/dev-login", response_model=SessionResponse)
 async def dev_login(
     payload: LoginRequest,
     response: Response,
@@ -107,13 +112,13 @@ async def dev_login(
     set_auth_cookies(
         response, access_token=tokens.access_token, refresh_token=tokens.refresh_token
     )
-    return tokens
+    return SessionResponse(token_type=tokens.token_type, expires_in=tokens.expires_in)
 
 
 # ── Session management ────────────────────────────────────────────────────
 
 
-@router.post("/refresh", response_model=TokensResponse)
+@router.post("/refresh", response_model=SessionResponse)
 async def refresh(
     request: Request, response: Response, payload: Optional[RefreshTokenRequest] = None
 ):
@@ -129,7 +134,7 @@ async def refresh(
     set_auth_cookies(
         response, access_token=tokens.access_token, refresh_token=tokens.refresh_token
     )
-    return tokens
+    return SessionResponse(token_type=tokens.token_type, expires_in=tokens.expires_in)
 
 
 @router.post("/logout", response_model=MessageResponse)
@@ -311,3 +316,77 @@ async def identity(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Workspace is temporarily unavailable. Please try again shortly.",
         ) from exc
+
+
+# ── Account data export and deletion ──────────────────────────────────────
+
+
+def _account_error(exc: Exception) -> HTTPException:
+    """Map account-service refusals to honest HTTP statuses."""
+    if isinstance(exc, account_service.AccountNotFoundError):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, account_service.AccountInactiveError):
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    if isinstance(exc, account_service.ConfirmationMismatchError):
+        return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
+@router.get("/account/export", response_model=AccountExportResponse)
+async def account_export(
+    claims: dict = Depends(get_current_user_claims),
+    session: AsyncSession = Depends(get_db),
+):
+    """Export the signed-in caller's own account data as JSON.
+
+    The payload states its own scope and exclusions; secrets and other
+    members' personal data are never included.
+    """
+    user_id = claims.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
+        )
+    try:
+        return await account_service.export_account(session, user_id)
+    except (
+        account_service.AccountNotFoundError,
+        account_service.AccountInactiveError,
+    ) as exc:
+        raise _account_error(exc) from exc
+
+
+@router.delete("/account", response_model=DeleteAccountResponse)
+async def account_delete(
+    payload: DeleteAccountRequest,
+    response: Response,
+    claims: dict = Depends(get_current_user_claims),
+    session: AsyncSession = Depends(get_db),
+):
+    """Delete the signed-in caller's own account.
+
+    Requires re-typing the account email plus the word ``DELETE``. Refused
+    while the caller owns a workspace with other active members, or is the
+    only active platform super-admin. On success every session is revoked
+    and the session cookies are cleared.
+    """
+    user_id = claims.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
+        )
+    try:
+        result = await account_service.delete_account(
+            session, user_id, confirm_email=payload.confirm_email
+        )
+    except (
+        account_service.AccountNotFoundError,
+        account_service.AccountInactiveError,
+        account_service.ConfirmationMismatchError,
+        account_service.AccountDeletionBlockedError,
+    ) as exc:
+        await session.rollback()
+        raise _account_error(exc) from exc
+    auth_service.logout_all(user_id)
+    clear_auth_cookies(response)
+    return result

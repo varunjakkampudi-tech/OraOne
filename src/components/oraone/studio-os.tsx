@@ -39,7 +39,7 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5"
+      className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={headingId} className="min-w-0 text-base font-semibold">

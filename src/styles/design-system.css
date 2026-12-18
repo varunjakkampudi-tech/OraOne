@@ -1,21 +1,17 @@
 /* OraOne design system layer — loaded after styles.css and polish.css.
-   Fonts, focus/selection/scrollbar, dark surfaces, and the shared ora-*
-   primitives marketing and studio build on. Colour and type tokens live in
-   styles.css :root; this file consumes them, never redefines them. */
+   Theme v3: white ground, ink text, indigo actions, hairline borders,
+   Inter everywhere. Fonts, focus/selection/scrollbar, light surfaces, and
+   the shared ora-* primitives marketing and studio build on. Colour and
+   type tokens live in styles.css :root; this file consumes them, never
+   redefines them. */
 
-/* Self-hosted variable fonts (SIL OFL 1.1, see public/fonts/LICENSE.txt).
-   No Google Fonts request leaves the page. */
+/* Self-hosted variable font (SIL OFL 1.1, see public/fonts/LICENSE.txt).
+   No Google Fonts request leaves the page. Inter is the only family:
+   display headings are Inter with tight tracking, not a second face. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/inter-var.woff2") format("woff2-variations");
   font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Sora";
-  src: url("/fonts/sora-var.woff2") format("woff2-variations");
-  font-weight: 100 800;
   font-style: normal;
   font-display: swap;
 }
@@ -44,7 +40,7 @@ html {
   background: transparent;
 }
 
-/* One visible focus treatment everywhere: amber ring, never removed. */
+/* One visible focus treatment everywhere: indigo ring, never removed. */
 :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
@@ -64,26 +60,26 @@ html {
   }
 }
 
-/* ---- Dark surfaces: hero and footer sit on deep ink, warmed by a faint
-   amber glow in one corner instead of a blue gradient wash. ---- */
+/* ---- Light surfaces: hero, footer and section bands sit on white or the
+   near-white muted ground with a hairline edge. The .surface-dark /
+   .hero-dark / .footer-dark class names are kept for existing markup, but
+   they are light now — no dark hero, no glow, no gradient wash. ---- */
 .surface-dark,
 .hero-dark,
 .footer-dark {
   --background: var(--surface-dark);
-  --foreground: var(--header-foreground);
+  --foreground: var(--ink);
   --card: var(--surface-dark-raised);
   --muted-foreground: var(--header-muted);
-  --border: var(--header-hover);
-  background:
-    radial-gradient(720px 420px at 88% -10%, oklch(0.74 0.155 72 / 0.16), transparent 62%),
-    var(--surface-dark);
-  color: var(--header-foreground);
-  color-scheme: dark;
+  --border: #e6e8ef;
+  background: var(--surface-dark);
+  color: var(--ink);
+  color-scheme: light;
 }
 .surface-dark :is(h1, h2, h3),
 .hero-dark :is(h1, h2, h3),
 .footer-dark :is(h1, h2, h3) {
-  color: var(--header-foreground);
+  color: var(--ink);
 }
 .surface-dark p,
 .hero-dark p,
@@ -100,30 +96,17 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--brand-strong);
-}
-.ora-eyebrow::before {
-  content: "";
-  width: 22px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--brand);
-}
-.surface-dark .ora-eyebrow,
-.hero-dark .ora-eyebrow,
-.footer-dark .ora-eyebrow {
-  color: var(--brand);
 }
 .ora-display {
   font-family: var(--font-display);
-  font-size: clamp(40px, 6vw, 68px);
+  font-size: clamp(40px, 5.5vw, 60px);
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .ora-lead {
@@ -137,25 +120,18 @@ html {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 0 24px;
+  min-height: 44px;
+  padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
   transition:
     background-color 160ms ease,
     border-color 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
-}
-.ora-btn:hover {
-  transform: translateY(-1px);
-}
-.ora-btn:active {
-  transform: translateY(0);
+    color 160ms ease;
 }
 .ora-btn-primary {
   background: var(--primary);
@@ -169,27 +145,21 @@ html {
   color: var(--brand-foreground);
 }
 .ora-btn-brand:hover {
-  background: color-mix(in oklab, var(--brand) 88%, white);
+  background: var(--primary-hover);
 }
 .ora-btn-outline {
-  background: transparent;
+  background: var(--background);
   border-color: var(--border);
   color: var(--foreground);
 }
 .ora-btn-outline:hover {
-  border-color: var(--muted-foreground);
-  background: var(--card);
-}
-.surface-dark .ora-btn-outline,
-.hero-dark .ora-btn-outline,
-.footer-dark .ora-btn-outline {
-  border-color: var(--header-hover);
-  color: var(--header-foreground);
+  border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border));
+  background: var(--muted);
 }
 .ora-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl, 20px);
+  border-radius: 12px;
   box-shadow: var(--shadow);
 }
 
@@ -205,35 +175,37 @@ html {
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1;
+  color: var(--foreground);
 }
 
 /* ---- Premium pass over existing chrome (class names unchanged) ---- */
 .marketing-header {
-  background: color-mix(in oklab, var(--background) 86%, transparent);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
 }
 .marketing-announcement {
-  border-color: color-mix(in oklab, var(--brand) 45%, transparent);
+  border: 1px solid var(--border);
   background: var(--brand-soft);
   color: var(--brand-strong);
-  font-weight: 650;
+  font-weight: 600;
 }
 .marketing-home-hero .marketing-announcement {
-  background: oklch(0.74 0.155 72 / 0.14);
-  border-color: oklch(0.74 0.155 72 / 0.45);
-  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--border);
+  color: var(--brand-strong);
 }
 .preview-dot {
-  background: var(--brand);
+  background: var(--success);
 }
 .marketing-ctas a {
-  border-radius: 999px;
+  border-radius: 8px;
 }
 .marketing-footer a:hover,
 .phase-auth > footer a:hover {
-  color: var(--brand);
+  color: var(--brand-strong);
 }
 .nav-item.active {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
   box-shadow: inset 2px 0 0 var(--brand);
 }

@@ -262,7 +262,7 @@ export function CallsPage() {
         <form
           onSubmit={submitCampaign}
           aria-label="Create campaign"
-          className="mt-6 grid gap-4 rounded-xl border border-border bg-card p-4"
+          className="mt-6 grid gap-4 rounded-xl border border-border bg-card p-4 shadow-sm"
         >
           <div className="grid gap-1 text-sm">
             <label htmlFor="campaign-name" className="font-medium">
@@ -417,7 +417,10 @@ export function CallsPage() {
                       ["Skipped", detail.counts.skipped],
                     ] as const
                   ).map(([label, value]) => (
-                    <div key={label} className="rounded-lg border border-border bg-card p-3">
+                    <div
+                      key={label}
+                      className="rounded-lg border border-border bg-card p-3 shadow-sm"
+                    >
                       <dt className="text-muted-foreground">{label}</dt>
                       <dd className="mt-1 text-lg font-semibold">{value}</dd>
                     </div>
@@ -486,7 +489,7 @@ export function CallsPage() {
                           return (
                             <li
                               key={attempt.id}
-                              className="grid gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+                              className="grid gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-medium">{statusLabel(attempt.status)}</span>

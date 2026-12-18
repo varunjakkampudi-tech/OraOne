@@ -89,7 +89,7 @@ function loadDraft(): Draft {
 }
 
 const FIELD_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
 
 export function OnboardingPage({ pagePath }: { title: string; pagePath: string }) {
   const navigate = useNavigate();
@@ -209,7 +209,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
       >
         Skip to setup step
       </a>
-      <aside className="hidden flex-col gap-10 bg-foreground p-8 text-background lg:flex">
+      <aside className="hidden flex-col gap-10 border-r border-border bg-card p-8 text-foreground lg:flex">
         <Link
           to="/"
           aria-label="OraOne home"
@@ -226,13 +226,17 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
                   aria-current={i === index ? "step" : undefined}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                     i === index
-                      ? "bg-background font-semibold text-foreground"
-                      : "opacity-75 hover:opacity-100"
+                      ? "bg-brand-soft font-semibold text-brand-strong"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   <span
-                    className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs ${
-                      i === index ? "border-foreground" : "border-background/50"
+                    className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs font-medium ${
+                      i === index
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : i < index
+                          ? "border-transparent bg-brand-soft text-brand-strong"
+                          : "border-border text-muted-foreground"
                     }`}
                     aria-hidden="true"
                   >
@@ -244,15 +248,31 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
             ))}
           </ol>
         </nav>
-        <p className="mt-auto text-sm opacity-60">
-          {signedIn
-            ? "Signed in — each step saves to your account."
-            : "Preview — sign in to save your setup."}
-        </p>
+        <div className="mt-auto grid gap-3">
+          <div
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={1}
+            aria-valuemax={onboardingSteps.length}
+            aria-valuenow={index + 1}
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${((index + 1) / onboardingSteps.length) * 100}%` }}
+            />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Step {index + 1} of {onboardingSteps.length}.{" "}
+            {signedIn
+              ? "Signed in — each step saves to your account."
+              : "Preview — sign in to save your setup."}
+          </p>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
+        <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-4 sm:px-8 lg:border-b-0 lg:bg-transparent">
           <Link
             to="/"
             aria-label="OraOne home"
@@ -291,11 +311,11 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
           className="mx-auto grid w-full max-w-xl flex-1 content-center gap-5 px-5 py-10 outline-none sm:px-8"
         >
           <div className="grid gap-2">
-            <span className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
+            <span className="text-xs font-semibold tracking-[0.14em] text-brand-strong uppercase">
               Step {index + 1} of {onboardingSteps.length}
             </span>
-            <h1 className="text-3xl font-semibold tracking-tight">{current.title}</h1>
-            <p className="text-muted-foreground">{current.text}</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em]">{current.title}</h1>
+            <p className="leading-relaxed text-muted-foreground">{current.text}</p>
           </div>
 
           {auth === "checking" && (
@@ -307,7 +327,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
           {auth === "signed-out" && (
             <div
               role="status"
-              className="grid gap-2 rounded-lg border border-border bg-muted px-4 py-3 text-sm"
+              className="grid gap-2 rounded-xl border border-border bg-accent px-4 py-3 text-sm"
             >
               <p>
                 <strong>Preview only.</strong> You are not signed in, so nothing here creates an
@@ -315,12 +335,15 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               </p>
               <p className="flex flex-wrap gap-3">
                 <a
-                  className="font-medium underline"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
                   href={`/auth/sign-in?redirect=${encodeURIComponent(pagePath)}`}
                 >
                   Sign in to save this setup
                 </a>
-                <Link to="/auth/sign-up" className="font-medium underline">
+                <Link
+                  to="/auth/sign-up"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
                   Create an account
                 </Link>
               </p>
@@ -328,8 +351,8 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
           )}
 
           {index === 0 ? (
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <Bot className="size-6" aria-hidden="true" />
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+              <Bot className="size-6 text-primary" aria-hidden="true" />
               <h2 className="text-lg font-semibold">One workspace. A clear next step.</h2>
               <ul className="grid gap-2 text-sm">
                 {[
@@ -338,7 +361,10 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
                   "Test real answers, then add it to your website",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <Check
+                      className="mt-0.5 size-4 shrink-0 text-brand-strong"
+                      aria-hidden="true"
+                    />
                     {line}
                   </li>
                 ))}
@@ -380,11 +406,14 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
                 <fieldset className="grid gap-2">
                   <legend className="text-sm font-medium">Use an existing workspace</legend>
                   {existing.map((w) => (
-                    <label key={w.id} className="flex items-center gap-2 text-sm">
+                    <label
+                      key={w.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3 text-sm transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-brand-soft"
+                    >
                       <input
                         type="radio"
                         name="onboarding-workspace"
-                        className="size-4"
+                        className="size-4 shrink-0 accent-(--primary)"
                         checked={draft.workspaceId === w.id}
                         onChange={() => {
                           update({ workspaceId: w.id, workspaceName: w.name });
@@ -394,11 +423,11 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
                       {w.name}
                     </label>
                   ))}
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3 text-sm transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-brand-soft">
                     <input
                       type="radio"
                       name="onboarding-workspace"
-                      className="size-4"
+                      className="size-4 shrink-0 accent-(--primary)"
                       checked={!draft.workspaceId}
                       onChange={() => update({ workspaceId: "" })}
                     />
@@ -450,7 +479,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
                   type="button"
                   variant="outline"
                   aria-pressed={draft.purpose === purpose}
-                  className={`justify-start ${draft.purpose === purpose ? "border-primary bg-accent font-semibold" : ""}`}
+                  className={`h-11 justify-start bg-card px-4 ${draft.purpose === purpose ? "border-primary bg-brand-soft font-semibold text-brand-strong hover:bg-brand-soft hover:text-brand-strong" : ""}`}
                   onClick={() => update({ purpose })}
                 >
                   <MessageSquare aria-hidden="true" />
@@ -485,8 +514,8 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               )}
             </div>
           ) : index === 5 ? (
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <BookOpen className="size-6" aria-hidden="true" />
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+              <BookOpen className="size-6 text-primary" aria-hidden="true" />
               <h2 className="text-lg font-semibold">Start with content you trust.</h2>
               <p className="text-sm text-muted-foreground">
                 Upload documents and FAQs in the studio knowledge screen, then assign them to your
@@ -504,8 +533,8 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               )}
             </div>
           ) : index === 6 ? (
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <MessageSquare className="size-6" aria-hidden="true" />
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+              <MessageSquare className="size-6 text-primary" aria-hidden="true" />
               <h2 className="text-lg font-semibold">Test real answers</h2>
               <p className="text-sm text-muted-foreground">
                 The playground uses your saved instructions and knowledge. If the AI model is
@@ -524,8 +553,8 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               )}
             </div>
           ) : index === 7 ? (
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <Code2 className="size-6" aria-hidden="true" />
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+              <Code2 className="size-6 text-primary" aria-hidden="true" />
               <h2 className="text-lg font-semibold">Install on your website</h2>
               <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
                 <li>Create the chat widget for your assistant.</li>
@@ -545,8 +574,8 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               )}
             </div>
           ) : (
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <Bot className="size-6" aria-hidden="true" />
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+              <Bot className="size-6 text-primary" aria-hidden="true" />
               <h2 className="text-lg font-semibold">
                 {signedIn ? "Ready in your studio." : "Preview journey complete."}
               </h2>
@@ -588,7 +617,10 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
           )}
 
           {error && (
-            <p role="alert" className="text-sm font-medium text-destructive">
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+            >
               {error}
             </p>
           )}
@@ -600,7 +632,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             {backPath ? (
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="h-11 px-5">
                 <Link to={backPath}>
                   <ArrowLeft aria-hidden="true" />
                   Back
@@ -610,14 +642,19 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               <span />
             )}
             {index === onboardingSteps.length - 1 ? (
-              <Button asChild>
+              <Button asChild className="h-11 px-5 text-[15px]">
                 <Link to={signedIn ? "/studio" : "/app"}>
                   {signedIn ? "Open studio" : "Explore sample workspace"}
                   <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
             ) : (
-              <Button type="button" disabled={busy || auth === "checking"} onClick={continueStep}>
+              <Button
+                type="button"
+                className="h-11 px-5 text-[15px]"
+                disabled={busy || auth === "checking"}
+                onClick={continueStep}
+              >
                 {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
                 {index === 5
                   ? "Skip for now"

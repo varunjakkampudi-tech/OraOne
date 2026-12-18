@@ -214,7 +214,7 @@ export function LeadImportDialog({ projectId, open, onOpenChange, onImported }: 
                   ["Needs fixing", preview.invalid],
                 ] as const
               ).map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-border bg-card p-3">
+                <div key={label} className="rounded-lg border border-border bg-card p-3 shadow-sm">
                   <dt className="text-sm text-muted-foreground">{label}</dt>
                   <dd className="mt-1 text-2xl font-semibold">{value}</dd>
                 </div>

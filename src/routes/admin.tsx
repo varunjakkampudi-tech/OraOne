@@ -92,8 +92,9 @@ function AdminGate() {
         <div
           role="status"
           style={{
-            background: "var(--warning, #f59e0b)",
-            color: "#0F172A",
+            background: "var(--brand-soft)",
+            color: "var(--foreground)",
+            borderBottom: "1px solid var(--border)",
             padding: "8px 16px",
             fontWeight: 600,
             textAlign: "center",

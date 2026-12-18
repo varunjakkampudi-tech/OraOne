@@ -228,8 +228,8 @@ function settingValue(widget: Widget, key: string, fallback: string): string {
 }
 
 function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Widget) => void }) {
-  const [primary, setPrimary] = useState(themeValue(widget, "primary_color", "#1f2937"));
-  const [bubble, setBubble] = useState(themeValue(widget, "bubble_color", "#1f2937"));
+  const [primary, setPrimary] = useState(themeValue(widget, "primary_color", "#4F46E5"));
+  const [bubble, setBubble] = useState(themeValue(widget, "bubble_color", "#4F46E5"));
   const [mode, setMode] = useState(themeValue(widget, "mode", "light"));
   const [company, setCompany] = useState(settingValue(widget, "company_name", ""));
   const [agentName, setAgentName] = useState(settingValue(widget, "agent_name", "Ora AI"));

@@ -10,7 +10,7 @@ Sign-in is passwordless:
    creates an account with an unusable random password, so the code is the only
    way in. The response is identical for known and unknown addresses.
 2. `POST /api/auth/email-code/verify` checks the code. A code is single-use and
-   expires after ten minutes. On success the API sets two httpOnly cookies and
+   expires after five minutes. On success the API sets two httpOnly cookies and
    returns the same tokens for API clients.
 
 Sessions use short-lived access tokens (15 minutes by default) and rotating

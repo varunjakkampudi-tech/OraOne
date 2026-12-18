@@ -2,8 +2,10 @@
 
 Mutating requests (POST/PUT/PATCH/DELETE) that carry an ``Idempotency-Key``
 header are de-duplicated: the first execution's response is cached; any
-retry with the same key (same org scope) replays the cached response
-instead of re-running the operation. Protects against duplicate agent
+retry with the same key (same principal, method and path) replays the cached
+response instead of re-running the operation. Reusing a key for a different
+request body is refused with 422 instead of replaying the wrong response.
+Protects against duplicate agent
 creation, double document uploads, etc. on client retries / network blips.
 
 Flow:
@@ -78,9 +80,30 @@ def _principal(request: Request) -> str:
 
 
 def _scope_key(request: Request, idem_key: str) -> str:
-    # Namespaced by path + verified principal so the same key from two
-    # different users (or two different endpoints) can never collide.
-    return f"{request.url.path}:{_principal(request)}:{idem_key}"
+    # Namespaced by method + path + verified principal so the same key from
+    # two different users (or for two different operations) can never collide.
+    return f"{request.method}:{request.url.path}:{_principal(request)}:{idem_key}"
+
+
+async def _request_fingerprint(request: Request) -> str:
+    """SHA-256 over method, path, query and the exact request body.
+
+    A request with neither Content-Length nor Transfer-Encoding has no body
+    by definition, so it is hashed as empty without touching the stream.
+    """
+    if "content-length" in request.headers or "transfer-encoding" in request.headers:
+        body = await request.body()
+    else:
+        body = b""
+    digest = hashlib.sha256()
+    digest.update(request.method.encode())
+    digest.update(b"\n")
+    digest.update(request.url.path.encode())
+    digest.update(b"?")
+    digest.update(request.url.query.encode())
+    digest.update(b"\n")
+    digest.update(body)
+    return digest.hexdigest()
 
 
 async def idempotency_middleware(request: Request, call_next):
@@ -97,6 +120,7 @@ async def idempotency_middleware(request: Request, call_next):
 
     cache = _cache()
     scoped_key = _scope_key(request, idem_key)
+    fingerprint = await _request_fingerprint(request)
 
     # Fail CLOSED, not open: a caller that explicitly asked for idempotency
     # protection on a mutation would rather get a clear, retryable 503 than
@@ -123,6 +147,23 @@ async def idempotency_middleware(request: Request, call_next):
         )
 
     if cached is not None:
+        # Entries cached before fingerprints existed have none; replay those
+        # (they expire within a day) rather than break an in-flight retry.
+        cached_fingerprint = cached.get("fingerprint")
+        if cached_fingerprint is not None and cached_fingerprint != fingerprint:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "success": False,
+                    "error": {
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": (
+                            "This Idempotency-Key was already used for a different "
+                            "request. Use a new key for a different request body."
+                        ),
+                    },
+                },
+            )
         return JSONResponse(
             status_code=cached["status_code"],
             content=cached["body"],
@@ -179,7 +220,11 @@ async def idempotency_middleware(request: Request, call_next):
                 try:
                     cache.set(
                         f"resp:{scoped_key}",
-                        {"status_code": response.status_code, "body": parsed},
+                        {
+                            "status_code": response.status_code,
+                            "body": parsed,
+                            "fingerprint": fingerprint,
+                        },
                         ttl_seconds=_RESPONSE_TTL_SECONDS,
                     )
                 except Exception as e:  # noqa: BLE001 — mutation already succeeded; don't fail the response over a cache write

@@ -140,7 +140,7 @@ function HowToConnect({ entry }: { entry: IntegrationCatalogEntry }) {
 function StatusPill({ tone, children }: { tone: "ok" | "muted" | "warn"; children: string }) {
   const cls =
     tone === "ok"
-      ? "border-emerald-600 text-emerald-700 dark:text-emerald-400"
+      ? "border-[var(--success)] text-[var(--success)]"
       : tone === "warn"
         ? "border-destructive text-destructive"
         : "border-border text-muted-foreground";
@@ -323,7 +323,7 @@ export function IntegrationsPage() {
                 return (
                   <li
                     key={catalog.provider}
-                    className="rounded-lg border border-border bg-card p-4"
+                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -637,7 +637,10 @@ export function WebhooksPage() {
                 const active = hook.status === "active";
                 const isBusy = busy === hook.id;
                 return (
-                  <li key={hook.id} className="rounded-lg border border-border bg-card p-4">
+                  <li
+                    key={hook.id}
+                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="break-all font-medium">{hook.url}</p>

@@ -35,7 +35,7 @@ The intended ecosystem may share identity, tenant and project governance, AI gat
 
 ## Release gates
 
-- Add durable monetary/token AI budget reservation and reconciliation beyond daily message quotas.
+- Confirm AI budget reservation/reconciliation limits (durable monetary/token reservation exists in `usage_service`) against expected production load.
 - Complete signed payment-provider sandbox lifecycle tests.
 - Add independent reviews for crawling, uploads, prompt injection, billing, and tenant isolation.
 - Formalize repository governance, dependency SBOM/licensing review, and secret-history scanning.

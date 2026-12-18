@@ -1448,7 +1448,7 @@ async def _persist_page(
 
     provider = get_embedding_provider()
     if getattr(provider, "name", "") == "hash" or not chunk_texts:
-        embeddings = _embed_chunks(chunk_texts)
+        embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
     else:
         from app.services import usage_service
 
@@ -1463,7 +1463,7 @@ async def _persist_page(
         if reservation is None:
             embeddings = [None] * len(chunk_texts)
         else:
-            embeddings = _embed_chunks(chunk_texts)
+            embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
             await usage_service.settle_ai_call(
                 session, reservation, actual_tokens=reservation.token_estimate
             )

@@ -10,7 +10,7 @@ COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
 COPY . .
 ENV NITRO_PRESET=node-server
-RUN bun run build && bun install --production --frozen-lockfile
+RUN bun run build
 
 FROM node:22.23.3-alpine3.24 AS runtime
 WORKDIR /app

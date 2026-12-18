@@ -117,7 +117,7 @@ export function StudioChannelSettings({ channel, agentId, row, onChanged }: Prop
   return (
     <section
       aria-labelledby={headingId}
-      className="grid gap-6 rounded-xl border border-border bg-card p-5"
+      className="grid gap-6 rounded-xl border border-border bg-card p-5 shadow-sm"
     >
       <div className="grid gap-1">
         <h2 id={headingId} className="text-lg font-semibold">

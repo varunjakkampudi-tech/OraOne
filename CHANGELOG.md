@@ -7,6 +7,54 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Theme v3 — white / ink / indigo (December 2026)
+
+- Complete visual redesign to the selected Stripe-like theme: white ground,
+  ink text, indigo primary, hairline borders, Inter everywhere (Sora
+  removed). Applied to marketing, pricing, docs, legal, contact, demo,
+  auth, onboarding, Studio, admin, the embeddable widget and the sample
+  workspace. Logo, favicon and OG image regenerated in indigo.
+- Primary call to action is now "Request access" while sign-ups stay
+  closed until legal documents are approved; billing remains free/off
+  with payments disabled, stated plainly on the billing screen.
+
+### Non-UI truthfulness and hardening (December 2026)
+
+- Contact copy routes support/privacy/security questions to the only
+  confirmed mailbox, founder@oraone.in (labels kept); sign-in code expiry
+  copy corrected to five minutes everywhere; staff inbox replies marked
+  available for website chat with the channel-setup caveat for
+  WhatsApp/Instagram/email.
+- `/docs/integrations` added to the route manifest and sitemap, with a test
+  that every indexable file route is listed.
+- API docs (Swagger/ReDoc/OpenAPI) are no longer served in production-like
+  environments; unpublished widget config is no longer publicly readable;
+  the free beta plan gets a real REST API cap (30 requests/minute);
+  idempotency keys are scoped by method and body fingerprint (422 on reuse
+  with a different body); escalation email and embedding calls no longer
+  block the event loop.
+- Dead code/dependencies removed (`signed_webhook`, `react-hook-form`;
+  `requests`/`httpx2` moved to dev requirements); Caddy CSP drops the unused
+  Google Fonts hosts and the unsubmitted HSTS preload claim; production
+  compose no longer migrates twice.
+- Sign-in, dev-login and refresh responses no longer return access/refresh
+  tokens in the JSON body; the session lives only in httpOnly cookies
+  (response body is just `token_type`/`expires_in`).
+- Stale documentation corrected (cleanup inventory, e2e README, portfolio,
+  product guide, roadmap, security and Hostinger guides).
+- Account data export and deletion backend. The export endpoint returns the
+  signed-in caller's account record, recorded signup consents and
+  organization/project memberships, with its scope and exclusions stated in
+  the payload (secrets and other members' data are never exported). The
+  delete endpoint requires re-typing
+  the account email plus `DELETE`, is refused while the caller owns a
+  workspace with other active members or is the only active platform
+  super-admin, then soft-deletes solely-owned workspaces, removes
+  memberships, revokes API keys and pending invitations, anonymises the
+  user row and revokes every session. Typed frontend API helpers added;
+  self-serve UI wiring waits for the theme selection, and hard-erasure
+  retention rules remain an owner/legal decision.
+
 ### Phase 3–5 — Product completeness, deployment artifacts, premium repo (December 2026)
 
 - Citations persisted and shown in playground/inbox/widget; lead and contact

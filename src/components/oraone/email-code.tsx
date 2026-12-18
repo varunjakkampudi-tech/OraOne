@@ -137,7 +137,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const signupClosed = signingUp && legal !== null && !legal.approved;
   const signupChecking = signingUp && legal === null && !legalError;
   const fieldClass =
-    "w-full rounded-md border border-input bg-background px-3 py-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60";
   return (
     <form
       noValidate
@@ -151,7 +151,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       {signupClosed && (
         <div
           role="status"
-          className="grid gap-1 rounded-lg border border-border bg-muted px-4 py-3 text-sm"
+          className="grid gap-1 rounded-xl border border-border bg-accent px-4 py-3 text-sm"
         >
           <strong>Sign-ups are closed for now.</strong>
           <span className="text-muted-foreground">
@@ -168,7 +168,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </p>
       )}
       {signingUp && legalError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+        >
           {legalError}
         </p>
       )}
@@ -211,9 +214,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           {signingUp && (
             <fieldset className="grid gap-2.5">
               <legend className="sr-only">Legal agreements</legend>
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={termsOk}
                   onChange={(e) => setTermsOk(e.target.checked)}
                   required
@@ -224,16 +228,17 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     href="/terms"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium underline"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
                   >
                     Terms of Service
                   </a>{" "}
                   (required)
                 </span>
               </label>
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={privacyOk}
                   onChange={(e) => setPrivacyOk(e.target.checked)}
                   required
@@ -244,16 +249,17 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     href="/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium underline"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
                   >
                     Privacy Policy
                   </a>{" "}
                   (required)
                 </span>
               </label>
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={marketingOk}
                   onChange={(e) => setMarketingOk(e.target.checked)}
                 />
@@ -262,12 +268,17 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             </fieldset>
           )}
           <p className="text-sm text-muted-foreground">
-            We'll email you a sign-in code. If you're new, this creates your account.
+            {signingUp
+              ? "We'll email you a one-time code to create your account."
+              : "We'll email you a one-time sign-in code. No password needed."}
           </p>
         </>
       ) : (
         <>
-          <div className="rounded-lg border border-border bg-muted px-4 py-3 text-sm" role="status">
+          <div
+            className="rounded-xl border border-border bg-accent px-4 py-3 text-sm"
+            role="status"
+          >
             If <strong>{email}</strong> can receive mail, a code is on its way. Enter the code from
             that email to sign in.
           </div>
@@ -277,7 +288,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             </label>
             <input
               id="auth-code"
-              className={`${fieldClass} text-center text-lg tracking-[0.35em]`}
+              className={`${fieldClass} text-center text-lg font-semibold tracking-[0.35em]`}
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={8}
@@ -292,18 +303,28 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </>
       )}
       {error && (
-        <p id="auth-error" className="text-sm font-medium text-destructive" role="alert">
+        <p
+          id="auth-error"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          role="alert"
+        >
           {error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={busy || !acceptanceReady}>
+      <Button type="submit" className="h-11 w-full text-[15px]" disabled={busy || !acceptanceReady}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         {step === "email" ? "Email me a code" : "Sign in"}
         <ArrowRight />
       </Button>
       {step === "code" && (
         <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="ghost" disabled={cooldown > 0 || busy} onClick={sendCode}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-primary"
+            disabled={cooldown > 0 || busy}
+            onClick={sendCode}
+          >
             {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
           </Button>
           <Button

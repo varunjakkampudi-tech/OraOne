@@ -49,8 +49,8 @@ export default memo(function PerformanceChart({ data }: { data: TrendPoint[] }) 
           isAnimationActive={false}
           type="monotone"
           dataKey="resolved"
-          stroke="var(--cyan)"
-          fill="var(--cyan-soft)"
+          stroke="var(--muted-foreground)"
+          fill="var(--muted)"
           strokeWidth={2.4}
         />
       </AreaChart>

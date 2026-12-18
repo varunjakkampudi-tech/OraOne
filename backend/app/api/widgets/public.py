@@ -246,22 +246,22 @@ async def widget_config(
     referer: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
 ) -> WidgetPublicConfig:
-    # Config is readable for draft/published so the dashboard can preview;
-    # the chat endpoints enforce 'published'. Domain check still applies
-    # when an allow-list is present and a published widget is requested.
+    # Only a published widget has a public config. Draft/paused widgets are
+    # indistinguishable from unknown keys here: the dashboard preview reads
+    # the authenticated widget record, so nothing legitimate needs an
+    # unpublished widget's branding/settings over this unauthenticated route.
     widget = await widget_service.get_widget_by_key(session, key)
-    if widget is None:
+    if widget is None or widget.status != WidgetStatus.published:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Widget not found.")
-    if widget.status == WidgetStatus.published:
-        domains = await widget_service.widget_domains(session, widget.id)
-        host = widget_service.origin_host(origin, referer)
-        if not widget_service.domain_allowed(
-            domains, host, require_allow_list=widget_service.domains_required()
-        ):
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "This widget is not authorized for this domain.",
-            )
+    domains = await widget_service.widget_domains(session, widget.id)
+    host = widget_service.origin_host(origin, referer)
+    if not widget_service.domain_allowed(
+        domains, host, require_allow_list=widget_service.domains_required()
+    ):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This widget is not authorized for this domain.",
+        )
     return WidgetPublicConfig(**widget_service.public_config_dict(widget, []))
 
 

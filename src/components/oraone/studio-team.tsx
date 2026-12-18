@@ -223,7 +223,7 @@ export function TeamPage() {
                 return (
                   <li
                     key={m.id}
-                    className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+                    className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start shadow-sm"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-medium">
@@ -328,7 +328,7 @@ export function TeamPage() {
               {pendingInvites.map((inv) => (
                 <li
                   key={inv.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm"
                 >
                   <span className="min-w-0 break-all">
                     <span className="font-medium">{inv.email}</span>

@@ -22,14 +22,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class WidgetTheme(BaseModel):
-    primary_color: str = "#2563EB"
-    secondary_color: str = "#0EA5E9"
+    primary_color: str = "#4F46E5"
+    secondary_color: str = "#4338CA"
     background_color: str = "#FFFFFF"
-    text_color: str = "#0F172A"
-    bubble_color: str = "#2563EB"
+    text_color: str = "#0A0E1A"
+    bubble_color: str = "#4F46E5"
     mode: str = "light"  # light | dark | auto
     font_family: Optional[str] = None
-    radius: str = "20px"
+    radius: str = "12px"
     logo_url: Optional[str] = None
     avatar_url: Optional[str] = None
     launcher_icon: Optional[str] = None

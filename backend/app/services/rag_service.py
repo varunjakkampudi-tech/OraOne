@@ -29,6 +29,7 @@ column. An optional ``knowledge_base_ids`` filter narrows further.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -381,7 +382,8 @@ async def _vector_candidates(
             session, reservation, actual_tokens=reservation.token_estimate
         )
     try:
-        query_vec = provider.embed_one(query)
+        # embed_one may call a provider over HTTP; never block the loop.
+        query_vec = await asyncio.to_thread(provider.embed_one, query)
     except Exception as e:  # noqa: BLE001 — degrade to FTS only
         log.warning("query embed failed (%s); skipping vector leg.", e)
         return []

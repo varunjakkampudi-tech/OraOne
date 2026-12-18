@@ -59,6 +59,7 @@ PLAN_CATALOGUE: list[dict] = [
             "10 Agents",
             "500 MB Storage",
             "100 AI Messages/day",
+            "REST API (30 requests/minute)",
         ],
         "limits": {
             "users": 2,
@@ -70,7 +71,9 @@ PLAN_CATALOGUE: list[dict] = [
             "ai_tokens_per_month": 250000,
             "workflows": 1,
             "integrations": 1,
-            "api_rpm": 0,
+            # The free beta markets the REST API, so it gets a real cap;
+            # 0 would refuse every API call as "not on your plan".
+            "api_rpm": 30,
         },
     },
     {

@@ -130,7 +130,9 @@ async def test_new_email_gets_code_and_signs_in(db_session, sent_codes):
         )
         assert ver.status_code == 200, ver.text
         body = ver.json()
-        assert body["access_token"] and body["token_type"] == "Bearer"
+        # Tokens travel only in httpOnly cookies, never in the JSON body.
+        assert body["token_type"] == "Bearer" and body["expires_in"] > 0
+        assert "access_token" not in body and "refresh_token" not in body
         cookies = ver.headers.get_list("set-cookie")
         assert any(
             c.startswith("oraone_access_token=") and "HttpOnly" in c for c in cookies

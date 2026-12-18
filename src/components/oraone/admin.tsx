@@ -217,6 +217,11 @@ export function AdminPage({
                   ? "admin-nav-current"
                   : ""
               }
+              aria-current={
+                (s.path === "/admin" ? pagePath === s.path : pagePath.startsWith(s.path))
+                  ? "page"
+                  : undefined
+              }
               onClick={() => setMobile(false)}
             >
               <s.icon />
@@ -235,6 +240,9 @@ export function AdminPage({
   );
   return (
     <div className="phase-admin">
+      <a href="#admin-content" className="skip-content">
+        Skip to administration content
+      </a>
       {sidebar}
       <Dialog open={mobile} onOpenChange={setMobile}>
         <DialogContent className="translate-x-0 translate-y-0 mobile-navigation-dialog admin-navigation-dialog">
@@ -269,7 +277,7 @@ export function AdminPage({
             {verified ? `Verified · ${access.platformRole}` : "Unverified access"}
           </span>
         </header>
-        <main>
+        <main id="admin-content" tabIndex={-1}>
           <nav className="marketing-breadcrumb" aria-label="Breadcrumb">
             <Link to="/admin">Platform</Link>
             <span>/</span>

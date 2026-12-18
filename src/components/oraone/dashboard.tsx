@@ -65,7 +65,7 @@ const metrics = [
     value: "326",
     note: "2.6% conversion rate · 48 sent to your CRM",
     icon: UserRoundCheck,
-    theme: "amber",
+    theme: "blue",
     link: "/app/leads",
     cta: "CRM Leads",
     points: "0,24 14,26 28,17 42,20 56,11 70,14 88,5",
@@ -344,7 +344,7 @@ export const Dashboard = memo(function Dashboard() {
                 <ArrowRight />
               </Link>
             </article>
-            <article className="attention-card warning">
+            <article className="attention-card info">
               <div className="flag-label">
                 <span className="status-dot" />
                 Knowledge to review<small>Pending</small>
@@ -396,6 +396,7 @@ export const Dashboard = memo(function Dashboard() {
                 variant="ghost"
                 size="sm"
                 className={tab === chartTab ? "segment-active" : ""}
+                aria-pressed={tab === chartTab}
                 onClick={() => setChartTab(tab)}
               >
                 {tab}
@@ -462,14 +463,20 @@ export const Dashboard = memo(function Dashboard() {
                   <p>Website assistant · 142 sample sources</p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
-                <Button asChild variant="ghost" size="icon" title="Open support assistant">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  title="Open support assistant"
+                  aria-label="Open support assistant"
+                >
                   <Link to="/app/products/chat/assistants/$id" params={{ id: "support" }}>
                     <ArrowUpRight />
                   </Link>
                 </Button>
               </div>
               <div className="assistant-summary">
-                <span className="assistant-icon cyan-icon">
+                <span className="assistant-icon">
                   <UserRoundCheck />
                 </span>
                 <div>
@@ -477,7 +484,13 @@ export const Dashboard = memo(function Dashboard() {
                   <p>Lead qualification · 28 sample sources</p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
-                <Button asChild variant="ghost" size="icon" title="Open sales assistant">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  title="Open sales assistant"
+                  aria-label="Open sales assistant"
+                >
                   <Link to="/app/products/chat/assistants/$id" params={{ id: "sales" }}>
                     <ArrowUpRight />
                   </Link>
@@ -490,7 +503,13 @@ export const Dashboard = memo(function Dashboard() {
                   <h2>Workspace activity</h2>
                   <p>A snapshot of your sample workspace.</p>
                 </div>
-                <Button asChild variant="ghost" size="icon" title="All activity">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  title="All activity"
+                  aria-label="All activity"
+                >
                   <Link to="/app/activity">
                     <MoreHorizontal />
                   </Link>

@@ -173,6 +173,9 @@ services:
     environment:
       <<: *backend-environment
       RUN_BACKGROUND_WORKERS: "false"
+    # Migrations run once in the migrate service above (depends_on waits for
+    # it); override the image CMD so the API does not migrate a second time.
+    command: ["gunicorn", "server:app", "-c", "gunicorn.conf.py"]
     volumes:
       - oraone_uploads:/var/lib/oraone/uploads
     depends_on:

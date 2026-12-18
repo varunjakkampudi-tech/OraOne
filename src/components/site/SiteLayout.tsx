@@ -10,7 +10,7 @@ import {
   TOP_LINKS,
 } from "@/content/site/navigation";
 import type { Link as SiteLink } from "@/content/site/types";
-import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SECONDARY_CTA, SIGN_IN_CTA } from "./layout";
+import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SIGN_IN_CTA } from "./layout";
 import { Brand } from "./Brand";
 
 // Loaded on first tap of the hamburger so the Radix dialog code stays out of
@@ -47,14 +47,14 @@ function MobileMenuButton() {
 function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) {
   return (
     <details className="group relative">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown
           className="size-4 transition-transform group-open:rotate-180"
           aria-hidden="true"
         />
       </summary>
-      <div className="absolute left-0 top-full z-30 mt-2 grid w-80 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">
+      <div className="absolute left-0 top-full z-30 mt-2 grid w-80 gap-1 rounded-xl border border-border bg-background p-2 shadow-lg">
         {items.map((item) => (
           <Link
             key={item.to + item.label}
@@ -72,7 +72,7 @@ function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) 
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}>
         <Link to="/" aria-label="OraOne home" className="shrink-0">
           <Brand />
@@ -84,7 +84,7 @@ export function SiteHeader() {
             <Link
               key={item.to}
               to={item.to}
-              className="flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {item.label}
             </Link>
@@ -109,18 +109,20 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-muted/40">
-      <div className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-6`}>
+    <footer className="border-t border-border bg-background">
+      <div
+        className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:py-16 lg:grid-cols-6`}
+      >
         <div className="col-span-2 lg:col-span-2">
           <Brand />
-          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-foreground/75">
+          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
             A website AI chat assistant trained on your business documents, with lead capture and a
             team inbox. Free while in beta. WhatsApp, voice and Telugu are on the roadmap.
           </p>
           <p className="mt-4 text-[15px]">
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="font-medium text-brand-strong underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {CONTACT_EMAIL}
             </a>
@@ -134,7 +136,7 @@ export function SiteFooter() {
                 <li key={item.to + item.label}>
                   <Link
                     to={item.to}
-                    className="inline-flex min-h-8 items-center text-[15px] text-foreground/75 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {item.label}
                   </Link>
@@ -146,7 +148,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border">
         <div
-          className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-3 py-6 text-sm text-foreground/75 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4`}
+          className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-3 py-6 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4`}
         >
           <p>© 2026 OraOne. All rights reserved.</p>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">

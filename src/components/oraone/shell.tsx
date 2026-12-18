@@ -172,6 +172,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   title={item.title}
                   onClick={() => setMobileOpen(false)}
+                  aria-current={active(item.to) ? "page" : undefined}
                   className={`nav-item product-${item.title.toLowerCase().replaceAll(" ", "-")} ${active(item.to) ? "active" : ""}`}
                 >
                   <item.icon />
@@ -201,6 +202,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       key={link.to}
                       {...link}
                       onClick={() => setMobileOpen(false)}
+                      aria-current={path === link.to ? "page" : undefined}
                       className={`subnav-item ${path === link.to ? "selected" : ""}`}
                     >
                       <span>{link.title}</span>
@@ -395,7 +397,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 className="profile-control"
                 aria-haspopup="menu"
                 aria-expanded={profileMenu}
-                aria-label="Sample account menu"
+                aria-label="Sample admin, workspace demo account menu"
                 onClick={() => setProfileMenu(!profileMenu)}
               >
                 <span className="avatar avatar-primary">AM</span>
@@ -444,13 +446,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         <main id="workspace-content" tabIndex={-1} className="workspace-main">
           <p
             role="note"
-            className="mx-4 mt-4 rounded-lg border border-amber-600/40 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+            className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
           >
             Sample demo workspace — example data only, nothing here is live.{" "}
-            <Link to="/auth/sign-up" className="font-semibold underline">
-              Sign up free
+            <Link
+              to="/auth/sign-in"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Sign in
             </Link>{" "}
-            to use your real workspace.
+            to use your real workspace. New sign-ups open once our legal documents are approved.
           </p>
           {children}
         </main>

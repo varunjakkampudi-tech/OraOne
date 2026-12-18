@@ -96,8 +96,8 @@ export const marketingPages: SitePage[] = [
       },
       {
         title: "Staff replies from the inbox",
-        text: "Writing back to a visitor from inside OraOne. Until this ships, your team follows up from the captured details.",
-        status: "in-development",
+        text: "Write back to a website-chat visitor from inside OraOne; they read it in the chat thread. Replies on WhatsApp, Instagram or email need that channel set up first.",
+        status: "available",
       },
       {
         title: "WhatsApp",
@@ -134,13 +134,13 @@ export const marketingPages: SitePage[] = [
       },
       {
         q: "Can my team reply from the inbox?",
-        a: "Not yet — staff replies are in development. Today the inbox shows every conversation and captured lead so your team can follow up directly.",
+        a: "Yes, for website chat: your team replies in the inbox and the visitor reads it in the chat thread. Replying on WhatsApp, Instagram or email needs that channel set up first.",
       },
     ],
     showcase: true,
     cta: {
       title: "Put an assistant on your website",
-      text: "Sign up free, add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
+      text: "Request access to add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
       primary: SIGNUP,
     },
   },
@@ -198,8 +198,8 @@ export const marketingPages: SitePage[] = [
       },
       {
         title: "Staff replies",
-        text: "Reply to a visitor from the inbox.",
-        status: "in-development",
+        text: "Reply to a website-chat visitor from the inbox. Other channels need setup first.",
+        status: "available",
       },
     ],
     useCases: USE_CASES.slice(0, 3),
@@ -224,7 +224,7 @@ export const marketingPages: SitePage[] = [
     showcase: true,
     cta: {
       title: "Try it with your own documents",
-      text: "Sign up free during the beta, or look at the sample demo first — it uses example data only.",
+      text: "Request access during the beta, or look at the sample demo first — it uses example data only.",
       primary: SIGNUP,
     },
   },
@@ -286,8 +286,8 @@ export const marketingPages: SitePage[] = [
       {
         id: "f9",
         title: "Staff replies",
-        text: "Reply to a visitor from the inbox.",
-        status: "in-development",
+        text: "Reply to a website-chat visitor from the inbox. Other channels need setup first.",
+        status: "available",
       },
       {
         id: "f10",
@@ -443,7 +443,7 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Try it with your own help content",
-      text: "Sign up free during the beta, or view the sample demo first.",
+      text: "Request access during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -491,7 +491,7 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Start capturing leads",
-      text: "Sign up free during the beta, or view the sample demo first.",
+      text: "Request access during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -588,7 +588,7 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Set up your front desk",
-      text: "Sign up free during the beta, or view the sample demo first.",
+      text: "Request access during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -647,8 +647,8 @@ export const marketingPages: SitePage[] = [
       },
       {
         id: "r2",
-        title: "Staff replies in the inbox",
-        text: "Reply to visitors from OraOne.",
+        title: "Staff replies on more channels",
+        text: "Inbox replies already work for website chat. Delivering them on WhatsApp, Instagram and email needs each channel set up and tested.",
         status: "in-development",
       },
       {
@@ -746,7 +746,7 @@ export const marketingPages: SitePage[] = [
       {
         heading: "Sign-in",
         body: [
-          "Sign-in uses one-time email codes, not passwords. Codes expire after ten minutes and work once.",
+          "Sign-in uses one-time email codes, not passwords. Codes expire after five minutes and work once.",
           "Sessions use short-lived tokens in httpOnly cookies that scripts cannot read.",
         ],
       },
@@ -795,15 +795,13 @@ export const marketingPages: SitePage[] = [
       {
         heading: "Where we are",
         body: [
-          "The website chat assistant is in free beta: document uploads, cited answers, lead capture and the team inbox work today. Staff replies from the inbox are still in development.",
+          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors work today.",
           "WhatsApp, voice calls and Telugu-language chat are on the roadmap. Each needs third-party setup and testing, so we label them as planned and promise no dates.",
         ],
       },
       {
         heading: "Talk to us",
-        body: [
-          "Questions, beta access or pricing: email founder@oraone.in. Support questions go to support@oraone.in.",
-        ],
+        body: ["Questions, beta access, pricing or support: email founder@oraone.in."],
       },
     ],
   },

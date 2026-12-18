@@ -19,6 +19,7 @@ question before it is saved.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -235,7 +236,9 @@ async def deliver_due(
         remaining = [address for address in recipients if address not in already]
         body = _alert_body(row)
         for address in remaining:
-            ok = email_service.send_email(
+            # send_email blocks on network I/O; keep it off the event loop.
+            ok = await asyncio.to_thread(
+                email_service.send_email,
                 to=address,
                 subject="A visitor question needs your team",
                 template="escalation_alert.html",

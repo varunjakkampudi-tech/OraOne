@@ -231,7 +231,8 @@ async def test_refresh_works_from_cookie_alone_with_no_body(db_session):
         # No JSON body at all — must fall back to the refresh cookie.
         refresh_resp = await client.post("/api/auth/refresh")
         assert refresh_resp.status_code == 200, refresh_resp.text
-        assert refresh_resp.json()["access_token"] != old_access_token
+        assert set(refresh_resp.json()) == {"token_type", "expires_in"}
+        assert client.cookies.get("oraone_access_token") != old_access_token
 
 
 @REQUIRES_DB
@@ -282,3 +283,21 @@ async def test_logout_clears_cookies_and_revokes_refresh(db_session):
             "/api/auth/refresh", json={"refresh_token": original_refresh}
         )
         assert refresh_resp.status_code == 401
+
+
+def test_session_response_body_never_contains_tokens():
+    """Sign-in/refresh bodies carry no tokens; cookies are the only channel."""
+    from app.api.auth.routes import router
+    from app.schemas.auth import SessionResponse
+
+    assert set(SessionResponse(expires_in=900).model_dump()) == {
+        "token_type",
+        "expires_in",
+    }
+    for path in (
+        "/api/auth/email-code/verify",
+        "/api/auth/dev-login",
+        "/api/auth/refresh",
+    ):
+        route = next(r for r in router.routes if getattr(r, "path", None) == path)
+        assert route.response_model is SessionResponse, path

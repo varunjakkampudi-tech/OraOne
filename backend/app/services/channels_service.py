@@ -902,7 +902,7 @@ async def ensure_widget(session: AsyncSession, agent: Agent) -> Widget:
         status=WidgetStatus.draft,
         widget_type=WidgetType.bubble,
         agent_id=agent.id,
-        theme={"primary_color": "#2563EB", "bubble_color": "#2563EB", "mode": "auto"},
+        theme={"primary_color": "#4F46E5", "bubble_color": "#4F46E5", "mode": "auto"},
         settings={
             "agent_name": agent.name,
             "welcome_message": (

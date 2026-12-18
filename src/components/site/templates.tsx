@@ -34,16 +34,7 @@ import type {
   UseCase,
 } from "@/content/site/types";
 import { SiteLayout } from "./SiteLayout";
-import {
-  CONTAINER,
-  CONTACT_EMAIL,
-  PRIMARY_CTA,
-  PRIVACY_EMAIL,
-  SECONDARY_CTA,
-  SECTION_Y,
-  SECURITY_EMAIL,
-  SUPPORT_EMAIL,
-} from "./layout";
+import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y } from "./layout";
 import { capabilityIcon, industryIcon, productIcon, stepIcon } from "./icons";
 import { IconTile } from "./IconTile";
 import { solutionImage } from "./images";
@@ -61,33 +52,29 @@ const STATUS_ICON: Record<Status, typeof CircleCheck> = {
 };
 
 const STATUS_STYLE: Record<Status, string> = {
-  available: "bg-primary/10 text-foreground ring-primary/40",
-  active: "bg-primary text-primary-foreground ring-primary",
-  beta: "bg-primary/10 text-foreground ring-primary/40",
-  "in-development": "bg-accent text-foreground ring-border",
-  planned: "bg-muted text-foreground/80 ring-border",
-  vision: "bg-background text-foreground/70 ring-border ring-dashed",
+  available: "bg-primary/10 text-primary ring-primary/25",
+  active: "bg-primary/10 text-primary ring-primary/25",
+  beta: "bg-primary/10 text-primary ring-primary/25",
+  "in-development": "bg-muted text-foreground/80 ring-border",
+  planned: "bg-muted text-muted-foreground ring-border",
+  vision: "bg-background text-muted-foreground ring-border ring-dashed",
 };
 
 export function StatusBadge({ status }: { status: Status }) {
   const Icon = STATUS_ICON[status];
   return (
     <span
-      className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}
+      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}
     >
-      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
-export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+export function Eyebrow({ children }: { children: ReactNode; dark?: boolean }) {
   return (
-    <p
-      className={`text-sm font-semibold uppercase tracking-wider ${dark ? "text-primary" : "text-primary"}`}
-    >
-      {children}
-    </p>
+    <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-primary">{children}</p>
   );
 }
 
@@ -107,18 +94,21 @@ export function Section({
   muted?: boolean;
 }) {
   return (
-    <section id={id} className={`scroll-mt-20 ${SECTION_Y} ${muted ? "bg-muted/40" : ""}`}>
+    <section
+      id={id}
+      className={`scroll-mt-20 ${SECTION_Y} ${muted ? "border-y border-border bg-muted/30" : ""}`}
+    >
       <div className={CONTAINER}>
         {title && (
           <div className="max-w-2xl">
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">
+            <h2 className="mt-3 text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]">
               {title}
             </h2>
-            {lead && <p className="mt-4 text-lg leading-relaxed text-foreground/75">{lead}</p>}
+            {lead && <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lead}</p>}
           </div>
         )}
-        <div className={title ? "mt-10" : ""}>{children}</div>
+        <div className={title ? "mt-12" : ""}>{children}</div>
       </div>
     </section>
   );
@@ -126,7 +116,7 @@ export function Section({
 
 export function PrimaryLink({ link }: { link: SiteLink }) {
   return (
-    <Button asChild size="lg" className="h-12 px-6 text-base">
+    <Button asChild size="lg" className="h-11 rounded-lg px-5 text-[15px] font-medium shadow-none">
       <Link to={link.to}>
         {link.label}
         <ArrowRight aria-hidden="true" />
@@ -135,13 +125,13 @@ export function PrimaryLink({ link }: { link: SiteLink }) {
   );
 }
 
-export function SecondaryLink({ link, dark = false }: { link: SiteLink; dark?: boolean }) {
+export function SecondaryLink({ link }: { link: SiteLink; dark?: boolean }) {
   return (
     <Button
       asChild
       variant="outline"
       size="lg"
-      className={`h-12 px-6 text-base ${dark ? "border-background/40 bg-transparent text-background hover:bg-background/10 hover:text-background" : ""}`}
+      className="h-11 rounded-lg bg-background px-5 text-[15px] font-medium shadow-none hover:bg-muted/60"
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>
@@ -152,10 +142,10 @@ export function SecondaryLink({ link, dark = false }: { link: SiteLink; dark?: b
 export function ChatDemo() {
   return (
     <figure
-      className="overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+      className="overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
       aria-label="Example visitor conversation on a clinic website, using sample data"
     >
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-5 py-3.5">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-3.5">
         <span className="flex items-center gap-2.5 font-semibold">
           <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
             <MessageSquare className="size-4" aria-hidden="true" />
@@ -174,7 +164,7 @@ export function ChatDemo() {
           <p className="rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5">
             We are open from 9am to 1pm on Saturdays.
           </p>
-          <p className="mt-1.5 flex items-center gap-1.5 pl-1 text-sm text-foreground/70">
+          <p className="mt-1.5 flex items-center gap-1.5 pl-1 text-sm text-muted-foreground">
             <BookOpen className="size-3.5" aria-hidden="true" />
             Source: clinic FAQ
           </p>
@@ -220,42 +210,24 @@ export function Hero({
   visual?: ReactNode;
 }) {
   return (
-    <section className="relative isolate overflow-hidden bg-foreground text-background">
+    <section className="border-b border-border bg-background text-foreground">
       <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(55%_75%_at_88%_8%,color-mix(in_oklch,var(--primary)_38%,transparent),transparent_70%),radial-gradient(45%_60%_at_4%_96%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_70%)]"
-      />
-      <div
-        className={`${CONTAINER} grid items-center gap-12 py-14 md:py-20 lg:grid-cols-12 lg:py-24`}
+        className={`${CONTAINER} grid items-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:py-28`}
       >
         <div className="min-w-0 lg:col-span-6">
-          {eyebrow && (
-            <p className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-background/25 bg-background/10 px-3.5 py-1.5 text-sm font-semibold">
-              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-              {eyebrow}
-            </p>
-          )}
-          <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight text-balance sm:text-5xl xl:text-6xl">
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+          <h1 className="mt-5 text-[40px] font-semibold leading-[1.06] tracking-[-0.03em] text-balance sm:text-5xl lg:text-[56px]">
             {title}
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-background/80 md:text-xl">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground md:text-xl">
             {lead}
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Button
-              asChild
-              size="lg"
-              className="h-12 bg-brand px-6 text-base font-semibold text-brand-foreground hover:bg-brand/90"
-            >
-              <Link to={primary.to}>
-                {primary.label}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-            {secondary && <SecondaryLink link={secondary} dark />}
+            <PrimaryLink link={primary} />
+            {secondary && <SecondaryLink link={secondary} />}
           </div>
           {note && (
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-background/70">{note}</p>
+            <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground">{note}</p>
           )}
         </div>
         <div className="min-w-0 lg:col-span-6">{visual ?? <ChatDemo />}</div>
@@ -270,14 +242,14 @@ export function CapabilityGrid({ items }: { items: Capability[] }) {
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex flex-col gap-4 rounded-xl border border-border bg-background p-6 shadow-sm transition-shadow hover:shadow-md"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-background p-6 transition-colors hover:border-primary/30"
         >
           <div className="flex items-start justify-between gap-3">
             <IconTile icon={capabilityIcon(item.title)} />
             <StatusBadge status={item.status} />
           </div>
-          <h3 className="text-xl font-semibold">{item.title}</h3>
-          <p className="text-[17px] leading-relaxed text-foreground/75">{item.text}</p>
+          <h3 className="text-lg font-semibold tracking-tight">{item.title}</h3>
+          <p className="text-[15px] leading-relaxed text-muted-foreground">{item.text}</p>
         </li>
       ))}
     </ul>
@@ -304,11 +276,13 @@ function FeaturePreview({ title }: { title: string }) {
             <p className="rounded-2xl rounded-bl-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
               Yes, from 9am to 1pm.
             </p>
-            <p className="mt-1 pl-1 text-xs text-foreground/70">Source: Clinic information.pdf</p>
+            <p className="mt-1 pl-1 text-xs text-muted-foreground">
+              Source: Clinic information.pdf
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5">
-          <span className="flex-1 text-sm text-foreground/70">Type a message</span>
+          <span className="flex-1 text-sm text-muted-foreground">Type a message</span>
           <span className="size-6 rounded-full bg-primary" />
         </div>
       </div>
@@ -324,7 +298,7 @@ function FeaturePreview({ title }: { title: string }) {
       <div className="flex h-full flex-col gap-3 p-5" aria-hidden="true">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-foreground">Knowledge</p>
-          <span className="rounded-md border border-border px-2 py-0.5 text-xs text-foreground/70">
+          <span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
             3 files
           </span>
         </div>
@@ -335,7 +309,7 @@ function FeaturePreview({ title }: { title: string }) {
               className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
             >
               <span className="truncate text-foreground">{name}</span>
-              <span className="shrink-0 text-xs text-foreground/70">{state}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{state}</span>
             </li>
           ))}
         </ul>
@@ -363,9 +337,9 @@ function FeaturePreview({ title }: { title: string }) {
             >
               <span className="min-w-0">
                 <span className="block font-medium text-foreground">{name}</span>
-                <span className="block truncate text-foreground/75">{text}</span>
+                <span className="block truncate text-muted-foreground">{text}</span>
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-foreground/70">
+              <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
                 <span
                   className={`rounded-full px-2 py-0.5 ${status === "New" ? "bg-primary/10 text-foreground ring-1 ring-inset ring-primary/30" : "bg-muted text-foreground"}`}
                 >
@@ -388,14 +362,14 @@ function FeatureRows({ items }: { items: Capability[] }) {
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex min-w-0 flex-col gap-5 rounded-3xl border border-border bg-background p-5 shadow-sm sm:last:col-span-2 lg:last:col-span-1"
+          className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-background p-5 sm:last:col-span-2 lg:last:col-span-1"
         >
-          <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
+          <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
             <FeaturePreview title={item.title} />
           </div>
           <div>
             <StatusBadge status={item.status} />
-            <h3 className="mt-3 text-2xl font-bold tracking-tight">{item.title}</h3>
+            <h3 className="mt-3 text-xl font-semibold tracking-tight">{item.title}</h3>
             <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">{item.text}</p>
           </div>
         </li>
@@ -410,16 +384,16 @@ export function Steps({ steps }: { steps: Step[] }) {
       {steps.map((step, index) => (
         <li
           key={step.title}
-          className="relative flex flex-col gap-4 rounded-xl border border-border bg-background p-6 shadow-sm"
+          className="relative flex flex-col gap-4 rounded-xl border border-border bg-background p-6"
         >
           <div className="flex items-center gap-3">
             <IconTile icon={stepIcon(index)} tone="muted" />
-            <span className="text-sm font-semibold uppercase tracking-wide text-foreground/75">
+            <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Step {index + 1}
             </span>
           </div>
           <h3 className="text-xl font-semibold">{step.title}</h3>
-          <p className="text-[17px] leading-relaxed text-foreground/75">{step.text}</p>
+          <p className="text-[17px] leading-relaxed text-muted-foreground">{step.text}</p>
         </li>
       ))}
     </ol>
@@ -433,18 +407,18 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
         return (
           <li
             key={item.industry}
-            className="flex flex-col rounded-2xl border border-border bg-background p-6 shadow-sm md:last:col-span-2 lg:last:col-span-1"
+            className="flex flex-col rounded-xl border border-border bg-background p-6 md:last:col-span-2 lg:last:col-span-1"
           >
             <div className="flex flex-1 flex-col gap-3">
               <p className="text-sm font-semibold uppercase tracking-wide text-primary">
                 {item.industry}
               </p>
               <h3 className="text-xl font-semibold leading-snug">{item.problem}</h3>
-              <p className="text-[17px] leading-relaxed text-foreground/75">
+              <p className="text-[17px] leading-relaxed text-muted-foreground">
                 <span className="font-medium text-foreground">The assistant </span>
                 {item.assistant}
               </p>
-              <p className="text-[17px] leading-relaxed text-foreground/75">
+              <p className="text-[17px] leading-relaxed text-muted-foreground">
                 <span className="font-medium text-foreground">Your team </span>
                 {item.team}
               </p>
@@ -458,22 +432,21 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
 
 export function Faqs({ items }: { items: Faq[] }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 md:items-start">
+    <div className="border-t border-border">
       {items.map((item) => (
-        <details
-          key={item.q}
-          className="group rounded-2xl border border-border bg-background px-5 py-4"
-        >
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-md text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <details key={item.q} className="group border-b border-border py-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-2 text-base font-medium tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             {item.q}
             <span
               aria-hidden="true"
-              className="text-2xl leading-none text-foreground/75 transition-transform group-open:rotate-45"
+              className="text-2xl leading-none text-muted-foreground transition-transform group-open:rotate-45"
             >
               +
             </span>
           </summary>
-          <p className="mt-3 text-[17px] leading-relaxed text-foreground/75">{item.a}</p>
+          <p className="max-w-2xl pb-4 text-[15px] leading-relaxed text-muted-foreground">
+            {item.a}
+          </p>
         </details>
       ))}
     </div>
@@ -481,13 +454,13 @@ export function Faqs({ items }: { items: Faq[] }) {
 }
 
 /** Today vs roadmap, one row per capability, with an honest status on each. */
-export function ProductFamily({ id = "roadmap", dark = false }: { id?: string; dark?: boolean }) {
-  const muted = dark ? "text-background/75" : "text-foreground/75";
-  const box = dark ? "border-background/15 bg-background/5" : "border-border bg-background";
+export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean }) {
+  const muted = "text-muted-foreground";
+  const box = "border-border bg-background";
   const groups: { title: string; note: string; items: typeof PORTFOLIO }[] = [
     {
       title: "Available today",
-      note: "The website chat assistant, in free beta. This is the product you can sign up for.",
+      note: "The website chat assistant, in free beta. Sign-up is closed until legal approval — request access to join the beta.",
       items: PORTFOLIO.filter((p) => p.status === "active"),
     },
     {
@@ -504,15 +477,15 @@ export function ProductFamily({ id = "roadmap", dark = false }: { id?: string; d
   return (
     <section
       id={id}
-      className={`scroll-mt-20 ${SECTION_Y} ${dark ? "bg-foreground text-background" : ""}`}
+      className={`scroll-mt-20 border-y border-border bg-muted/30 ${SECTION_Y}`}
       aria-labelledby={`${id}-heading`}
     >
       <div className={CONTAINER}>
         <div className="max-w-2xl">
-          <Eyebrow dark={dark}>Roadmap</Eyebrow>
+          <Eyebrow>Roadmap</Eyebrow>
           <h2
             id={`${id}-heading`}
-            className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl"
+            className="mt-3 text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]"
           >
             What works today — and what is only planned
           </h2>
@@ -530,7 +503,7 @@ export function ProductFamily({ id = "roadmap", dark = false }: { id?: string; d
                 {group.items.map((product) => (
                   <li
                     key={product.id}
-                    className={`flex items-start gap-3 rounded-2xl border p-4 ${box}`}
+                    className={`flex items-start gap-3 rounded-xl border p-5 ${box}`}
                   >
                     <IconTile
                       icon={productIcon(product.id)}
@@ -571,28 +544,19 @@ export function CtaBand({
   primary: SiteLink;
 }) {
   return (
-    <section className="py-12 md:py-16">
+    <section className="py-16 md:py-24">
       <div className={CONTAINER}>
-        <div className="relative isolate overflow-hidden rounded-3xl bg-foreground p-8 text-background md:p-12">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-[radial-gradient(50%_90%_at_92%_10%,color-mix(in_oklch,var(--primary)_40%,transparent),transparent_70%)]"
-          />
+        <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-8 md:p-12">
           <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
-              <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              <h2 className="text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]">
                 {title}
               </h2>
-              <p className="mt-3 text-lg leading-relaxed text-background/80">{text}</p>
+              <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{text}</p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Button asChild size="lg" className="h-12 px-6 text-base">
-                <Link to={primary.to}>
-                  {primary.label}
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-              <SecondaryLink link={SECONDARY_CTA} dark />
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <PrimaryLink link={primary} />
+              <SecondaryLink link={SECONDARY_CTA} />
             </div>
           </div>
         </div>
@@ -615,7 +579,7 @@ export function InboxPreview() {
   ];
   return (
     <figure
-      className="overflow-hidden rounded-2xl border border-border bg-background shadow-xl"
+      className="overflow-hidden rounded-xl border border-border bg-background shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
       aria-label="Example team inbox showing the booking conversation and the captured lead"
     >
       <div className="grid md:grid-cols-2 lg:grid-cols-12">
@@ -632,7 +596,7 @@ export function InboxPreview() {
               className={`border-t border-border px-5 py-4 ${row.active ? "bg-primary/5" : ""}`}
             >
               <p className="text-base md:text-[15px] font-medium text-foreground">{row.q}</p>
-              <div className="mt-1 flex items-center justify-between text-xs text-foreground/70">
+              <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                 <span>{row.status}</span>
                 <span>{row.time}</span>
               </div>
@@ -658,19 +622,19 @@ export function InboxPreview() {
           <p className="text-sm font-semibold text-foreground">Captured lead</p>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
-              <dt className="text-foreground/70">Name</dt>
+              <dt className="text-muted-foreground">Name</dt>
               <dd className="font-medium text-foreground">Visitor A</dd>
             </div>
             <div>
-              <dt className="text-foreground/70">Phone</dt>
+              <dt className="text-muted-foreground">Phone</dt>
               <dd className="font-medium text-foreground">555 0100</dd>
             </div>
             <div>
-              <dt className="text-foreground/70">Preferred time</dt>
+              <dt className="text-muted-foreground">Preferred time</dt>
               <dd className="font-medium text-foreground">Saturday morning</dd>
             </div>
             <div>
-              <dt className="text-foreground/70">Status</dt>
+              <dt className="text-muted-foreground">Status</dt>
               <dd className="mt-1">
                 <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-foreground ring-1 ring-inset ring-primary/30">
                   Awaiting team confirmation
@@ -741,13 +705,13 @@ function LandingTemplate({ page }: { page: LandingPage }) {
           ].map((item) => (
             <li
               key={item.title}
-              className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-6 shadow-sm"
+              className="flex flex-col gap-3 rounded-xl border border-border bg-background p-6"
             >
-              <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
                 <item.icon className="size-5" aria-hidden="true" />
               </span>
               <h3 className="text-lg font-semibold">{item.title}</h3>
-              <p className="text-base leading-relaxed text-foreground/75">{item.text}</p>
+              <p className="text-base leading-relaxed text-muted-foreground">{item.text}</p>
             </li>
           ))}
         </ul>
@@ -787,7 +751,7 @@ function LandingTemplate({ page }: { page: LandingPage }) {
           <UseCaseGrid items={page.useCases.slice(0, 3)} />
         </Section>
       )}
-      <ProductFamily dark />
+      <ProductFamily />
       {page.faqs.length > 0 && (
         <Section eyebrow="FAQ" title="Common questions">
           <div className="max-w-3xl">

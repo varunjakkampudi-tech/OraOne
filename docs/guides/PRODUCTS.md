@@ -247,7 +247,7 @@ Meta's app review for the messaging permissions is outside this repository.
 ## 5. Omnichannel inbox
 
 **Status in this code: Partly available.** The inbox lists conversations from every channel
-and keeps one memory per customer. Replies typed by staff are stored only in OraOne.
+and keeps one memory per customer. Staff replies are delivered in the website-chat thread, and on WhatsApp/SMS/email when that channel is configured.
 
 ### What it does
 
@@ -272,10 +272,10 @@ once the channels that feed it are working.
 
 ### What it does not do yet
 
-- **Staff replies are not sent to customers on WhatsApp, Instagram, SMS or email.** They are
-  saved in OraOne only. Staff who need to reply on those channels must use the channel's own app.
-- **Email replies are not delivered by the application.** The email channel stores the
-  answer, and a separate process must send it.
+- **Staff replies on WhatsApp, SMS and email need that channel configured** (binding plus
+  provider/mail setup); until then the reply is stored in OraOne and reported as not configured,
+  never as sent. **Instagram replies are not delivered** — no Instagram address is stored for the
+  conversation.
 - Studio labels the Omnichannel inbox as "planned" in its overview. The inbox page exists
   and works for the conversations it holds.
 
@@ -350,7 +350,7 @@ They always return a result. When the model is unavailable, the result says that
 ## 7. Marketing
 
 **Status in this code: Partly available.** Public contact and newsletter forms work. The
-campaign engine is written, but no email sender is connected. The SMS and WhatsApp sends need an
+campaign engine sends email through Resend/SMTP when configured. The SMS and WhatsApp sends need an
 enabled binding, which Studio or the channel API can set.
 
 ### What it does
@@ -383,15 +383,16 @@ enabled binding, which Studio or the channel API can set.
 Campaigns are created and sent through the API. The Studio page for Marketing exists
 (`/studio/marketing`), but this review did not confirm all of its screens end to end.
 
-- **Email**: no email delivery is connected. Sends fail with the reason
-  "Email delivery is not connected on this server yet." Do not promise email campaigns.
+- **Email**: sent through Resend (primary) or SMTP (fallback) when configured on the server.
+  Without either, sends fail with a plain not-configured reason. Do not promise email campaigns
+  until mail is configured and tested.
 - **SMS and WhatsApp**: the sender needs an enabled binding for the channel (see the WhatsApp
   section). Without it, the send fails with a plain reason.
 - **Unsubscribe links** use `PUBLIC_API_BASE_URL`, and are signed with the JWT secret.
 
 ### What it does not do yet
 
-- No email delivery. No scheduled sending (the campaign status for it exists, but no API
+- No scheduled sending (the campaign status for it exists, but no API
   schedules a campaign). No segments or audience builder beyond selecting leads.
 - A send runs inside the request that starts it, so a large campaign can take a long time to
   return. Keep campaigns small until this is changed.
@@ -553,7 +554,7 @@ roll back to an earlier one.
 - A workflow, with at least one step.
 - For AI steps: `OPENROUTER_API_KEY`.
 - For a send-message step: an enabled channel binding (see the channel sections) and consent
-  on the lead. Email delivery is not connected.
+  on the lead. Email steps need Resend/SMTP configured.
 - For a webhook step: an HTTPS endpoint.
 
 ### How to set it up
@@ -570,7 +571,7 @@ Workflows that use an unknown event name are refused when saved.
 - The integration trigger type exists, but nothing fires it.
 - A notification step records only. It does not send email, Slack or SMS.
 - Send-message steps fail for WhatsApp, SMS and Instagram until the binding exists, and for email
-  until email delivery is connected.
+  until Resend/SMTP is configured.
 - A draft workflow never runs. A marketplace install of a workflow always starts as a draft.
 
 ### How it is tested
@@ -749,9 +750,11 @@ Frontend: `src/lib/studio-os.test.ts` (area status and actions, channel status r
 
 ## 14. Admin console
 
-**Status in this code: Partly available.** The configuration console is live for platform
-super-admins. The other administration pages show empty states until the services they need are
-connected. Nothing on those pages is simulated.
+**Status in this code: Partly available.** The configuration console and most administration
+panels are live for verified platform admins (overview, users directory, organizations, audit
+logs, usage, billing/free-access, security, infrastructure, monitoring, errors, products,
+entitlements, feature flags, analytics, logs, beta). Support and a few remaining panels show
+honest empty states. Nothing on those pages is simulated.
 
 ### What it does
 
@@ -765,23 +768,22 @@ The admin area sits under `/admin` and is for platform staff only.
   The API is under `/api/admin/config`.
 - **Secret inventory** (`GET /api/super-admin/secrets`) returns, for twelve names, whether each is
   set and a masked tail. It is an API only. No screen calls it, and it is read-only.
-- **Other pages** (users, organizations, subscriptions, billing, usage, audit logs,
-  support, monitoring, infrastructure, AI models, security, products, entitlements, feature flags
-  and settings) show a table definition and an empty state. For example, "Error events are
-  unavailable until authorized observability services are connected." The backend has matching
-  super-admin endpoints (for example `/api/super-admin/audit-logs` and `/api/super-admin/feature-flags`),
-  but the admin screens do not call them.
+- **Live panels** (overview, users, organizations, subscriptions/billing, usage, audit logs,
+  monitoring, infrastructure, security, products, entitlements, feature flags, errors) call the
+  super-admin/platform endpoints and show real records to verified platform admins, with
+  confirmed write actions where offered. Support, AI providers and a few remaining panels still
+  show an honest empty state until their service exists.
 
 ### Logs, analytics and beta
 
 - **Logs.** The admin area has an error log viewer. It lists stored 5xx records, by default for the
   last 24 hours and for up to 30 days. It can download them as JSON or CSV, capped at 10,000 rows.
-  Each download is audited. The audit-log page is still an empty state.
+  Each download is audited. The audit-log page is live for verified platform admins.
 - **Analytics.** The Analytics page loads platform figures from `/api/admin/analytics/overview`. It
   is gated by the `admin_analytics_console` feature flag.
 - **Beta.** A product can have the `beta` status in the product model, and the entitlement key
-  `beta_features` marks the opt-in beta surface. The feature-flag screen is a placeholder. The
-  backend's `PATCH /api/super-admin/feature-flags/{key}` is not called by any screen. Beta testers
+  `beta_features` marks the opt-in beta surface. The feature-flag screen is live and calls
+  `PATCH /api/super-admin/feature-flags/{key}` with confirmation. Beta testers
   are not yet added through the console (see archived `docs/archive/2026-10-stage-a/blocker.txt` item 10).
 
 ### What you need first

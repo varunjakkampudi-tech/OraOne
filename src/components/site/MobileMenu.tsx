@@ -31,7 +31,7 @@ export function MobileMenu({ initialOpen = false }: { initialOpen?: boolean }) {
           <Menu className="size-6" aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-0 left-0 h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none p-6">
+      <DialogContent className="top-0 left-0 bg-background text-foreground h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none p-6">
         <div className="flex items-center justify-between">
           <DialogTitle asChild>
             <span>
@@ -48,16 +48,14 @@ export function MobileMenu({ initialOpen = false }: { initialOpen?: boolean }) {
         <nav aria-label="Mobile site navigation" className="mt-8 grid gap-8">
           {groups.map((group) => (
             <div key={group.title}>
-              <p className="text-sm font-semibold uppercase tracking-wide text-foreground/75">
-                {group.title}
-              </p>
+              <p className="text-sm font-semibold text-muted-foreground">{group.title}</p>
               <ul className="mt-3 grid gap-1">
                 {group.items.map((item) => (
                   <li key={item.to + item.label}>
                     <Link
                       to={item.to}
                       onClick={() => setOpen(false)}
-                      className="block rounded-lg px-3 py-3 text-lg font-medium hover:bg-muted"
+                      className="block rounded-lg px-3 py-3 text-lg font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {item.label}
                     </Link>
