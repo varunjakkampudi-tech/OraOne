@@ -62,8 +62,8 @@ export type LeadPatch = {
   status?: string;
   temperature?: string;
   score?: number;
-  /** A member id; the API cannot express unassigning (null means unchanged). */
-  assigned_to?: string;
+  /** A member id, or null to unassign. Omitted = unchanged. */
+  assigned_to?: string | null;
   notes?: string;
   tags?: string[];
 };

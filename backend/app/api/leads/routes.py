@@ -388,7 +388,8 @@ async def update_lead(
         lead.temperature = _parse_temperature(payload.temperature)
     if payload.score is not None:
         lead.score = payload.score
-    if payload.assigned_to is not None:
+    if "assigned_to" in payload.model_fields_set:
+        # Explicit null unassigns; omitting the field leaves it unchanged.
         lead.assigned_to = payload.assigned_to
     if payload.notes is not None or payload.tags is not None:
         # JSONB needs a fresh dict for SQLAlchemy to detect the change.

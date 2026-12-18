@@ -34,6 +34,14 @@
 		}
 	}
 
+	# Hashed build assets never change at a URL: cache them forever.
+	@immutable path /assets/* /fonts/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	# The embed loader is unhashed and loaded on customer sites: short
+	# cache so loader fixes propagate within minutes, not never.
+	@widget path /widget.js
+	header @widget Cache-Control "public, max-age=300"
+
 	handle {
 		reverse_proxy frontend:8080 {
 			transport http {

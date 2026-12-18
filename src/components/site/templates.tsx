@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageSkeleton } from "@/components/oraone/loading";
 import { DOCS_TREE, STATUS_LABEL } from "@/content/site/navigation";
 import { PORTFOLIO } from "@/content/site/portfolio";
 import type {
@@ -776,7 +777,7 @@ export function SiteTemplate({ page }: { page: SitePage }) {
     page.kind === "landing" ? (
       <LandingTemplate page={page} />
     ) : (
-      <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
+      <Suspense fallback={<PageSkeleton />}>
         <MoreTemplate page={page} />
       </Suspense>
     );

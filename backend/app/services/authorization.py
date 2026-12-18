@@ -25,11 +25,11 @@ The decision carries a rich *outcome* — not just allow/deny:
 Enforcement policy:
     * Authentication / entitlement / maintenance / feature / RBAC are
       **enforced** (they already were).
-    * Subscription and quota policies are **evaluated and observable** but only
-      *deny* when their env switch is on (``AUTHZ_ENFORCE_SUBSCRIPTION`` /
-      ``AUTHZ_ENFORCE_QUOTAS``). This lets us design + monitor them now and turn
-      enforcement on deliberately, without bricking existing tenants. The one
-      exception: a quota with no measurement source fails closed in production.
+    * Subscription and quota policies **deny by default outside
+      development** (fail-closed: a production env that forgets the flags
+      still enforces). ``AUTHZ_ENFORCE_SUBSCRIPTION`` /
+      ``AUTHZ_ENFORCE_QUOTAS`` explicitly set to false is the deliberate
+      opt-out for a monitored rollout; in development they default off.
 
 Plan resolution: an org with no subscription row is **not** special-cased — it
 resolves to the default Free plan and is evaluated like every other plan, so
@@ -71,9 +71,19 @@ def _flag(name: str, default: bool = False) -> bool:
     }
 
 
-# Enforcement switches (design-now, enforce-later).
-ENFORCE_SUBSCRIPTION = _flag("AUTHZ_ENFORCE_SUBSCRIPTION", False)
-ENFORCE_QUOTAS = _flag("AUTHZ_ENFORCE_QUOTAS", False)
+def _enforce_flag(name: str) -> bool:
+    """Explicit env wins; otherwise enforce everywhere except development."""
+    raw = os.getenv(name)
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    from app.core.config import settings
+
+    return settings.is_production
+
+
+# Enforcement switches: fail-closed outside development (see module docstring).
+ENFORCE_SUBSCRIPTION = _enforce_flag("AUTHZ_ENFORCE_SUBSCRIPTION")
+ENFORCE_QUOTAS = _enforce_flag("AUTHZ_ENFORCE_QUOTAS")
 
 
 class AuthzOutcome:

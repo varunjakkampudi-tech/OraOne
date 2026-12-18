@@ -154,7 +154,7 @@ def _env_default_limit(spec: dict) -> int:
 # a plan may override with ai_cost_micro_usd_per_day / _per_month limits
 # (-1 removes the cap for that plan).
 METERED_METRICS["ai_cost_micro_usd_daily"] = {
-    "label": "AI Cost (micro-USD) / day",
+    "label": "AI cost per day",
     "limit_key": "ai_cost_micro_usd_per_day",
     "granularity": "day",
     # Code default $1/day; AI_DAILY_USD_CAP tunes it (read live).
@@ -163,7 +163,7 @@ METERED_METRICS["ai_cost_micro_usd_daily"] = {
     "default_env_usd": True,
 }
 METERED_METRICS["ai_cost_micro_usd"] = {
-    "label": "AI Cost (micro-USD) / month",
+    "label": "AI cost per month",
     "limit_key": "ai_cost_micro_usd_per_month",
     "granularity": "month",
     # Code default $5/month; AI_MONTHLY_USD_CAP tunes it (read live).

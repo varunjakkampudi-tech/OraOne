@@ -98,6 +98,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     };
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [query, setQuery] = useState("");
   const sample = workspace === sampleWorkspaceName;
   const workspaceValue = useMemo(() => ({ workspace, sample }), [workspace, sample]);
@@ -322,7 +332,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             }}
           >
             <Search />
-            <span>Search conversations, assistants, leads, workflows...</span>
+            <span>Search conversations, assistants, leads, workflows…</span>
             <kbd>⌘ K</kbd>
           </Button>
           <div className="top-actions">

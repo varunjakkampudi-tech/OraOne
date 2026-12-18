@@ -490,6 +490,10 @@ async def update_agent(
         )
 
     knowledge_base_ids = None
+    clear_knowledge_binding = (
+        "knowledge_base_ids" in payload.model_fields_set
+        and payload.knowledge_base_ids is None
+    )
     if payload.knowledge_base_ids is not None:
         if agent.project_id != pctx.project_id:
             raise HTTPException(
@@ -541,6 +545,7 @@ async def update_agent(
         or payload.website_url is not None
         or payload.assistant_profile is not None
         or payload.knowledge_base_ids is not None
+        or clear_knowledge_binding
     )
     if cfg_changed and cfg is None:
         cfg = AgentConfig(agent_id=agent.id)
@@ -574,6 +579,11 @@ async def update_agent(
             cfg.config = {
                 **(cfg.config or {}),
                 "knowledge_base_ids": [str(value) for value in knowledge_base_ids],
+            }
+        elif clear_knowledge_binding:
+            # Explicit null restores "all active knowledge" (no binding).
+            cfg.config = {
+                k: v for k, v in (cfg.config or {}).items() if k != "knowledge_base_ids"
             }
 
     # Apply the requested status now that config reflects this update.

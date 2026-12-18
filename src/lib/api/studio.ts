@@ -55,7 +55,7 @@ export type AgentInput = {
   greeting?: string;
   language?: string;
   /** Omitted leaves the binding unchanged; an explicit list (even empty) replaces it. */
-  knowledge_base_ids?: string[];
+  knowledge_base_ids?: string[] | null;
   temperature?: number;
   voice?: string;
   max_tokens?: number;

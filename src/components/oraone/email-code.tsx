@@ -214,7 +214,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               inputMode="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError("");
+              }}
               placeholder="you@company.com"
               disabled={signupClosed}
               aria-invalid={Boolean(error)}
@@ -301,9 +304,12 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               className={`${fieldClass} text-center text-lg font-semibold tracking-[0.35em]`}
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={8}
+              maxLength={6}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, ""));
+                if (error) setError("");
+              }}
               placeholder="6-digit code"
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "auth-error" : undefined}

@@ -31,6 +31,36 @@ const ROLE_NAME: Record<TeamRole, string> = {
 // Known roles get a plain name; anything the API adds later is shown as sent.
 const roleName = (role: string) => (ROLE_NAME as Record<string, string>)[role] ?? role;
 
+function InviteLink({ url }: { url: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-2">
+      <code className="min-w-0 flex-1 break-all">{url}</code>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setState("copied");
+            window.setTimeout(() => setState("idle"), 2000);
+          } catch {
+            setState("failed");
+          }
+        }}
+      >
+        {state === "copied" ? "Copied" : "Copy link"}
+      </Button>
+      {state === "failed" && (
+        <span role="alert" className="text-sm font-medium text-destructive">
+          Copy failed — select the link and copy it manually.
+        </span>
+      )}
+    </span>
+  );
+}
+
 // Only one change can be awaiting confirmation at a time.
 type PendingChange = { kind: "role"; id: string; role: TeamRole } | { kind: "remove"; id: string };
 
@@ -197,7 +227,7 @@ export function TeamPage() {
               {created.invite_url ? (
                 <>
                   {" "}
-                  Share this link: <code className="break-all">{created.invite_url}</code>
+                  Share this link: <InviteLink url={created.invite_url} />
                 </>
               ) : null}
             </Notice>

@@ -21,6 +21,12 @@ const money = (cents: number, currency: string) =>
     cents / 100,
   );
 
+// AI-cost metrics arrive in micro-USD; business users see dollars.
+const metricValue = (metric: string, value: number) =>
+  metric.includes("micro_usd")
+    ? `$${(value / 1_000_000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
+    : value.toLocaleString();
+
 type Section<T> = { data: T | null; error: string };
 
 function useSection<T>(load: () => Promise<T>, failure: string): Section<T> {
@@ -133,8 +139,8 @@ export function BillingPage() {
                     <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                       <span className="font-medium">{m.label}</span>
                       <span className="text-muted-foreground">
-                        {m.used.toLocaleString()}{" "}
-                        {m.unlimited ? "· unlimited" : `of ${m.limit.toLocaleString()}`}
+                        {metricValue(m.metric, m.used)}{" "}
+                        {m.unlimited ? "· unlimited" : `of ${metricValue(m.metric, m.limit)}`}
                         {m.period ? ` · ${m.period}` : ""}
                       </span>
                     </div>

@@ -7,6 +7,30 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Excellence audit fixes: widget lead capture, live replies, fail-closed quotas (18 December 2026)
+
+- The embeddable widget now completes the Product 1 loop for anonymous
+  visitors: after the first answer it offers a contact-details form
+  (honouring the collect-leads setting, now editable in Studio along with
+  suggested questions, offline message, position and the
+  "Talk to a person" escalation option), answers show their sources, and
+  the open panel polls the transcript so human inbox replies appear live
+  instead of only after a page reload.
+- Subscription and quota enforcement now defaults **on** outside
+  development; a production environment that forgets
+  `AUTHZ_ENFORCE_SUBSCRIPTION` / `AUTHZ_ENFORCE_QUOTAS` no longer
+  silently gives away usage. Explicit `false` remains the deliberate
+  monitored-rollout opt-out.
+- One-way doors closed: a lead can be unassigned (explicit null), and an
+  assistant's knowledge binding can return to "all active knowledge".
+- Provider error details are no longer returned to clients (logged
+  server-side, plain message returned); AI-cost usage is shown in dollars
+  instead of micro-USD; knowledge upload accepts the spreadsheet /
+  presentation / data formats the backend already parses; copy buttons
+  report failure instead of failing silently; the sample workspace
+  search shortcut (Ctrl/⌘K) now works; hashed assets and `widget.js`
+  get explicit cache headers at the edge.
+
 ### Backend test suite hermetic and green without Postgres (18 December 2026)
 
 - The long-standing "36 failed + 1 error (Postgres not configured)" local

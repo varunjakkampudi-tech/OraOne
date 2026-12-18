@@ -91,7 +91,7 @@ export const Route = createRootRoute({
           "OraOne adds an AI chat assistant to your website, answers visitor questions from your business knowledge, and captures leads into one inbox.",
       },
       { name: "author", content: "OraOne" },
-      { name: "theme-color", content: "#fbf9f5" },
+      { name: "theme-color", content: "#ffffff" },
       { property: "og:site_name", content: "OraOne" },
       { property: "og:title", content: "OraOne — AI chat for your website. Leads in your inbox." },
       {

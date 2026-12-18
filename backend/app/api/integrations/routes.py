@@ -393,7 +393,11 @@ async def connect_integration(
         try:
             url = oauth_service.build_authorize_url(payload.provider, state=state)
         except ConnectorError as e:
-            raise HTTPException(status_code=502, detail=str(e)) from e
+            log.warning("connector authorize-url failed: %s", e)
+            raise HTTPException(
+                status_code=502,
+                detail="The integration provider could not start sign-in. Try again.",
+            ) from e
         response.set_cookie(
             _NONCE_COOKIE,
             nonce,
@@ -413,7 +417,11 @@ async def connect_integration(
             connector = registry.get_connector_for_provider(payload.provider)
             result = connector.connect(code=payload.code)
     except ConnectorError as e:
-        raise HTTPException(status_code=502, detail=f"Connection failed: {e}") from e
+        log.warning("connector connect failed: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail="Connection failed. Check the provider sign-in and try again.",
+        ) from e
 
     row = await _by_provider(
         session, provider=payload.provider, organization_id=ctx.organization_id
@@ -658,7 +666,11 @@ async def browse_integration(
             parent_id=parent, query=q, recent=recent
         )
     except ConnectorError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
+        log.warning("connector browse failed: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail="The integration provider could not be reached. Try again.",
+        ) from e
     return BrowseResponse(**result)
 
 
@@ -1144,7 +1156,11 @@ async def refresh_integration(
         row.status = IntegrationStatus.error
         row.last_error = str(e)
         await session.commit()
-        raise HTTPException(status_code=502, detail=f"Token refresh failed: {e}") from e
+        log.warning("connector token refresh failed: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail="Token refresh failed. Reconnect the integration.",
+        ) from e
 
     if result.access_token:
         row.access_token = crypto.encrypt(result.access_token)

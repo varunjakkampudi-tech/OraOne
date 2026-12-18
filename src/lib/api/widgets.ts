@@ -11,6 +11,7 @@ export type Widget = {
   name: string;
   status: WidgetStatus;
   agent_id: string | null;
+  position?: string;
   domains: string[];
   embed_snippet: string | null;
   settings: Record<string, unknown>;
@@ -90,11 +91,12 @@ export type WidgetSettingsPatch = {
  */
 export function updateWidgetBranding(
   widget: Widget,
-  patch: { theme?: WidgetThemePatch; settings?: WidgetSettingsPatch },
+  patch: { theme?: WidgetThemePatch; settings?: WidgetSettingsPatch; position?: string },
 ) {
   return apiRequest<Widget>(`/widgets/${widget.id}`, {
     method: "PUT",
     body: {
+      ...(patch.position ? { position: patch.position } : {}),
       theme: { ...(widget.theme ?? {}), ...(patch.theme ?? {}) },
       settings: { ...(widget.settings ?? {}), ...(patch.settings ?? {}) },
     },

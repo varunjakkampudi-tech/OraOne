@@ -506,12 +506,12 @@ export function KnowledgePage() {
                     <RefreshCw />
                     Refresh
                   </Button>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-accent">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-accent focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                     <Upload className="size-4" />
                     {uploading ? "Uploading…" : "Upload document"}
                     <input
                       type="file"
-                      accept=".pdf,.docx,.txt,.md,text/plain,text/markdown,application/pdf"
+                      accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xlsm,.pptx,.json,.html,text/plain,text/markdown,text/csv,application/pdf,application/json,text/html"
                       className="sr-only"
                       disabled={uploading}
                       onChange={uploadFile}
@@ -521,7 +521,8 @@ export function KnowledgePage() {
                 </div>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                PDF, DOCX, TXT or Markdown, up to {MAX_UPLOAD_MB} MB.
+                PDF, DOCX, TXT, Markdown, CSV, Excel, PowerPoint, JSON or HTML, up to{" "}
+                {MAX_UPLOAD_MB} MB.
                 {polling && (
                   <span role="status" className="ml-2 inline-flex items-center gap-1">
                     <Loader2 className="size-3 animate-spin" aria-hidden="true" />

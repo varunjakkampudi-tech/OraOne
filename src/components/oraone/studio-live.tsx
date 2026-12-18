@@ -257,7 +257,22 @@ export function InboxPage() {
             Test an assistant in its playground to start one.
           </EmptyState>
         ) : conversations && visibleConversations.length === 0 ? (
-          <EmptyState title="No conversations match.">
+          <EmptyState
+            title="No conversations match."
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setQuery("");
+                  setSubmittedQuery("");
+                  setChannelFilter("");
+                  setStatusFilter("");
+                }}
+              >
+                Clear search and filters
+              </Button>
+            }
+          >
             Try different search words, or clear the search and filters to see every conversation.
           </EmptyState>
         ) : conversations ? (
@@ -266,6 +281,9 @@ export function InboxPage() {
               {visibleConversations.length} conversation
               {visibleConversations.length === 1 ? "" : "s"}
               {submittedQuery ? ` matching “${submittedQuery}”` : ""}
+              {conversations.length >= 100
+                ? " · showing the 100 most recent — search to find older ones"
+                : ""}
             </p>
             <ul className="grid grid-cols-1 gap-2" aria-label="Conversations">
               {visibleConversations.map((c) => (
@@ -762,11 +780,8 @@ function LeadDetail({
       const updated = await patchLead(workspace.id, lead.id, {
         notes: notes.trim(),
         temperature,
-        // The API stores an assignee id; clearing needs an explicit null,
-        // which the update schema accepts as "leave unchanged", so only
-        // send a chosen member. Unassigning is not offered until the API
-        // can express it.
-        ...(assignedTo ? { assigned_to: assignedTo } : {}),
+        // Explicit null unassigns; a chosen member id assigns.
+        assigned_to: assignedTo || null,
       });
       onSaved(updated);
       setMessage("Lead details saved.");

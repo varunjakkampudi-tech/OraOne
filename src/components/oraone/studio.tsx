@@ -700,13 +700,13 @@ export const ASSISTANT_STATUSES = [
 const LANGUAGES = [
   { value: "en-US", label: "English (US)" },
   { value: "en-IN", label: "English (India)" },
-  { value: "hi-IN", label: "Hindi" },
-  { value: "te-IN", label: "Telugu" },
-  { value: "ta-IN", label: "Tamil" },
-  { value: "kn-IN", label: "Kannada" },
-  { value: "ml-IN", label: "Malayalam" },
-  { value: "mr-IN", label: "Marathi" },
-  { value: "bn-IN", label: "Bengali" },
+  { value: "hi-IN", label: "Hindi (experimental)" },
+  { value: "te-IN", label: "Telugu (experimental)" },
+  { value: "ta-IN", label: "Tamil (experimental)" },
+  { value: "kn-IN", label: "Kannada (experimental)" },
+  { value: "ml-IN", label: "Malayalam (experimental)" },
+  { value: "mr-IN", label: "Marathi (experimental)" },
+  { value: "bn-IN", label: "Bengali (experimental)" },
 ] as const;
 
 type AgentFull = Agent;
@@ -835,10 +835,9 @@ export function StudioAssistant({ id }: { id: string }) {
           language: draft.language,
           status: draft.status,
           ...(draft.model ? { model: draft.model } : {}),
-          // Omitted keeps the existing binding; an explicit list (even empty)
-          // replaces it. There is no API path back to "all knowledge" once an
-          // explicit list is stored, so the UI says so below.
-          ...(kbSelection !== null ? { knowledge_base_ids: kbSelection } : {}),
+          // A list (even empty) is an explicit binding; null restores
+          // "all active knowledge".
+          knowledge_base_ids: kbSelection,
         },
         workspace.id ?? undefined,
       );
@@ -953,6 +952,9 @@ export function StudioAssistant({ id }: { id: string }) {
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <form
           onSubmit={save}
+          onChange={() => {
+            if (saved) setSaved("Unsaved changes.");
+          }}
           className="grid content-start gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
         >
           <h2 className="text-xl font-semibold">Configuration</h2>
@@ -1106,10 +1108,21 @@ export function StudioAssistant({ id }: { id: string }) {
                 explicitly and new bases are not added automatically.
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                This assistant answers only from the ticked bases. Unticking everything turns
-                knowledge answers off for it.
-              </p>
+              <div className="grid gap-2">
+                <p className="text-sm text-muted-foreground">
+                  This assistant answers only from the ticked bases. Unticking everything turns
+                  knowledge answers off for it.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() => setKbSelection(null)}
+                >
+                  Use all active knowledge instead
+                </Button>
+              </div>
             )}
             {basesError ? (
               <p className="text-sm text-destructive" role="alert">

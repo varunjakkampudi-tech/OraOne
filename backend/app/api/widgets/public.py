@@ -418,6 +418,7 @@ async def start_session(
         ).all()
         messages = [
             {
+                "id": str(m.id) if getattr(m, "id", None) is not None else None,
                 "role": "assistant" if m.sender == MessageSender.agent else "user",
                 "content": m.message,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
@@ -439,6 +440,56 @@ async def start_session(
         messages=messages,
         session_token=session_token,
     )
+
+
+@public_router.get(
+    "/messages",
+    summary="Poll the visitor transcript (human replies included)",
+)
+async def widget_messages(
+    key: str,
+    visitor_id: str,
+    request: Request,
+    origin: Optional[str] = Header(default=None),
+    referer: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return the authorised visitor's transcript for live polling.
+
+    The loader polls this while the panel is open so a human reply from
+    the Studio inbox reaches the visitor without a page reload. The
+    session token is required exactly as for lead/escalate: an unknown
+    or unauthenticated visitor id reveals nothing.
+    """
+    widget = await _load_live_widget(session, key, origin=origin, referer=referer)
+    _check_ip_rate(request, widget, "messages")
+    ws = await _authorized_visitor_session(
+        session, widget, visitor_id, _presented_token(request)
+    )
+    messages: list[dict] = []
+    if ws.conversation_id is not None:
+        rows = (
+            await session.scalars(
+                select(Message)
+                .where(Message.conversation_id == ws.conversation_id)
+                .order_by(Message.created_at.asc())
+                .limit(100)
+            )
+        ).all()
+        messages = [
+            {
+                "id": str(m.id) if getattr(m, "id", None) is not None else None,
+                "role": "assistant" if m.sender == MessageSender.agent else "user",
+                "content": m.message,
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+                "sources": (m.metadata_ or {}).get("sources") or []
+                if m.sender == MessageSender.agent
+                else [],
+            }
+            for m in rows
+            if m.sender in (MessageSender.agent, MessageSender.customer)
+        ]
+    return {"conversation_id": ws.conversation_id, "messages": messages}
 
 
 # ─────────────────── chat core ───────────────────

@@ -105,9 +105,11 @@ async def checkout(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except RuntimeError as e:
+        log.warning("checkout provider unavailable: %s", e)
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)
-        )
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payments are not available right now. Try again later.",
+        ) from e
 
     audit(
         "checkout",

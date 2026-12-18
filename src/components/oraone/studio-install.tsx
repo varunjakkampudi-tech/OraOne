@@ -76,24 +76,31 @@ function reactCode(widget: Widget): string {
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 2000);
-        } catch {
-          setCopied(false);
-        }
-      }}
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copied" : label}
-    </Button>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setState("copied");
+            window.setTimeout(() => setState("idle"), 2000);
+          } catch {
+            setState("failed");
+          }
+        }}
+      >
+        {state === "copied" ? <Check /> : <Copy />}
+        {state === "copied" ? "Copied" : label}
+      </Button>
+      {state === "failed" && (
+        <span role="alert" className="text-sm font-medium text-destructive">
+          Copy failed — select the code above and copy it manually.
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -163,11 +170,13 @@ function InstallPanel({ widget }: { widget: Widget }) {
 function WidgetSettings({ widget, onChange }: { widget: Widget; onChange: (w: Widget) => void }) {
   const [domains, setDomains] = useState(widget.domains.join("\n"));
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
     setMessage("");
+    setError("");
     try {
       const list = domains
         .split(/[\n,]/)
@@ -176,7 +185,7 @@ function WidgetSettings({ widget, onChange }: { widget: Widget; onChange: (w: Wi
       onChange(await updateWidgetDomains(widget.id, list));
       setMessage("Domains saved.");
     } catch (err) {
-      setMessage(messageOf(err, "Couldn't save the domains."));
+      setError(messageOf(err, "Couldn't save the domains. Nothing was changed."));
     } finally {
       setBusy(false);
     }
@@ -208,8 +217,13 @@ function WidgetSettings({ widget, onChange }: { widget: Widget; onChange: (w: Wi
           Save domains
         </Button>
         {message && (
-          <span role="status" className="text-sm text-muted-foreground">
+          <span role="status" className="text-sm">
             {message}
+          </span>
+        )}
+        {error && (
+          <span role="alert" className="text-sm font-medium text-destructive">
+            {error}
           </span>
         )}
       </div>
@@ -241,6 +255,16 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
     settingValue(widget, "input_placeholder", "Ask a question…"),
   );
   const [showBranding, setShowBranding] = useState(widget.settings?.["show_branding"] !== false);
+  const [collectLeads, setCollectLeads] = useState(widget.settings?.["collect_leads"] !== false);
+  const [enableEscalation, setEnableEscalation] = useState(
+    widget.settings?.["enable_escalation"] !== false,
+  );
+  const [offline, setOffline] = useState(settingValue(widget, "offline_message", ""));
+  const [position, setPosition] = useState(widget.position || "bottom-right");
+  const [suggested, setSuggested] = useState(() => {
+    const value = widget.settings?.["suggested_questions"];
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string").join("\n") : "";
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -252,6 +276,7 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
     setError("");
     try {
       const updated = await updateWidgetBranding(widget, {
+        position,
         theme: { primary_color: primary, bubble_color: bubble, mode },
         settings: {
           company_name: company.trim() || null,
@@ -259,6 +284,14 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
           welcome_message: welcome.trim(),
           input_placeholder: placeholder.trim() || "Ask a question…",
           show_branding: showBranding,
+          collect_leads: collectLeads,
+          enable_escalation: enableEscalation,
+          offline_message: offline.trim() || null,
+          suggested_questions: suggested
+            .split("\n")
+            .map((q) => q.trim())
+            .filter(Boolean)
+            .slice(0, 4),
         },
       });
       onChange(updated);
@@ -382,6 +415,73 @@ function WidgetBranding({ widget, onChange }: { widget: Widget; onChange: (w: Wi
           />
         </div>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="widget-suggested">Suggested questions (one per line, up to 4)</label>
+          <textarea
+            id="widget-suggested"
+            className={field}
+            rows={3}
+            value={suggested}
+            maxLength={600}
+            onChange={(e) => setSuggested(e.target.value)}
+            placeholder={"What are your prices?\nHow do I book?"}
+          />
+        </div>
+        <div className="grid gap-4">
+          <div className="grid gap-1 text-sm">
+            <label htmlFor="widget-offline">Offline message (optional)</label>
+            <input
+              id="widget-offline"
+              className={field}
+              value={offline}
+              maxLength={300}
+              onChange={(e) => setOffline(e.target.value)}
+              placeholder="This chat is not available right now."
+            />
+          </div>
+          <div className="grid gap-1 text-sm">
+            <label htmlFor="widget-position">Position on the page</label>
+            <select
+              id="widget-position"
+              className={field}
+              value={position}
+              onChange={(e) => setPosition(e.target.value)}
+            >
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={collectLeads}
+          onChange={(e) => setCollectLeads(e.target.checked)}
+        />
+        <span>
+          Ask visitors for contact details after the first answer.{" "}
+          <span className="text-muted-foreground">
+            Details land on the lead in your inbox so you can follow up.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={enableEscalation}
+          onChange={(e) => setEnableEscalation(e.target.checked)}
+        />
+        <span>
+          Show a “Talk to a person” option.{" "}
+          <span className="text-muted-foreground">
+            It collects contact details and flags the conversation for your team.
+          </span>
+        </span>
+      </label>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
