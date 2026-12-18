@@ -254,7 +254,7 @@ export function InboxPage() {
               </Button>
             }
           >
-            Test an assistant in its playground to start one.
+            Test an assistant to start one.
           </EmptyState>
         ) : conversations && visibleConversations.length === 0 ? (
           <EmptyState

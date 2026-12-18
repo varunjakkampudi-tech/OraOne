@@ -118,44 +118,49 @@ type StudioNavPath =
 
 const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    title: "Conversations",
+    title: "Start here",
     items: [
-      { label: "Inbox", to: "/studio/inbox" },
-      { label: "Escalations", to: "/studio/escalations" },
-      { label: "Calls", to: "/studio/calls" },
+      { label: "Getting started", to: "/studio/getting-started" },
+      { label: "Assistants", to: "/studio/assistants" },
+      { label: "Your documents", to: "/studio/knowledge" },
+      { label: "Website chat", channel: "website-chat" },
     ],
   },
   {
-    title: "Channels",
+    title: "Customers",
     items: [
-      { label: "Website chat", channel: "website-chat" },
+      { label: "Inbox", to: "/studio/inbox" },
+      { label: "Leads", to: "/studio/leads" },
+      { label: "Needs a person", to: "/studio/escalations" },
+    ],
+  },
+  {
+    title: "More channels",
+    items: [
       { label: "WhatsApp", channel: "whatsapp" },
       { label: "Instagram", channel: "instagram" },
       { label: "Voice", channel: "voice" },
+      { label: "Calls", to: "/studio/calls" },
     ],
   },
   {
     title: "Grow",
     items: [
-      { label: "Leads", to: "/studio/leads" },
       { label: "Marketing", to: "/studio/marketing" },
-      { label: "Workflows", to: "/studio/workflows" },
+      { label: "Automations", to: "/studio/workflows" },
       { label: "Analytics", to: "/studio/analytics" },
+      { label: "Marketplace", to: "/studio/marketplace" },
     ],
   },
   {
-    title: "Build",
+    title: "Settings",
     items: [
-      { label: "AI Studio", to: "/studio/assistants" },
-      { label: "Knowledge", to: "/studio/knowledge" },
-      { label: "Marketplace", to: "/studio/marketplace" },
-      { label: "Getting started", to: "/studio/getting-started" },
+      { label: "Team", to: "/studio/team" },
+      { label: "Billing", to: "/studio/billing" },
+      { label: "Account", to: "/studio/account" },
       { label: "Integrations", to: "/studio/integrations" },
       { label: "Webhooks", to: "/studio/webhooks" },
       { label: "API keys", to: "/studio/api-keys" },
-      { label: "Team", to: "/studio/team" },
-      { label: "Billing", to: "/studio/billing" },
-      { label: "Settings", to: "/studio/account" },
     ],
   },
 ];
@@ -166,7 +171,7 @@ const NAV_ACTIVE = {
 } as const;
 
 const NAV_ITEM_CLASS =
-  "block rounded-md px-3 py-1.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "flex min-h-11 items-center rounded-md px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   if ("channel" in item) {
@@ -187,7 +192,7 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
       <span
         aria-disabled="true"
         title="Not connected yet"
-        className="block rounded-md px-3 py-1.5 text-muted-foreground"
+        className="flex min-h-11 items-center rounded-md px-3 py-2.5 text-muted-foreground"
       >
         {item.label}
       </span>
@@ -500,6 +505,38 @@ export function StudioHome() {
           <ErrorNotice message={`${error} Check your connection and try again.`} onRetry={retry} />
         </div>
       )}
+      <ol
+        aria-label="Three steps to go live"
+        className="mt-6 grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:grid-cols-3"
+      >
+        {[
+          {
+            step: "1. Create your assistant",
+            text: "Give it a name and tell it what your business does.",
+            to: "/studio/assistants" as const,
+          },
+          {
+            step: "2. Add your documents",
+            text: "Upload price lists, policies or FAQs. Answers cite them.",
+            to: "/studio/knowledge" as const,
+          },
+          {
+            step: "3. Add it to your website",
+            text: "Copy one line of code. Visitors chat, you get the leads.",
+            to: "/studio/getting-started" as const,
+          },
+        ].map((item) => (
+          <li key={item.step}>
+            <Link
+              to={item.to}
+              className="block rounded-lg p-2 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <strong className="block text-base">{item.step}</strong>
+              <span className="mt-1 block text-sm text-muted-foreground">{item.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
       {workspaces === null ? (
         <p className="mt-8 flex items-center gap-2 text-muted-foreground" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -941,7 +978,7 @@ export function StudioAssistant({ id }: { id: string }) {
         </Button>
       </div>
       <p className="mt-1 text-muted-foreground">
-        Configure how it behaves, then test real answers in the playground.
+        Set how it replies, then test real answers before visitors see them.
         {workspace.name ? (
           <>
             {" "}
@@ -957,7 +994,7 @@ export function StudioAssistant({ id }: { id: string }) {
           }}
           className="grid content-start gap-2 rounded-xl border border-border bg-card p-5 shadow-sm"
         >
-          <h2 className="text-xl font-semibold">Configuration</h2>
+          <h2 className="text-xl font-semibold">Assistant settings</h2>
           <label htmlFor="c-name" className="text-sm font-medium">
             Name
           </label>
@@ -1233,11 +1270,11 @@ export function StudioAssistant({ id }: { id: string }) {
         </form>
         <section
           className="flex min-h-[28rem] flex-col rounded-xl border border-border bg-card p-5 shadow-sm"
-          aria-label="Playground"
+          aria-label="Test your assistant"
         >
-          <h2 className="text-xl font-semibold">Playground</h2>
+          <h2 className="text-xl font-semibold">Test your assistant</h2>
           <p className="text-sm text-muted-foreground">
-            Uses your saved configuration. Save changes before testing.
+            Uses your saved settings. Save changes before testing.
           </p>
           <div className="mt-3 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
             {messages.length === 0 && (

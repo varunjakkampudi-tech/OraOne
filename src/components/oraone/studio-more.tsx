@@ -104,7 +104,8 @@ export function ApiKeysPage() {
     <StudioFrame>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">API keys</h1>
       <p className="mt-2 text-muted-foreground">
-        Keys let your own systems read and write this workspace. A key is shown once, when created.
+        For developers only: a key lets another app connect to OraOne. Most businesses never need
+        this page. A key is shown once, when created — treat it like a password.
       </p>
       {workspace.error && (
         <div className="mt-4">

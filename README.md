@@ -18,6 +18,9 @@
 </div>
 
 OraOne is **Product 1: the OraOne AI Chat Platform**, and this repository is that product.
+North star: the simplest way for any business — especially a small, non-technical
+owner — to answer customers and capture leads in minutes, without help (see
+[decisions](docs/DECISIONS.md)).
 A business creates an assistant, teaches it from its own documents, tests it in a
 playground, embeds it on its website with one script tag, and then reviews conversations
 and leads in Studio. Answers are grounded in the uploaded documents with citations; when

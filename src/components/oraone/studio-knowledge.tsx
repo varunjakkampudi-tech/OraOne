@@ -120,7 +120,7 @@ export function KnowledgePage() {
         );
       })
       .catch((err) => {
-        if (!cancelled) setBasesError(messageOf(err, "Couldn't load knowledge bases."));
+        if (!cancelled) setBasesError(messageOf(err, "Couldn't load your document folders."));
       });
     return () => {
       cancelled = true;
@@ -217,7 +217,7 @@ export function KnowledgePage() {
           rows?.map((b) => (b.id === updated.id ? { ...b, status: updated.status } : b)) ?? rows,
       );
     } catch (err) {
-      setStatusError(messageOf(err, "Couldn't change this knowledge base's status."));
+      setStatusError(messageOf(err, "Couldn't change this folder's status."));
     } finally {
       setStatusSaving(false);
     }
@@ -236,7 +236,7 @@ export function KnowledgePage() {
       setBases((rows) => [...(rows ?? []), base]);
       selectBase(base.id);
     } catch (err) {
-      setCreateError(messageOf(err, "Couldn't create this knowledge base."));
+      setCreateError(messageOf(err, "Couldn't create this folder."));
     } finally {
       setCreating(false);
     }
@@ -368,10 +368,11 @@ export function KnowledgePage() {
 
   return (
     <StudioFrame>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Knowledge</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your documents</h1>
       <p className="mt-2 text-muted-foreground">
-        Documents your assistants answer from. Uploaded files are processed before they can be
-        searched.
+        Upload your price lists, policies and FAQs here. Your assistant answers visitors from these
+        documents and shows where each answer came from. Next step: upload a file, then test your
+        assistant.
       </p>
 
       {workspace.error && (
@@ -380,7 +381,9 @@ export function KnowledgePage() {
         </div>
       )}
       {workspace.loaded && !workspace.id && !workspace.error && (
-        <p className="mt-6 text-muted-foreground">Create a workspace to add knowledge.</p>
+        <p className="mt-6 text-muted-foreground">
+          First create your business workspace, then add documents here.
+        </p>
       )}
       {!workspace.loaded && !workspace.error && (
         <div className="mt-6">
@@ -398,9 +401,9 @@ export function KnowledgePage() {
           <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Knowledge totals">
             {(
               [
-                ["Knowledge bases", bases.length],
+                ["Document folders", bases.length],
                 ["Documents", selected ? docsTotal : 0],
-                ["Ready in this base", processed],
+                ["Ready to use", processed],
               ] as const
             ).map(([label, value]) => (
               <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
@@ -414,7 +417,7 @@ export function KnowledgePage() {
             {bases.length > 0 && (
               <>
                 <label htmlFor="kb-select" className="text-sm">
-                  Knowledge base
+                  Document folder
                 </label>
                 <select
                   id="kb-select"
@@ -452,12 +455,12 @@ export function KnowledgePage() {
             )}
             <Button variant="outline" size="sm" onClick={() => setShowCreate((v) => !v)}>
               <Plus />
-              New knowledge base
+              New folder
             </Button>
           </div>
           {selected && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Only active knowledge bases are used by assistants and search.
+              Only folders marked Active are used by your assistant.
             </p>
           )}
           {statusError && (
@@ -480,7 +483,7 @@ export function KnowledgePage() {
                 />
               </label>
               <Button type="submit" disabled={creating || !newName.trim()}>
-                {creating ? "Creating…" : "Create knowledge base"}
+                {creating ? "Creating…" : "Create folder"}
               </Button>
               {createError && (
                 <div className="w-full">
@@ -552,7 +555,8 @@ export function KnowledgePage() {
                   <Loading label="Loading documents…" />
                 ) : docs && docs.length === 0 ? (
                   <p className="text-muted-foreground">
-                    No documents yet. Upload a file to add it to this knowledge base.
+                    No documents yet. Upload your first file above — a price list or FAQ is a great
+                    start.
                   </p>
                 ) : docs ? (
                   <div className="overflow-x-auto">
@@ -633,8 +637,8 @@ export function KnowledgePage() {
                   Websites in {selected.name}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Add a public web page or site and OraOne crawls it into this knowledge base. Pages
-                  answer search only after the crawl finishes and shows Ready.
+                  Add your website address and OraOne reads its pages for you. Pages answer search
+                  only after the crawl finishes and shows Ready.
                 </p>
                 <form onSubmit={addWebsite} className="mt-3 flex flex-wrap items-end gap-3">
                   <label className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-md">
@@ -680,7 +684,7 @@ export function KnowledgePage() {
                     <Loading label="Loading websites…" />
                   ) : websites && websites.length === 0 ? (
                     <p className="text-muted-foreground">
-                      No websites yet. Add one above to crawl its pages into this knowledge base.
+                      No websites yet. Add your website above and OraOne will read it for you.
                     </p>
                   ) : websites ? (
                     <div className="overflow-x-auto">

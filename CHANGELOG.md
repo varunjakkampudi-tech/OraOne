@@ -7,6 +7,16 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### North star: radical simplicity (18 December 2026)
+
+- Recorded in `docs/DECISIONS.md` §0 and the README: every screen must pass
+  "can a small non-technical business owner use this in minutes, without
+  help?" Studio navigation regrouped around that path (Start here →
+  Customers → More channels → Grow → Settings) with plain labels
+  ("Your documents", "Needs a person", "Assistants"), the assistants home
+  shows the three steps to go live, and editor wording drops jargon
+  ("Assistant settings", "Test your assistant").
+
 ### Excellence audit fixes: widget lead capture, live replies, fail-closed quotas (18 December 2026)
 
 - The embeddable widget now completes the Product 1 loop for anonymous

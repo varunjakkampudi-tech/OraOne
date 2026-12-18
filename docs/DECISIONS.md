@@ -9,6 +9,29 @@ copy drifting in another document.
 OraOne is not deployed yet and there is no production server; nothing below
 claims a live service, a price, or a customer.
 
+## 0. North star: radical simplicity for every business
+
+OraOne aims to be the simplest way for any business — especially a small,
+non-technical owner — to answer customers and capture leads. The test for
+every screen and flow: **can a small business owner use this in minutes,
+without help?** Consequences, recorded 18 December 2026:
+
+- Plain language in the UI. No jargon where a simple word works
+  ("Your documents", "Needs a person", "Test your assistant",
+  "Assistant settings"); technical terms live only where developers need
+  them (API keys, webhooks).
+- One clear path: create assistant → add documents → add to website →
+  read inbox and leads. Guided getting-started checklist, sensible
+  defaults, one-click actions; advanced options never block the basics.
+- Unique within the truth: answers grounded in the business's own
+  documents **with citations visitors can see**, honest "I don't know"
+  with lead capture instead of invented answers, human replies that
+  reach the visitor live, and contact details collected in the chat.
+- Complete features without complexity: depth is available (team, API,
+  automations) but never required to get value.
+- Honesty is part of the product: no invented prices, customers, uptime
+  or channel claims; roadmap stays labelled roadmap until live-tested.
+
 ## 1. Billing: free beta, no paid checkout
 
 - OraOne runs as a **free beta**. `ORAONE_FREE_ACCESS_ONLY=true` is the
