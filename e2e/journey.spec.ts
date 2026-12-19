@@ -12,7 +12,7 @@ import { waitForAppReady } from "./helpers";
  * from playwright.config.ts testMatch). Run it explicitly:
  *
  *   E2E_REAL_BACKEND=1 \
- *   E2E_JOURNEY_EMAIL=journey@example.test \
+ *   E2E_JOURNEY_EMAIL=journey@example.com \
  *   E2E_OTP_MAILBOX_URL=http://127.0.0.1:8025 \
  *     bunx playwright test --config e2e/journey.config.ts --project=1280
  *
@@ -62,7 +62,7 @@ const WORKSPACE_NAME = `Journey workspace ${stamp}`;
 const ASSISTANT_NAME = `Journey assistant ${stamp}`;
 const KB_NAME = `Journey knowledge ${stamp}`;
 const LEAD_NAME = `Journey Visitor ${stamp}`;
-const LEAD_EMAIL = `journey-visitor-${stamp}@example.test`;
+const LEAD_EMAIL = `journey-visitor-${stamp}@example.com`;
 const FACT = "Sunday delivery runs from 9 in the morning to 1 in the afternoon.";
 
 let context: BrowserContext | undefined;
@@ -236,6 +236,10 @@ test.describe.serial("real-backend journey", () => {
     await page.goto(`/studio/assistants/${assistantId}`);
     await waitForAppReady(page);
     await page.getByLabel(new RegExp(KB_NAME)).check();
+    // Activation is refused without instructions (system prompt).
+    await page
+      .getByLabel("Instructions")
+      .fill("Answer customer questions using the uploaded documents. Be brief and accurate.");
     await page.getByLabel("Status", { exact: true }).selectOption("active");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible({
@@ -322,9 +326,10 @@ test.describe.serial("real-backend journey", () => {
 
     await page.goto(`/studio/inbox/${conversationId}`);
     await waitForAppReady(page);
-    await expect(page.getByText("When do you deliver on Sunday?")).toBeVisible({
-      timeout: 30_000,
-    });
+    // The question is both the conversation title and the visitor message.
+    await expect(page.getByRole("heading", { name: "When do you deliver on Sunday?" })).toBeVisible(
+      { timeout: 30_000 },
+    );
     await page.getByLabel("Reply as your team").fill("Yes — Sunday delivery is 9 to 1.");
     await page.getByRole("button", { name: "Send reply" }).click();
     await expect(page.getByText(/Reply added to the conversation/)).toBeVisible({

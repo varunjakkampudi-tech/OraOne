@@ -63,6 +63,10 @@ jobs:
       ALEMBIC_DATABASE_URL: postgresql+psycopg2://oraone_admin:oraone-ci-password@127.0.0.1:5432/oraone
       REDIS_URL: redis://127.0.0.1:6379/0
       RUN_BACKGROUND_WORKERS: "false"
+      # The seeded journey org is on the Business plan (Free allows one
+      # project, and sign-in provisioning already uses it); free-access
+      # mode would reset that grant back to Free.
+      ORAONE_FREE_ACCESS_ONLY: "false"
       FRONTEND_URL: http://localhost:5173
       APP_URL: http://localhost:5173
       CORS_ORIGINS: http://localhost:5173
@@ -72,11 +76,16 @@ jobs:
       SMTP_PORT: "1025"
       SMTP_USE_SSL: "false"
       SMTP_USE_STARTTLS: "false"
-      SMTP_FROM: auth@example.test
+      SMTP_FROM: auth@example.com
       # AI: the in-repo stub. The key is fake and never leaves the runner.
       OPENROUTER_API_KEY: ci-stub-key
       OPENROUTER_BASE_URL: http://127.0.0.1:4010/v1
-      E2E_JOURNEY_EMAIL: journey@example.test
+      E2E_JOURNEY_EMAIL: journey@example.com
+      # httpx (via the openai SDK) cannot parse a bare ::1 entry in
+      # NO_PROXY and fails client construction with "Invalid port".
+      # Keep the loopback bypass, drop the IPv6 literal.
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -182,7 +191,7 @@ node e2e/support/openrouter-stub.mjs &
 cd backend && alembic upgrade head && python scripts/seed_e2e_journey.py
 python -m uvicorn server:app --host 127.0.0.1 --port 8000 &
 cd .. && API_PROXY_TARGET=http://127.0.0.1:8000 bun run dev -- --port 5173 &
-E2E_REAL_BACKEND=1 E2E_JOURNEY_EMAIL=journey@example.test \
+E2E_REAL_BACKEND=1 E2E_JOURNEY_EMAIL=journey@example.com \
   E2E_OTP_MAILBOX_URL=http://127.0.0.1:8025 \
   bunx playwright test --config e2e/journey.config.ts --project=1280
 ```

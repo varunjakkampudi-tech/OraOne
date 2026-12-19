@@ -24,7 +24,7 @@ from typing import AsyncIterator, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.conversation import (
@@ -79,15 +79,30 @@ def _msg_out(m: Message) -> ChatMessageOut:
     )
 
 
+def _visible_to(ctx: OrgContext) -> ColumnElement[bool]:
+    """Threads a staff member may open: their own, plus customer threads.
+
+    Customer conversations (website widget, channels) have no staff owner —
+    ``user_id`` is NULL — and the inbox reads them through this surface, so
+    owner-only scoping made every widget conversation 404 in the inbox.
+    Another member's personal thread (``user_id`` set to them) stays
+    private, and the organization check still isolates tenants.
+    """
+    return or_(
+        Conversation.user_id == ctx.user_id,
+        Conversation.user_id.is_(None),
+    )
+
+
 async def _load_thread(
     session: AsyncSession, ctx: OrgContext, conversation_id: uuid.UUID
 ) -> Optional[Conversation]:
-    """Owner + tenant scoped fetch. Returns ``None`` to 404 on any miss."""
+    """Tenant-scoped fetch of a visible thread. ``None`` 404s on any miss."""
     q = (
         select(Conversation)
         .where(Conversation.id == conversation_id)
         .where(Conversation.organization_id == ctx.organization_id)
-        .where(Conversation.user_id == ctx.user_id)
+        .where(_visible_to(ctx))
         .where(Conversation.deleted_at.is_(None))
     )
     return await session.scalar(q)
@@ -169,7 +184,7 @@ async def list_conversations(
     q_stmt = (
         select(Conversation)
         .where(Conversation.organization_id == ctx.organization_id)
-        .where(Conversation.user_id == ctx.user_id)
+        .where(_visible_to(ctx))
         .where(Conversation.deleted_at.is_(None))
     )
     if agent_id is not None:
