@@ -7,7 +7,7 @@ import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
 
 // GitHub Pages live UI preview (frontend only, demo/sample data, no backend):
-// PAGES_PREVIEW=1 bun run build  ->  static SPA shell under /OraOne/.
+// PAGES_PREVIEW=1 bun run build  ->  static SPA shell at custom-domain root (oraone.in/).
 const pagesPreview = process.env["PAGES_PREVIEW"] === "1";
 
 /** Backend origin used by the development server and the preview server. */
@@ -36,7 +36,8 @@ export default defineConfig(({ command, mode }) => {
   );
 
   return {
-    base: pagesPreview ? "/OraOne/" : "/",
+    // Pages preview now serves at oraone.in root (custom domain), same as production.
+    base: "/",
     define: envDefine,
     resolve: {
       alias: { "@": srcDir },
