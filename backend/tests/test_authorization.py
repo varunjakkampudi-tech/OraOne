@@ -22,6 +22,10 @@ from fastapi import HTTPException
 #: Capture the real subscription resolver before any fixture stubs it.
 _ORIG_SUB_STATE = azm._subscription_state
 
+#: Dummy DB session: the DB-backed stages are stubbed, but authorize()
+#: fails closed without a session, exactly as in production.
+_SESSION = object()
+
 
 def _ctx(role: str = "owner"):
     return SimpleNamespace(
@@ -102,8 +106,32 @@ async def test_unauthenticated_denied():
     assert d.http_status == 401
 
 
-async def test_product_allowed():
+async def test_missing_session_fails_closed_for_product():
+    # Authenticated org but no DB session: entitlement cannot be verified,
+    # so the request is denied instead of falling through to an allow.
     d = await authorize(None, _ctx(), product="voice_platform")
+    assert d.allowed is False
+    assert d.outcome == AuthzOutcome.DENY
+    assert d.http_status == 403
+
+
+async def test_missing_session_fails_closed_for_quota():
+    d = await authorize(None, _ctx(), quota="ai_requests")
+    assert d.allowed is False
+    assert d.outcome == AuthzOutcome.QUOTA_UNAVAILABLE
+    assert d.http_status == 503
+
+
+async def test_missing_session_subscription_blocked_when_enforced(monkeypatch):
+    monkeypatch.setattr(azm, "ENFORCE_SUBSCRIPTION", True)
+    d = await authorize(None, _ctx(), product="voice_platform")
+    assert d.allowed is False
+    assert d.outcome == AuthzOutcome.QUOTA_UNAVAILABLE
+    assert d.http_status == 503
+
+
+async def test_product_allowed():
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is True
     assert d.outcome == AuthzOutcome.ALLOW
 
@@ -113,7 +141,7 @@ async def test_product_denied_when_not_entitled(monkeypatch):
         return _snapshot(products={"ai_platform": True, "voice_platform": False})
 
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
-    d = await authorize(None, _ctx(), product="voice_platform")
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.DENY
     assert d.http_status == 403
@@ -127,7 +155,7 @@ async def test_product_maintenance(monkeypatch):
         )
 
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
-    d = await authorize(None, _ctx(), product="voice_platform")
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.outcome == AuthzOutcome.MAINTENANCE
     assert d.http_status == 503
 
@@ -140,35 +168,35 @@ async def test_product_coming_soon(monkeypatch):
         )
 
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
-    d = await authorize(None, _ctx(), product="voice_platform")
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.outcome == AuthzOutcome.COMING_SOON
     assert d.http_status == 403
 
 
 async def test_unknown_product_is_fail_closed():
-    d = await authorize(None, _ctx(), product="nonexistent_product")
+    d = await authorize(_SESSION, _ctx(), product="nonexistent_product")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.DENY
 
 
 async def test_feature_enabled_allowed():
-    d = await authorize(None, _ctx(), feature="voice_agents")
+    d = await authorize(_SESSION, _ctx(), feature="voice_agents")
     assert d.allowed is True
 
 
 async def test_feature_disabled_denied():
-    d = await authorize(None, _ctx(), feature="crm")
+    d = await authorize(_SESSION, _ctx(), feature="crm")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.DENY
 
 
 async def test_permission_granted_for_owner():
-    d = await authorize(None, _ctx("owner"), permission="agents.write")
+    d = await authorize(_SESSION, _ctx("owner"), permission="agents.write")
     assert d.allowed is True
 
 
 async def test_permission_denied_for_viewer():
-    d = await authorize(None, _ctx("viewer"), permission="agents.write")
+    d = await authorize(_SESSION, _ctx("viewer"), permission="agents.write")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.DENY
 
@@ -189,7 +217,7 @@ async def test_subscription_blocked_not_enforced_by_default(monkeypatch):
 
     monkeypatch.setattr(azm, "_subscription_state", _blocked_sub)
     # Default: enforcement OFF -> still allowed.
-    d = await authorize(None, _ctx(), product="voice_platform")
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is True
 
 
@@ -206,7 +234,7 @@ async def test_subscription_blocked_denies_when_enforced(monkeypatch):
 
     monkeypatch.setattr(azm, "_subscription_state", _blocked_sub)
     monkeypatch.setattr(azm, "ENFORCE_SUBSCRIPTION", True)
-    d = await authorize(None, _ctx(), product="voice_platform")
+    d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.SUBSCRIPTION_EXPIRED
     assert d.http_status == 402
@@ -220,7 +248,7 @@ async def test_quota_exceeded_not_enforced_by_default(monkeypatch):
         return q.QuotaDecision(False, key, 10, 10, 0, "exceeded")
 
     monkeypatch.setattr(azm.quotas, "check_quota", _exceeded)
-    d = await authorize(None, _ctx(), quota="ai_requests")
+    d = await authorize(_SESSION, _ctx(), quota="ai_requests")
     assert d.allowed is True  # designed, not enforced
 
 
@@ -230,7 +258,7 @@ async def test_quota_exceeded_denies_when_enforced(monkeypatch):
 
     monkeypatch.setattr(azm.quotas, "check_quota", _exceeded)
     monkeypatch.setattr(azm, "ENFORCE_QUOTAS", True)
-    d = await authorize(None, _ctx(), quota="ai_requests")
+    d = await authorize(_SESSION, _ctx(), quota="ai_requests")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.USAGE_EXCEEDED
     assert d.http_status == 429
@@ -241,7 +269,7 @@ async def test_quota_exceeded_denies_when_enforced(monkeypatch):
 # --------------------------------------------------------------------------- #
 async def test_authorize_records_metrics():
     m.reset()
-    await authorize(None, _ctx(), product="voice_platform")
+    await authorize(_SESSION, _ctx(), product="voice_platform")
     snap = m.snapshot()
     assert "authorization_total" in snap["counters"]
     assert "authorization_latency_ms" in snap["histograms"]
@@ -318,7 +346,7 @@ def test_metrics_histogram_and_prometheus_text():
 # --------------------------------------------------------------------------- #
 async def test_decision_carries_full_trace():
     d = await authorize(
-        None, _ctx(), product="voice_platform", permission="agents.write"
+        _SESSION, _ctx(), product="voice_platform", permission="agents.write"
     )
     assert d.allowed is True
     names = [t["policy"] for t in d.trace]
@@ -334,7 +362,7 @@ async def test_trace_stops_at_first_denial(monkeypatch):
 
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
     d = await authorize(
-        None, _ctx(), product="voice_platform", permission="agents.write"
+        _SESSION, _ctx(), product="voice_platform", permission="agents.write"
     )
     assert d.allowed is False
     last = d.trace[-1]
@@ -345,7 +373,7 @@ async def test_trace_stops_at_first_denial(monkeypatch):
 
 
 async def test_trace_records_skips_for_inapplicable_policies():
-    d = await authorize(None, _ctx(), permission="agents.write")
+    d = await authorize(_SESSION, _ctx(), permission="agents.write")
     by_name = {t["policy"]: t for t in d.trace}
     assert by_name["maintenance"]["result"] == "skip"
     assert by_name["entitlement"]["result"] == "skip"
@@ -394,7 +422,7 @@ async def test_context_memoizes_snapshot(monkeypatch):
 
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
     actx = azm.build_context(
-        None, _ctx(), product="voice_platform", feature="voice_agents"
+        _SESSION, _ctx(), product="voice_platform", feature="voice_agents"
     )
     await actx.snapshot()
     await actx.snapshot()

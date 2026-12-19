@@ -7,6 +7,36 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Real-backend journey runnable in CI (19 December 2026)
+
+- The SMTP fallback gained `SMTP_USE_STARTTLS` (default `true`): a plain
+  connection is still upgraded with STARTTLS unless explicitly opted out,
+  which is what a local Mailpit capture server needs. Previously every
+  non-SSL connection was upgraded, so Mailpit could never receive a
+  sign-in code.
+- Added the deterministic OpenRouter stub
+  (`e2e/support/openrouter-stub.mjs`, chat + embeddings, answers verbatim
+  from retrieved context) with contract tests, and
+  `backend/scripts/seed_e2e_journey.py` for the journey's existing
+  passwordless account.
+- `e2e/journey.spec.ts` now reads the sign-in code from Mailpit's API,
+  shares one signed-in browser session across its steps (per-test contexts
+  signed later steps out), and matches the current studio labels.
+- `docs/operations/CI-JOURNEY-PACK.md` holds the ready-to-paste CI job
+  (Postgres/pgvector, Redis and Mailpit services, stub, seed, journey)
+  for the workflow file, which is changed through the GitHub web UI.
+
+### Backend type gate complete, authorization fails closed (19 December 2026)
+
+- Fixed the last 6 mypy errors in `app/services/authorization.py`: when the
+  DB session or organization is missing, subscription resolution now reports
+  a blocked "unknown" posture, the entitlement snapshot is empty (entitles
+  nothing), and the quota policy denies as unavailable — previously a missing
+  session could fall through to the default-Free allow path. Three new tests
+  pin the fail-closed behaviour.
+- CI now runs `mypy app` over the whole backend (325 source files,
+  error-free) instead of a clean-packages subset.
+
 ### Backend type and coverage gates, phase 2 (19 December 2026)
 
 - Removed all 19 unused `# type: ignore` comments and fixed the feasible

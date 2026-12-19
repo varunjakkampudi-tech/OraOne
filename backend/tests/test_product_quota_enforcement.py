@@ -24,6 +24,11 @@ from app.services import quotas as q
 
 UNMEASURED_REASON = "We cannot check this limit yet."
 
+#: Dummy DB session: subscription resolution is stubbed and the storage
+#: quota is unmeasured (never touches the session), but authorize() fails
+#: closed without a session, exactly as in production.
+_SESSION = object()
+
 
 def _postgres_reachable() -> bool:
     import asyncpg
@@ -115,7 +120,7 @@ async def test_quota_policy_denies_unmeasured_in_production(prod_env, monkeypatc
         membership_role="owner",
     )
     d = await azm.authorize(
-        None,
+        _SESSION,
         ctx,
         quota=q.QuotaKey.STORAGE_MB,
         policies=(azm.QuotaPolicy(),),
@@ -144,7 +149,7 @@ async def test_quota_policy_allows_unmeasured_in_development(dev_env, monkeypatc
         membership_role="owner",
     )
     d = await azm.authorize(
-        None,
+        _SESSION,
         ctx,
         quota=q.QuotaKey.STORAGE_MB,
         policies=(azm.QuotaPolicy(),),

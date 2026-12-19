@@ -71,9 +71,14 @@ The other `*.spec.ts` files in this folder (for example `critical.spec.ts`, `mul
 legal gate, email-code sign-in, workspace and assistant creation, knowledge
 upload and binding, a cited playground answer, widget publish, lead capture
 through the public widget API, and an inbox reply. It is deliberately not in
-the default `testMatch`, because CI does not yet provide its services:
-Postgres (pgvector) + Redis, a migrated dev backend with document workers, a
-seeded account, a mock-mail capture service (`E2E_OTP_MAILBOX_URL`), and a
-mock OpenRouter (chat + embeddings via `OPENROUTER_BASE_URL`). The spec header
-lists the exact contract for each. Without `E2E_REAL_BACKEND=1` and those
-services every journey test skips with the reason; a skip is not a pass.
+the default `testMatch`, because it needs the full stack: Postgres
+(pgvector) + Redis, a migrated dev backend, the seeded journey account
+(`backend/scripts/seed_e2e_journey.py`), Mailpit capturing the sign-in code
+over plain SMTP (`E2E_OTP_MAILBOX_URL` is its HTTP base URL), and the
+OpenRouter stub in `e2e/support/openrouter-stub.mjs` serving chat and
+embeddings via `OPENROUTER_BASE_URL` with a fake key. The spec header lists
+the exact contract for each, and `docs/operations/CI-JOURNEY-PACK.md` holds
+the ready-to-paste CI job plus the same stack run locally. Without
+`E2E_REAL_BACKEND=1` and those services every journey test skips with the
+reason; a skip is not a pass. The stub has its own contract tests:
+`node --test e2e/support/openrouter-stub.test.mjs`.

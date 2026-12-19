@@ -361,6 +361,11 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Whether mail is sent over an encrypted connection. Set to false only for local test servers.",
     ),
     _key(
+        "SMTP_USE_STARTTLS",
+        "Auth and email",
+        "Whether a plain SMTP connection is upgraded with STARTTLS. Default true; set false only for a local capture server without STARTTLS (for example Mailpit in CI).",
+    ),
+    _key(
         "RESEND_API_KEY",
         "Auth and email",
         "Resend API key that sends sign-in codes (primary provider; SMTP is the fallback). Server-side only; never shown in the console.",

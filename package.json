@@ -21,7 +21,8 @@
     "backend:test": "cd backend && python -m pytest -q",
     "verify": "bash scripts/verify.sh",
     "sitemap": "bun scripts/generate-sitemap.ts",
-    "prebuild": "bun run sitemap"
+    "prebuild": "bun run sitemap",
+    "test:e2e:journey": "playwright test --config e2e/journey.config.ts --project=1280"
   },
   "overrides": {
     "cross-spawn": "7.1.2",
