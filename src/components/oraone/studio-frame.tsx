@@ -1,0 +1,396 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  BarChart3,
+  BookOpen,
+  Bot,
+  Building2,
+  Camera,
+  CreditCard,
+  HandHelping,
+  Inbox,
+  KeyRound,
+  LayoutGrid,
+  Loader2,
+  LogOut,
+  Megaphone,
+  Menu,
+  MessageCircle,
+  MessagesSquare,
+  Mic,
+  Phone,
+  Plug,
+  Rocket,
+  Settings,
+  ShieldCheck,
+  Store,
+  UserRound,
+  Users,
+  Webhook,
+  Workflow,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { getMe, logout, type Me } from "@/lib/api/auth";
+import type { ChannelPageKey } from "@/lib/studio-os";
+import {
+  canOpenAdminConsole,
+  selectStudioWorkspace,
+  useStudioWorkspace,
+} from "@/lib/studio-workspace";
+import { Brand } from "./shell";
+import { BottomNav } from "./bottom-nav";
+
+// Studio navigation, in four groups. Every route the studio had stays reachable.
+type NavItem =
+  | { label: string; to: StudioNavPath }
+  | { label: string; channel: ChannelPageKey }
+  | { label: string; to: null };
+
+type StudioNavPath =
+  | "/studio/inbox"
+  | "/studio/escalations"
+  | "/studio/calls"
+  | "/studio/marketing"
+  | "/studio/leads"
+  | "/studio/workflows"
+  | "/studio/analytics"
+  | "/studio/assistants"
+  | "/studio/knowledge"
+  | "/studio/marketplace"
+  | "/studio/getting-started"
+  | "/studio/integrations"
+  | "/studio/webhooks"
+  | "/studio/api-keys"
+  | "/studio/team"
+  | "/studio/billing"
+  | "/studio/account";
+
+const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Start here",
+    items: [
+      { label: "Getting started", to: "/studio/getting-started" },
+      { label: "Assistants", to: "/studio/assistants" },
+      { label: "Your documents", to: "/studio/knowledge" },
+      { label: "Website chat", channel: "website-chat" },
+    ],
+  },
+  {
+    title: "Customers",
+    items: [
+      { label: "Inbox", to: "/studio/inbox" },
+      { label: "Leads", to: "/studio/leads" },
+      { label: "Needs a person", to: "/studio/escalations" },
+    ],
+  },
+  {
+    title: "More channels",
+    items: [
+      { label: "WhatsApp", channel: "whatsapp" },
+      { label: "Instagram", channel: "instagram" },
+      { label: "Voice", channel: "voice" },
+      { label: "Calls", to: "/studio/calls" },
+    ],
+  },
+  {
+    title: "Grow",
+    items: [
+      { label: "Marketing", to: "/studio/marketing" },
+      { label: "Automations", to: "/studio/workflows" },
+      { label: "Analytics", to: "/studio/analytics" },
+      { label: "Marketplace", to: "/studio/marketplace" },
+    ],
+  },
+  {
+    title: "Settings",
+    items: [
+      { label: "Team", to: "/studio/team" },
+      { label: "Billing", to: "/studio/billing" },
+      { label: "Account", to: "/studio/account" },
+      { label: "Integrations", to: "/studio/integrations" },
+      { label: "Webhooks", to: "/studio/webhooks" },
+      { label: "API keys", to: "/studio/api-keys" },
+    ],
+  },
+];
+
+// Theme v3 sidebar: small muted icon + label, indigo-tinted active row.
+const NAV_ICONS: Record<string, typeof Inbox> = {
+  "Getting started": Rocket,
+  Assistants: Bot,
+  "Your documents": BookOpen,
+  "Website chat": MessagesSquare,
+  Inbox,
+  Leads: UserRound,
+  "Needs a person": HandHelping,
+  WhatsApp: MessageCircle,
+  Instagram: Camera,
+  Voice: Mic,
+  Calls: Phone,
+  Marketing: Megaphone,
+  Automations: Workflow,
+  Analytics: BarChart3,
+  Marketplace: Store,
+  Team: Users,
+  Billing: CreditCard,
+  Account: Settings,
+  Integrations: Plug,
+  Webhooks: Webhook,
+  "API keys": KeyRound,
+};
+
+const NAV_ACTIVE = {
+  "aria-current": "page",
+  className: "bg-accent font-semibold text-accent-foreground",
+} as const;
+
+const NAV_ITEM_CLASS =
+  "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+function NavIcon({ label }: { label: string }) {
+  const Icon = NAV_ICONS[label] ?? LayoutGrid;
+  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+}
+
+function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  if ("channel" in item) {
+    return (
+      <Link
+        to="/studio/channels/$channel"
+        params={{ channel: item.channel }}
+        onClick={onNavigate}
+        activeProps={NAV_ACTIVE}
+        className={NAV_ITEM_CLASS}
+      >
+        <NavIcon label={item.label} />
+        {item.label}
+      </Link>
+    );
+  }
+  if (item.to === null) {
+    return (
+      <span
+        aria-disabled="true"
+        title="Not connected yet"
+        className="flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground"
+      >
+        <NavIcon label={item.label} />
+        {item.label}
+      </span>
+    );
+  }
+  return (
+    <Link to={item.to} onClick={onNavigate} activeProps={NAV_ACTIVE} className={NAV_ITEM_CLASS}>
+      <NavIcon label={item.label} />
+      {item.label}
+    </Link>
+  );
+}
+
+function WorkspaceSwitcher({ idSuffix = "" }: { idSuffix?: string }) {
+  const workspace = useStudioWorkspace();
+  if (!workspace.loaded) {
+    return (
+      <span className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        Loading workspace…
+      </span>
+    );
+  }
+  if (workspace.workspaces.length === 0) {
+    return (
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Building2 className="size-4" aria-hidden="true" />
+        No workspace yet
+      </span>
+    );
+  }
+  if (workspace.workspaces.length === 1) {
+    return (
+      <span
+        className="flex min-w-0 items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-sm font-medium"
+        aria-label={`Current workspace: ${workspace.name}`}
+      >
+        <Building2 className="size-4 shrink-0" aria-hidden="true" />
+        <span className="max-w-40 truncate sm:max-w-56">{workspace.name}</span>
+      </span>
+    );
+  }
+  const selectId = `studio-workspace-switcher${idSuffix}`;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <label htmlFor={selectId} className="sr-only">
+        Current workspace
+      </label>
+      <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <select
+        id={selectId}
+        className="min-w-0 max-w-44 rounded-md border border-input bg-background px-2 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-64"
+        value={workspace.id ?? ""}
+        onChange={(e) => selectStudioWorkspace(e.target.value)}
+      >
+        {workspace.workspaces.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+export function StudioFrame({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const [me, setMe] = useState<Me | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getMe()
+      .then((found) => {
+        if (!cancelled) setMe(found);
+      })
+      .catch(() => {
+        if (!cancelled) setMe(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return (
+    <div className="min-h-dvh bg-background text-foreground">
+      <a
+        href="#studio-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:font-medium focus:text-primary-foreground focus:outline-none"
+      >
+        Skip to studio content
+      </a>
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              to="/studio"
+              aria-label="OraOne OS home"
+              className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Brand />
+            </Link>
+            <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
+            <WorkspaceSwitcher />
+          </div>
+          <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-3">
+            {me && canOpenAdminConsole(me.platform_role) && (
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/admin">
+                  <ShieldCheck aria-hidden="true" />
+                  <span className="hidden sm:inline">Admin console</span>
+                  <span className="sm:hidden">Admin</span>
+                </Link>
+              </Button>
+            )}
+            <span className="hidden min-w-0 max-w-56 truncate text-muted-foreground lg:inline">
+              {me?.email ?? ""}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Sign out"
+              onClick={async () => {
+                await logout().catch(() => undefined);
+                navigate({ to: "/auth/sign-in", replace: true });
+              }}
+            >
+              <LogOut aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </div>
+        </div>
+        <div className="mx-auto max-w-[90rem] px-3 pb-2 text-sm font-medium md:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 truncate px-2 text-sm text-muted-foreground">
+              {me?.email ?? "Studio"}
+            </span>
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm" aria-haspopup="dialog">
+                  <Menu aria-hidden="true" />
+                  Menu
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle>Studio sections</SheetTitle>
+                  <SheetDescription>Choose where to go next.</SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 px-1">
+                  <WorkspaceSwitcher idSuffix="-mobile" />
+                </div>
+                <nav aria-label="All studio sections" className="mt-4 grid gap-5">
+                  {STUDIO_NAV_GROUPS.map((group) => (
+                    <section key={group.title} aria-label={group.title} className="grid gap-1">
+                      <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        {group.title}
+                      </p>
+                      {group.items.map((item) => (
+                        <div key={item.label}>
+                          <StudioNavItem item={item} onNavigate={() => setMenuOpen(false)} />
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+                </nav>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto flex w-full max-w-[90rem] items-start">
+        <nav
+          aria-label="Studio sections"
+          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto border-r border-border px-2.5 py-4 text-sm font-medium lg:block"
+        >
+          <div className="grid gap-4">
+            {STUDIO_NAV_GROUPS.map((group) => (
+              <section key={group.title} aria-label={group.title} className="grid gap-1">
+                <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  {group.title}
+                </p>
+                <ul className="grid gap-0.5">
+                  {group.items.map((item) => (
+                    <li key={item.label}>
+                      <StudioNavItem item={item} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </nav>
+        <main
+          id="studio-content"
+          tabIndex={-1}
+          className="w-full min-w-0 max-w-6xl flex-1 px-4 pt-6 pb-24 text-base outline-none sm:px-6 lg:pb-6"
+        >
+          {children}
+        </main>
+      </div>
+      <BottomNav
+        label="Studio quick navigation"
+        onMore={() => setMenuOpen(true)}
+        items={[
+          { label: "Home", to: "/studio", icon: LayoutGrid, exact: true },
+          { label: "Assistants", to: "/studio/assistants", icon: Bot },
+          { label: "Inbox", to: "/studio/inbox", icon: Inbox },
+          { label: "Leads", to: "/studio/leads", icon: UserRound },
+        ]}
+      />
+    </div>
+  );
+}

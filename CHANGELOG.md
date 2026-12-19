@@ -18,10 +18,12 @@ below is under **Unreleased** until the first release is tagged.
   downgrade to user-only or re-stamp service once the platform role
   authorises cross-tenant access. Public contact/newsletter handlers
   and error-event persistence stamp reason-logged service context.
-  Remaining unstamped paths (workers, widget/API-key resolution,
-  inbound webhooks, identity bootstrap, catalogue seeding) are listed
-  in `docs/security/ROW-LEVEL-SECURITY.md`; still inert until the
-  `oraone_app` role switch.
+  Catalogue seeding (plans/products) and feature-flag resolution
+  (cohort overrides) stamp scoped service context and restore the
+  caller's tenant pin. Remaining unstamped paths (workers,
+  widget/API-key resolution, inbound webhooks, identity bootstrap)
+  are listed in `docs/security/ROW-LEVEL-SECURITY.md`; still inert
+  until the `oraone_app` role switch.
 - `backend/tests/test_rls_live_pg.py` proves the policies bite against
   real PostgreSQL in CI (`SET LOCAL ROLE oraone_app`): unstamped reads
   zero tenant rows, wrong-tenant writes fail `WITH CHECK`, user-only
@@ -31,6 +33,8 @@ below is under **Unreleased** until the first release is tagged.
   (`pages-preview.yml` was the last tag-pinned one) with
   `persist-credentials: false` on its checkout.
 - `studio-more.tsx` split into six sibling modules behind a barrel;
+  `studio.tsx` frame/navigation split into `studio-frame.tsx`
+  (re-exported, no route or behaviour change);
   eslint-plugin-react-hooks 7.1.1 (fixes its eslint 10 peer range;
   two React Compiler rules held at warn for the effect-driven data
   loads). TypeScript 7 remains blocked by typescript-eslint's

@@ -181,16 +181,15 @@ In order, each step verified before the next:
    contact/newsletter handlers plus `error_events.persist_error_event`
    stamp reason-logged service context. The live proof
    `backend/tests/test_rls_live_pg.py` runs in CI against real
-   PostgreSQL as `oraone_app`. Still unstamped, each needing a
-   reason-logged stamp before the role switch:
-   - Lazy catalogue seeding from tenant requests
-     (`billing_service.ensure_plans_seeded`,
-     `entitlements._seed_missing_products`) writes `plans`/`products`,
-     which are service-write-only under stage 3 prep — pre-seed at
-     deploy time or stamp service context for the seed.
-   - Feature-flag resolution (`enabled_flag_keys`) reads cohort
-     overrides, which are service-only; it runs under the unstamped
-     platform context today.
+   PostgreSQL as `oraone_app`. Catalogue seeding
+   (`billing_service.ensure_plans_seeded`,
+   `entitlements._seed_missing_products`) and feature-flag resolution
+   (`feature_flags._load_overrides`; cohort rows are service-only) now
+   stamp reason-logged scoped service context and restore the caller's
+   tenant pin (`backend/tests/test_rls_scoped_stamps.py`). Still
+   unstamped, each needing a reason-logged stamp before the role
+   switch: workers, public widget/API-key resolution, inbound
+   webhooks, and identity bootstrap / org creation / invite acceptance.
 2. Backfill `document_chunks.organization_id` NULLs; add a
    `NOT NULL` migration if the column can be tightened.
 3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`

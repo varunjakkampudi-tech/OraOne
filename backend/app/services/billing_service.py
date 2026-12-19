@@ -32,6 +32,7 @@ from app.database.models.billing import (
     SubscriptionStatus,
 )
 from app.database.models.organization import Organization, OrgPlan
+from app.database.rls import RLSContext, scoped_rls_context
 
 log = logging.getLogger("app.billing")
 
@@ -185,7 +186,19 @@ def _now() -> datetime:
 
 
 async def ensure_plans_seeded(session: AsyncSession) -> int:
-    """Insert any catalogue plans missing from the DB. Idempotent."""
+    """Insert any catalogue plans missing from the DB. Idempotent.
+
+    ``plans`` is service-write-only under RLS stage 3, so seeding runs in a
+    reason-logged scoped service context and restores the caller's tenant
+    pin afterwards (no bypass leaks into the rest of the request).
+    """
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="plan_catalogue_seed"
+    ):
+        return await _ensure_plans_seeded(session)
+
+
+async def _ensure_plans_seeded(session: AsyncSession) -> int:
     created = 0
     changed = False
     for spec in PLAN_CATALOGUE:
