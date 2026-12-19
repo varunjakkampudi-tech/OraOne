@@ -29,6 +29,10 @@ from app.database.models.workflow import (
     WorkflowTrigger,
 )
 from app.services import workflow_engine as engine
+from app.services.workflow import basic_steps as workflow_basic_steps
+from app.services.workflow import outbound as workflow_outbound
+from app.services.workflow import runner as workflow_runner
+from app.services.workflow import scheduling as workflow_scheduling
 from app.services import workflow_senders as senders
 from app.services.channels import adapters
 from app.services.channels.config import ChannelsConfig
@@ -535,8 +539,14 @@ def _run_with_send_step(workflow: Workflow, config: dict):
 
 @pytest.fixture
 def engine_clock(monkeypatch):
-    monkeypatch.setattr(engine, "_utcnow", lambda: DAYTIME)
-    monkeypatch.setattr(engine, "_audit_run", lambda *a, **k: None)
+    for _mod in (
+        workflow_runner,
+        workflow_outbound,
+        workflow_basic_steps,
+        workflow_scheduling,
+    ):
+        monkeypatch.setattr(_mod, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(workflow_runner, "_audit_run", lambda *a, **k: None)
 
     async def no_history(*_args, **_kwargs):
         return 0
@@ -544,15 +554,15 @@ def engine_clock(monkeypatch):
     async def no_inbound(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(engine, "_attempts_last_24h", no_history)
-    monkeypatch.setattr(engine, "_last_inbound_at", no_inbound)
+    monkeypatch.setattr(workflow_outbound, "_attempts_last_24h", no_history)
+    monkeypatch.setattr(workflow_outbound, "_last_inbound_at", no_inbound)
 
 
 async def _run_send_step(monkeypatch, lead: Lead, config: dict):
     async def load_lead(_session, _workflow, _context):
         return lead
 
-    monkeypatch.setattr(engine, "_load_lead", load_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", load_lead)
     workflow = _workflow(lead.organization_id)
     run, steps = _run_with_send_step(workflow, config)
     await engine._run_loop(FakeSession(), workflow, run, steps, {}, start_index=0)

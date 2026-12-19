@@ -156,9 +156,10 @@ async def _seed_run(
 async def _sweep_twice(monkeypatch):
     from app.database import session as db_session_module
     from app.services import workflow_engine
+    from app.services.workflow import scheduling as workflow_scheduling
 
     monkeypatch.setattr(
-        workflow_engine, "_maker", lambda: db_session_module.AsyncSessionLocal
+        workflow_scheduling, "_maker", lambda: db_session_module.AsyncSessionLocal
     )
     first = await workflow_engine.reap_interrupted_runs()
     second = await workflow_engine.reap_interrupted_runs()

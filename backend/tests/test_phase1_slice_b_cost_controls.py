@@ -31,6 +31,7 @@ from app.services import (
     widget_service,
     workflow_engine,
 )
+from app.services.workflow import ai_steps as workflow_ai_steps
 
 ORG = uuid.UUID("cccccccc-0000-0000-0000-000000000003")
 
@@ -289,7 +290,7 @@ async def test_workflow_ai_step_is_metered_and_allowlisted(monkeypatch):
             )
 
     monkeypatch.setattr(workflow_engine.model_router_service, "resolve", _resolve)
-    monkeypatch.setattr(workflow_engine, "get_provider", lambda: _Provider())
+    monkeypatch.setattr(workflow_ai_steps, "get_provider", lambda: _Provider())
     workflow = SimpleNamespace(organization_id=ORG)
     text = await workflow_engine._chat(
         object(),

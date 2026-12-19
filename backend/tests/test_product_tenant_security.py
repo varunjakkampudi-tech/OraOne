@@ -31,6 +31,8 @@ from app.middleware.org_context import OrgContext, get_current_organization
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.services import authorization as authz
 from app.services import workflow_engine as engine
+from app.services.workflow import outbound as workflow_outbound
+from app.services.workflow import runner as workflow_runner
 from app.services.workflow_senders import OutboundNotConfigured
 
 ORG = uuid.uuid4()
@@ -466,11 +468,11 @@ def test_two_concurrent_approvals_run_the_steps_after_the_pause_once(monkeypatch
         async def __aexit__(self, *exc):
             return False
 
-    monkeypatch.setattr(engine, "_maker", lambda: _Maker())
-    monkeypatch.setattr(engine, "_load", fake_load)
-    monkeypatch.setattr(engine, "_run_loop", fake_loop)
-    monkeypatch.setattr(engine, "_audit_run", lambda *a, **k: None)
-    monkeypatch.setattr(engine, "ensure_default_senders", lambda: None)
+    monkeypatch.setattr(workflow_runner, "_maker", lambda: _Maker())
+    monkeypatch.setattr(workflow_runner, "_load", fake_load)
+    monkeypatch.setattr(workflow_runner, "_run_loop", fake_loop)
+    monkeypatch.setattr(workflow_runner, "_audit_run", lambda *a, **k: None)
+    monkeypatch.setattr(workflow_runner, "ensure_default_senders", lambda: None)
 
     async def double_click():
         await asyncio.gather(
@@ -507,8 +509,9 @@ def send_env(monkeypatch):
     async def allowed(*_args, **_kwargs):
         return SimpleNamespace(allowed=True, reasons=[])
 
-    monkeypatch.setattr(engine, "_consent_decision", allowed)
-    monkeypatch.setattr(engine, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(workflow_outbound, "_consent_decision", allowed)
+    monkeypatch.setattr(workflow_runner, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(workflow_outbound, "_utcnow", lambda: DAYTIME)
     yield monkeypatch
     engine.unregister_outbound_sender("email")
 
