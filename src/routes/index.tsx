@@ -185,7 +185,9 @@ function ProductPanel() {
             <div className="mt-auto rounded-lg border border-border bg-background p-2.5">
               <p className="font-semibold">Knowledge sources</p>
               <p className="mt-0.5 text-muted-foreground">Your uploaded documents</p>
-              <p className="mt-2 font-medium text-brand-strong">Manage →</p>
+              <p className="mt-2 flex items-center gap-1 font-medium text-brand-strong">
+                Manage <ArrowRight className="size-3.5" aria-hidden="true" />
+              </p>
             </div>
           </div>
 
@@ -323,7 +325,9 @@ function ProductPanel() {
                 <Plus className="size-4" />
                 Create lead
               </p>
-              <p className="mt-2.5 text-center font-medium text-brand-strong">View all leads →</p>
+              <p className="mt-2.5 flex items-center justify-center gap-1 font-medium text-brand-strong">
+                View all leads <ArrowRight className="size-3.5" aria-hidden="true" />
+              </p>
             </div>
           </div>
         </div>

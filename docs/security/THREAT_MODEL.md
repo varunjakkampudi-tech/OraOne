@@ -84,13 +84,13 @@ This document establishes the threat model for the core architectural subsystems
 
 - **Server-Side Tenant Resolution**: The organization ID is strictly resolved server-side by looking up the verified `auth_subject` in active `organization_members` rows (`backend/app/middleware/org_context.py:7-12`, `backend/app/middleware/org_context.py:95-126`, `backend/app/middleware/org_context.py:134-165`). Client-supplied headers like `X-Org-Id` or request body tenant identifiers are ignored (`backend/app/middleware/org_context.py:139-141`).
 - **Mandatory Repository Scoping**: Endpoints receive an immutable `OrgContext` and enforce `organization_id == ctx.organization_id` on all database operations (e.g., `backend/app/api/agents/routes.py:180`, `backend/app/api/agents/routes.py:227`).
-- **Database Session Stamping for RLS**: Transaction-local session variables `app.org_id` and `app.user_id` are stamped on each database session to enable PostgreSQL Row-Level Security policies (`backend/app/middleware/org_context.py:65-93`).
+- **Database Session Stamping for RLS**: Session variables `app.org_id`, `app.user_id` and `app.bypass_rls` are stamped fail-closed on each database session and re-stamped after every commit (`backend/app/database/rls.py`); migration `0078_rls_stage01` adds the non-owner `oraone_app` role and fail-closed policies on core tenant tables. See `docs/security/ROW-LEVEL-SECURITY.md`.
 - **Role & Permission Enforcement**: Declarative RBAC dependency factories `require_role` (`backend/app/middleware/org_context.py:190-212`) and `require_permission` (`backend/app/middleware/org_context.py:215-246`) enforce capabilities defined in the permission matrix (`backend/app/core/permissions.py:62-120`).
 - **Cross-Organization Verification Tests**: Verified through automated suites in `backend/tests/test_cross_org_authorization.py:24-110`, `backend/tests/test_phase5_org_isolation.py:20-85`, and `backend/tests/test_platform_rbac.py:10-48`.
 
 ### Residual Risk
 
-- Application-level scoping is currently the primary line of defense: if a query omits `organization_id`, database RLS session stamping logs a warning but remains non-fatal for local backwards compatibility (`backend/app/middleware/org_context.py:14-16`, `backend/app/middleware/org_context.py:85-92`).
+- Application-level scoping is currently the primary line of defense: RLS stage 0+1 is installed but inert while the application connects as the owner/superuser role, which bypasses row-level security. Session stamping now fails closed (HTTP 503) and survives mid-request commits, but a query that omits `organization_id` is only caught by the database after the `oraone_app` cutover (`docs/security/ROW-LEVEL-SECURITY.md`, stage 2).
 - Known finding SEC-T9 (`GAP_MATRIX.md:127`): routes with low tenant-reference density require systematic individual audits.
 - Multi-organization membership currently resolves only to the most recently joined active organization (`backend/app/middleware/org_context.py:108-114`).
 

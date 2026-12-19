@@ -20,6 +20,13 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.database.rls import install_rls_listeners
+
+# Re-stamp the RLS tenant context after every commit on a session
+# (transaction-local set_config does not survive COMMIT). See
+# app.database.rls and docs/security/ROW-LEVEL-SECURITY.md.
+install_rls_listeners()
+
 log = logging.getLogger(__name__)
 
 

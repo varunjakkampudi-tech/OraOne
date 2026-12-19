@@ -27,8 +27,8 @@ httpx>=0.27,<1.0                 # used by connectors + website crawler
 
 # ---- PostgreSQL (system-of-record) ----
 SQLAlchemy[asyncio]>=2.0,<2.1
-asyncpg>=0.29,<1.0              # async driver used by the app
-psycopg2-binary>=2.9,<3.0       # sync driver used by Alembic
+asyncpg>=0.32.0,<1.0              # async driver used by the app
+psycopg2-binary>=2.9.13,<3.0       # sync driver used by Alembic
 alembic>=1.13,<2.0
 Mako>=1.4.3,<2.0                  # required by Alembic at runtime
 greenlet>=3.0,<4.0              # required by SQLAlchemy async
@@ -70,7 +70,7 @@ urllib3>=2.8.0,<3.0
 # Test and lint tools live in requirements-dev.txt (not installed in the image).
 
 # ---- Structured logging ----
-structlog>=24.1,<25.0
+structlog>=26.1.0,<27.0
 
 # ---- Distributed tracing (optional — no-op unless OTEL_EXPORTER_OTLP_ENDPOINT
 # is set; see app/core/tracing.py) ----
@@ -78,7 +78,7 @@ opentelemetry-api>=1.27,<2.0
 opentelemetry-sdk>=1.27,<2.0
 opentelemetry-instrumentation-fastapi>=0.48b0
 opentelemetry-instrumentation-httpx>=0.48b0
-opentelemetry-exporter-otlp-proto-grpc>=1.27,<2.0
+opentelemetry-exporter-otlp-proto-grpc>=1.46.1,<2.0
 
 # Twilio request signature validation (official SDK validator)
 twilio==9.4.6

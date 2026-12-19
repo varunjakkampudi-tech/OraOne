@@ -49,6 +49,12 @@ class _FakeSession:
         self._total = len(self._listed) if total is None else total
         self.scalar_calls = 0
         self.list_statement = None
+        self.info = {}
+        self.executed = []
+
+    async def execute(self, stmt):
+        self.executed.append(stmt)
+        return SimpleNamespace()
 
     async def scalar(self, _stmt):
         self.scalar_calls += 1

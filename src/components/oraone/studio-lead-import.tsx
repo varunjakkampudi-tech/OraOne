@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent } from "react";
-import { Upload } from "lucide-react";
+import { ArrowRight, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -239,7 +239,8 @@ export function LeadImportDialog({ projectId, open, onOpenChange, onImported }: 
                   <li key={`${col.column}-${index}`}>
                     <Badge variant="outline" className="max-w-full break-all font-normal">
                       {col.column || "(blank heading)"}
-                      {" → "}
+                      <span className="sr-only">maps to</span>
+                      <ArrowRight className="mx-1 size-3.5 shrink-0" aria-hidden="true" />
                       {col.field ?? "ignored"}
                     </Badge>
                   </li>

@@ -13,9 +13,13 @@ Trust model (defence in depth):
 
 Anything else is a hard 403.
 
-Unlike :func:`get_current_organization`, this dependency does **not** stamp the
-session with ``app.org_id`` — platform admins read across tenants, so no RLS
-tenant pin is applied.
+Unlike :func:`get_current_organization`, this dependency does not pin a
+tenant: platform admins read across tenants. Instead it stamps an
+explicit RLS service context (``app.bypass_rls = 'on'``, see
+``app.database.rls``) after the platform role is verified, so the
+row-level-security policies admit cross-tenant reads only through this
+authorised path — an unstamped session sees no tenant rows at all.
+Stamping fails closed (HTTP 503).
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.user import User, UserRole
+from app.database.rls import RLSContextError, stamp_service_context
 from app.database.session import get_db
 from app.middleware.jwt_auth import get_current_user_claims
 
@@ -70,6 +75,14 @@ async def get_platform_admin(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Platform administrator access required.",
         )
+
+    try:
+        await stamp_service_context(session, user_id=user.id, reason="platform_admin")
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Platform context could not be established. Please retry.",
+        ) from None
 
     return PlatformAdminContext(
         user_id=user.id,

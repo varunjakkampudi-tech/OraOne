@@ -5,11 +5,12 @@ by `organization_id`. It is the single place where tenant scope is
 enforced at the repository layer, so concrete repos can't accidentally
 forget the filter on a one-off query.
 
-This is also the seam we'll use to switch over to Postgres Row-Level
-Security in Phase 6: once RLS policies are live, the `organization_id`
-filter becomes belt-and-braces (RLS will enforce it at the DB level)
-and the session-stamp set by ``apply_rls_on_session()`` in
-``app.middleware.org_context`` takes over as the real source of truth.
+RLS stage 0+1 is installed (fail-closed session stamp in
+``app.database.rls``; non-owner role + core-table policies in migration
+``0078_rls_stage01``), but it does not enforce anything while the app
+connects as the owner/superuser role. Once the cutover in
+``docs/security/ROW-LEVEL-SECURITY.md`` lands, the `organization_id`
+filter becomes belt-and-braces.
 
 Until then, every business-domain repo *must* extend this class and
 *must* be constructed with an ``OrgContext`` (not just an

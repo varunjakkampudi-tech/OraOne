@@ -27,7 +27,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (~85% deployment-ready, 18 December 2026):** an internal estimate
+> **Honest status (~70% deployment-ready, 19 December 2026):** an internal estimate
 > against the full deployment-ready definition (all phases complete, production-ready
 > wording, code cleanup done) — not a marketing claim and not 100%. The code is built
 > and tested, but OraOne is **not deployed yet**: there is currently no production
@@ -51,9 +51,9 @@ the team instead of inventing an answer.
 > in `src/styles.css` and `src/styles/design-system.css`.
 >
 > **External blockers to 100%** (outside the code): a provisioned production server
-> and DNS; verified sign-in mail (Resend domain verification / SMTP) and an
-> OpenRouter key; provider accounts, business verification and live testing for
-> WhatsApp, Instagram, voice (Twilio/ElevenLabs); counsel-approved legal text to open
+> and DNS; live sign-in mail sending proof and an
+> OpenRouter key with production limits; provider accounts, business verification and live testing for
+> WhatsApp, Instagram, voice (Twilio/ElevenLabs); owner-approved legal text to open
 > sign-up; backup/restore and deployment drills on the
 > real host; and Telugu-language setup and testing with real business documents.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.

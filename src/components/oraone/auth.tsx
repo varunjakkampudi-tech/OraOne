@@ -38,7 +38,7 @@ const descriptions: Record<string, { title: string; text: string; action: string
   },
   "sign-up": {
     title: "Create your OraOne account",
-    text: "Create your account using a one-time email code.",
+    text: "Sign-ups are closed until our legal documents are approved. Existing accounts can sign in with a one-time email code.",
     action: "Create account",
   },
   "verify-email": {

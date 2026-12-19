@@ -91,11 +91,12 @@ sequenceDiagram
 ```
 
 Tenant isolation is enforced in application code: queries filter on `organization_id`.
-`set_config('app.org_id', ...)` is also applied to the transaction, but no PostgreSQL row-level
-security policy is created by any migration in this repository. The code itself records this
-(`backend/app/services/platform_intelligence.py`, dimension "Database engine RLS": "PostgreSQL
-RLS remains a separate deployment gate until policies are installed and verified"). See
-section 9.
+The session is also stamped fail-closed with `app.org_id` / `app.user_id` / `app.bypass_rls`
+(`backend/app/database/rls.py`, re-stamped after every commit), and migration
+`0078_rls_stage01` installs a non-owner `oraone_app` role plus fail-closed policies on the
+core tenant tables (`ENABLE`, not `FORCE`). Those policies are inert while the app still
+connects as the owner/superuser role; enforcement starts at the cutover stage. See
+`docs/security/ROW-LEVEL-SECURITY.md` and section 9.
 
 ## 3. Channel flow
 
@@ -492,10 +493,12 @@ Controls verified in code:
   values tracked server-side (`core/security.py`). Both are set as HttpOnly cookies (`core/cookies.py`). `POST /api/auth/dev-login` is development-only and
   returns 404 unless explicitly enabled.
 - **Authorisation.** Route dependencies `require_permission(...)` and `require_platform_role("super_admin")`.
-- **Tenant isolation.** Application-level `organization_id` filters. Org context is stamped on the
-  transaction (`set_config`). **PostgreSQL row-level security is not installed by any migration in
-  this repository.** Treat tenant isolation as application code, backed by tests, until policies
-  are added and verified.
+- **Tenant isolation.** Application-level `organization_id` filters. Org context is stamped
+  fail-closed on the session (`backend/app/database/rls.py`). **PostgreSQL row-level security
+  stage 0+1 is installed** (non-owner `oraone_app` role + core-table policies, migration
+  `0078_rls_stage01`) **but not yet enforcing**, because the app still connects as the
+  owner/superuser role. Treat tenant isolation as application code, backed by tests, until the
+  cutover in `docs/security/ROW-LEVEL-SECURITY.md` is done and verified.
 - **Webhook authenticity.** Twilio, Meta, Telegram, SDK and email checks run before parsing, and
   comparisons are constant time. Missing config means reject.
 - **Replay.** Provider message ids are recorded (`channel_inbound_receipts`). Mutating API calls
