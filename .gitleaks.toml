@@ -17,4 +17,7 @@ regexes = [
   '''(?i)ci-only-[a-z0-9-]+''',
   '''(?i)<(fill|local-dev-password|db-password|random[^>]*)>''',
   '''(?i)(placeholder|change-?me|your-[a-z-]+|example\.(com|local|org))''',
+  # urlsafe-base64 of 32 sequential test bytes (0..31): clearly fake Fernet-shaped
+  # key used only in startup-check tests, never a real credential.
+  '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
 ]
