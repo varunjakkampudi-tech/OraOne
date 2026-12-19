@@ -75,7 +75,7 @@ jobs:
         run: bunx playwright test --project=390 --project=1280
       - name: Upload report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
