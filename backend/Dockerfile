@@ -37,15 +37,23 @@ ENV PATH="/opt/venv/bin:$PATH" \
 WORKDIR /app
 COPY --chown=oraone:oraone . .
 
+# Upload volume mount point, owned by the app user so a freshly created
+# named volume inherits UID 1000 ownership (the storage code refuses an
+# upload directory owned by anyone else).
+RUN mkdir -p /var/lib/oraone/uploads && chown oraone:oraone /var/lib/oraone/uploads
+
 USER oraone
 
-ARG APP_VERSION=v1.0.0
+# APP_VERSION is the deployed commit SHA (IMAGE_TAG in docker-compose.prod.yml).
+ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 LABEL org.opencontainers.image.title="oraone-backend" \
       org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_VERSION}" \
       org.opencontainers.image.description="OraOne Chat Platform — FastAPI backend"
 
 EXPOSE 8000
+STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS http://localhost:8000/api/health/ready || exit 1

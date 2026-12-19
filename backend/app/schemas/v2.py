@@ -35,6 +35,7 @@ class ConversationOut(BaseModel):
     agent_id: uuid.UUID
     channel: str
     status: str
+    assigned_to: Optional[uuid.UUID] = None
     title: Optional[str] = None
     customer_name: Optional[str] = None
     customer_email: Optional[str] = None

@@ -12,6 +12,9 @@ import { safeRedirect } from "@/lib/auth-redirect";
  * The API independently refuses the request outside development, so the panel
  * never grants access in a deployed environment.
  */
+const fieldClass =
+  "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
+
 export function DevSignIn() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -40,31 +43,51 @@ export function DevSignIn() {
   }
 
   return (
-    <details className="dev-sign-in">
-      <summary>Developer sign-in (local only)</summary>
-      <form noValidate onSubmit={submit} className="dev-sign-in-form">
-        <label htmlFor="dev-email">Email</label>
-        <input
-          id="dev-email"
-          type="email"
-          autoComplete="username"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <label htmlFor="dev-password">Password</label>
-        <input
-          id="dev-password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+    <details className="rounded-xl border border-dashed border-border bg-card px-4 py-3">
+      <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Developer sign-in (local only)
+      </summary>
+      <form noValidate onSubmit={submit} className="mt-4 grid gap-3">
+        <div className="grid gap-1.5">
+          <label htmlFor="dev-email" className="text-sm font-medium">
+            Email
+          </label>
+          <input
+            id="dev-email"
+            type="email"
+            autoComplete="username"
+            className={fieldClass}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "dev-error" : undefined}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor="dev-password" className="text-sm font-medium">
+            Password
+          </label>
+          <input
+            id="dev-password"
+            type="password"
+            autoComplete="current-password"
+            className={fieldClass}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "dev-error" : undefined}
+          />
+        </div>
         {error && (
-          <p role="alert" className="field-error">
+          <p
+            id="dev-error"
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          >
             {error}
           </p>
         )}
-        <Button type="submit" variant="outline" disabled={busy}>
+        <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy}>
           Sign in with password
         </Button>
       </form>

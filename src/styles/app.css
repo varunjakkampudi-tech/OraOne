@@ -1,0 +1,7 @@
+/* Single stylesheet entry: the three layers in their established cascade
+   order (theme, shared readability refinements, design system), bundled
+   into one render-blocking request instead of three. Order matters —
+   polish.css refines styles.css and design-system.css loads last. */
+@import "../styles.css";
+@import "./polish.css";
+@import "./design-system.css";

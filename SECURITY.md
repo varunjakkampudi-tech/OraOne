@@ -2,13 +2,13 @@
 
 ## Scope
 
-This policy covers the OraOne source repository and local application code. Local test results do not prove that a hosted deployment is secure.
+This policy covers the OraOne source repository and local application code. OraOne is not deployed yet and there is no production server, so there is currently no hosted service in scope. Local test results do not prove that a future deployment is secure.
 
 ## Private vulnerability reporting
 
 Report privately through GitHub's private vulnerability reporting for this repository: open the repository's Security tab and choose "Report a vulnerability". Do not publish details in issues, pull requests or commit messages.
 
-Status of the channel: enabled for this repository (confirmed through the GitHub API on 14 October 2026). No synthetic report was submitted to test the channel. Enablement is verified; triage and response remain operational responsibilities.
+Status of the channel: enabled for this repository (confirmed through the GitHub API on 14 October 2026). No synthetic report was submitted to test the channel. Enablement is verified; triage and response remain operational responsibilities. If private vulnerability reporting is unavailable to you, email founder@oraone.in with "security" in the subject and no sensitive detail in the first message.
 
 Do not use the public Issues tab for sensitive reports. Do not include passwords, OTPs, bearer tokens, provider keys, database credentials, private customer data, backup locations, or administrator bootstrap secrets.
 

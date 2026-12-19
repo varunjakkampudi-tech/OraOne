@@ -13,8 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field
 
+from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
 from app.middleware.org_context import require_permission
@@ -50,9 +52,15 @@ async def run_assistant(
     kind: str,
     payload: AssistantRunIn,
     ctx: OrgContext = Depends(get_current_organization),
+    session: AsyncSession = Depends(get_db),
 ) -> AssistantRunOut:
     try:
-        out = await assistants.run(kind, payload.input or {})
+        out = await assistants.run(
+            kind,
+            payload.input or {},
+            session=session,
+            organization_id=ctx.organization_id,
+        )
     except KeyError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Unknown assistant."

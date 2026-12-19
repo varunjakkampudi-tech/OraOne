@@ -16,7 +16,8 @@ import {
   type MarketingRecipientStatus,
 } from "@/lib/api/marketing";
 import { listLeads, type Lead } from "@/lib/api/leads";
-import { useWorkspaceId, when } from "@/lib/studio-helpers";
+import { when } from "@/lib/studio-helpers";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
@@ -63,7 +64,7 @@ function channelNote(channel: MarketingChannel): string {
 }
 
 export function MarketingPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [campaigns, setCampaigns] = useState<MarketingCampaign[] | null>(null);
   const [listError, setListError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -291,7 +292,7 @@ export function MarketingPage() {
         <form
           onSubmit={submitCampaign}
           aria-label="New campaign"
-          className="mt-6 grid gap-4 rounded-xl border border-border bg-card p-4"
+          className="mt-6 grid gap-4 rounded-xl border border-border bg-card p-4 shadow-sm"
         >
           <div className="grid gap-1 text-sm">
             <label htmlFor="marketing-name" className="font-medium">
@@ -497,7 +498,10 @@ export function MarketingPage() {
                       ["Skipped", detail.skipped_count],
                     ] as const
                   ).map(([label, value]) => (
-                    <div key={label} className="rounded-lg border border-border bg-card p-3">
+                    <div
+                      key={label}
+                      className="rounded-lg border border-border bg-card p-3 shadow-sm"
+                    >
                       <dt className="text-muted-foreground">{label}</dt>
                       <dd className="mt-1 text-lg font-semibold">{value}</dd>
                     </div>
@@ -620,7 +624,7 @@ function RecipientGroup({ heading, rows }: { heading: string; rows: MarketingRec
           return (
             <li
               key={recipient.id}
-              className="grid gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+              className="grid gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{recipient.lead_label}</span>

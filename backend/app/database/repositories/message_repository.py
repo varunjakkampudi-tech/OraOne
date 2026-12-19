@@ -52,7 +52,7 @@ class OrgScopedMessageRepository(MessageRepository):
         )
 
     async def list_in_conversation(
-        self, conversation_id: uuid.UUID, *, limit: int = 500
+        self, conversation_id: uuid.UUID, *, limit: int = 500, offset: int = 0
     ) -> list[Message]:
         """List messages, but only if the conversation belongs to this org."""
         q = (
@@ -61,8 +61,9 @@ class OrgScopedMessageRepository(MessageRepository):
             .where(Message.conversation_id == conversation_id)
             .where(Conversation.organization_id == self.organization_id)
             .where(Conversation.deleted_at.is_(None))
-            .order_by(Message.created_at.asc())
+            .order_by(Message.created_at.asc(), Message.id.asc())
             .limit(limit)
+            .offset(offset)
         )
         return list((await self.session.scalars(q)).all())
 

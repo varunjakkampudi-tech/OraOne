@@ -8,27 +8,30 @@ export function RouteError({ error, reset }: { error: unknown; reset: () => void
   const detail = error instanceof Error ? error.message : "";
   const rateLimited = /too many requests/i.test(detail);
   return (
-    <div
-      role="alert"
-      className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-4 px-5 py-12 text-center"
-    >
-      <h1 className="text-2xl font-semibold">
-        {rateLimited ? "Please wait a moment" : "This page could not load"}
-      </h1>
-      <p className="text-muted-foreground">
-        {rateLimited
-          ? "There have been a lot of requests in the last minute. Try again shortly."
-          : "Check your connection and try again. Your data is safe."}
-      </p>
-      <Button
-        onClick={async () => {
-          // Re-run the route loaders, then clear the error boundary.
-          await router.invalidate();
-          reset();
-        }}
+    <div className="flex min-h-[60vh] items-center justify-center px-5 py-12">
+      <div
+        role="alert"
+        className="flex w-full max-w-md flex-col items-center justify-center gap-4 rounded-xl border border-border bg-card p-8 text-center shadow-[var(--shadow)]"
       >
-        Try again
-      </Button>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">
+          {rateLimited ? "Please wait a moment" : "This page could not load"}
+        </h1>
+        <p className="leading-relaxed text-muted-foreground">
+          {rateLimited
+            ? "There have been a lot of requests in the last minute. Try again shortly."
+            : "Check your connection and try again. Your data is safe."}
+        </p>
+        <Button
+          className="h-11 px-5"
+          onClick={async () => {
+            // Re-run the route loaders, then clear the error boundary.
+            await router.invalidate();
+            reset();
+          }}
+        >
+          Try again
+        </Button>
+      </div>
     </div>
   );
 }

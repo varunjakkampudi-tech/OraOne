@@ -2,7 +2,9 @@
 
 This document records the review run on 18 October 2026, after the round-four fixes. It is an
 internal planning note, not a claim of product performance. Every price below was read from the
-vendor's public page on that date. Re-check before any external use.
+vendor's public page on that date and is stale by now. Re-check before any external use.
+OraOne's own position has since narrowed to the website-chat + leads wedge, with WhatsApp,
+voice and Telugu as roadmap and no paid pricing announced (billing off, free beta wording).
 
 ## Where OraOne sits
 

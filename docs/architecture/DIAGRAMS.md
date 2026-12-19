@@ -20,7 +20,7 @@ flowchart LR
   end
 
   openrouter[("OpenRouter<br/>AI models and embeddings")]
-  smtp[("SMTP<br/>sign-in codes")]
+  smtp[("Resend / SMTP<br/>sign-in codes")]
   site["Customer website"]
 
   owner --> web
@@ -35,7 +35,8 @@ flowchart LR
 
 ## 2. Containers
 
-How the parts run in production. Caddy is the only public entry point.
+How the parts will run in production once a server is provisioned (none exists yet).
+Caddy is the only public entry point.
 
 ```mermaid
 flowchart TB
@@ -83,10 +84,10 @@ sequenceDiagram
   actor U as User
   participant W as Web app
   participant A as API
-  participant M as Email (SMTP)
+  participant M as Email (Resend / SMTP)
   U->>W: Enter email
   W->>A: POST /api/auth/email-code/request
-  A->>M: Send six-digit code (10 min, single use)
+  A->>M: Send six-digit code (5 min, single use)
   A-->>W: 200 (same for known and unknown emails), or 503 if sending fails
   U->>W: Enter code
   W->>A: POST /api/auth/email-code/verify

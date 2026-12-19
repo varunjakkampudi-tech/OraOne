@@ -43,11 +43,19 @@ def _fernet() -> Fernet:
             return Fernet(
                 explicit.encode("utf-8") if isinstance(explicit, str) else explicit
             )
-        except (ValueError, TypeError) as e:  # malformed key
-            log.warning(
-                "INTEGRATIONS_ENCRYPTION_KEY invalid (%s); deriving instead.", e
-            )
+        except (ValueError, TypeError) as e:  # malformed key: fail closed
+            raise RuntimeError(
+                "INTEGRATIONS_ENCRYPTION_KEY is set but is not a valid Fernet key. "
+                "Refusing to fall back to a derived key."
+            ) from e
 
+    environment = os.environ.get("ENVIRONMENT", "").strip().lower()
+    if environment not in {"development", "dev", "local", "test"}:
+        raise RuntimeError(
+            "INTEGRATIONS_ENCRYPTION_KEY is required outside explicit development "
+            "environments. Refusing to derive an encryption key from JWT/SECRET "
+            "material in production."
+        )
     seed = os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET_KEY")
     if not seed:
         raise RuntimeError(
@@ -79,3 +87,13 @@ def decrypt(ciphertext: str | None) -> str | None:
     except (InvalidToken, ValueError, TypeError):
         log.warning("decrypt failed for an integration secret (wrong key or corrupt).")
         return None
+
+
+def lookup_hash(value: str) -> str:
+    """SHA-256 hex digest for equality lookup of a secret without storing it.
+
+    Used where a row must be found by a presented secret (e.g. a Telegram
+    bot token in a webhook path) while the secret itself is stored only as
+    Fernet ciphertext. The digest is one-way; it cannot recover the secret.
+    """
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()

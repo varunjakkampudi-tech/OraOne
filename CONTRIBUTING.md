@@ -1,7 +1,60 @@
 # Contributing
 
-Read the relevant architecture and security documentation first. Use a short-lived `codex/` or feature branch, keep tenant boundaries and PostgreSQL authority intact, and use Conventional Commit-style messages such as `docs: clarify local setup`. Do not add secrets, credentials, tokens, generated output, or local databases.
+This repository is public for viewing and evaluation; the code is proprietary
+and all rights are reserved (see [LICENSE](LICENSE)). Contributions are
+accepted only from people the owner has authorised. Do not change the license
+without owner/legal approval.
 
-Run backend compile/tests, frontend lint/build/E2E checks relevant to the change, and scripts/validate_docs.ps1 for Markdown or metadata changes. Document exact commands and counts in the pull request.
+Read the relevant architecture and security documentation first
+([docs/README.md](docs/README.md), [SECURITY.md](SECURITY.md)). Keep tenant
+boundaries and PostgreSQL authority intact, and use Conventional Commit-style
+messages such as `docs: clarify local setup`. Record user-visible changes in
+[CHANGELOG.md](CHANGELOG.md) under **Unreleased**.
 
-Reviewers expect a threat model for auth, RBAC, webhooks, storage, provider calls, and migrations. Production claims require external evidence. Do not change either license without owner/legal approval.
+For access or licensing questions, email founder@oraone.in.
+
+## Branch workflow
+
+- All work happens on the `develop` branch. Do not create feature or other
+  branches unless the owner explicitly changes this rule.
+- `main` is updated only when work is ready for release. Production deploys
+  are manual, from `main` only (see
+  [docs/HOSTINGER-DEPLOYMENT.md](docs/HOSTINGER-DEPLOYMENT.md)).
+
+## Rules
+
+- Never commit secrets, credentials, tokens, real environment values, server
+  details, generated output, or local databases. Use the `.env.example`
+  templates with placeholders only.
+- Never mention the owner's name in UI copy, placeholders, examples or
+  documentation; use generic wording.
+- Keep public claims truthful: website AI chat + lead capture is the product
+  today; WhatsApp, voice and Telugu are roadmap until live-tested. No invented
+  prices, customers, testimonials or availability claims, in code or docs.
+- Follow the Theme v3 design system (white / ink / indigo, Inter everywhere;
+  tokens in `src/styles.css` and `src/styles/design-system.css`, logo in
+  `src/components/oraone/logo.tsx`); see [docs/design/README.md](docs/design/README.md).
+  The earlier Ink & Amber theme is superseded — do not reintroduce it.
+- Development seed accounts have no committed passwords (see
+  `backend/scripts/seed_dev_users.py`); never reintroduce well-known
+  credentials.
+
+## Checks
+
+Run the checks relevant to your change and document the exact commands and
+results in the pull request:
+
+```bash
+bun run format:check
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+cd backend && ruff format --check . && ruff check . && python -m pytest -q
+```
+
+End-to-end suites are described in
+[docs/guides/TESTING.md](docs/guides/TESTING.md).
+
+Reviewers expect a threat model for auth, RBAC, webhooks, storage, provider
+calls, and migrations. Production claims require external evidence.

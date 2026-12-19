@@ -1,8 +1,7 @@
-"""Integrations expansion: new provider status, fail-closed OAuth, signed outbound events.
+"""Integrations expansion: new provider status and fail-closed OAuth.
 
-No network access. OAuth authorize URLs are built locally, token exchanges are never
-reached, and signed-event delivery runs against an in-memory httpx transport. Public
-IP literals are used for the allowed destination, so no DNS lookup happens.
+No network access. OAuth authorize URLs are built locally and token exchanges
+are never reached.
 """
 
 import asyncio
@@ -10,14 +9,13 @@ import uuid
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
 import pytest
 from fastapi import HTTPException, Response
 
 from app.api.integrations import routes
 from app.connectors import registry
 from app.database.models.integration import IntegrationStatus
-from app.services import cache, oauth_service, signed_webhook
+from app.services import cache, oauth_service
 
 OAUTH_PROVIDERS = ["google_calendar", "google_sheets", "slack", "hubspot", "notion"]
 PLANNED_PROVIDERS = ["zapier", "make", "generic_webhook", "salesforce"]
@@ -234,182 +232,3 @@ def test_sync_on_a_live_planned_provider_is_refused(provider):
         )
     assert exc.value.status_code == 409
     assert "planned" in exc.value.detail.lower()
-
-
-# ── signed outbound events ───────────────────────────────────────────────────
-
-SECRET = "whsec_test_signing_secret_0123456789"
-PUBLIC_URL = "https://93.184.216.34/hooks/oraone"
-NOW = 1_800_000_000
-
-
-def _capture(status: int = 204, *, raise_exc: Exception | None = None):
-    calls = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        if raise_exc is not None:
-            raise raise_exc
-        return httpx.Response(status)
-
-    return calls, httpx.MockTransport(handler)
-
-
-def _send(
-    url=PUBLIC_URL, *, transport, delivery_id="dlv_test_1", now=NOW, secret=SECRET
-):
-    return asyncio.run(
-        signed_webhook.send_event(
-            url,
-            event="lead.created",
-            data={"lead_id": 42, "name": "Ada"},
-            secret=secret,
-            delivery_id=delivery_id,
-            now=now,
-            transport=transport,
-        )
-    )
-
-
-def _received(request: httpx.Request) -> dict:
-    headers = {k.lower(): v for k, v in request.headers.items()}
-    return {
-        "body": request.content,
-        "delivery": headers["x-oraone-delivery"],
-        "timestamp": headers["x-oraone-timestamp"],
-        "signature": headers["x-oraone-signature"],
-        "event": headers["x-oraone-event"],
-    }
-
-
-def test_signed_event_round_trip_verifies_with_the_same_secret():
-    calls, transport = _capture(204)
-    outcome = _send(transport=transport)
-    assert outcome.delivered is True and outcome.status_code == 204
-    assert len(calls) == 1
-    got = _received(calls[0])
-    assert got["signature"].startswith("sha256=")
-    assert got["event"] == "lead.created"
-    signed_webhook.verify(
-        secret=SECRET,
-        body=got["body"],
-        delivery_id=got["delivery"],
-        timestamp_header=got["timestamp"],
-        signature_header=got["signature"],
-        now=NOW,
-    )
-
-
-def test_tampered_body_fails_signature_verification():
-    calls, transport = _capture(204)
-    _send(transport=transport)
-    got = _received(calls[0])
-    with pytest.raises(signed_webhook.SignatureRejected) as exc:
-        signed_webhook.verify(
-            secret=SECRET,
-            body=got["body"].replace(b"Ada", b"Eve"),
-            delivery_id=got["delivery"],
-            timestamp_header=got["timestamp"],
-            signature_header=got["signature"],
-            now=NOW,
-        )
-    assert exc.value.reason == "bad_signature"
-
-
-def test_wrong_secret_or_swapped_delivery_id_fails_verification():
-    calls, transport = _capture(204)
-    _send(transport=transport)
-    got = _received(calls[0])
-    for kwargs in (
-        {"secret": "whsec_a_different_secret_0123456789"},
-        {"delivery_id": "dlv_other"},
-    ):
-        base = {
-            "secret": SECRET,
-            "body": got["body"],
-            "delivery_id": got["delivery"],
-            "timestamp_header": got["timestamp"],
-            "signature_header": got["signature"],
-            "now": NOW,
-        }
-        base.update(kwargs)
-        with pytest.raises(signed_webhook.SignatureRejected):
-            signed_webhook.verify(**base)
-
-
-@pytest.mark.parametrize("skew", [-301, 301, 3600])
-def test_replay_outside_the_window_is_refused(skew):
-    calls, transport = _capture(204)
-    _send(transport=transport)
-    got = _received(calls[0])
-    with pytest.raises(signed_webhook.SignatureRejected) as exc:
-        signed_webhook.verify(
-            secret=SECRET,
-            body=got["body"],
-            delivery_id=got["delivery"],
-            timestamp_header=got["timestamp"],
-            signature_header=got["signature"],
-            now=NOW + skew,
-        )
-    assert exc.value.reason == "stale_timestamp"
-
-
-def test_request_at_the_edge_of_the_window_is_accepted():
-    calls, transport = _capture(204)
-    _send(transport=transport)
-    got = _received(calls[0])
-    signed_webhook.verify(
-        secret=SECRET,
-        body=got["body"],
-        delivery_id=got["delivery"],
-        timestamp_header=got["timestamp"],
-        signature_header=got["signature"],
-        now=NOW + signed_webhook.REPLAY_WINDOW_SECONDS,
-    )
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://93.184.216.34/hooks",  # plain http
-        "https://127.0.0.1/hooks",  # loopback
-        "https://10.0.0.5/hooks",  # private
-        "https://192.168.1.10/hooks",  # private
-        "https://169.254.169.254/latest/meta-data",  # link-local / cloud metadata
-        "https://[::1]/hooks",  # IPv6 loopback
-        "https://localhost/hooks",  # local host name
-        "ftp://93.184.216.34/hooks",
-    ],
-)
-def test_unsafe_destinations_are_refused_before_any_request(url):
-    calls, transport = _capture(204)
-    with pytest.raises(signed_webhook.SignedWebhookError):
-        _send(url, transport=transport)
-    assert calls == []
-
-
-def test_short_signing_secret_is_refused_before_any_request():
-    calls, transport = _capture(204)
-    with pytest.raises(signed_webhook.SignedWebhookError):
-        _send(transport=transport, secret="short")
-    assert calls == []
-
-
-def test_failed_delivery_is_recorded_once_with_no_retry():
-    calls, transport = _capture(500)
-    outcome = _send(transport=transport, delivery_id="dlv_no_retry")
-    assert outcome.delivered is False
-    assert outcome.status_code == 500
-    assert outcome.error == "HTTP 500"
-    assert outcome.delivery_id == "dlv_no_retry"
-    assert len(calls) == 1
-    assert _received(calls[0])["delivery"] == "dlv_no_retry"
-
-
-def test_transport_error_is_recorded_as_an_outcome_not_a_fake_success():
-    calls, transport = _capture(raise_exc=httpx.ConnectError("refused"))
-    outcome = _send(transport=transport)
-    assert outcome.delivered is False
-    assert outcome.status_code is None
-    assert outcome.error == "ConnectError"
-    assert len(calls) == 1

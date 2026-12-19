@@ -234,7 +234,7 @@ export const docsPages: SitePage[] = [
       },
       {
         title: "Sign-in codes",
-        text: "Codes expire after ten minutes. Request a new one if needed.",
+        text: "Codes expire after five minutes. Request a new one if needed.",
         to: "/auth/sign-in",
       },
       {
@@ -252,7 +252,9 @@ export const docsPages: SitePage[] = [
     lead: "Describe the problem and what you expected. Please do not include passwords or API keys.",
     fields: ["name", "email", "message"],
     messageLabel: "What happened?",
-    submitLabel: "Review message",
-    notice: "Support messages are not sent from this page yet. Your details are checked here only.",
+    submitLabel: "Send support request",
+    notice:
+      "This form sends your message to OraOne and we reply to the email address you give. You can also email founder@oraone.in directly.",
+    submitType: "contact",
   },
 ];

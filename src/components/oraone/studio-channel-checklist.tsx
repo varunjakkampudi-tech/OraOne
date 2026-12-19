@@ -38,7 +38,7 @@ export function ChannelChecklist({
     <div className="grid gap-6 md:grid-cols-2">
       <section
         aria-labelledby="checklist-needs"
-        className="grid content-start gap-3 rounded-xl border border-border bg-card p-5"
+        className="grid content-start gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
       >
         <h2 id="checklist-needs" className="text-lg font-semibold">
           What you need
@@ -60,7 +60,7 @@ export function ChannelChecklist({
 
       <section
         aria-labelledby="checklist-done"
-        className="grid content-start gap-3 rounded-xl border border-border bg-card p-5"
+        className="grid content-start gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
       >
         <h2 id="checklist-done" className="text-lg font-semibold">
           What is done
@@ -89,7 +89,7 @@ export function ChannelChecklist({
 
       <section
         aria-labelledby="checklist-next"
-        className="grid gap-3 rounded-xl border border-border bg-card p-5 md:col-span-2"
+        className="grid gap-3 rounded-xl border border-border bg-card p-5 md:col-span-2 shadow-sm"
       >
         <h2 id="checklist-next" className="text-lg font-semibold">
           What is next

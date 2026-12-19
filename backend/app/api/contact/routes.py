@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,9 @@ class ContactIn(BaseModel):
     company: Optional[str] = None
     message: str
     type: Optional[str] = "contact"  # contact | demo | sales
+    # Cloudflare Turnstile token. Required only when Turnstile is configured
+    # (see GET /api/auth/captcha-config); ignored otherwise.
+    turnstile_token: Optional[str] = Field(default=None, max_length=4096)
 
 
 class NewsletterIn(BaseModel):
@@ -22,12 +25,17 @@ class NewsletterIn(BaseModel):
 
 def register_contact_routes(api, get_db) -> None:
     """``get_db`` is the FastAPI dependency callable (app.database.session.get_db)."""
-    from fastapi import Depends
+    from fastapi import BackgroundTasks, Depends
+
+    from app.services import notifications, turnstile
 
     @api.post("/contact")
     async def submit_contact(
-        payload: ContactIn, session: AsyncSession = Depends(get_db)
+        payload: ContactIn,
+        background_tasks: BackgroundTasks,
+        session: AsyncSession = Depends(get_db),
     ):
+        await turnstile.verify_turnstile(payload.turnstile_token)
         row = ContactSubmission(
             name=payload.name,
             email=payload.email,
@@ -37,6 +45,18 @@ def register_contact_routes(api, get_db) -> None:
         )
         session.add(row)
         await session.commit()
+        # Notify the support inbox after the commit, off the response path.
+        # Without SUPPORT_NOTIFICATION_EMAIL or a mail provider this logs a
+        # no-op; the stored submission is the record either way.
+        background_tasks.add_task(
+            notifications.notify_contact_submission,
+            submission_id=row.id,
+            name=row.name,
+            email=row.email,
+            company=row.company,
+            message=row.message,
+            type_=row.type,
+        )
         return {"message": "Thanks! We'll be in touch shortly.", "id": str(row.id)}
 
     @api.post("/newsletter")

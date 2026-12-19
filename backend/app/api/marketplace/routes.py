@@ -40,6 +40,7 @@ from app.database.models.workflow import (
     WorkflowStep,
     WorkflowTrigger,
 )
+from app.core.model_catalogue import SAFE_DEFAULT_MODEL, get_model
 from app.core.permissions import Permission
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
@@ -342,7 +343,13 @@ async def install_listing(
             description=item["summary"],
             type=AgentType.chat,
             status=AgentStatus.draft,
-            model=blueprint.get("model", "openai/gpt-5.5"),
+            # Blueprint models outside the catalogue fall back to the cheap
+            # default; plan entitlement is enforced again at runtime.
+            model=(
+                blueprint.get("model")
+                if get_model(str(blueprint.get("model") or "")) is not None
+                else SAFE_DEFAULT_MODEL
+            ),
             created_by_user_id=ctx.user_id,
         )
         db.add(agent)

@@ -21,6 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
+from fastapi import HTTPException
 from sqlalchemy import delete, select
 
 from app.connectors.base import ConnectorError, NotConnectedError, RemoteDocument
@@ -37,9 +38,10 @@ from app.database.models.knowledge_base import KnowledgeBase, KnowledgeBaseStatu
 from app.database.models.sync_job import SyncJob, SyncJobStatus, SyncTrigger
 from app.database.models.sync_log import SyncLog, SyncLogLevel
 from app.database.session import AsyncSessionLocal, init_engine
-from app.services import storage
+from app.services import quotas, storage
 from app.services.audit import audit
 from app.services.document_processing import process_document
+from app.services.upload_limits import assert_office_package_safe
 
 log = logging.getLogger("app.sync")
 
@@ -193,7 +195,7 @@ async def _run(
         )
         await session.commit()
 
-        synced, to_process = await _upsert_documents(
+        synced, to_process, rejected = await _upsert_documents(
             session, integration, kb, remote_docs, job
         )
         await session.commit()
@@ -213,7 +215,9 @@ async def _run(
         deleted = await _prune_deleted(session, integration, kb, synced, job)
         await session.commit()
 
-        await _record_manifest(session, integration, remote_docs, synced, job)
+        await _record_manifest(
+            session, integration, remote_docs, synced, job, rejected=rejected
+        )
         await session.commit()
 
         job.status = SyncJobStatus.completed
@@ -265,11 +269,18 @@ async def _upsert_documents(
     kb: KnowledgeBase,
     remote_docs: list[RemoteDocument],
     job: SyncJob,
-) -> tuple[set[str], list[uuid.UUID]]:
-    """Create/update Document rows for remote docs. Returns
-    (set of external_ids seen, list of document ids needing processing)."""
+) -> tuple[set[str], list[uuid.UUID], dict[str, tuple[str, str]]]:
+    """Create/update Document rows for remote docs.
+
+    Returns (external_ids seen, document ids needing processing, rejected)
+    where ``rejected`` maps external_id -> (manifest status, reason) for
+    files refused by the same extension/content allowlist and per-org
+    storage quota as a direct document upload. Rejected files are never
+    stored; the reason is logged here and recorded on the manifest row.
+    """
     seen: set[str] = set()
     to_process: list[uuid.UUID] = []
+    rejected: dict[str, tuple[str, str]] = {}
 
     for rd in remote_docs:
         seen.add(rd.external_id)
@@ -291,6 +302,47 @@ async def _upsert_documents(
             continue
 
         data = rd.as_bytes()
+        # Same gates as document upload, before any bytes are stored:
+        # extension/content allowlist (+ Office package safety), then the
+        # per-org storage quota. An in-place update replaces the old file
+        # (no version snapshot is kept on this path), so only the growth
+        # counts against the quota.
+        try:
+            quotas.validate_document_type(rd.filename, rd.mime_type, data)
+            assert_office_package_safe(rd.filename, data)
+            incoming = (
+                len(data)
+                if existing is None
+                else max(0, len(data) - int(existing.file_size or 0))
+            )
+            await quotas.enforce_document_storage_quota(
+                session, integration.organization_id, incoming
+            )
+        except HTTPException as exc:
+            status = (
+                IntegrationDocStatus.skipped
+                if exc.status_code == 415
+                else IntegrationDocStatus.failed
+            )
+            reason = str(exc.detail)[:500]
+            rejected[rd.external_id] = (status, reason)
+            log.warning(
+                "sync_document_rejected integration=%s external_id=%s "
+                "status=%s reason=%s",
+                integration.id,
+                rd.external_id,
+                status,
+                reason,
+            )
+            await _log(
+                session,
+                job,
+                integration,
+                "document_rejected",
+                level=SyncLogLevel.warning,
+                message=f"{rd.filename}: {reason}"[:2000],
+            )
+            continue
         key = (
             f"org/{integration.organization_id}/integration/{integration.provider}/"
             f"{rd.external_id}__{_safe(rd.filename)}"
@@ -329,7 +381,7 @@ async def _upsert_documents(
             await session.flush()
             to_process.append(existing.id)
 
-    return seen, to_process
+    return seen, to_process, rejected
 
 
 async def _prune_deleted(
@@ -373,13 +425,18 @@ async def _record_manifest(
     remote_docs: list[RemoteDocument],
     seen: set[str],
     job: SyncJob,
+    *,
+    rejected: Optional[dict[str, tuple[str, str]]] = None,
 ) -> None:
     """Reconcile the ``integration_documents`` manifest after a sync.
 
     Upserts a row per resolved remote file (status=synced, checksum, path,
     document link) and marks previously-synced file rows that disappeared
-    upstream / were deselected as ``removed``.
+    upstream / were deselected as ``removed``. Files rejected by the
+    allowlist/quota gates keep their honest ``skipped``/``failed`` status
+    instead of being marked synced.
     """
+    rejected = rejected or {}
     existing = {
         r.external_id: r
         for r in (
@@ -411,6 +468,11 @@ async def _record_manifest(
             size = len(rd.as_bytes())
         doc = doc_by_ext.get(rd.external_id)
         item = existing.get(rd.external_id)
+        manifest_status = (
+            rejected[rd.external_id][0]
+            if rd.external_id in rejected
+            else IntegrationDocStatus.synced
+        )
         if item is None:
             session.add(
                 IntegrationDocument(
@@ -422,7 +484,7 @@ async def _record_manifest(
                     path=meta.get("path"),
                     is_folder=False,
                     selected=True,
-                    status=IntegrationDocStatus.synced,
+                    status=manifest_status,
                     checksum=rd.content_hash(),
                     size_bytes=size,
                     external_modified_at=_aware(rd.modified_at)
@@ -438,7 +500,7 @@ async def _record_manifest(
             item.path = meta.get("path") or item.path
             item.is_folder = False
             item.selected = True
-            item.status = IntegrationDocStatus.synced
+            item.status = manifest_status
             item.checksum = rd.content_hash()
             item.size_bytes = size
             item.external_modified_at = (

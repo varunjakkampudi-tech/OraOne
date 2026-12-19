@@ -127,3 +127,41 @@
     flex: 1 1 100%;
   }
 }
+
+/* Theme v3 (white / ink / indigo): hairline cards and tables, subtle shadow,
+   tight headings, visible indigo focus. Token vars only — colours live in the
+   shared theme stylesheet. */
+.admin-page-heading h1,
+.admin-section > h2 {
+  letter-spacing: -0.02em;
+}
+.admin-metrics article,
+.admin-table-scroll {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(10 14 26 / 0.04);
+}
+.admin-table-scroll {
+  max-width: 100%;
+}
+.admin-table-scroll thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 600;
+  text-align: left;
+}
+.admin-table-scroll tbody tr {
+  border-top: 1px solid var(--border);
+}
+.admin-main :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .admin-table-scroll tbody tr {
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(10 14 26 / 0.04);
+  }
+}

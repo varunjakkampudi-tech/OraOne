@@ -1,27 +1,14 @@
-/* Shared readability and page-family layout refinements. */
+/* Shared readability and page-family layout refinements.
+   Colour/type tokens live once in styles.css :root (theme v3 white/ink/
+   indigo); this file only carries layout refinements, so the two sheets
+   cannot drift apart. The hero is light now: --hero-scrim is kept as a
+   no-op token so older rules referencing it paint nothing. */
 :root {
-  --muted-foreground: oklch(0.45 0.025 257);
-  --header-muted: oklch(0.8 0.018 257);
-  --success: oklch(0.45 0.13 160);
-  --amber: oklch(0.46 0.13 60);
-  --cyan: oklch(0.47 0.1 220);
-  --violet: oklch(0.48 0.17 302);
-  --hero-scrim: linear-gradient(
-    90deg,
-    oklch(0.19 0.025 260 / 0.94),
-    oklch(0.19 0.025 260 / 0.58) 55%,
-    oklch(0.19 0.025 260 / 0.06)
-  );
+  --hero-scrim: none;
 }
 body {
-  font-size: 15px;
-  line-height: 1.55;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-}
-:where(a, button, input, textarea, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 3px;
 }
 :where(input, textarea, select) {
   font-size: 16px;
@@ -217,10 +204,10 @@ body {
   padding: 32px 20px;
 }
 .marketing-section {
-  padding-block: 56px;
+  padding-block: 72px;
 }
 .marketing-section-heading {
-  margin-bottom: 28px;
+  margin-bottom: 36px;
 }
 .marketing-feature-grid {
   gap: 24px;
@@ -257,19 +244,15 @@ body {
   isolation: isolate;
   max-width: none;
   margin: 0;
-  padding: 48px max(24px, calc((100% - 1120px) / 2));
-  min-height: 520px;
+  padding: 72px max(24px, calc((100% - 1120px) / 2));
   display: flex;
   align-items: center;
-  color: var(--header-foreground);
+  background: var(--background);
+  color: var(--foreground);
 }
+/* Theme v3 hero carries a built product panel, not a photo. */
 .marketing-hero-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: -2;
+  display: none;
 }
 .marketing-home-hero::before {
   content: "";
@@ -284,16 +267,18 @@ body {
   text-align: left;
 }
 .marketing-home-hero h1 {
-  font-size: 64px;
-  color: var(--primary-foreground);
+  font-size: clamp(40px, 5.5vw, 60px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: var(--foreground);
 }
 .marketing-home-hero h2 {
   font-size: 36px;
-  color: var(--header-foreground);
+  color: var(--foreground);
   margin-top: 16px;
 }
 .marketing-home-hero p {
-  color: var(--header-foreground);
+  color: var(--muted-foreground);
   font-size: 18px;
   margin: 20px 0;
   max-width: 560px;
@@ -303,13 +288,13 @@ body {
   margin: 24px 0 16px;
 }
 .marketing-home-hero .hero-footnote {
-  color: var(--header-foreground);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .marketing-home-hero .marketing-announcement {
-  color: var(--primary-foreground);
-  background: var(--header-hover);
-  border-color: var(--header-muted);
+  color: var(--brand-strong);
+  background: var(--brand-soft);
+  border-color: var(--border);
   font-size: 13px;
 }
 .app-tour-section {
@@ -475,6 +460,26 @@ body {
   min-height: 48px;
   font-size: 15px;
 }
+.auth-consents {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+label.auth-consent {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 0;
+}
+label.auth-consent input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+label.auth-consent a {
+  color: var(--primary);
+}
 .auth-consent,
 .phase-auth-switch,
 .phase-auth-options,
@@ -527,11 +532,6 @@ body {
 .admin-navigation-dialog {
   background: var(--header-surface);
   color: var(--header-foreground);
-}
-@media (min-width: 1600px) {
-  .marketing-home-hero {
-    min-height: 560px;
-  }
 }
 @media (max-width: 1150px) {
   .metric-grid,
@@ -587,8 +587,7 @@ body {
     white-space: normal;
   }
   .marketing-home-hero {
-    min-height: 520px;
-    padding: 40px 24px;
+    padding: 48px 24px;
     align-items: center;
   }
   .marketing-hero-copy {
@@ -602,9 +601,6 @@ body {
   }
   .marketing-home-hero p {
     font-size: 16px;
-  }
-  .marketing-hero-photo {
-    object-position: 60% center;
   }
   .app-tour-section {
     padding: 36px 20px;
@@ -1245,7 +1241,7 @@ body {
   color: var(--primary-foreground) !important;
 }
 :is(.workspace-shell, .phase-admin) .production-tag {
-  color: var(--header-foreground) !important;
+  color: var(--success) !important;
 }
 .phase-auth-main {
   min-width: 0;
@@ -1299,62 +1295,39 @@ body {
   }
 }
 
-/* Dark footers share the header palette and keep links readable. */
+/* Light footers: white ground, hairline top edge, ink text. */
 .marketing-footer,
 .phase-auth > footer,
 .admin-main > footer {
-  background: var(--header-surface);
-  color: var(--header-foreground);
+  background: var(--background);
+  color: var(--foreground);
+  border-top: 1px solid var(--border);
 }
-.marketing-footer :is(.brand, h3),
+.marketing-footer :is(.brand, h3) {
+  color: var(--foreground);
+}
 .marketing-footer :is(a, p),
 .marketing-footer-bottom,
 .phase-auth > footer a {
-  color: var(--header-foreground);
+  color: var(--muted-foreground);
 }
 .marketing-footer-bottom {
-  border-color: var(--header-hover);
+  border-color: var(--border);
 }
 .marketing-footer a:hover,
 .phase-auth > footer a:hover {
-  color: var(--header-muted);
+  color: var(--brand-strong);
   text-decoration: underline;
 }
 .marketing-home-hero {
-  background: var(--header-surface);
-  min-height: 600px;
+  background: var(--background);
   align-items: flex-start;
 }
-.marketing-hero-photo {
-  inset: auto 24px 24px auto;
-  width: 54%;
-  height: 82%;
-  object-fit: contain;
-  object-position: right bottom;
-}
 .marketing-home-hero::before {
-  background: var(--hero-scrim);
+  background: none;
 }
 .marketing-hero-copy {
-  max-width: 45%;
-}
-@media (max-width: 1000px) {
-  .marketing-hero-copy {
-    max-width: 100%;
-    max-width: 560px;
-  }
-  .marketing-home-hero {
-    min-height: 820px;
-    padding-bottom: 320px;
-  }
-  .marketing-hero-photo {
-    inset: auto 24px 24px;
-    width: calc(100% - 48px);
-    height: 290px;
-  }
-  .marketing-home-hero::before {
-    background: var(--header-hover);
-  }
+  max-width: 620px;
 }
 .inbox-toolbar {
   flex-wrap: wrap;
@@ -1366,17 +1339,7 @@ body {
 }
 @media (max-width: 767px) {
   .marketing-home-hero {
-    min-height: 680px;
-    padding-bottom: 260px;
-  }
-  .marketing-hero-photo {
-    inset: auto 20px 20px;
-    width: calc(100% - 40px);
-    height: 250px;
-    object-position: center bottom;
-  }
-  .marketing-home-hero::before {
-    background: var(--header-hover);
+    padding-block: 48px;
   }
   .workspace-switcher button {
     min-width: 0;
@@ -1476,4 +1439,25 @@ body {
 }
 .phase-admin .admin-main > footer {
   margin-top: auto;
+}
+
+/* Tablet inbox: keep timestamps, status pills and channel labels on one line
+   instead of breaking mid-word in the narrow conversation list. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  :is(.workspace-shell, .phase-admin) .conversation-row-body > span:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  :is(.workspace-shell, .phase-admin) .conversation-row-body small,
+  :is(.workspace-shell, .phase-admin) .conversation-row-body .status-pill {
+    white-space: nowrap;
+  }
+  :is(.workspace-shell, .phase-admin) .conversation-row-body > span:nth-child(3) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
 }

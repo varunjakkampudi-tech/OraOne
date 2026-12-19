@@ -9,8 +9,9 @@ three ways to install it. All three use the same public widget API.
 2. Open the assistant and choose **Add to website**.
 3. Choose **Create chat widget**.
 4. Under **Allowed websites**, enter each domain on its own line, for example
-   `example.com`. A visitor's site must match one of these domains. Leave the list
-   empty to allow any site.
+   `example.com`. A visitor's site must match one of these domains. In
+   production an empty list means the widget will not load anywhere; only
+   development environments allow an empty list to mean any site.
 5. Copy the code and paste it on your site. Then choose **Publish widget**.
 
 The widget stays hidden until it is published. Pausing it hides it again.

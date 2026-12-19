@@ -25,6 +25,7 @@ section heading, source file).
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import logging
@@ -651,8 +652,35 @@ async def _run_pipeline(session: AsyncSession, document_id: uuid.UUID) -> None:
 
         # Phase 9: embed every chunk. Failure to embed must not lose the
         # chunks — we degrade to NULL embeddings (chunk still searchable
-        # by the keyword fallback) and log it.
-        embeddings = _embed_chunks([c.content for c in chunks])
+        # by the keyword fallback) and log it. Paid (OpenRouter) embedding
+        # is reserved against the org's token/USD caps first; exhaustion
+        # stores chunks without vectors instead of spending uncounted.
+        chunk_texts = [c.content for c in chunks]
+        embeddings: list[Optional[list[float]]] = [None] * len(chunk_texts)
+        provider = get_embedding_provider()
+        if getattr(provider, "name", "") == "hash" or not chunk_texts:
+            # Embedding may call a provider over HTTP; never block the loop.
+            embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
+        else:
+            from app.services import usage_service
+
+            reservation = await usage_service.reserve_ai_call(
+                session,
+                doc.organization_id,
+                model=getattr(provider, "model", "embedding"),
+                prompt_tokens=max(1, sum(len(t) for t in chunk_texts) // 4),
+                max_output_tokens=0,
+                count_message=False,
+            )
+            if reservation is None:
+                log.warning("embed skipped doc=%s: AI allowance exhausted", doc.id)
+            else:
+                embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
+                await usage_service.settle_ai_call(
+                    session,
+                    reservation,
+                    actual_tokens=reservation.token_estimate,
+                )
 
         # Clear any prior chunks (reprocess path) then bulk-insert new ones.
         await session.execute(

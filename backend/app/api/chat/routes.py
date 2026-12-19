@@ -34,6 +34,7 @@ from app.database.models.conversation import (
 )
 from app.database.models.conversation_folder import ConversationFolder
 from app.database.models.message import Message, MessageSender
+from app.database.models.organization_member import MemberStatus, OrganizationMember
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
@@ -43,6 +44,7 @@ from app.providers.base import ChatMessage
 from app.schemas.chat import (
     ChatConversationOut,
     ChatMessageOut,
+    ConversationAssign,
     ConversationCreate,
     ConversationPatch,
     ConversationRename,
@@ -52,8 +54,9 @@ from app.schemas.chat import (
     SuggestedQuestions,
 )
 from app.services.agent_runtime import AgentRuntime, sender_to_role
+from app.services.token_service import hash_token
 from app.services import grounding, rag_service
-from app.services import usage_service
+from app.services.search_terms import ilike
 from app.services.audit import audit
 
 log = logging.getLogger("app.api.chat")
@@ -179,26 +182,31 @@ async def list_conversations(
         q_stmt = q_stmt.where(Conversation.is_favorite.is_(favorite))
     if pinned is not None:
         q_stmt = q_stmt.where(Conversation.is_pinned.is_(pinned))
-    if q:
-        term = f"%{q.strip()}%"
+    if q and q.strip():
         # Match the thread title OR any message body inside the thread.
+        # Wildcards in the query are literal (see search_terms).
         msg_match = exists().where(
-            (Message.conversation_id == Conversation.id) & (Message.message.ilike(term))
+            (Message.conversation_id == Conversation.id) & ilike(Message.message, q)
         )
-        q_stmt = q_stmt.where(or_(Conversation.title.ilike(term), msg_match))
+        q_stmt = q_stmt.where(or_(ilike(Conversation.title, q), msg_match))
 
     if sort == "created":
         q_stmt = q_stmt.order_by(
-            Conversation.is_pinned.desc(), Conversation.created_at.desc()
+            Conversation.is_pinned.desc(),
+            Conversation.created_at.desc(),
+            Conversation.id.desc(),
         )
     elif sort == "title":
         q_stmt = q_stmt.order_by(
-            Conversation.is_pinned.desc(), Conversation.title.asc()
+            Conversation.is_pinned.desc(),
+            Conversation.title.asc(),
+            Conversation.id.asc(),
         )
     else:  # recent — last activity first, falling back to created_at
         q_stmt = q_stmt.order_by(
             Conversation.is_pinned.desc(),
             func.coalesce(Conversation.last_message_at, Conversation.created_at).desc(),
+            Conversation.id.desc(),
         )
 
     q_stmt = q_stmt.limit(limit).offset(offset)
@@ -326,6 +334,57 @@ async def patch_conversation(
     return conv
 
 
+# ──────────────────────── assignment ───────────────────────────
+
+
+@router.post(
+    "/{conversation_id}/assign",
+    response_model=ChatConversationOut,
+    dependencies=[Depends(require_permission(Permission.CHAT_USE))],
+)
+async def assign_conversation(
+    conversation_id: uuid.UUID,
+    payload: ConversationAssign,
+    ctx: OrgContext = Depends(get_current_organization),
+    session: AsyncSession = Depends(get_db),
+) -> Conversation:
+    """Assign this conversation to a teammate, or unassign with ``null``.
+
+    Access follows the rest of this surface: the caller must own the thread
+    in their organization (``_load_thread``), so a conversation belonging to
+    someone else answers 404. The assignee must be an active member of the
+    conversation's organization — the same membership check escalation
+    assignment uses. Assignment records who is responsible for follow-up;
+    it does not widen read access, which stays owner-scoped.
+    """
+    conv = await _load_thread(session, ctx, conversation_id)
+    if conv is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
+    if payload.user_id is not None:
+        member = await session.scalar(
+            select(OrganizationMember.id)
+            .where(OrganizationMember.organization_id == conv.organization_id)
+            .where(OrganizationMember.user_id == payload.user_id)
+            .where(OrganizationMember.status == MemberStatus.active)
+            .where(OrganizationMember.deleted_at.is_(None))
+        )
+        if member is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Assignee is not an active member of this organization.",
+            )
+    conv.assigned_to = payload.user_id
+    await session.commit()
+    await session.refresh(conv)
+    _audit(
+        "assigned" if payload.user_id is not None else "unassigned",
+        ctx,
+        resource_id=str(conv.id),
+        meta={"assigned_to": str(payload.user_id) if payload.user_id else None},
+    )
+    return conv
+
+
 # ───────────────────────── export ──────────────────────────────
 
 
@@ -413,16 +472,19 @@ async def enable_share(
     conv = await _load_thread(session, ctx, conversation_id)
     if conv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
-    if not conv.share_token:
-        conv.share_token = secrets.token_urlsafe(24)
-        conv.shared_at = datetime.now(timezone.utc)
-        await session.commit()
-        await session.refresh(conv)
+    # Only the token digest is stored, so the raw link can be shown once, at
+    # creation. Enabling sharing again therefore mints a fresh token (the
+    # previous link stops working) instead of re-displaying the old one.
+    raw_token = secrets.token_urlsafe(32)
+    conv.share_token = hash_token(raw_token)
+    conv.shared_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(conv)
     _audit("share_enabled", ctx, resource_id=str(conversation_id))
     return ShareResult(
-        share_token=conv.share_token,
+        share_token=raw_token,
         shared_at=conv.shared_at,
-        share_url=_share_url(conv.share_token),
+        share_url=_share_url(raw_token),
         is_shared=True,
     )
 
@@ -613,6 +675,7 @@ async def regenerate_last(
 async def list_messages(
     conversation_id: uuid.UUID,
     limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
 ) -> list[ChatMessageOut]:
@@ -622,8 +685,9 @@ async def list_messages(
     q = (
         select(Message)
         .where(Message.conversation_id == conversation_id)
-        .order_by(Message.created_at.asc())
+        .order_by(Message.created_at.asc(), Message.id.asc())
         .limit(limit)
+        .offset(offset)
     )
     rows = list((await session.scalars(q)).all())
     return [_msg_out(m) for m in rows]
@@ -707,8 +771,8 @@ async def send_message(
         meta={"chars": len(payload.content)},
     )
 
-    # Phase 12 Module 2: enforce the plan's daily AI-message quota.
-    await usage_service.enforce_quota(session, ctx.organization_id, "ai_messages")
+    # AI quota/cost reservation happens inside runtime.generate_reply
+    # (reserve/settle); do not record usage again here (double-count).
 
     try:
         ai = await runtime.generate_reply(
@@ -748,15 +812,6 @@ async def send_message(
     await session.refresh(user_msg)
     await session.refresh(assistant_msg)
     await session.refresh(conv)
-
-    # Phase 12 Module 2: record one AI message against the daily meter.
-    await usage_service.record_usage(session, ctx.organization_id, "ai_messages", 1)
-    await usage_service.record_usage(
-        session,
-        ctx.organization_id,
-        "ai_tokens",
-        max(0, int(ai.usage.total_tokens or 0)),
-    )
 
     _audit(
         "response_generated",

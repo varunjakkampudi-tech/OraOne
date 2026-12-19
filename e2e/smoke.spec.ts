@@ -10,19 +10,18 @@ test.describe("@smoke core pages render", () => {
     expect(await brokenImages(page)).toEqual([]);
   });
 
-  test("logo image loads on the home page @smoke", async ({ page }) => {
+  test("brand mark and wordmark show on the home page @smoke", async ({ page }) => {
     await page.goto("/");
-    const logo = page.getByRole("img", { name: "OraOne logo" }).first();
-    await expect(logo).toBeVisible();
-    await expect
-      .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
-      .toBeGreaterThan(0);
+    // The logo is an inline SVG mark plus the OraOne wordmark, not an <img>.
+    await expect(page.getByRole("link", { name: "OraOne home" })).toBeVisible();
+    await expect(page.getByText("OraOne", { exact: true }).first()).toBeVisible();
   });
 
-  test("hero illustration is shown on the home page @smoke", async ({ page }) => {
+  test("hero team-inbox example is shown on the home page @smoke", async ({ page }) => {
     await page.goto("/");
-    const hero = page.getByRole("img", { name: /team inbox/i }).first();
+    const hero = page.getByLabel(/Example team inbox/i).first();
     await expect(hero).toBeVisible();
+    await expect(hero.getByText("Sample data")).toBeVisible();
   });
 
   test("sign-in page offers the email code form @smoke", async ({ page }) => {

@@ -21,9 +21,9 @@ pydantic[email]>=2.6,<3.0       # pulls in email-validator for EmailStr
 python-dotenv>=1.0,<2.0
 
 # ---- HTTP clients ----
-requests>=2.31,<3.0
 httpx>=0.27,<1.0                 # used by connectors + website crawler
-httpx2>=2.0,<3.0                # Starlette TestClient compatibility
+# requests/httpx2 have no import anywhere in the backend; they live in
+# requirements-dev.txt so the runtime image does not carry them.
 
 # ---- PostgreSQL (system-of-record) ----
 SQLAlchemy[asyncio]>=2.0,<2.1
@@ -43,7 +43,7 @@ python-pptx>=0.6,<1.1          # PPTX extraction (R2 knowledge)
 
 # ---- JWT / crypto for self-hosted access tokens ----
 PyJWT>=2.15.0,<3.0             # security fixes through PYSEC-2026-4183
-cryptography>=42.0,<47.0
+cryptography>=50.0,<51.0
 argon2-cffi>=23.1,<24.0        # password hashing (self-hosted auth)
 
 # ---- Timezones (business-hours calculations) ----

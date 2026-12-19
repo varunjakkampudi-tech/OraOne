@@ -23,7 +23,7 @@ export const products = [
 
 export function isIndexablePath(path: string) {
   return (
-    !/^\/(app|admin|auth|onboarding)(\/|$)/.test(path) &&
+    !/^\/(app|admin|auth|onboarding|studio)(\/|$)/.test(path) &&
     ![
       "/reset-password",
       "/privacy",

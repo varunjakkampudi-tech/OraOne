@@ -54,9 +54,9 @@ test.describe("public site", () => {
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
-    const demo = dialog.getByRole("link", { name: "Explore the demo", exact: true });
+    const demo = dialog.getByRole("link", { name: "View sample demo", exact: true });
     await expect(demo).toBeVisible();
-    await expect(demo).toHaveAttribute("href", "/app");
+    await expect(demo).toHaveAttribute("href", "/demo");
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();

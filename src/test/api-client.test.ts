@@ -86,7 +86,9 @@ describe("API client", () => {
   it("refreshes once after a 401 and retries the original request", async () => {
     let meCalls = 0;
     const calls = stubFetch((url) => {
-      if (url.endsWith("/auth/refresh")) return jsonResponse(200, { access_token: "x" });
+      // Refresh answers with the cookie-only session contract: no tokens in the body.
+      if (url.endsWith("/auth/refresh"))
+        return jsonResponse(200, { token_type: "Bearer", expires_in: 900 });
       meCalls += 1;
       return meCalls === 1
         ? jsonResponse(401, { detail: "expired" })

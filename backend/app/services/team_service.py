@@ -1,8 +1,10 @@
 """Team service — invitations + membership management (Phase 12, Module 3).
 
-Token-based invites (no email service yet): the backend mints a secure
-token and returns a shareable link. A signed-in user whose email matches
-the invite accepts it to join the organisation.
+Token-based invites: the backend mints a secure token and returns a
+shareable link once, at creation. Only the token's SHA-256 digest is stored
+(``organization_invitations.token``), so a database leak does not expose
+usable invite links. A signed-in user whose email matches the invite
+accepts it to join the organisation.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from app.database.repositories.organization_member_repository import (
     OrganizationMemberRepository,
 )
 from app.database.repositories.team_repository import TeamRepository
+from app.services.token_service import hash_token
 
 INVITE_TTL_DAYS = 7
 
@@ -59,7 +62,7 @@ def _parse_role(role: str) -> MemberRole:
 
 
 def build_invite_url(app_url: str, token: str) -> str:
-    return f"{app_url.rstrip('/')}/app/invite/{token}"
+    return f"{app_url.rstrip('/')}/auth/invitation?token={token}"
 
 
 async def create_invitation(
@@ -69,7 +72,13 @@ async def create_invitation(
     invited_by_user_id: uuid.UUID,
     email: str,
     role: str,
-) -> OrganizationInvitation:
+) -> tuple[OrganizationInvitation, str]:
+    """Create/refresh an invitation; returns ``(invite, raw_token)``.
+
+    The raw token is available only here, at creation: the row stores its
+    SHA-256 digest, so invite links cannot be re-displayed later (re-invite
+    to mint a fresh link).
+    """
     email = email.strip().lower()
     parsed_role = _parse_role(role)
     repo = TeamRepository(session, organization_id)
@@ -90,14 +99,15 @@ async def create_invitation(
 
     invite.role = parsed_role
     invite.status = InvitationStatus.pending
-    invite.token = secrets.token_urlsafe(32)
+    raw_token = secrets.token_urlsafe(32)
+    invite.token = hash_token(raw_token)
     invite.invited_by_user_id = invited_by_user_id
     invite.expires_at = _now() + timedelta(days=INVITE_TTL_DAYS)
     invite.accepted_at = None
     invite.accepted_user_id = None
 
     await session.flush()
-    return invite
+    return invite, raw_token
 
 
 async def revoke_invitation(

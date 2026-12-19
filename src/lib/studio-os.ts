@@ -69,15 +69,14 @@ export function channelPageStatus(key: ChannelPageKey, items: readonly ChannelRe
 }
 
 export type AreaTarget =
-  | { kind: "channel"; channel: ChannelPageKey }
-  | { kind: "page"; to: StudioPagePath }
-  | { kind: "none" };
+  { kind: "channel"; channel: ChannelPageKey } | { kind: "page"; to: StudioPagePath };
 
 export type StudioPagePath =
   | "/studio/inbox"
   | "/studio/calls"
   | "/studio/assistants"
   | "/studio/marketplace"
+  | "/studio/marketing"
   | "/studio/integrations";
 
 export type OsArea = {
@@ -120,7 +119,7 @@ export const OS_AREAS: readonly OsArea[] = [
     name: "Omnichannel inbox",
     summary: "Every channel's conversations in one place, with staff replies.",
     target: { kind: "page", to: "/studio/inbox" },
-    status: "planned",
+    status: "available",
   },
   {
     id: "ai-studio",
@@ -133,27 +132,29 @@ export const OS_AREAS: readonly OsArea[] = [
     id: "marketing",
     name: "Marketing",
     summary: "Campaigns and content for the people you want to reach.",
-    target: { kind: "none" },
+    target: { kind: "page", to: "/studio/marketing" },
+    status: "available",
   },
   {
     id: "marketplace",
     name: "Marketplace",
     summary: "Ready-made assistants and connectors you can add to your workspace.",
     target: { kind: "page", to: "/studio/marketplace" },
-    status: "planned",
+    status: "available",
   },
   {
     id: "integrations",
     name: "Integrations",
     summary: "Connect the tools your team already uses to your assistants.",
     target: { kind: "page", to: "/studio/integrations" },
+    status: "available",
   },
   {
     id: "calls",
     name: "Calls",
     summary: "Plan call campaigns from your imported leads.",
     target: { kind: "page", to: "/studio/calls" },
-    status: "planned",
+    status: "available",
   },
 ];
 
@@ -174,19 +175,17 @@ export function areaStatus(area: OsArea, load: ChannelLoad): OsStatus {
   return { label: NOT_CONNECTED, tone: "not-connected" };
 }
 
-/** Where an area's one primary action goes, and what it says. Null target means no screen yet. */
+/** Where an area's one primary action goes, and what it says. Every area has a screen. */
 export type AreaAction =
   | { label: "Set up" | "Open"; kind: "channel"; channel: ChannelPageKey }
-  | { label: "Open"; kind: "page"; to: StudioPagePath }
-  | { label: "Set up"; kind: "none" };
+  | { label: "Open"; kind: "page"; to: StudioPagePath };
 
 export function areaAction(area: OsArea, status: OsStatus): AreaAction {
   if (area.target.kind === "channel") {
     const label = status.tone === "connected" ? "Open" : "Set up";
     return { label, kind: "channel", channel: area.target.channel };
   }
-  if (area.target.kind === "page") return { label: "Open", kind: "page", to: area.target.to };
-  return { label: "Set up", kind: "none" };
+  return { label: "Open", kind: "page", to: area.target.to };
 }
 
 export type ChecklistStep = {

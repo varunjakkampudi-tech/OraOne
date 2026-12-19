@@ -360,6 +360,50 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Auth and email",
         "Whether mail is sent over an encrypted connection. Set to false only for local test servers.",
     ),
+    _key(
+        "RESEND_API_KEY",
+        "Auth and email",
+        "Resend API key that sends sign-in codes (primary provider; SMTP is the fallback). Server-side only; never shown in the console.",
+        secret=True,
+        console_managed=False,
+    ),
+    _key(
+        "RESEND_FROM",
+        "Auth and email",
+        "Sender for sign-in codes, for example OraOne <auth@oraone.in>. The domain must be verified in Resend.",
+    ),
+    _key(
+        "LEGAL_TERMS_VERSION",
+        "Auth and email",
+        "Approved Terms of Service version recorded at signup. A draft version keeps production signup closed.",
+    ),
+    _key(
+        "LEGAL_PRIVACY_VERSION",
+        "Auth and email",
+        "Approved Privacy Policy version recorded at signup. A draft version keeps production signup closed.",
+    ),
+    _key(
+        "LEGAL_MARKETING_VERSION",
+        "Auth and email",
+        "Marketing-consent wording version recorded at signup. A draft version keeps production signup closed.",
+    ),
+    _key(
+        "TURNSTILE_SITE_KEY",
+        "Auth and email",
+        "Public Cloudflare Turnstile site key the browser renders the captcha widget with. The widget is enabled only when the secret key is also set.",
+    ),
+    _key(
+        "TURNSTILE_SECRET_KEY",
+        "Auth and email",
+        "Cloudflare Turnstile secret key that verifies captcha tokens server-side. When set, sign-in code, email-change and contact requests must pass the captcha. Server-side only; never shown in the console.",
+        secret=True,
+        console_managed=False,
+    ),
+    _key(
+        "SUPPORT_NOTIFICATION_EMAIL",
+        "Auth and email",
+        "Inbox emailed about website contact-form enquiries. Unset means submissions are stored only.",
+    ),
     # ---- AI models --------------------------------------------------------
     _key(
         "OPENROUTER_API_KEY",
@@ -422,34 +466,7 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "RERANKER_PROVIDER",
         "AI models",
-        "Search re-ranking provider: heuristic, cohere, jina or local. Default heuristic.",
-    ),
-    _key(
-        "RERANK_HTTP_TIMEOUT",
-        "AI models",
-        "Seconds to wait for a re-ranking request. Default 8.",
-    ),
-    _key(
-        "COHERE_API_KEY",
-        "AI models",
-        "API key for Cohere re-ranking. Used only when the re-ranker is set to cohere.",
-        secret=True,
-    ),
-    _key(
-        "COHERE_RERANK_MODEL",
-        "AI models",
-        "Cohere re-ranking model name.",
-    ),
-    _key(
-        "JINA_API_KEY",
-        "AI models",
-        "API key for Jina re-ranking. Used only when the re-ranker is set to jina.",
-        secret=True,
-    ),
-    _key(
-        "JINA_RERANK_MODEL",
-        "AI models",
-        "Jina re-ranking model name.",
+        "Search re-ranking provider: none, heuristic or local. Default heuristic. Remote reranker APIs are not used (OpenRouter is the only AI provider).",
     ),
     _key(
         "BGE_RERANK_MODEL",
@@ -607,6 +624,46 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Limits",
         "General API requests allowed per client each minute. Default 120.",
     ),
+    _key(
+        "WIDGET_DAILY_AI_MESSAGE_CAP",
+        "Limits",
+        "AI messages one widget may answer per day. Default 100; a widget can set its own lower cap.",
+    ),
+    _key(
+        "AI_DAILY_MESSAGE_CAP",
+        "Limits",
+        "Default AI messages per organisation per day for plans that do not set their own limit. Default 100.",
+    ),
+    _key(
+        "AI_MONTHLY_TOKEN_CAP",
+        "Limits",
+        "Default AI tokens per organisation per month for plans that do not set their own limit. Default 250000.",
+    ),
+    _key(
+        "AI_DAILY_TOKEN_CAP",
+        "Limits",
+        "Default AI tokens per organisation per day for plans that do not set their own limit. Default 500000, never above the monthly allowance.",
+    ),
+    _key(
+        "AI_DAILY_USD_CAP",
+        "Limits",
+        "Default AI spend cap per organisation per day, in US dollars. Default 1.",
+    ),
+    _key(
+        "AI_MONTHLY_USD_CAP",
+        "Limits",
+        "Default AI spend cap per organisation per month, in US dollars. Default 5.",
+    ),
+    _key(
+        "AI_PLATFORM_DAILY_CALLS",
+        "Limits",
+        "AI calls per day allowed for operator tools that belong to no organisation. Default 50.",
+    ),
+    _key(
+        "AI_PLATFORM_DAILY_TOKENS",
+        "Limits",
+        "Estimated AI tokens per day allowed for operator tools that belong to no organisation. Default 200000.",
+    ),
 )
 
 BY_NAME: dict[str, ConfigKey] = {key.name: key for key in REGISTRY}
@@ -618,7 +675,11 @@ if len(BY_NAME) != len(REGISTRY):  # pragma: no cover - guards against typos
 def runtime_environment(raw: Optional[str]) -> str:
     """Map the ENVIRONMENT value of this process to ``local`` or ``production``."""
     value = (raw or "").strip().lower()
-    return PRODUCTION if value in PRODUCTION_LIKE_ENVIRONMENTS else LOCAL
+    # Fail closed: only an explicit development-like value maps to local;
+    # unset/unknown/staging/production all map to production.
+    if value in {"development", "dev", "local", "test"}:
+        return LOCAL
+    return PRODUCTION
 
 
 def mask_secret(value: Optional[str]) -> Optional[str]:

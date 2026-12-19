@@ -22,6 +22,8 @@ import sys
 
 import structlog
 
+from app.core.config import settings
+
 _configured = False
 
 
@@ -50,11 +52,9 @@ def configure_logging() -> None:
 
     # JSON in anything that looks like a real deployment; a human-readable
     # console renderer for local dev (nicer to read while hacking).
-    is_dev = os.environ.get("ENVIRONMENT", "development").strip().lower() not in (
-        "production",
-        "prod",
-        "staging",
-    )
+    # Fail closed: only explicit development environments get the console
+    # renderer; unset/unknown ENVIRONMENT logs JSON like production.
+    is_dev = settings.is_development
 
     shared_processors = [
         structlog.contextvars.merge_contextvars,

@@ -1,24 +1,29 @@
-// Image paths for the public site. Generated art lives in public/media/generated; real
-// product screens are captured from the running app into public/media.
-
-const GEN = "/media/generated";
-const SCREEN = "/media";
-
-/** Real product screens, used inside a browser frame. */
-export const SCREENS = {
-  inbox: `${SCREEN}/studio-inbox.jpg`,
-  install: `${SCREEN}/studio-install.jpg`,
-  assistant: `${SCREEN}/studio-assistant-editor.jpg`,
-  knowledge: `${SCREEN}/studio-knowledge.jpg`,
-  leads: `${SCREEN}/studio-leads.jpg`,
-} as const;
+// Business photography for the public site (Pexels License; credits in
+// docs/IMAGE-CREDITS.md). Optimized WebP, lazy-loaded at render sites.
+const PHOTOS = "/media/photos";
 
 const SOLUTION_IMAGE: Record<string, string> = {
-  "/solutions/customer-support": `${GEN}/solution-support.webp`,
-  "/solutions/lead-generation": `${GEN}/solution-leads.webp`,
-  "/solutions/sales": `${GEN}/solution-sales.webp`,
-  "/solutions/small-business": `${GEN}/solution-small.webp`,
+  "/solutions/customer-support": `${PHOTOS}/cafe-counter.webp`,
+  "/solutions/lead-generation": `${PHOTOS}/boutique-customers.webp`,
+  "/solutions/sales": `${PHOTOS}/retail-counter.webp`,
+  "/solutions/small-business": `${PHOTOS}/shop-owner-customer.webp`,
 };
+
+export const BUSINESS_PHOTOS = [
+  {
+    src: `${PHOTOS}/shop-owner-customer.webp`,
+    alt: "Shop owner smiling while helping a customer at the counter",
+  },
+  {
+    src: `${PHOTOS}/retail-counter.webp`,
+    alt: "Customer talking with staff at a bright retail counter",
+  },
+  {
+    src: `${PHOTOS}/boutique-customers.webp`,
+    alt: "Customers receiving their purchases at a boutique counter",
+  },
+  { src: `${PHOTOS}/cafe-counter.webp`, alt: "Customers placing an order at a cafe counter" },
+] as const;
 
 export function solutionImage(path: string): string | undefined {
   return SOLUTION_IMAGE[path];

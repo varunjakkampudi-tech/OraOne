@@ -161,6 +161,8 @@ def _binding(
         status=ChannelStatus.active,
         phone_number=None,
         configuration={},
+        # Outbound sending requires ownership-verified identifiers.
+        identifier_verified=True,
     )
     values.update(overrides)
     return AgentChannel(**values)

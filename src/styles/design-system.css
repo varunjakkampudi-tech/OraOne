@@ -1,0 +1,211 @@
+/* OraOne design system layer — loaded after styles.css and polish.css.
+   Theme v3: white ground, ink text, indigo actions, hairline borders,
+   Inter everywhere. Fonts, focus/selection/scrollbar, light surfaces, and
+   the shared ora-* primitives marketing and studio build on. Colour and
+   type tokens live in styles.css :root; this file consumes them, never
+   redefines them. */
+
+/* Self-hosted variable font (SIL OFL 1.1, see public/fonts/LICENSE.txt).
+   No Google Fonts request leaves the page. Inter is the only family:
+   display headings are Inter with tight tracking, not a second face. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+}
+::selection {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  border: 3px solid var(--background);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* One visible focus treatment everywhere: indigo ring, never removed. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Light surfaces: hero, footer and section bands sit on white or the
+   near-white muted ground with a hairline edge. The .surface-dark /
+   .hero-dark / .footer-dark class names are kept for existing markup, but
+   they are light now — no dark hero, no glow, no gradient wash. ---- */
+.surface-dark,
+.hero-dark,
+.footer-dark {
+  --background: var(--surface-dark);
+  --foreground: var(--ink);
+  --card: var(--surface-dark-raised);
+  --muted-foreground: var(--header-muted);
+  --border: #e6e8ef;
+  background: var(--surface-dark);
+  color: var(--ink);
+  color-scheme: light;
+}
+.surface-dark :is(h1, h2, h3),
+.hero-dark :is(h1, h2, h3),
+.footer-dark :is(h1, h2, h3) {
+  color: var(--ink);
+}
+.surface-dark p,
+.hero-dark p,
+.footer-dark p {
+  color: var(--header-muted);
+}
+
+/* ---- Shared primitives for marketing + studio ---- */
+.ora-container {
+  width: min(var(--container), 100% - 48px);
+  margin-inline: auto;
+}
+.ora-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--brand-strong);
+}
+.ora-display {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5.5vw, 60px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.ora-lead {
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.ora-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.ora-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.ora-btn-primary:hover {
+  background: var(--primary-hover);
+}
+.ora-btn-brand {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+.ora-btn-brand:hover {
+  background: var(--primary-hover);
+}
+.ora-btn-outline {
+  background: var(--background);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.ora-btn-outline:hover {
+  border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border));
+  background: var(--muted);
+}
+.ora-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+/* Logo component (src/components/oraone/logo.tsx) */
+.ora-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.ora-logo-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  color: var(--foreground);
+}
+
+/* ---- Premium pass over existing chrome (class names unchanged) ---- */
+.marketing-header {
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+.marketing-announcement {
+  border: 1px solid var(--border);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+.marketing-home-hero .marketing-announcement {
+  background: var(--brand-soft);
+  border-color: var(--border);
+  color: var(--brand-strong);
+}
+.preview-dot {
+  background: var(--success);
+}
+.marketing-ctas a {
+  border-radius: 8px;
+}
+.marketing-footer a:hover,
+.phase-auth > footer a:hover {
+  color: var(--brand-strong);
+}
+.nav-item.active {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  box-shadow: inset 2px 0 0 var(--brand);
+}

@@ -8,8 +8,9 @@ import {
   type MarketplaceListing,
   type MarketplaceRequirement,
 } from "@/lib/api/marketplace";
-import { useWorkspaceId } from "@/lib/studio-helpers";
+
 import { LISTING_STATUS_LABEL, listingStatus, type ListingStatus } from "@/lib/marketplace-status";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
 
@@ -54,10 +55,10 @@ function describeInstall(
 }
 
 const PILL_TONE: Record<ListingStatus | "installed", string> = {
-  installable: "border-emerald-600 text-emerald-700 dark:text-emerald-400",
+  installable: "border-[var(--success)] text-[var(--success)]",
   requires_integration: "border-border text-foreground",
   not_supported: "border-destructive text-destructive",
-  installed: "border-emerald-600 text-emerald-700 dark:text-emerald-400",
+  installed: "border-[var(--success)] text-[var(--success)]",
 };
 
 function Pill({ tone, children }: { tone: keyof typeof PILL_TONE; children: string }) {
@@ -210,7 +211,7 @@ function ListingCard({
 }
 
 export function MarketplacePage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [listings, setListings] = useState<MarketplaceListing[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);

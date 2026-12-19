@@ -80,7 +80,9 @@ def _value(expr: Any, row: Any) -> Any:
 
 def _matches(expr: Any, row: Any) -> bool:
     if isinstance(expr, BooleanClauseList):
-        return all(_matches(clause, row) for clause in expr.clauses)
+        results = [_matches(clause, row) for clause in expr.clauses]
+        # or_() clauses match when any branch matches; and_() needs all.
+        return any(results) if expr.operator is operators.or_ else all(results)
     if isinstance(expr, BinaryExpression):
         left = _value(expr.left, row)
         right = _value(expr.right, row)
@@ -179,6 +181,8 @@ def world(monkeypatch, crypto_key):
                     enabled=False,
                     status="disabled",
                     configuration={},
+                    routing_identifier=None,
+                    identifier_verified=False,
                 )
                 session.channels.append(row)
             rows.append(row)
@@ -522,7 +526,7 @@ def test_other_organization_cannot_claim_a_routing_identifier(world):
 # ───────────────────────── inbound path resolves what was configured ─────────────────────────
 
 
-def _configure_everything(world):
+def _configure_everything(world, *, verified=True):
     client = _client(world, org=ORG_A)
     assert (
         _patch(
@@ -561,6 +565,12 @@ def _configure_everything(world):
         == 200
     )
     sdk = _patch(client, AGENT_A, "sdk", {"enabled": True}).json()
+    if verified:
+        # Simulate completed ownership proof (Meta Graph check / delivered
+        # code). Inbound routing must ignore bindings until this point.
+        for row in world.db.channels:
+            if row.channel in ("whatsapp", "instagram", "voice", "email"):
+                row.identifier_verified = True
     return sdk["one_time_secret"]["value"]
 
 
@@ -664,3 +674,24 @@ def test_refused_change_leaves_the_saved_setting_untouched(world):
     row = next(c for c in world.db.channels if c.channel == "whatsapp")
     assert row.configuration == {"phone_number_id": WA_ID}
     assert row.enabled is False
+
+
+def test_unverified_bindings_are_not_routed(world):
+    """Claiming an identifier alone never routes inbound traffic."""
+    _configure_everything(world, verified=False)
+    for channel, provider, address in [
+        ("whatsapp", "meta", WA_ID),
+        ("instagram", "meta_instagram", IG_ID),
+        ("email", "email", INBOUND),
+    ]:
+        parsed = ParsedInbound(
+            channel=channel, provider=provider, text="hi", to_address=address
+        )
+        assert _run(omni_routes._resolve_binding(world.db, parsed)) is None
+    assert _run(voice_routes._resolve_binding(world.db, VOICE_NUMBER)) is None
+    # The API reports the honest pending state.
+    client = _client(world, org=ORG_A)
+    items = client.get(f"/api/agents/{AGENT_A}/channels").json()["items"]
+    whatsapp = next(i for i in items if i["channel"] == "whatsapp")
+    assert whatsapp["verification_status"] == "pending_verification"
+    assert whatsapp["identifier_verified"] is False

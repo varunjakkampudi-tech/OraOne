@@ -78,13 +78,18 @@ def origin_host(origin: Optional[str], referer: Optional[str]) -> str:
     return normalize_domain(origin or "") or normalize_domain(referer or "")
 
 
-_PRODUCTION_LIKE_ENVIRONMENTS = {"production", "prod", "staging"}
-
-
 def domains_required() -> bool:
-    """True in production-like deployments, where an empty allow-list must fail closed."""
-    env = os.environ.get("ENVIRONMENT", "development").strip().lower()
-    return env in _PRODUCTION_LIKE_ENVIRONMENTS
+    """True unless explicitly in development, where an empty allow-list fails closed.
+
+    Uses the canonical settings (unset ENVIRONMENT counts as production), so
+    a deployment that forgets ENVIRONMENT never silently allows every origin.
+    """
+    from app.core.config import settings
+
+    is_development = getattr(settings, "is_development", None)
+    if is_development is None:
+        return bool(settings.is_production)
+    return not bool(is_development)
 
 
 def domain_allowed(
@@ -195,3 +200,48 @@ def public_config_dict(widget: Widget, domains: list[str]) -> dict:
 
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# ─────────────────────────── per-widget AI cap ───────────────────────────
+
+#: Default daily AI-message cap for one public widget (denial-of-wallet).
+#: Override per deployment with WIDGET_DAILY_AI_MESSAGE_CAP, or per widget
+#: with settings["daily_ai_message_cap"]. -1 disables the per-widget cap
+#: (the org-wide daily cap still applies).
+DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP = 100
+
+
+def widget_daily_ai_cap(widget: Widget) -> int:
+    """Effective daily AI-message cap for one widget."""
+    raw = (getattr(widget, "settings", None) or {}).get("daily_ai_message_cap")
+    if raw is None:
+        raw = os.environ.get("WIDGET_DAILY_AI_MESSAGE_CAP", "")
+    try:
+        cap = (
+            int(raw) if str(raw).strip() != "" else DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
+        )
+    except (TypeError, ValueError):
+        cap = DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
+    if cap < 0:
+        return -1
+    return max(1, min(cap, 1_000_000))
+
+
+async def reserve_widget_daily_message(session: AsyncSession, widget: Widget) -> bool:
+    """Atomically count one public-widget AI message against its daily cap.
+
+    Returns False when the widget has used today's allowance; the caller
+    must refuse before any model call. This is the denial-of-wallet bound
+    for a single embedded widget, on top of the org-wide caps and the
+    per-visitor/per-IP rate limits.
+    """
+    from app.services import usage_service
+
+    return await usage_service.reserve_counter(
+        session,
+        widget.organization_id,
+        f"widget_ai:{widget.id}",
+        1,
+        limit=widget_daily_ai_cap(widget),
+        granularity="day",
+    )

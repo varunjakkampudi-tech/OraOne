@@ -140,6 +140,15 @@ def _not_ready_reason(
     if adapter is None or channel not in adapter.channels:
         return f"The {channel} provider '{provider}' is not available on this server."
 
+    # Sending as a claimed identifier requires the same ownership proof as
+    # receiving on it; an unverified claim must never send as someone else.
+    if channel in ("whatsapp", "instagram", "voice", "email") and not getattr(
+        binding, "identifier_verified", False
+    ):
+        return (
+            f"The {channel} identifier is not ownership-verified yet, "
+            "so messages cannot be sent from it."
+        )
     extra = binding.configuration or {}
     if provider == "twilio":
         if not cfg.twilio_configured:

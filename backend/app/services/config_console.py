@@ -49,7 +49,6 @@ from app.core.config_registry import (
     REGISTRY,
     ConfigKey,
     mask_secret,
-    runtime_environment,
 )
 from app.core.crypto import decrypt, encrypt
 from app.database.models.admin_config_draft import AdminConfigDraft
@@ -86,7 +85,14 @@ class AuditContext:
 
 
 def current_environment() -> str:
-    return runtime_environment(os.environ.get("ENVIRONMENT"))
+    """Console bucket for this process, fail-closed via canonical settings.
+
+    Only explicit development environments are ``local``; unset/unknown
+    ENVIRONMENT is ``production`` (plain values are then never returned).
+    """
+    from app.core.config import settings
+
+    return "local" if settings.is_development else "production"
 
 
 def _decrypt_value(encrypted: Optional[str]) -> Optional[str]:

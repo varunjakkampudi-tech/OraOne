@@ -8,7 +8,7 @@ export function RouteLoader({ label = "Loading" }: { label?: string }) {
       role="status"
       className="flex min-h-[40vh] items-center justify-center gap-3 text-muted-foreground"
     >
-      <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+      <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
       <span className="text-base">{label}…</span>
     </div>
   );

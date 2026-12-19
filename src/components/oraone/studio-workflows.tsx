@@ -26,7 +26,8 @@ import {
   triggerLabel,
   workflowStatusLabel,
 } from "@/lib/workflow-status";
-import { useWorkspaceId, when } from "@/lib/studio-helpers";
+import { when } from "@/lib/studio-helpers";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
@@ -209,7 +210,7 @@ function toSummary(detail: WorkflowDetail): Workflow {
 type PendingAction = "enable" | "delete" | null;
 
 export function WorkflowsPage() {
-  const workspace = useWorkspaceId();
+  const workspace = useStudioWorkspace();
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [listError, setListError] = useState("");
@@ -483,7 +484,7 @@ export function WorkflowsPage() {
         <form
           onSubmit={submitWorkflow}
           aria-label="New workflow"
-          className="mt-6 grid gap-5 rounded-xl border border-border bg-card p-4"
+          className="mt-6 grid gap-5 rounded-xl border border-border bg-card p-4 shadow-sm"
         >
           <div className="grid gap-1 text-sm">
             <label htmlFor="workflow-name" className="font-medium">
@@ -858,15 +859,15 @@ export function WorkflowsPage() {
                 </div>
 
                 <dl className="grid grid-cols-3 gap-3 text-sm" aria-label="Workflow totals">
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
                     <dt className="text-muted-foreground">Runs</dt>
                     <dd className="mt-1 text-lg font-semibold">{detail.run_count}</dd>
                   </div>
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
                     <dt className="text-muted-foreground">Successful</dt>
                     <dd className="mt-1 text-lg font-semibold">{detail.success_count}</dd>
                   </div>
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
                     <dt className="text-muted-foreground">Last run</dt>
                     <dd className="mt-1 text-sm font-medium">
                       {detail.last_run_at ? when(detail.last_run_at) : "Never"}
@@ -885,7 +886,7 @@ export function WorkflowsPage() {
                       {detail.steps.map((step, index) => (
                         <li
                           key={step.id}
-                          className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                          className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shadow-sm"
                         >
                           <span className="text-muted-foreground">{index + 1}.</span>
                           <span className="font-medium">{stepLabel(step.type, step.config)}</span>
@@ -895,7 +896,7 @@ export function WorkflowsPage() {
                   )}
                 </div>
 
-                <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+                <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
                   <h3 className="text-base font-semibold">Turn on or off</h3>
                   {!detailStatusKnown && (
                     <Notice>This workflow's status is not one this screen can show.</Notice>
@@ -950,7 +951,7 @@ export function WorkflowsPage() {
                   {actionError && pending !== "delete" && <ErrorNotice message={actionError} />}
                 </div>
 
-                <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+                <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
                   <h3 className="text-base font-semibold">Delete</h3>
                   {pending !== "delete" ? (
                     <div>
@@ -1011,7 +1012,7 @@ export function WorkflowsPage() {
                           return (
                             <li
                               key={run.id}
-                              className="grid gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+                              className="grid gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm"
                             >
                               <button
                                 type="button"

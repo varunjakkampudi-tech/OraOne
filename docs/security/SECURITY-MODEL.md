@@ -6,7 +6,7 @@ rule that matters.
 ## Controls
 
 - **Authentication:** passwordless email codes. Codes are single-use, expire after
-  ten minutes and are compared in constant time. Access tokens are short-lived
+  five minutes and are compared in constant time. Access tokens are short-lived
   HS256 JWTs signed with `JWT_SECRET_KEY`. Refresh tokens rotate on every use.
 - **Sessions:** httpOnly, SameSite=Lax cookies. The refresh cookie is scoped to
   `/api/auth`. Logout revokes the refresh token.

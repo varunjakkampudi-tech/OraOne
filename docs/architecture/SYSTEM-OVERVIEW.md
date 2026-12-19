@@ -15,7 +15,7 @@ Provider failures must remain visible and must not become a production claim thr
 ```mermaid
 flowchart TB
   DNS[oraone.in DNS] --> HTTPS[Public HTTPS traffic]
-  HTTPS --> Caddy[Caddy on Hostinger VPS]
+  HTTPS --> Caddy[Caddy on Hostinger VPS<br/>(planned; no server yet)]
   subgraph PrivateNetwork[Private Compose network]
     Caddy --> Frontend[Frontend container]
     Caddy --> Backend[Backend container]

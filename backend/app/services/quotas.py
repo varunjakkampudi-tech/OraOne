@@ -308,3 +308,137 @@ async def check_quota(
         remaining,
         "allow" if allowed else "exceeded",
     )
+
+
+# ── document storage quota + type allowlist ────────────────────────────────
+# Extensions the document pipeline can actually parse (see
+# app.services.document_processing.extract_text). Anything else is refused
+# at upload instead of being stored and failing processing later.
+ALLOWED_DOCUMENT_EXTENSIONS = frozenset(
+    {"pdf", "docx", "xlsx", "xlsm", "pptx", "json", "html", "htm", "csv", "md", "txt"}
+)
+
+# Content types accepted per extension. A missing/generic type is tolerated
+# (browsers are inconsistent), a contradicting one is not.
+_EXTENSION_CONTENT_TYPES: dict[str, frozenset[str]] = {
+    "pdf": frozenset({"application/pdf"}),
+    "docx": frozenset(
+        {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+    ),
+    "xlsx": frozenset(
+        {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+    ),
+    "xlsm": frozenset({"application/vnd.ms-excel.sheet.macroenabled.12"}),
+    "pptx": frozenset(
+        {"application/vnd.openxmlformats-officedocument.presentationml.presentation"}
+    ),
+    "json": frozenset({"application/json", "text/json"}),
+    "html": frozenset({"text/html"}),
+    "htm": frozenset({"text/html"}),
+    "csv": frozenset({"text/csv", "application/csv"}),
+    "md": frozenset({"text/markdown", "text/plain"}),
+    "txt": frozenset({"text/plain"}),
+}
+_GENERIC_CONTENT_TYPES = frozenset(
+    {"", "application/octet-stream", "binary/octet-stream"}
+)
+_OFFICE_EXTENSIONS = frozenset({"docx", "xlsx", "xlsm", "pptx"})
+_TEXT_EXTENSIONS = frozenset({"json", "html", "htm", "csv", "md", "txt"})
+
+
+def validate_document_type(
+    filename: str, content_type: Optional[str], body: bytes
+) -> None:
+    """Refuse document types the pipeline cannot parse, or disguised content.
+
+    Checks the extension allowlist, that the declared content type does not
+    contradict it, and basic magic bytes (PDF header, ZIP container for
+    Office formats, no NUL bytes in text formats). Raises HTTP 415.
+    """
+    from fastapi import HTTPException
+
+    ext = (filename or "").rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+    allowed = ", ".join(sorted(ALLOWED_DOCUMENT_EXTENSIONS))
+    if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported file type. Upload one of: {allowed}.",
+        )
+    declared = (content_type or "").split(";")[0].strip().lower()
+    if declared not in _GENERIC_CONTENT_TYPES and declared not in (
+        _EXTENSION_CONTENT_TYPES.get(ext, frozenset())
+    ):
+        raise HTTPException(
+            status_code=415,
+            detail="The file content type does not match its extension.",
+        )
+    if ext == "pdf" and not body.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=415, detail="This file is not a valid PDF document."
+        )
+    if ext in _OFFICE_EXTENSIONS and not body.startswith(b"PK\x03\x04"):
+        raise HTTPException(
+            status_code=415,
+            detail="This file is not a valid Office document package.",
+        )
+    if ext in _TEXT_EXTENSIONS and b"\x00" in body[:8192]:
+        raise HTTPException(
+            status_code=415, detail="This file does not look like a text document."
+        )
+
+
+async def document_storage_used_bytes(
+    session: AsyncSession, organization_id: uuid.UUID
+) -> int:
+    """Bytes currently stored for the org's live documents (incl. versions)."""
+    from app.database.models.document_version import DocumentVersion
+
+    live = await session.scalar(
+        select(func.coalesce(func.sum(Document.file_size), 0)).where(
+            Document.organization_id == organization_id,
+            Document.deleted_at.is_(None),
+        )
+    )
+    versions = await session.scalar(
+        select(func.coalesce(func.sum(DocumentVersion.file_size), 0)).where(
+            DocumentVersion.organization_id == organization_id
+        )
+    )
+    return int(live or 0) + int(versions or 0)
+
+
+async def enforce_document_storage_quota(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+    incoming_bytes: int,
+) -> None:
+    """Refuse an upload that would exceed the org's storage quota.
+
+    The limit is the plan's ``storage_mb`` (billing catalogue; free = 500MB)
+    falling back to the quota table's per-plan default. ``-1`` is unlimited.
+    Raises HTTP 413 with the numbers, before any bytes are stored.
+    """
+    from fastapi import HTTPException
+
+    from app.services import billing_service
+
+    sub = await billing_service.get_or_create_subscription(session, organization_id)
+    plan = sub.plan
+    limits = dict(plan.limits or {})
+    plan_code = str(getattr(plan.code, "value", plan.code))
+    limit_mb = resolve_limit(
+        QuotaKey.STORAGE_MB, plan_code=plan_code, plan_limits=limits
+    )
+    if limit_mb == UNLIMITED:
+        return
+    used = await document_storage_used_bytes(session, organization_id)
+    limit_bytes = int(limit_mb) * _BYTES_PER_MB
+    if used + max(0, int(incoming_bytes)) > limit_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Storage limit reached: {used / _BYTES_PER_MB:.1f}MB of "
+                f"{limit_mb}MB used. Delete documents or upgrade your plan "
+                "to upload more."
+            ),
+        )

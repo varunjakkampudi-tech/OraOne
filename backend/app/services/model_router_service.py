@@ -65,8 +65,11 @@ def _retrieval(policy: Optional[AIModelPolicy]) -> dict:
 
     raw = _settings(policy).get("retrieval") or {}
     provider = str(raw.get("reranker") or rerank_mod.DEFAULT_PROVIDER).lower()
-    if provider not in rerank_mod.VALID_PROVIDERS:
-        provider = rerank_mod.DEFAULT_PROVIDER
+    # OpenRouter is the only AI provider: remote rerankers (cohere/jina) are
+    # never called, whatever a stored policy or env default says. The local
+    # heuristic keeps retrieval working at zero provider cost.
+    if provider not in ("none", "heuristic", "local"):
+        provider = "heuristic"
     try:
         top_n = int(raw.get("rerank_top_n") or 24)
     except (TypeError, ValueError):
@@ -263,8 +266,6 @@ async def update_policy(
     reranker: Optional[str] = None,
 ) -> AIModelPolicy:
     """Validate against entitlements and persist the org's routing policy."""
-    from app.services import reranker as rerank_mod
-
     plan_code = await _plan_code(session, organization_id)
     entitled_ids = {m["id"] for m in entitled_models(plan_code)}
 
@@ -288,10 +289,13 @@ async def update_policy(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown routing strategy '{routing_strategy}'.",
         )
-    if reranker is not None and reranker.lower() not in rerank_mod.VALID_PROVIDERS:
+    if reranker is not None and reranker.lower() not in ("none", "heuristic", "local"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unknown reranker '{reranker}'.",
+            detail=(
+                f"Reranker '{reranker}' is not available. "
+                "Choose none, heuristic or local."
+            ),
         )
 
     # Keep only known, entitled fallbacks (preserve order, drop default dupes).
@@ -349,3 +353,55 @@ async def update_policy(
     await session.commit()
     await session.refresh(policy)
     return policy
+
+
+async def validate_agent_model(
+    session: AsyncSession, organization_id: uuid.UUID, model_id: str
+) -> str:
+    """Validate an owner-chosen agent model against the plan allowlist.
+
+    Raises 422 for a model outside the catalogue (arbitrary provider ids are
+    never accepted) and 402 for a catalogue model above the org's plan.
+    Returns the model id unchanged when it may be used.
+    """
+    model_id = (model_id or "").strip()
+    if get_model(model_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Unknown model '{model_id}'. Choose a model from the catalogue.",
+        )
+    plan_code = await _plan_code(session, organization_id)
+    if not is_entitled(get_model(model_id), plan_code):  # type: ignore[arg-type]
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"'{model_id}' isn't available on your current plan.",
+        )
+    policy = await get_policy(session, organization_id)
+    if policy is not None and model_id in (policy.disabled_models or []):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"'{model_id}' is disabled for this organization.",
+        )
+    return model_id
+
+
+def forced_model() -> Optional[str]:
+    """The operator's ``AI_FORCE_MODEL`` pin, only if it is a catalogue model.
+
+    A pin outside the catalogue is ignored (callers fall back to routed,
+    allowlisted models) so an env typo cannot route spend to an unpriced
+    model. A catalogue pin intentionally overrides plan routing: it is an
+    operator cost control, set by the deployment owner, not by a tenant.
+    """
+    import logging
+    import os
+
+    pinned = os.environ.get("AI_FORCE_MODEL", "").strip()
+    if not pinned:
+        return None
+    if get_model(pinned) is None:
+        logging.getLogger("app.model_router").warning(
+            "AI_FORCE_MODEL %r is not in the model catalogue; ignoring it", pinned
+        )
+        return None
+    return pinned

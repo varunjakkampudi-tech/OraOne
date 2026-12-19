@@ -998,7 +998,7 @@ async def simulate(
     generated = False
 
     for sc in wanted:
-        result = await _simulate_one(system_prompt, agent_name, sc)
+        result = await _simulate_one(session, org_id, system_prompt, agent_name, sc)
         generated = generated or result.pop("_generated", False)
         results.append(result)
 
@@ -1036,7 +1036,11 @@ async def simulate(
 
 
 async def _simulate_one(
-    system_prompt: Optional[str], agent_name: str, sc: dict[str, Any]
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    system_prompt: Optional[str],
+    agent_name: str,
+    sc: dict[str, Any],
 ) -> dict[str, Any]:
     import time
 
@@ -1045,17 +1049,39 @@ async def _simulate_one(
     generated = False
     try:
         from app.providers import ChatMessage, DEFAULT_MODEL, get_provider
+        from app.services import usage_service
 
-        provider = get_provider()
         sys = system_prompt or f"You are {agent_name}, a helpful business assistant."
-        resp = await provider.chat(
-            [
-                ChatMessage(role="system", content=sys),
-                ChatMessage(role="user", content=sc["opening"]),
-            ],
+        messages = [
+            ChatMessage(role="system", content=sys),
+            ChatMessage(role="user", content=sc["opening"]),
+        ]
+        # Metered like every other AI path: each simulated scenario is one
+        # AI message against the org's daily caps.
+        reservation = await usage_service.reserve_ai_call(
+            session,
+            org_id,
             model=DEFAULT_MODEL,
-            temperature=0.4,
-            max_tokens=300,
+            prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+            max_output_tokens=300,
+        )
+        if reservation is None:
+            raise RuntimeError("AI allowance exhausted; scenario not run")
+        provider = get_provider()
+        try:
+            resp = await provider.chat(
+                messages,
+                model=DEFAULT_MODEL,
+                temperature=0.4,
+                max_tokens=300,
+            )
+        except Exception:
+            await usage_service.refund_ai_call(session, reservation)
+            raise
+        await usage_service.settle_ai_call(
+            session,
+            reservation,
+            **usage_service.settle_from_response(reservation, resp),
         )
         reply_text = (resp.content or "").strip()
         generated = bool(reply_text)

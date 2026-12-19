@@ -1,143 +1,33 @@
 import { PRIMARY_CTA, SECONDARY_CTA } from "@/components/site/layout";
-import type { SitePage, UseCase } from "./types";
+import { homePage, USE_CASES } from "./home";
+import type { SitePage } from "./types";
 
 // Marketing pages. Plain language, short copy, and an honest status on every capability.
 // Use cases are illustrative examples of the intended workflow, not customers or results.
 
-const USE_CASES: UseCase[] = [
-  {
-    industry: "Dental clinic",
-    problem: "Patients message at night about hours and treatments",
-    assistant:
-      "answers from the clinic's own FAQ, then collects a name, phone number and preferred time.",
-    team: "gets a request to confirm the next morning. The assistant never confirms appointments.",
-  },
-  {
-    industry: "Plumbing and heating",
-    problem: "Callers ask about service areas and call-out fees mid-job",
-    assistant:
-      "explains the areas and fees you have published, then takes the address and a job summary.",
-    team: "gets a lead with the job details, ready to dispatch.",
-  },
-  {
-    industry: "Fitness studio",
-    problem: "The same questions about classes, trials and memberships",
-    assistant: "answers from your timetable and price list, and offers a trial booking request.",
-    team: "gets interested prospects in one inbox, and fewer repeat questions at the front desk.",
-  },
-  {
-    industry: "Online shop",
-    problem: "Shoppers ask about delivery times, returns and sizing",
-    assistant: "answers from your policy pages and passes order-specific problems to a person.",
-    team: "gets a short list of questions that need a human, and sees which questions come up most.",
-  },
-  {
-    industry: "Accountancy or law practice",
-    problem: "Prospects want to know if you can take on their matter",
-    assistant:
-      "describes your practice areas and what to prepare. It gives no legal or tax advice.",
-    team: "gets a structured intake summary to review.",
-  },
-  {
-    industry: "Letting agency",
-    problem: "Tenants ask about deposits, pets and the application steps",
-    assistant: "answers from your written policies and takes viewing requests.",
-    team: "gets viewing requests in the inbox, and a record of common questions for your listings.",
-  },
-];
-
-const ASK = SECONDARY_CTA;
-const DEMO = PRIMARY_CTA;
+const SAMPLE = SECONDARY_CTA;
+const SIGNUP = PRIMARY_CTA;
 
 export const marketingPages: SitePage[] = [
-  {
-    kind: "landing",
-    path: "/",
-    title: "OraOne | AI chat for your website",
-    eyebrow: "AI chat for your business",
-    hero: {
-      title: "One AI for every conversation",
-      lead: "OraOne starts with your website: its assistant answers visitors from your own documents, captures their details and passes the rest to your team.",
-      primary: DEMO,
-      secondary: ASK,
-      note: "AI Chat is in active development. Phone and WhatsApp are planned.",
-    },
-    statusLine: [],
-    outcomes: [],
-    steps: [
-      { title: "Add your information", text: "Upload PDF, Word, text or Markdown files." },
-      { title: "Test the answers", text: "Ask the questions your customers ask and adjust." },
-      {
-        title: "Add the chat to your site",
-        text: "Allow your domain and publish when you are ready.",
-      },
-    ],
-    capabilities: [
-      {
-        title: "Website chat",
-        text: "A chat bubble for your site, with suggested questions.",
-        status: "available",
-      },
-      {
-        title: "Answers from your documents",
-        text: "Replies cite the document they came from.",
-        status: "available",
-      },
-      {
-        title: "Team inbox and leads",
-        text: "Every conversation and enquiry, with its history.",
-        status: "available",
-      },
-      {
-        title: "Staff replies from the inbox",
-        text: "Writing back to a visitor from OraOne.",
-        status: "in-development",
-      },
-    ],
-    useCases: USE_CASES.slice(0, 6),
-    faqs: [
-      {
-        q: "Do I need a developer?",
-        a: "No. Paste one line of code into your site. A developer can use the browser SDK or REST API instead.",
-      },
-      {
-        q: "Where do the answers come from?",
-        a: "From the documents you upload. If the documents do not cover a question, the assistant says so.",
-      },
-      {
-        q: "How much does it cost?",
-        a: "See the pricing page for the current plans and what each includes.",
-      },
-      {
-        q: "Is the chat live today?",
-        a: "AI Chat is in active development. The demo workspace shows how it works, and you can sign in to try it.",
-      },
-    ],
-    showcase: true,
-    cta: {
-      title: "See how AI Chat could work on your website",
-      text: "Explore the demo workspace first. When you are ready to try AI Chat with your own information, sign in or talk to the team.",
-      primary: DEMO,
-    },
-  },
+  homePage,
   {
     kind: "hub",
     path: "/products",
     title: "Capabilities | OraOne",
     eyebrow: "Platform",
-    lead: "Each capability, with its current status. Only AI Chat is in active development.",
+    lead: "One product works today: the website AI chat assistant, in free beta. Everything else is labelled with its real status.",
     cards: [],
   },
   {
     kind: "product",
     path: "/products/ai-chat",
     title: "AI Chat | OraOne",
-    eyebrow: "AI Chat · In active development",
+    eyebrow: "AI Chat · Free beta",
     hero: {
       title: "AI Chat for your website",
       lead: "An assistant that answers from your documents, shares the conversation with your team and captures leads.",
-      primary: DEMO,
-      secondary: ASK,
+      primary: SIGNUP,
+      secondary: SAMPLE,
     },
     problem:
       "Customers ask the same questions again and again. Enquiries arrive when nobody is free, and good leads go cold.",
@@ -174,8 +64,8 @@ export const marketingPages: SitePage[] = [
       },
       {
         title: "Staff replies",
-        text: "Reply to a visitor from the inbox.",
-        status: "in-development",
+        text: "Reply to a website-chat visitor from the inbox. Other channels need setup first.",
+        status: "available",
       },
     ],
     useCases: USE_CASES.slice(0, 3),
@@ -199,9 +89,9 @@ export const marketingPages: SitePage[] = [
     ],
     showcase: true,
     cta: {
-      title: "Try the demo workspace",
-      text: "See the inbox, leads and widget with sample data.",
-      primary: DEMO,
+      title: "Try it with your own documents",
+      text: "Request access during the beta, or look at the sample demo first — it uses example data only.",
+      primary: SIGNUP,
     },
   },
   {
@@ -209,7 +99,7 @@ export const marketingPages: SitePage[] = [
     path: "/features",
     title: "Features | OraOne",
     eyebrow: "Features",
-    lead: "AI Chat is in active development. The features below can be explored in the demo, and general availability is not implied.",
+    lead: "What the website chat assistant does today, what is still being built, and what is only on the roadmap. Every feature carries its real status.",
     items: [
       {
         id: "f1",
@@ -262,8 +152,8 @@ export const marketingPages: SitePage[] = [
       {
         id: "f9",
         title: "Staff replies",
-        text: "Reply to a visitor from the inbox.",
-        status: "in-development",
+        text: "Reply to a website-chat visitor from the inbox. Other channels need setup first.",
+        status: "available",
       },
       {
         id: "f10",
@@ -274,7 +164,13 @@ export const marketingPages: SitePage[] = [
       {
         id: "f11",
         title: "WhatsApp",
-        text: "Chat on WhatsApp, with voice notes and documents.",
+        text: "The same assistant on WhatsApp. Needs Meta business setup and approval first.",
+        status: "planned",
+      },
+      {
+        id: "f13",
+        title: "Telugu language support",
+        text: "Chat in Telugu, tested with real business documents before release.",
         status: "planned",
       },
       {
@@ -290,7 +186,7 @@ export const marketingPages: SitePage[] = [
     path: "/platform",
     title: "Platform | OraOne",
     eyebrow: "Platform",
-    lead: "One place for every conversation, designed so an assistant answers first and your team takes over when needed. AI Chat is in active development; the rest of the platform is planned.",
+    lead: "How the pieces fit: an assistant answers first from your documents, and your team takes over when needed. The website chat is in free beta; other channels are planned.",
     updated: "October 2026",
     sections: [
       {
@@ -318,7 +214,7 @@ export const marketingPages: SitePage[] = [
     path: "/integrations",
     title: "Integrations | OraOne",
     eyebrow: "Integrations",
-    lead: "What is in development and what is planned. Nothing here is a live integration unless it is labelled as available in the demo.",
+    lead: "What connects today and what is only planned. Nothing here is a live integration unless it is labelled as available.",
     updated: "October 2026",
     sections: [
       {
@@ -331,9 +227,11 @@ export const marketingPages: SitePage[] = [
         ],
       },
       {
-        heading: "In development",
-        body: [],
-        list: ["WhatsApp", "Phone calls", "Email", "Calendar booking"],
+        heading: "Planned — not live yet",
+        body: [
+          "These need third-party setup and approval before they can be offered, so no dates are promised.",
+        ],
+        list: ["WhatsApp (needs Meta business setup)", "Phone calls", "Email", "Calendar booking"],
       },
     ],
   },
@@ -374,8 +272,8 @@ export const marketingPages: SitePage[] = [
     hero: {
       title: "Answer common questions before they become tickets",
       lead: "Your assistant answers from your help content and gives your team the conversations that need a person.",
-      primary: DEMO,
-      secondary: ASK,
+      primary: SIGNUP,
+      secondary: SAMPLE,
     },
     problem:
       "Support teams spend much of the day on questions that are already answered in a document.",
@@ -411,8 +309,8 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Try it with your own help content",
-      text: "Explore the demo, then sign in.",
-      primary: DEMO,
+      text: "Request access during the beta, or view the sample demo first.",
+      primary: SIGNUP,
     },
   },
   {
@@ -423,8 +321,8 @@ export const marketingPages: SitePage[] = [
     hero: {
       title: "Turn website visitors into leads",
       lead: "The assistant asks the right questions, records the details and scores each lead for your team.",
-      primary: DEMO,
-      secondary: ASK,
+      primary: SIGNUP,
+      secondary: SAMPLE,
     },
     problem: "Visitors leave without a trace, or an enquiry waits a day for a reply.",
     outcomes: [
@@ -457,7 +355,11 @@ export const marketingPages: SitePage[] = [
         a: "Yes, through webhooks that send a lead event to your endpoint.",
       },
     ],
-    cta: { title: "Start capturing leads", text: "Explore the demo, then sign in.", primary: DEMO },
+    cta: {
+      title: "Start capturing leads",
+      text: "Request access during the beta, or view the sample demo first.",
+      primary: SIGNUP,
+    },
   },
   {
     kind: "product",
@@ -467,8 +369,8 @@ export const marketingPages: SitePage[] = [
     hero: {
       title: "Qualify enquiries before your team calls",
       lead: "The assistant answers product questions from your material and records what each prospect needs.",
-      primary: DEMO,
-      secondary: ASK,
+      primary: SIGNUP,
+      secondary: SAMPLE,
     },
     problem:
       "Sales teams lose time on enquiries that are not a fit, and can miss the ones that are.",
@@ -504,8 +406,8 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Explore with your own material",
-      text: "Try the demo, then sign in.",
-      primary: DEMO,
+      text: "Request access during the beta, or view the sample demo first.",
+      primary: SIGNUP,
     },
   },
   {
@@ -516,8 +418,8 @@ export const marketingPages: SitePage[] = [
     hero: {
       title: "A front desk that is open outside hours",
       lead: "Set it up in an afternoon with your own information, and keep answering customers while you work.",
-      primary: DEMO,
-      secondary: ASK,
+      primary: SIGNUP,
+      secondary: SAMPLE,
     },
     problem:
       "A small team cannot be online all day, and every missed message can be a lost customer.",
@@ -552,8 +454,8 @@ export const marketingPages: SitePage[] = [
     ],
     cta: {
       title: "Set up your front desk",
-      text: "Explore the demo, then sign in.",
-      primary: DEMO,
+      text: "Request access during the beta, or view the sample demo first.",
+      primary: SIGNUP,
     },
   },
   {
@@ -561,29 +463,40 @@ export const marketingPages: SitePage[] = [
     path: "/pricing",
     title: "Pricing | OraOne",
     eyebrow: "Pricing",
-    lead: "Free access while AI Chat is in active development. No payment details are collected.",
+    lead: "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected. Request access and we will reply by email.",
     plans: [
       {
-        name: "Free access",
+        name: "Free beta",
         price: "Free",
-        summary: "Everything in AI Chat while it is in development.",
+        summary:
+          "Access is by request while the website chat assistant is in beta. Everything that works today is included at no charge.",
         items: [
           "Assistants and knowledge uploads",
           "Website widget and browser SDK",
           "Team inbox, leads and analytics",
           "REST API keys and webhooks",
         ],
-        cta: DEMO,
+        cta: SIGNUP,
       },
     ],
     notes: [
-      "No payment details are collected during free access.",
-      "Usage limits will be published before any paid plan starts.",
+      "Paid plans are not yet available. There is nothing to buy and no checkout on this page.",
+      "No payment details are collected during the beta, and nothing is charged.",
+      "Paid plans and usage limits will be published before any charge starts, with notice to account owners.",
+      "Request beta access through the contact page, or email founder@oraone.in directly.",
     ],
     faqs: [
       {
+        q: "Are paid plans available?",
+        a: "No. Paid plans are not yet available and pricing is not final. The free beta is the only way to use OraOne today, and access is by request.",
+      },
+      {
+        q: "How do I get access?",
+        a: "Request access through the contact page or email founder@oraone.in. Tell us about your business and we will reply by email.",
+      },
+      {
         q: "Will I be charged later?",
-        a: "Not without notice. Any paid plan will be announced in advance.",
+        a: "Not without notice. Any paid plan will be announced in advance and you can decide then.",
       },
       {
         q: "Can I keep my data if plans change?",
@@ -606,20 +519,26 @@ export const marketingPages: SitePage[] = [
       },
       {
         id: "r2",
-        title: "Staff replies in the inbox",
-        text: "Reply to visitors from OraOne.",
+        title: "Staff replies on more channels",
+        text: "Inbox replies already work for website chat. Delivering them on WhatsApp, Instagram and email needs each channel set up and tested.",
         status: "in-development",
       },
       {
         id: "r3",
-        title: "AI Voice Platform",
-        text: "Assistants that answer phone calls.",
+        title: "Voice calls",
+        text: "Assistants that answer phone calls. Needs telephony setup and testing.",
         status: "planned",
       },
       {
         id: "r4",
-        title: "WhatsApp Platform",
-        text: "Messaging and automation on WhatsApp.",
+        title: "WhatsApp",
+        text: "The website assistant on WhatsApp. Needs Meta business setup and approval.",
+        status: "planned",
+      },
+      {
+        id: "r12",
+        title: "Telugu language support",
+        text: "Chat in Telugu, tested against real business documents before release.",
         status: "planned",
       },
       {
@@ -671,13 +590,13 @@ export const marketingPages: SitePage[] = [
     path: "/status",
     title: "Status | OraOne",
     eyebrow: "Status",
-    lead: "Development status for AI Chat, and what is not published yet.",
+    lead: "Beta status for AI Chat, and what is not published yet.",
     updated: "October 2026",
     sections: [
       {
-        heading: "Development status: AI Chat",
+        heading: "Beta status: AI Chat",
         body: [
-          "AI Chat is in active development. The demo workspace and the widget can be tried. Live services are still being connected, so uptime history is not shown yet.",
+          "The website chat assistant is in free beta. The sample workspace uses example data. Uptime history is not published yet, so no availability figures are shown here.",
         ],
       },
       {
@@ -699,7 +618,7 @@ export const marketingPages: SitePage[] = [
       {
         heading: "Sign-in",
         body: [
-          "Sign-in uses one-time email codes, not passwords. Codes expire after ten minutes and work once.",
+          "Sign-in uses one-time email codes, not passwords. Codes expire after five minutes and work once.",
           "Sessions use short-lived tokens in httpOnly cookies that scripts cannot read.",
         ],
       },
@@ -728,8 +647,8 @@ export const marketingPages: SitePage[] = [
     path: "/about",
     title: "About | OraOne",
     eyebrow: "About",
-    lead: "OraOne is being built to answer customer questions from your information, and to hand unanswered or complex enquiries to your team.",
-    updated: "October 2026",
+    lead: "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the product today — everything else is roadmap.",
+    updated: "December 2026",
     pullquote:
       "Knowledge, conversations and leads, designed to stay connected so that answers and handoffs make sense.",
     sections: [
@@ -748,8 +667,13 @@ export const marketingPages: SitePage[] = [
       {
         heading: "Where we are",
         body: [
-          "AI Chat is in active development and can be explored in the demo workspace. Other products are planned or a long-term vision, and each is labelled as such.",
+          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors work today.",
+          "WhatsApp, voice calls and Telugu-language chat are on the roadmap. Each needs third-party setup and testing, so we label them as planned and promise no dates.",
         ],
+      },
+      {
+        heading: "Talk to us",
+        body: ["Questions, beta access, pricing or support: email founder@oraone.in."],
       },
     ],
   },
@@ -772,21 +696,26 @@ export const marketingPages: SitePage[] = [
     path: "/contact",
     title: "Contact | OraOne",
     eyebrow: "Contact",
-    lead: "Tell us what you need, and what you would like help with.",
+    lead: "Request beta access, ask about pricing, or ask anything else. Send this form, or email founder@oraone.in directly.",
     fields: ["name", "email", "company", "message"],
     messageLabel: "Your message",
-    submitLabel: "Review preview",
-    notice: "Message delivery is not connected yet, so nothing is sent from this form.",
+    submitLabel: "Send message",
+    notice:
+      "This form sends your message to OraOne and we reply to the email address you give. Prefer your own mail app? Email founder@oraone.in directly.",
+    submitType: "contact",
   },
   {
     kind: "form",
     path: "/demo",
-    title: "Demo request preview | OraOne",
-    eyebrow: "Demo",
-    lead: "Tell us what you would like to see in AI Chat, with your own documents and website in mind.",
+    title: "Sample demo | OraOne",
+    eyebrow: "Sample demo",
+    lead: "See how the assistant, inbox and leads fit together. Everything on this page and in the sample workspace is example data — not real customers or results.",
     fields: ["name", "email", "company", "message"],
-    messageLabel: "What would you like to see?",
-    submitLabel: "Review preview",
-    notice: "Demo booking is not connected yet, so no request is sent from this form.",
+    messageLabel: "What would you like to see with your own documents?",
+    submitLabel: "Request a demo",
+    notice:
+      "Want a walkthrough with your own documents in mind? Send this form and we reply to the email address you give. You can also email founder@oraone.in directly.",
+    submitType: "demo",
+    sample: true,
   },
 ];

@@ -89,6 +89,8 @@ class OutboundReply:
     confidence: float = 0.0
     # False when the reply is a fallback. Recorded on the message metadata only; the text is sent as-is.
     generated: bool = False
+    # Knowledge citations behind the reply (empty when none were retrieved).
+    sources: list[dict[str, Any]] = field(default_factory=list)
     handled: bool = True
     # True when the message was a STOP-style opt-out: no AI reply is sent.
     opted_out: bool = False
@@ -312,6 +314,8 @@ async def handle_inbound(session: AsyncSession, msg: InboundMessage) -> Outbound
                 "channel": msg.channel,
                 "generated": bool(result.get("generated", False)),
                 "handoff": handoff,
+                # Persisted so the inbox shows the citations behind the reply.
+                "sources": result.get("sources") or [],
             },
         )
     )
@@ -353,5 +357,6 @@ async def handle_inbound(session: AsyncSession, msg: InboundMessage) -> Outbound
         grounded=bool(result.get("grounded")),
         confidence=float(result.get("confidence") or 0.0),
         generated=bool(result.get("generated", False)),
+        sources=result.get("sources") or [],
         handled=True,
     )

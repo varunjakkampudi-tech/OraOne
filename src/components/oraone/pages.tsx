@@ -423,6 +423,7 @@ function Assistants() {
         <label className="search-field">
           <Search />
           <input
+            aria-label="Search assistants"
             placeholder="Search assistants"
             onChange={(e) =>
               document.querySelectorAll<HTMLElement>(".assistant-card").forEach((el) => {
@@ -631,7 +632,11 @@ function AssistantDetail({ pagePath }: { pagePath: string }) {
               </div>
             </div>
             <div className="disabled-composer">
-              <input disabled placeholder="Connect a model to test your assistant" />
+              <input
+                disabled
+                aria-label="Test message"
+                placeholder="Connect a model to test your assistant"
+              />
               <Button disabled size="icon" aria-label="Send test message">
                 <Send />
               </Button>
@@ -719,7 +724,7 @@ function AssistantDetail({ pagePath }: { pagePath: string }) {
                   className={`swatch swatch-${c}`}
                   size="icon"
                   variant="ghost"
-                  aria-label={`${c} widget color`}
+                  aria-label={`${c === "blue" ? "indigo" : c === "cyan" ? "slate" : c} widget color`}
                   onClick={() => setWidgetColor(c)}
                 >
                   {widgetColor === c && <Check />}
@@ -750,7 +755,7 @@ function AssistantDetail({ pagePath }: { pagePath: string }) {
               <span className="widget-time">Just now</span>
             </div>
             <div className="disabled-composer">
-              <input placeholder="Your message..." disabled />
+              <input placeholder="Your message..." aria-label="Your message" disabled />
               <Send />
             </div>
             <div className="widget-powered">Powered by OraOne · Preview</div>
@@ -928,6 +933,7 @@ function Knowledge({ pagePath }: { pagePath: string }) {
         <label className="search-field">
           <Search />
           <input
+            aria-label="Search knowledge sources"
             placeholder="Search knowledge sources"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -1070,6 +1076,7 @@ function ConversationInbox({ pagePath }: { pagePath: string }) {
           <label className="search-field">
             <Search />
             <input
+              aria-label="Search conversations"
               placeholder="Search conversations"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -1280,6 +1287,7 @@ function CustomersPage({ pagePath }: { pagePath: string }) {
         <label className="search-field">
           <Search />
           <input
+            aria-label="Search name, email or company"
             placeholder="Search name, email or company"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -1490,6 +1498,7 @@ function Integrations({ pagePath }: { pagePath: string }) {
         <label className="search-field">
           <Search />
           <input
+            aria-label="Search integrations"
             placeholder="Search integrations"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -1919,6 +1928,7 @@ function SearchPage() {
       <label className="search-field full-search">
         <Search />
         <input
+          aria-label="Search all workspace pages"
           placeholder="Search all workspace pages"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

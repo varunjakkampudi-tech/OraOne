@@ -113,6 +113,10 @@ export type FormPage = Base & {
   messageLabel: string;
   submitLabel: string;
   notice: string;
+  /** Submission type sent to the contact endpoint ("contact" also covers support). */
+  submitType: "contact" | "demo";
+  /** Show the labelled sample-workspace preview above the form (demo page). */
+  sample?: boolean;
 };
 
 export type SitePage =

@@ -202,15 +202,20 @@ def test_published_widget_config_is_refused_to_an_unlisted_site_in_production(
     assert exc.value.status_code == 403
 
 
-def test_draft_widget_config_is_readable_for_the_dashboard_preview(monkeypatch):
-    config = _config_call(
-        monkeypatch,
-        _widget(status=WidgetStatus.draft),
-        "https://attacker.test",
-        "production",
-        ["shop.example.com"],
-    )
-    assert config.public_key == KEY
+def test_unpublished_widget_config_is_not_publicly_readable(monkeypatch):
+    # Draft/paused widgets must look like unknown keys on the public route.
+    # The dashboard preview reads the authenticated widget record instead, so
+    # no legitimate preview depends on this endpoint for unpublished widgets.
+    for status in (WidgetStatus.draft, WidgetStatus.paused):
+        with pytest.raises(HTTPException) as exc:
+            _config_call(
+                monkeypatch,
+                _widget(status=status),
+                "https://shop.example.com",
+                "production",
+                ["shop.example.com"],
+            )
+        assert exc.value.status_code == 404
 
 
 # ── dashboard routes ─────────────────────────────────────────────────────────

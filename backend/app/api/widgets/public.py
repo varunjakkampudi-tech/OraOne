@@ -32,7 +32,15 @@ import secrets
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Request,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,6 +75,7 @@ from app.services import assistant_profiles
 from app.services import widget_service
 from app.services import escalation_service
 from app.services import lead_service
+from app.services import notifications
 from app.services import visitor_service
 from app.services.rag_answer import answer_query
 
@@ -237,22 +246,22 @@ async def widget_config(
     referer: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
 ) -> WidgetPublicConfig:
-    # Config is readable for draft/published so the dashboard can preview;
-    # the chat endpoints enforce 'published'. Domain check still applies
-    # when an allow-list is present and a published widget is requested.
+    # Only a published widget has a public config. Draft/paused widgets are
+    # indistinguishable from unknown keys here: the dashboard preview reads
+    # the authenticated widget record, so nothing legitimate needs an
+    # unpublished widget's branding/settings over this unauthenticated route.
     widget = await widget_service.get_widget_by_key(session, key)
-    if widget is None:
+    if widget is None or widget.status != WidgetStatus.published:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Widget not found.")
-    if widget.status == WidgetStatus.published:
-        domains = await widget_service.widget_domains(session, widget.id)
-        host = widget_service.origin_host(origin, referer)
-        if not widget_service.domain_allowed(
-            domains, host, require_allow_list=widget_service.domains_required()
-        ):
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "This widget is not authorized for this domain.",
-            )
+    domains = await widget_service.widget_domains(session, widget.id)
+    host = widget_service.origin_host(origin, referer)
+    if not widget_service.domain_allowed(
+        domains, host, require_allow_list=widget_service.domains_required()
+    ):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This widget is not authorized for this domain.",
+        )
     return WidgetPublicConfig(**widget_service.public_config_dict(widget, []))
 
 
@@ -409,9 +418,15 @@ async def start_session(
         ).all()
         messages = [
             {
+                "id": str(m.id) if getattr(m, "id", None) is not None else None,
                 "role": "assistant" if m.sender == MessageSender.agent else "user",
                 "content": m.message,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
+                # Citations stored with the reply, so a restored transcript
+                # shows the same sources the live answer carried.
+                "sources": (m.metadata_ or {}).get("sources") or []
+                if m.sender == MessageSender.agent
+                else [],
             }
             for m in rows
             if m.sender in (MessageSender.agent, MessageSender.customer)
@@ -425,6 +440,56 @@ async def start_session(
         messages=messages,
         session_token=session_token,
     )
+
+
+@public_router.get(
+    "/messages",
+    summary="Poll the visitor transcript (human replies included)",
+)
+async def widget_messages(
+    key: str,
+    visitor_id: str,
+    request: Request,
+    origin: Optional[str] = Header(default=None),
+    referer: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return the authorised visitor's transcript for live polling.
+
+    The loader polls this while the panel is open so a human reply from
+    the Studio inbox reaches the visitor without a page reload. The
+    session token is required exactly as for lead/escalate: an unknown
+    or unauthenticated visitor id reveals nothing.
+    """
+    widget = await _load_live_widget(session, key, origin=origin, referer=referer)
+    _check_ip_rate(request, widget, "messages")
+    ws = await _authorized_visitor_session(
+        session, widget, visitor_id, _presented_token(request)
+    )
+    messages: list[dict] = []
+    if ws.conversation_id is not None:
+        rows = (
+            await session.scalars(
+                select(Message)
+                .where(Message.conversation_id == ws.conversation_id)
+                .order_by(Message.created_at.asc())
+                .limit(100)
+            )
+        ).all()
+        messages = [
+            {
+                "id": str(m.id) if getattr(m, "id", None) is not None else None,
+                "role": "assistant" if m.sender == MessageSender.agent else "user",
+                "content": m.message,
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+                "sources": (m.metadata_ or {}).get("sources") or []
+                if m.sender == MessageSender.agent
+                else [],
+            }
+            for m in rows
+            if m.sender in (MessageSender.agent, MessageSender.customer)
+        ]
+    return {"conversation_id": ws.conversation_id, "messages": messages}
 
 
 # ─────────────────── chat core ───────────────────
@@ -443,6 +508,14 @@ async def _persist_and_answer(
     text: str,
 ) -> dict:
     """Persist the user message, run RAG, persist the answer. Returns payload."""
+    # Per-widget daily AI cap (denial-of-wallet): refuse before persisting
+    # anything or calling the model once today's allowance is used.
+    if not await widget_service.reserve_widget_daily_message(session, widget):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "This assistant has reached its daily message limit. "
+            "Please try again tomorrow or contact the business directly.",
+        )
     agent_id = await widget_service.resolve_agent_id(session, widget)
 
     # Cloud-service behaviour: a widget can stay published while its agent is
@@ -583,6 +656,16 @@ async def _persist_and_answer(
 
     # False when the reply is a fallback (no model produced it). Carried to the response and metadata.
     generated = bool(result.get("generated", False))
+    sources = [
+        WidgetChatSource(
+            type=s.get("type", "document"),
+            title=s.get("title") or s.get("document"),
+            url=s.get("url"),
+            page=s.get("page"),
+            score=s.get("score"),
+        ).model_dump()
+        for s in (result.get("sources") or [])
+    ]
     answer_msg: Optional[Message] = None
     if conversation is not None:
         answer_msg = Message(
@@ -595,6 +678,9 @@ async def _persist_and_answer(
                 "model": result.get("model"),
                 "generated": generated,
                 "handoff": handoff,
+                # Persisted so the inbox/history shows the citations the
+                # visitor was given, not just the live response.
+                "sources": sources,
             },
         )
         session.add(answer_msg)
@@ -654,17 +740,6 @@ async def _persist_and_answer(
             "confidence": result.get("confidence"),
         },
     )
-
-    sources = [
-        WidgetChatSource(
-            type=s.get("type", "document"),
-            title=s.get("title") or s.get("document"),
-            url=s.get("url"),
-            page=s.get("page"),
-            score=s.get("score"),
-        ).model_dump()
-        for s in (result.get("sources") or [])
-    ]
 
     await session.flush()
     return {
@@ -801,6 +876,7 @@ async def widget_stream(
 async def widget_lead(
     payload: WidgetLeadRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     origin: Optional[str] = Header(default=None),
     referer: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
@@ -830,7 +906,7 @@ async def widget_lead(
     # Enrich the conversation's lead with the submitted contact details (or
     # create one if the visitor never chatted first). Deduped on the
     # conversation so we never end up with two leads for one visitor.
-    await lead_service.upsert_conversation_lead(
+    lead = await lead_service.upsert_conversation_lead(
         session,
         organization_id=widget.organization_id,
         project_id=widget.project_id,
@@ -859,6 +935,10 @@ async def widget_lead(
         },
     )
     await session.commit()
+    # Announce after the commit, off the response path. The helper is an
+    # honest no-op (logged) when mail is not configured.
+    if lead is not None and getattr(lead, "id", None) is not None:
+        background_tasks.add_task(notifications.notify_lead_captured_by_id, lead.id)
     return WidgetOk(detail="Lead captured.")
 
 

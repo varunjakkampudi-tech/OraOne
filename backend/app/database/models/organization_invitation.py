@@ -1,9 +1,9 @@
 """OrganizationInvitation — pending team invites (Phase 12, Module 3).
 
-Invites are token-based: since the platform has no email service yet, the
-backend mints a secure token and the frontend surfaces a shareable
-``/app/invite/{token}`` link. A signed-in user whose email matches the
-invite can accept it to join the organisation.
+Invites are token-based: the backend mints a secure token, surfaces a
+shareable ``/auth/invitation?token={token}`` link once at creation, and stores only
+the token's SHA-256 digest in ``token``. A signed-in user whose email
+matches the invite can accept it to join the organisation.
 """
 
 from __future__ import annotations

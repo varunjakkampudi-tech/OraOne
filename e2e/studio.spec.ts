@@ -112,7 +112,7 @@ test.describe("OraOne OS hub and channel setup", () => {
     await expect(voice.getByText("Not connected yet", { exact: true })).toBeVisible();
   });
 
-  test("the navigation shows the four groups and keeps every studio route reachable", async ({
+  test("the navigation shows the plain-language groups and keeps every studio route reachable", async ({
     page,
   }) => {
     await page.goto("/studio");
@@ -120,25 +120,27 @@ test.describe("OraOne OS hub and channel setup", () => {
 
     const width = page.viewportSize()?.width ?? 1280;
     let nav: Locator;
-    if (width < 768) {
-      await page.getByRole("button", { name: "Menu" }).click();
+    if (width < 1024) {
+      // Below lg the full navigation lives in a sheet: the header Menu button
+      // on phones, the bottom navigation's More button on tablets.
+      await page.getByRole("button", { name: width < 768 ? "Menu" : "More" }).click();
       nav = page.getByRole("navigation", { name: "All studio sections" });
     } else {
       nav = page.getByRole("navigation", { name: "Studio sections" });
     }
 
-    for (const group of ["Conversations", "Channels", "Grow", "Build"]) {
+    for (const group of ["Start here", "Customers", "More channels", "Grow", "Settings"]) {
       await expect(nav.getByRole("region", { name: group })).toBeVisible();
     }
     await expect(nav.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
       "href",
       "/studio/channels/whatsapp",
     );
-    await expect(nav.getByRole("link", { name: "AI Studio" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Assistants" })).toHaveAttribute(
       "href",
       "/studio/assistants",
     );
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Account" })).toHaveAttribute(
       "href",
       "/studio/account",
     );
@@ -228,6 +230,36 @@ test.describe("studio with mocked API", () => {
     await expect(filter).toBeVisible();
     await expect(filter).toHaveValue("");
     await expect(page.getByRole("option", { name: "All channels" })).toBeAttached();
+  });
+
+  test("account page downloads the data export and gates account deletion", async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    await page.goto("/studio/account");
+    await waitForHydration(page);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
+    await expect(page.getByText(/never includes secrets/)).toBeVisible();
+    await expect(page.getByText(/not a claim that every copy is hard-erased/)).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my data (JSON)" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("oraone-account-export.json");
+    await expect(page.getByText(/has downloaded as oraone-account-export\.json/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Delete my account…" }).click();
+    const submit = page.getByRole("button", { name: "Delete my account", exact: true });
+    await expect(submit).toBeDisabled();
+    await page.getByLabel("Type your account email to confirm").fill("mock.user@example.test");
+    await expect(submit).toBeDisabled();
+    await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+    await expect(submit).toBeEnabled();
+    // The mock API is read-only, so the deletion itself is not submitted here;
+    // confirmation, blocker and success states are covered by Vitest.
+
+    await expectNoHorizontalScroll(page);
+    expect(errors, "no uncaught page errors").toEqual([]);
   });
 
   test("calls page shows its empty state", async ({ page }) => {

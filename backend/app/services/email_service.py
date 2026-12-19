@@ -1,9 +1,10 @@
 """Transactional email service.
 
-Renders the branded HTML templates under ``app/emails/templates`` and sends
-them over SMTP. Delivery is best-effort: when ``SMTP_HOST`` is not configured
-the rendered email is logged as not sent and the call returns ``False``, so
-callers never crash because mail is not configured.
+Renders the branded HTML templates under ``app/emails/templates``. Mail goes
+through Resend when ``RESEND_API_KEY`` is set, with SMTP as the fallback.
+Delivery is best-effort: when neither provider is configured the email is
+logged as not sent and the call returns ``False``, so callers never crash
+because mail is not configured, and nothing is reported as delivered.
 
 The renderer is dependency-free. Templates use ``{{ name }}`` placeholders whose
 values are HTML-escaped. A single ``__CONTENT__`` marker in ``_base.html`` is
@@ -12,19 +13,23 @@ where each body template is injected.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import logging
 import os
 import re
 import smtplib
 import ssl
+import uuid
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from functools import lru_cache
 from pathlib import Path
 
+from app.core.config import settings
 from app.core.log_redaction import redact_email
+from app.services import resend_client
 
 log = logging.getLogger("app.email")
 
@@ -51,8 +56,8 @@ def _smtp_config() -> dict | None:
 
 
 def delivery_configured() -> bool:
-    """True when SMTP settings are present, so mail can actually leave the server."""
-    return _smtp_config() is not None
+    """True when a mail provider is configured, so mail can actually leave."""
+    return bool(settings.resend_api_key) or _smtp_config() is not None
 
 
 def _send_via_smtp(*, to: str, subject: str, html_body: str, cfg: dict) -> bool:
@@ -112,6 +117,17 @@ def render(
     return shell.replace("__CONTENT__", body)
 
 
+def _html_to_text(html_body: str) -> str:
+    """Crude plain-text part for clients that do not render HTML."""
+    text = re.sub(r"(?is)<(script|style).*?</\1>", " ", html_body)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|h1|h2|tr|table)>", "\n\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    return "\n".join(line for line in lines if line).strip()
+
+
 def send_email(
     *,
     to: str,
@@ -119,13 +135,46 @@ def send_email(
     template: str,
     context: dict,
     preheader: str = "",
+    idempotency_key: str | None = None,
+    allow_resend: bool = True,
 ) -> bool:
     """Render and send an email. Returns True if handed off to a provider, else False.
 
-    Never raises on delivery failure — logs and returns False so callers can
-    fire-and-forget notifications without guarding every call site.
+    Resend is primary when configured; SMTP is the fallback. Never raises on
+    delivery failure — logs and returns False so callers can fire-and-forget
+    notifications without guarding every call site. ``idempotency_key``
+    lets a caller that retries (worker alerts) avoid a duplicate Resend
+    send; without one each call is a distinct message.
     """
     html_body = render(template, subject, context, preheader=preheader)
+
+    if allow_resend and settings.resend_api_key:
+        try:
+            sent = resend_client.send(
+                api_key=settings.resend_api_key,
+                from_address=settings.resend_from,
+                to=to,
+                subject=subject,
+                html=html_body,
+                text=_html_to_text(html_body),
+                idempotency_key=idempotency_key or uuid.uuid4().hex,
+            )
+        except Exception as exc:  # noqa: BLE001 - fall through to SMTP
+            log.warning(
+                "resend send failed -> to=%s template=%r error_type=%s",
+                redact_email(to),
+                template,
+                type(exc).__name__,
+            )
+            sent = False
+        if sent:
+            log.info(
+                "email sent via Resend -> to=%s template=%r",
+                redact_email(to),
+                template,
+            )
+            return True
+        log.warning("email_resend_failed_falling_back_to_smtp template=%r", template)
 
     smtp_cfg = _smtp_config()
     if smtp_cfg:
@@ -147,7 +196,7 @@ def send_email(
             )
 
     log.info(
-        "email (SMTP_HOST not configured) → to=%s template=%r [not sent]",
+        "email (no mail provider configured) -> to=%s template=%r [not sent]",
         redact_email(to),
         template,
     )
@@ -157,13 +206,105 @@ def send_email(
 # ── typed convenience wrappers (one per template) ──────────────────────────
 
 
-def send_login_otp(to: str, *, code: str, expires_in: str = "10 minutes") -> bool:
+#: Sign-in codes expire after this long. Keep in step with ``auth_service``.
+LOGIN_OTP_EXPIRES_IN = "5 minutes"
+
+
+def _login_otp_text(code: str, expires_in: str) -> str:
+    """Plain-text part of the sign-in email (clients that do not render HTML)."""
+    return (
+        f"Your OraOne sign-in code is {code}.\n\n"
+        f"It expires in {expires_in} and works once. Do not share it with anyone.\n\n"
+        "If you did not ask to sign in, you can ignore this email. "
+        "No one can sign in without this code.\n"
+    )
+
+
+def send_login_otp(
+    to: str, *, code: str, expires_in: str = LOGIN_OTP_EXPIRES_IN
+) -> bool:
+    """Email a sign-in code. Resend is primary; SMTP is the fallback.
+
+    Returns True only when a provider accepted the message. The caller
+    treats False as "no code was delivered". Synchronous: async callers
+    must run it off the event loop (``asyncio.to_thread``).
+    """
+    subject = f"{code} is your OraOne sign-in code"
+    preheader = "Enter this code to finish signing in."
+    context = {"code": code, "expires_in": expires_in}
+    if settings.resend_api_key:
+        html_body = render("login_otp.html", subject, context, preheader=preheader)
+        # Same recipient and code always map to the same key, so a retried
+        # request cannot send a second copy of an identical code.
+        idempotency_key = hashlib.sha256(f"login-otp|{to}|{code}".encode()).hexdigest()
+        if resend_client.send(
+            api_key=settings.resend_api_key,
+            from_address=settings.resend_from,
+            to=to,
+            subject=subject,
+            html=html_body,
+            text=_login_otp_text(code, expires_in),
+            idempotency_key=idempotency_key,
+        ):
+            return True
+        log.warning("login_otp_resend_failed_falling_back_to_smtp")
     return send_email(
         to=to,
-        subject=f"{code} is your OraOne sign-in code",
+        subject=subject,
         template="login_otp.html",
-        preheader="Enter this code to finish signing in.",
-        context={"code": code, "expires_in": expires_in},
+        preheader=preheader,
+        context=context,
+        allow_resend=False,
+    )
+
+
+def _email_change_otp_text(code: str, expires_in: str) -> str:
+    """Plain-text part of the email-change verification email."""
+    return (
+        f"Your OraOne email change code is {code}.\n\n"
+        f"It expires in {expires_in} and works once. Do not share it with anyone.\n\n"
+        "If you did not ask to change the email address on an OraOne account, "
+        "you can ignore this email. Nothing changes without this code.\n"
+    )
+
+
+def send_email_change_otp(
+    to: str, *, code: str, expires_in: str = LOGIN_OTP_EXPIRES_IN
+) -> bool:
+    """Email an email-change confirmation code to the new address.
+
+    Same delivery contract as :func:`send_login_otp`: Resend primary, SMTP
+    fallback, True only when a provider accepted the message. Synchronous:
+    async callers must run it off the event loop (``asyncio.to_thread``).
+    """
+    subject = f"{code} is your OraOne email change code"
+    preheader = "Enter this code to confirm your new email address."
+    context = {"code": code, "expires_in": expires_in}
+    if settings.resend_api_key:
+        html_body = render(
+            "email_change_otp.html", subject, context, preheader=preheader
+        )
+        idempotency_key = hashlib.sha256(
+            f"email-change-otp|{to}|{code}".encode()
+        ).hexdigest()
+        if resend_client.send(
+            api_key=settings.resend_api_key,
+            from_address=settings.resend_from,
+            to=to,
+            subject=subject,
+            html=html_body,
+            text=_email_change_otp_text(code, expires_in),
+            idempotency_key=idempotency_key,
+        ):
+            return True
+        log.warning("email_change_otp_resend_failed_falling_back_to_smtp")
+    return send_email(
+        to=to,
+        subject=subject,
+        template="email_change_otp.html",
+        preheader=preheader,
+        context=context,
+        allow_resend=False,
     )
 
 

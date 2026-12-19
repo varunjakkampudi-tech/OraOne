@@ -70,7 +70,9 @@ class Agent(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
 
     # Hot-path config kept on the agent row
     model: Mapped[str] = mapped_column(
-        String(80), nullable=False, default="openai/gpt-5.5"
+        String(80),
+        nullable=False,
+        default="google/gemini-2.5-flash",  # SAFE_DEFAULT_MODEL (cheap tier)
     )
 
     avatar_url: Mapped[Optional[str]] = mapped_column(String(500))

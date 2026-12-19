@@ -1439,10 +1439,34 @@ async def _persist_page(
         "links_found": len(extracted.get("links") or []),
     }
 
-    # chunk + embed
+    # chunk + embed (paid embeddings metered against the org's AI caps;
+    # exhaustion stores chunks without vectors instead of spending uncounted)
     epage = ExtractedPage(page=1, text=markdown, section=title)
     chunks = chunk_pages([epage], source_file=url)
-    embeddings = _embed_chunks([c.content for c in chunks])
+    chunk_texts = [c.content for c in chunks]
+    from app.providers.embeddings import get_embedding_provider
+
+    provider = get_embedding_provider()
+    if getattr(provider, "name", "") == "hash" or not chunk_texts:
+        embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
+    else:
+        from app.services import usage_service
+
+        reservation = await usage_service.reserve_ai_call(
+            session,
+            website.organization_id,
+            model=getattr(provider, "model", "embedding"),
+            prompt_tokens=max(1, sum(len(t) for t in chunk_texts) // 4),
+            max_output_tokens=0,
+            count_message=False,
+        )
+        if reservation is None:
+            embeddings = [None] * len(chunk_texts)
+        else:
+            embeddings = await asyncio.to_thread(_embed_chunks, chunk_texts)
+            await usage_service.settle_ai_call(
+                session, reservation, actual_tokens=reservation.token_estimate
+            )
 
     await session.execute(
         delete(DocumentChunk).where(DocumentChunk.website_page_id == page.id)

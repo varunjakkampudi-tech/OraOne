@@ -1,0 +1,318 @@
+# Changelog
+
+All notable changes to OraOne are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne has not had a
+public release yet and is not deployed to a production server, so everything
+below is under **Unreleased** until the first release is tagged.
+
+## [Unreleased]
+
+### Security: vite 8.1.7 (19 December 2026)
+
+- Upgraded vite 8.1.6 → 8.1.7, the fixed release for the critical advisory
+  flagged by the CI security job. Production build, typecheck and the
+  338-test unit suite pass on the upgraded toolchain.
+
+### Theme-match polish against the selected Muse 1 design (19 December 2026)
+
+- Landing hero now matches the selected theme proportions: tighter headline,
+  wider product panel with the lead-details column visible at desktop width,
+  indigo-tinted selected conversation, plain eyebrow (no pill), and the
+  secondary action as an underlined text link with arrow.
+- Sign-in left panel moved from a lavender wash to the theme's white/muted
+  ground; pricing hero and cards tightened (spacing, 12px radius, theme
+  shadow, smaller price); Studio sidebar gained the theme's small muted
+  icons beside each label, keeping 44px touch targets.
+- Mobile 1 bottom navigation (Home, Assistants, Inbox, Leads, More) on
+  mobile and tablet for Studio and the sample workspace; desktop keeps the
+  sidebar, same theme/icons/font everywhere.
+- GitHub Pages frontend preview: `PAGES_PREVIEW=1 bun run build` produces a
+  static SPA shell under `/OraOne/` (demo/sample data only, no backend or
+  keys) deployed by `.github/workflows/pages-preview.yml` from `develop`.
+  Production stays on the VPS from `main`.
+
+### North star: radical simplicity (18 December 2026)
+
+- Recorded in `docs/DECISIONS.md` §0 and the README: every screen must pass
+  "can a small non-technical business owner use this in minutes, without
+  help?" Studio navigation regrouped around that path (Start here →
+  Customers → More channels → Grow → Settings) with plain labels
+  ("Your documents", "Needs a person", "Assistants"), the assistants home
+  shows the three steps to go live, and editor wording drops jargon
+  ("Assistant settings", "Test your assistant").
+
+### Excellence audit fixes: widget lead capture, live replies, fail-closed quotas (18 December 2026)
+
+- The embeddable widget now completes the Product 1 loop for anonymous
+  visitors: after the first answer it offers a contact-details form
+  (honouring the collect-leads setting, now editable in Studio along with
+  suggested questions, offline message, position and the
+  "Talk to a person" escalation option), answers show their sources, and
+  the open panel polls the transcript so human inbox replies appear live
+  instead of only after a page reload.
+- Subscription and quota enforcement now defaults **on** outside
+  development; a production environment that forgets
+  `AUTHZ_ENFORCE_SUBSCRIPTION` / `AUTHZ_ENFORCE_QUOTAS` no longer
+  silently gives away usage. Explicit `false` remains the deliberate
+  monitored-rollout opt-out.
+- One-way doors closed: a lead can be unassigned (explicit null), and an
+  assistant's knowledge binding can return to "all active knowledge".
+- Provider error details are no longer returned to clients (logged
+  server-side, plain message returned); AI-cost usage is shown in dollars
+  instead of micro-USD; knowledge upload accepts the spreadsheet /
+  presentation / data formats the backend already parses; copy buttons
+  report failure instead of failing silently; the sample workspace
+  search shortcut (Ctrl/⌘K) now works; hashed assets and `widget.js`
+  get explicit cache headers at the edge.
+
+### Backend test suite hermetic and green without Postgres (18 December 2026)
+
+- The long-standing "36 failed + 1 error (Postgres not configured)" local
+  baseline was mostly not Postgres: 27 failures were ambient proxy
+  environment poisoning. httpx parses `NO_PROXY` at client construction, and
+  a bare `::1` entry makes it raise `InvalidURL` before any request, so
+  provider-send tests failed on proxied machines while CI stayed green.
+  `backend/conftest.py` now clears the proxy variables for every test, the
+  same hermetic treatment the mail provider already had.
+- The remaining failures were test wiring, not product code: the widget
+  daily-cap counter (`reserve_counter`) is now stubbed alongside the AI
+  budget reservation; webhook signature-rejection tests override the DB
+  dependency with a dummy session (rejection happens before any DB use);
+  and one workflow crash-recovery test was missing its Postgres-only skip
+  marker.
+- Result, verified locally with no Postgres and the proxy environment
+  intact: **1726 passed, 105 skipped, 0 failed**. The skipped tests are the
+  genuine Postgres-backed ones; CI provides Postgres and runs them.
+- Browser tests: two stale assertions fixed against the current UI (admin
+  Users live panel disabled in design preview; sample-demo CTA now points
+  to `/demo`), each re-run green at 390 px. The `test:e2e:<tag>` scripts
+  matched zero tests in the default Playwright config — the tagged legacy
+  suites are not in `testMatch` — so the scripts were removed and the
+  testing guide, README and development docs now describe the default
+  mocked-API suites, the real-backend journey config, and the legacy
+  suites' actual status truthfully.
+
+### Internal completion: Studio hub labels, admin support inbox, cleanup (18 December 2026)
+
+- Studio hub cards for Inbox, Marketing, Marketplace, Integrations and Calls
+  now read "Available today" (their screens exist) instead of the out-of-date
+  "Planned" / "Not connected yet" labels, and the Marketing card opens the
+  real `/studio/marketing` screen instead of a disabled "Set up" button.
+  "Available today" still does not claim provider setup behind a screen.
+- Admin Support page is now a live support inbox: verified platform admins
+  can list, search and filter the contact/demo/sales submissions stored by
+  `POST /api/contact` (`GET /api/super-admin/contact-submissions`, reads
+  audited without submission content). Read-only; replies go from the team
+  mailbox and no ticket status is invented.
+- Cleanup decisions closed: unused `alert` UI primitive and the unreferenced
+  October dashboard screenshot deleted; architecture complete-plan status
+  table corrected (contact forms, assignment, internal notes, channel code);
+  README/portfolio status restated to ~85% with the closed billing decision
+  removed from the external-blocker list.
+
+### Provider activation dry-run check (18 December 2026)
+
+- New operator script `backend/scripts/check_provider_config.py`: a
+  no-network, no-spend dry run that reports OpenRouter, Resend/SMTP,
+  WhatsApp, Instagram, Twilio, ElevenLabs and Turnstile as configured,
+  off, or partially configured, checks value formats and placeholder
+  values, and flags shared keys that differ between the root and backend
+  production env files. It never prints a setting value, so its output is
+  safe to share. Covered by `backend/tests/test_provider_config_check.py`.
+  It proves configuration shape only; each provider still needs its live
+  test before it can be called live.
+
+### Decisions recorded: free beta, AI caps, licence, Turnstile (18 December 2026)
+
+- New [decisions record](docs/DECISIONS.md) is the durable source for these
+  choices; README, configuration and deployment docs now point to it.
+- Billing stays a free beta: `ORAONE_FREE_ACCESS_ONLY=true` by default, no
+  paid checkout and no published prices until legal approval, a production
+  server and a payment provider are all ready. Pricing copy remains honest
+  free-beta / request-access wording.
+- Free-plan AI caps documented with their verified values: 100 AI
+  messages/day, 250,000 tokens/month, and estimated-spend caps of US$1/day
+  and US$5/month per organization (`AI_DAILY_USD_CAP` /
+  `AI_MONTHLY_USD_CAP`, environment-tunable), with
+  `google/gemini-2.5-flash` as the cheap default model. Caps are a hard
+  stop with an honest message, reserved before any model call.
+- `LICENSE` holder is now named generically as OraOne only (proprietary,
+  all rights reserved, viewing/evaluation only, contact founder@oraone.in);
+  the previous company-entity name was removed from the LICENSE, README and
+  licensing audit because no such entity has been confirmed.
+- Cloudflare Turnstile is the chosen CAPTCHA, optional and off unless
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are configured; without
+  keys the existing rate limits and email-code sign-in apply. The Cloudflare
+  account and keys are an external owner step.
+- Conversation `assigned_to` is documented as workflow routing only: read
+  access stays owner-scoped and assignment grants no access.
+- Account self-service: email change (new address verified by code before
+  it becomes the sign-in identity) and session list/revoke (see your own
+  active sessions, revoke a session so its refresh token is rejected).
+
+### Performance and documentation truthfulness (December 2026)
+
+- Frontend assets are now served pre-compressed (gzip/brotli) by the app
+  server itself, unused React Query provider removed, home page no longer
+  bundles all marketing/docs content, and the three stylesheets ship as
+  one file in the same cascade order. Home preloaded assets drop from
+  ~782KB to ~728KB raw (~153KB brotli).
+- Theme v3 documented as canonical across README and design docs,
+  superseding Ink & Amber/Sora references; README status updated with
+  external blockers; homepage/status copy states sign-up is closed until
+  legal approval; stale media review and Sora font licence removed.
+
+### Studio live-verification fixes (December 2026)
+
+- Studio desktop navigation is now a left sidebar instead of a four-row
+  sticky header, so content starts near the top of the viewport.
+- Assistant cards show the assistant's real description and status instead
+  of collapsing every non-picker description to "Other".
+- Knowledge document table fits phone widths (chunk count and upload date
+  move out of the small-screen table; the delete action is no longer
+  clipped), inbox/leads search fields no longer overlap their controls,
+  and the widget embed code wraps instead of clipping on phones.
+
+### Theme v3 — white / ink / indigo (December 2026)
+
+- Complete visual redesign to the selected Stripe-like theme: white ground,
+  ink text, indigo primary, hairline borders, Inter everywhere (Sora
+  removed). Applied to marketing, pricing, docs, legal, contact, demo,
+  auth, onboarding, Studio, admin, the embeddable widget and the sample
+  workspace. Logo, favicon and OG image regenerated in indigo.
+- Primary call to action is now "Request access" while sign-ups stay
+  closed until legal documents are approved; billing remains free/off
+  with payments disabled, stated plainly on the billing screen.
+- Self-serve account data controls wired into Studio account settings:
+  download the account export as JSON (scope and exclusions stated in the
+  UI and the file), and delete the account after re-typing the account
+  email plus `DELETE`, with backend blockers (workspace with other active
+  members, last platform super-admin) shown plainly and the honest
+  retention note after deletion. Hard-erasure retention rules remain an
+  owner/legal decision.
+
+### Non-UI truthfulness and hardening (December 2026)
+
+- Contact copy routes support/privacy/security questions to the only
+  confirmed mailbox, founder@oraone.in (labels kept); sign-in code expiry
+  copy corrected to five minutes everywhere; staff inbox replies marked
+  available for website chat with the channel-setup caveat for
+  WhatsApp/Instagram/email.
+- `/docs/integrations` added to the route manifest and sitemap, with a test
+  that every indexable file route is listed.
+- API docs (Swagger/ReDoc/OpenAPI) are no longer served in production-like
+  environments; unpublished widget config is no longer publicly readable;
+  the free beta plan gets a real REST API cap (30 requests/minute);
+  idempotency keys are scoped by method and body fingerprint (422 on reuse
+  with a different body); escalation email and embedding calls no longer
+  block the event loop.
+- Dead code/dependencies removed (`signed_webhook`, `react-hook-form`;
+  `requests`/`httpx2` moved to dev requirements); Caddy CSP drops the unused
+  Google Fonts hosts and the unsubmitted HSTS preload claim; production
+  compose no longer migrates twice.
+- Sign-in, dev-login and refresh responses no longer return access/refresh
+  tokens in the JSON body; the session lives only in httpOnly cookies
+  (response body is just `token_type`/`expires_in`).
+- Stale documentation corrected (cleanup inventory, e2e README, portfolio,
+  product guide, roadmap, security and Hostinger guides).
+- Knowledge screen: website ingest is now wired to the crawl backend (add a
+  page or whole site, real pending/crawling/ready/failed/paused states,
+  pause/resume/cancel/recrawl/delete), and document processing plus crawls
+  poll automatically until they finish instead of needing a manual refresh.
+- Inbox thread: export a conversation as Markdown or JSON and delete it
+  (with confirmation), wired to the existing backend endpoints.
+  Conversations can now be assigned to a teammate (or unassigned) from the
+  thread: `POST /conversations/{id}/assign` is owner-scoped like the rest
+  of the conversation surface, the assignee must be an active member of
+  the organization, and `assigned_to` is returned in conversation
+  list/detail responses. Assignment records follow-up responsibility; it
+  does not change who can open the thread.
+- Sales page call-to-action copy now matches the "Request access" action
+  (it previously said "then sign in" while sign-ups are closed).
+- Account data export and deletion backend. The export endpoint returns the
+  signed-in caller's account record, recorded signup consents and
+  organization/project memberships, with its scope and exclusions stated in
+  the payload (secrets and other members' data are never exported). The
+  delete endpoint requires re-typing
+  the account email plus `DELETE`, is refused while the caller owns a
+  workspace with other active members or is the only active platform
+  super-admin, then soft-deletes solely-owned workspaces, removes
+  memberships, revokes API keys and pending invitations, anonymises the
+  user row and revokes every session. Typed frontend API helpers added;
+  self-serve UI wiring followed with Theme v3 (above); hard-erasure
+  retention rules remain an owner/legal decision.
+
+### Phase 3–5 — Product completeness, deployment artifacts, premium repo (December 2026)
+
+- Citations persisted and shown in playground/inbox/widget; lead and contact
+  owner notifications via Resend with honest no-op when mail is unconfigured.
+- Worker sweeps for stuck documents/crawls/syncs; Meta webhook full-batch
+  processing; search/pagination hardening; free-plan quotas enforced.
+- Real-backend journey E2E spec (CI-gated), typed Studio API helpers.
+- Deployment artifacts: unified `.env.production` contract, SHA-tagged images,
+  Redis password/persistence, encrypted backup + restore-drill scripts,
+  CI-gated deploy with pinned SSH host key (no server provisioned yet).
+- Admin console wired to real platform-role verification with live panels,
+  confirmed product/entitlement/flag writes, and a paginated users directory.
+- Premium README, wording sweep, cleanup of unreferenced assets and 28 unused
+  frontend dependencies.
+
+### Phase 2 — Ink & Amber brand, truthful marketing, premium Studio (December 2026)
+
+#### Added
+
+- Ink & Amber design system: deep ink navy for text and primary actions, warm
+  amber as the single brand accent, warm paper ground, self-hosted Inter and
+  Sora variable fonts (`public/fonts/`, with licence file).
+- SVG logo component (`src/components/oraone/logo.tsx`) — ink tile, paper "O"
+  ring, amber notification dot — plus `public/favicon.svg` and
+  `public/og-image.png` with Open Graph / JSON-LD metadata.
+- Workspace switcher, team invite flow and a labelled sample-demo banner so
+  example data is never mistaken for a real workspace.
+- Signup consents and escalation-note drafts, ported and hardened from the
+  development branch.
+
+#### Changed
+
+- Public marketing rewritten around the truthful wedge: **website AI chat +
+  lead capture is the product today**; WhatsApp, voice calls and
+  Telugu-language chat are labelled roadmap everywhere they appear.
+- Pricing page states plainly that OraOne is free while in beta, billing is
+  off and no payment details are collected; paid pricing will be announced in
+  advance. No invented prices, customers or testimonials.
+- Legal and contact pages made honest (drafts for review; real contact
+  founder@oraone.in); `robots.txt` and sitemap generation hardened so private
+  and unapproved pages stay out of the index.
+- Studio and auth screens rebuilt to the premium design system.
+
+#### Removed
+
+- Studio screenshot images (`public/media/studio-*.jpg`) and the old logo /
+  workspace-preview PNGs. Product framing now uses labelled sample-data
+  mockups; see [docs/operations/MEDIA-REVIEW.md](docs/operations/MEDIA-REVIEW.md).
+
+### Phase 1 — Security hardening and public-repo safety (December 2026)
+
+#### Added
+
+- Channel ownership verification; AI metering with model allowlist and spend
+  caps; storage quotas; encrypted webhook and Telegram secrets; OpenRouter as
+  the only AI provider (reranking is heuristic/local).
+- Fail-closed `ENVIRONMENT` handling and production startup checks;
+  disabled-user session revocation; hashed OTP, refresh, share and invite
+  tokens; cache TTLs.
+- Email sign-in codes via Resend (primary) with SMTP fallback.
+- CI security gates: gitleaks secret scan (fails on findings), bun audit
+  (high/critical) and pip-audit; environment templates with placeholders only.
+- Threat model, risk register, feature matrix and legal drafts ported into
+  `docs/`.
+
+#### Changed
+
+- Development credentials scrubbed from the repository; seed accounts have no
+  committed passwords and the seed script refuses to run outside an explicit
+  `development` environment.
+- Proprietary all-rights-reserved `LICENSE` for the public repository.
+- October 2026 status documents archived under `docs/archive/2026-10-stage-a/`
+  and marked superseded; webhook handling made commit-before-ack and
+  rate limiting made fail-closed.

@@ -1,0 +1,45 @@
+name: GitHub Pages UI preview
+
+# Frontend-only live preview for UI tracking. Demo/sample data only:
+# no backend, no API keys, no secrets. Production deploys stay on the VPS
+# from main via deploy.yml.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build static preview (SPA shell under /OraOne/)
+        env:
+          PAGES_PREVIEW: "1"
+        run: bun run build
+      - name: SPA fallback for deep links
+        run: cp dist/client/index.html dist/client/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/client
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

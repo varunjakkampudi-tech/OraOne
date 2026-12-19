@@ -22,11 +22,13 @@ async def test_followups_respect_operator_model_pin(monkeypatch):
                 content="First question?\nSecond question?\nThird question?"
             )
 
-    monkeypatch.setenv("AI_FORCE_MODEL", "openrouter/free")
+    monkeypatch.setenv("AI_FORCE_MODEL", "google/gemini-2.5-pro")
     monkeypatch.setattr(rag_answer, "get_provider", lambda: Provider())
-    assert rag_answer._effective_model("paid/model") == "openrouter/free"
-    await rag_answer._related_questions("question", [], True, model="paid/model")
-    assert calls == ["openrouter/free"]
+    assert rag_answer._effective_model("paid/model") == "google/gemini-2.5-pro"
+    await rag_answer._related_questions(
+        object(), uuid4(), "question", [], True, model="paid/model"
+    )
+    assert calls == ["google/gemini-2.5-pro"]
 
 
 def test_unpinned_model_preserves_explicit_selection(monkeypatch):
@@ -53,3 +55,9 @@ async def test_explicit_empty_scope_skips_hybrid_search(monkeypatch):
     assert result["sources"] == []
     assert result["context_chunks"] == 0
     assert result["grounded"] is False
+
+
+def test_non_catalogue_operator_pin_is_ignored(monkeypatch):
+    """A pin outside the catalogue must not route spend to an unpriced model."""
+    monkeypatch.setenv("AI_FORCE_MODEL", "openrouter/free")
+    assert rag_answer._effective_model("paid/model") == "paid/model"

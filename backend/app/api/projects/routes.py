@@ -42,6 +42,7 @@ from app.schemas.projects import (
     ProjectRead,
     ProjectUpdate,
 )
+from app.services import usage_service
 from app.services.audit import audit
 
 router = APIRouter(tags=["projects"])
@@ -135,6 +136,8 @@ async def create_project(
     ctx: OrgContext = Depends(require_role("owner", "admin")),
     session: AsyncSession = Depends(get_db),
 ) -> ProjectRead:
+    # Free-beta quota: the free plan includes one workspace (project).
+    await usage_service.enforce_quota(session, ctx.organization_id, "projects")
     slug = await _unique_slug(
         session, ctx.organization_id, payload.slug or payload.name
     )

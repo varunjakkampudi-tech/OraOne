@@ -59,7 +59,11 @@ async def get_platform_admin(
         )
 
     user = await session.scalar(select(User).where(User.auth_subject == auth_subject))
-    if user is None or user.role not in {UserRole.super_admin, UserRole.admin}:
+    if (
+        user is None
+        or user.status.value != "active"
+        or user.role not in {UserRole.super_admin, UserRole.admin}
+    ):
         # Same opaque message whether the user is unknown or simply not an
         # administrator — never reveal role policy details.
         raise HTTPException(

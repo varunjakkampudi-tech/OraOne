@@ -31,6 +31,11 @@ class ChannelRead(BaseModel):
     configuration: dict[str, str] = Field(default_factory=dict)
     # Display-only forms of stored secrets, for example {"sdk_secret": "••••a1b2"}.
     masked_secrets: dict[str, str] = Field(default_factory=dict)
+    # Ownership proof for routing identifiers (WhatsApp/Instagram/voice/
+    # email): "verified" | "pending_verification" | "not_required".
+    # Inbound messages route only to verified bindings.
+    identifier_verified: bool = False
+    verification_status: str = "not_required"
     # Present only in the response that generated the secret.
     one_time_secret: Optional[OneTimeSecret] = None
 
@@ -132,3 +137,19 @@ class DomainsResponse(BaseModel):
 
 class PublishRequest(BaseModel):
     publish: bool = True
+
+
+class VerificationChallengeRead(BaseModel):
+    channel: str
+    verification_status: str
+    delivered: bool
+    instructions: str
+    expires_at: Optional[datetime] = None
+
+
+class VerificationCodeIn(BaseModel):
+    """Code delivered to the claimed identifier (email/voice proof)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: Optional[str] = Field(default=None, max_length=32)

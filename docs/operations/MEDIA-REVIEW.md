@@ -1,6 +1,6 @@
 # Public media review
 
-Status: **not visually reviewed.** No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
+Status: **not visually reviewed** (brand assets below derive from the Theme v3 logo component; the favicon SVG was checked in code — indigo tile, white ring/dot — but no image was visually inspected). No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
 
 ## Images used on the public site
 
@@ -17,15 +17,28 @@ No image in this list is known to show a person or a client logo, so no replacem
 
 ## Generated images not referenced by the public site
 
-These files exist in `public/media/generated` but no source file references them (checked by searching `src/`, `docs/` and `e2e/`):
+None remain: the 13 previously unreferenced generated images (`hero-*`, `feature-*`,
+`use-*`, `about-mission.webp`) were deleted in the December 2026 cleanup (see
+[CLEANUP-INVENTORY](CLEANUP-INVENTORY.md)). `public/media/generated/` now holds only
+the four referenced `solution-*.webp` files above. Do not add new generated images to
+a public page until the owner has viewed them.
 
-- `hero-home.webp`, `hero-product.webp`
-- `feature-widget.webp`, `feature-knowledge.webp`, `feature-inbox.webp`, `feature-leads.webp`
-- `use-dental.webp`, `use-plumbing.webp`, `use-fitness.webp`, `use-shop.webp`, `use-legal.webp`, `use-letting.webp`
-- `about-mission.webp`
+## Studio screenshots — deleted in Phase 2
 
-They are not visible to visitors. They are left in place (not deleted). Do not reference them on a public page until the owner has viewed them.
+The product-screen captures that used to live at `public/media/studio-inbox.jpg`,
+`studio-install.jpg`, `studio-assistant-editor.jpg`, `studio-assistants.jpg`,
+`studio-knowledge.jpg` and `studio-leads.jpg` were **deleted in Phase 2** (with the old
+logo and workspace-preview PNGs). They showed a personal account email in the header, so
+they must not be restored or republished. The public site now frames the product with
+labelled sample-data mockups instead (`src/components/site/images.ts` records this rule).
+Any future screenshot must be captured from a generic sample workspace, checked for real
+names, phone numbers and email addresses, and added to this review before publishing.
 
-## Related files outside this set
+## Brand assets (Theme v3)
 
-The product screens `public/media/studio-inbox.jpg`, `studio-install.jpg`, `studio-assistant-editor.jpg`, `studio-knowledge.jpg` and `studio-leads.jpg` are captures of the running app shown in the public product page (`templates.tsx`). They are not generated images and were not reviewed here. Because they are captures of sample data, the owner should check that they show no real names, phone numbers or email addresses.
+- `public/favicon.svg` / `public/favicon.png` and `public/og-image.png` carry the
+  Theme v3 mark (indigo `#4F46E5` tile, white "O" ring and dot); the source
+  component is `src/components/oraone/logo.tsx`. No people, customers or third-party
+  logos.
+- `public/fonts/` holds the self-hosted Inter variable font (the only family; Sora
+  was removed with Theme v3) with its licence file (`public/fonts/LICENSE.txt`).

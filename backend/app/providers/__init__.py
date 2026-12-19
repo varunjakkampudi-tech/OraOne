@@ -22,8 +22,27 @@ from app.providers.base import (
 
 log = logging.getLogger("app.providers")
 
-#: Default model id, overridable with ``OPENROUTER_MODEL``.
-DEFAULT_MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-5.5")
+
+#: Default model id: the cheap catalogue default, overridable with
+#: ``OPENROUTER_MODEL`` only to another catalogue model. An unknown id is
+#: ignored (fail closed to the cheap default) so a typo or a stale env value
+#: can never route spend to an unpriced, unallowlisted model.
+def _default_model() -> str:
+    from app.core.model_catalogue import SAFE_DEFAULT_MODEL, get_model
+
+    configured = os.environ.get("OPENROUTER_MODEL", "").strip()
+    if configured and get_model(configured) is not None:
+        return configured
+    if configured:
+        log.warning(
+            "OPENROUTER_MODEL %r is not in the model catalogue; using %s",
+            configured,
+            SAFE_DEFAULT_MODEL,
+        )
+    return SAFE_DEFAULT_MODEL
+
+
+DEFAULT_MODEL = _default_model()
 
 
 @lru_cache(maxsize=1)

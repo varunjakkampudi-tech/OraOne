@@ -15,6 +15,8 @@ export type Lead = {
   temperature: string;
   score: number;
   notes: string | null;
+  assigned_to?: string | null;
+  tags?: string[];
   created_at: string;
   updated_at: string;
   // Read-only consent provenance, returned by the API from the lead's extra blob.
@@ -50,8 +52,28 @@ export function getLeadStats(projectId: string) {
   return apiRequest<LeadStats>("/leads/stats", { projectId });
 }
 
+/** Fields accepted by PATCH /leads/{id} (LeadUpdate). Omitted = unchanged. */
+export type LeadPatch = {
+  name?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  intent?: string;
+  status?: string;
+  temperature?: string;
+  score?: number;
+  /** A member id, or null to unassign. Omitted = unchanged. */
+  assigned_to?: string | null;
+  notes?: string;
+  tags?: string[];
+};
+
+export function patchLead(projectId: string, leadId: string, patch: LeadPatch) {
+  return apiRequest<Lead>(`/leads/${leadId}`, { method: "PATCH", body: patch, projectId });
+}
+
 export function updateLeadStatus(projectId: string, leadId: string, status: string) {
-  return apiRequest<Lead>(`/leads/${leadId}`, { method: "PATCH", body: { status }, projectId });
+  return patchLead(projectId, leadId, { status });
 }
 
 // Contact import (CSV / XLSX). Preview writes nothing; commit re-sends the same file

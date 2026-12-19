@@ -442,8 +442,8 @@ writes one scrubbed `error_events` row. Rows older than 30 days are deleted once
   `message.created`, both from the public API (`backend/app/api/public_api/routes.py`). The event
   catalogue in `webhook_service.event_catalogue()` lists more (for example `workflow_finished`,
   `document_processed`, `lead_generated`, `widget.escalation`), but no code path emits them.
-- Each delivery is signed with `X-OraOne-Signature: sha256=<HMAC-SHA256>`, with a delivery id and
-  timestamp header (`backend/app/services/signed_webhook.py`).
+- Each delivery is signed with `X-OraOne-Signature: t=<timestamp>,v1=<HMAC-SHA256>`, with event and
+  delivery-id headers (`backend/app/services/webhook_service.py`).
 
 ## 9. Security boundaries
 

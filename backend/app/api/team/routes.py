@@ -45,7 +45,11 @@ router = APIRouter(tags=["team"])
 _APP_URL = os.getenv("APP_URL", "http://localhost:3000")
 
 
-def _invitation_read(inv: OrganizationInvitation, *, with_url: bool) -> InvitationRead:
+def _invitation_read(
+    inv: OrganizationInvitation, *, raw_token: str | None = None
+) -> InvitationRead:
+    # Invite rows store only a token digest, so a usable link can be shown
+    # only at creation time, when the raw token is at hand.
     invited_by = None
     if inv.invited_by is not None:
         invited_by = inv.invited_by.full_name or inv.invited_by.email
@@ -55,8 +59,8 @@ def _invitation_read(inv: OrganizationInvitation, *, with_url: bool) -> Invitati
         role=inv.role.value,
         status=inv.status.value,
         invited_by=invited_by,
-        invite_url=team_service.build_invite_url(_APP_URL, inv.token)
-        if with_url
+        invite_url=team_service.build_invite_url(_APP_URL, raw_token)
+        if raw_token
         else None,
         expires_at=inv.expires_at,
         created_at=inv.created_at,
@@ -163,7 +167,7 @@ async def list_invitations(
 ) -> InvitationListResponse:
     repo = TeamRepository(session, ctx.organization_id)
     invites = await repo.list_invitations()
-    items = [_invitation_read(i, with_url=True) for i in invites]
+    items = [_invitation_read(i) for i in invites]
     return InvitationListResponse(items=items, total=len(items))
 
 
@@ -177,7 +181,7 @@ async def create_invitation(
 ) -> InviteCreateResponse:
     # Phase 12 Module 2: enforce the plan's seat (users) quota before inviting.
     await usage_service.enforce_quota(session, ctx.organization_id, "users")
-    invite = await team_service.create_invitation(
+    invite, raw_invite_token = await team_service.create_invitation(
         session,
         organization_id=ctx.organization_id,
         invited_by_user_id=ctx.user_id,
@@ -203,13 +207,13 @@ async def create_invitation(
             org_name=org.name if org else "your team",
             inviter_name=(invite.invited_by.full_name or invite.invited_by.email),
             role=invite.role.value,
-            accept_url=team_service.build_invite_url(_APP_URL, invite.token),
+            accept_url=team_service.build_invite_url(_APP_URL, raw_invite_token),
         )
     except Exception:  # pragma: no cover - notifications never block the API
         pass
 
     return InviteCreateResponse(
-        invitation=_invitation_read(invite, with_url=True),
+        invitation=_invitation_read(invite, raw_token=raw_invite_token),
         message=f"Invitation ready for {invite.email}. Share the link to let them join.",
     )
 

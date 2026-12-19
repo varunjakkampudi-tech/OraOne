@@ -25,7 +25,7 @@ import re
 from datetime import datetime, timezone
 from typing import Optional
 
-from app.core.config_registry import BY_NAME, runtime_environment
+from app.core.config_registry import BY_NAME
 
 log = logging.getLogger("app.config_overrides")
 
@@ -47,6 +47,30 @@ def _sync_dsn(url: str) -> str:
 
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", "").strip()
+
+
+def _console_environment() -> str:
+    """Map this process to the console's ``local``/``production`` buckets.
+
+    Fail closed via the canonical mapping: only explicit development
+    environments read ``local`` overrides; unset/unknown ENVIRONMENT reads
+    ``production`` overrides, never the local ones. This runs during
+    :mod:`app.core.config` import, before the ``settings`` object exists,
+    so it must not import ``settings`` unconditionally -- that is a
+    circular import that stops the process booting whenever
+    ``DATABASE_URL`` is set. Once ``settings`` exists (reload path) it
+    wins, so test environment overrides are honoured.
+    """
+    from app.core import config as _config
+
+    settings = getattr(_config, "settings", None)
+    if settings is not None:
+        return "local" if settings.is_development else "production"
+    return (
+        "local"
+        if _config.is_development_environment(os.environ.get("ENVIRONMENT"))
+        else "production"
+    )
 
 
 def read_stored_overrides(
@@ -121,8 +145,8 @@ def apply_stored_overrides_at_startup() -> list[str]:
     url = database_url()
     if not url:
         return []
-    environment = runtime_environment(os.environ.get("ENVIRONMENT"))
     try:
+        environment = _console_environment()
         values = read_stored_overrides(url, environment)
     except Exception as exc:  # never block startup on the console store
         log.warning(
@@ -137,6 +161,6 @@ async def reload_stored_overrides() -> list[str]:
     url = database_url()
     if not url:
         return []
-    environment = runtime_environment(os.environ.get("ENVIRONMENT"))
+    environment = _console_environment()
     values = await asyncio.to_thread(read_stored_overrides, url, environment)
     return apply_overrides(values)

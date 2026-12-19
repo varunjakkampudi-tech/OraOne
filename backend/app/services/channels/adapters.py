@@ -23,6 +23,7 @@ import httpx
 from twilio.request_validator import RequestValidator
 
 from app.database.models.agent_channel import AgentChannel
+from app.services.channels import binding_secrets
 from app.services.channels.config import get_channels_config
 
 log = logging.getLogger("app.channels.adapters")
@@ -70,6 +71,23 @@ class ChannelAdapter:
         params: dict[str, str],
     ) -> Optional[ParsedInbound]:
         raise NotImplementedError
+
+    def parse_all(
+        self,
+        *,
+        form: dict[str, Any],
+        json: Optional[dict[str, Any]],
+        headers: dict[str, str],
+        params: dict[str, str],
+    ) -> list[ParsedInbound]:
+        """Every message in one webhook delivery.
+
+        Most providers deliver one message per request; Meta batches many
+        entries/messages into a single POST, so its adapters override this.
+        Dropping all but the first would silently lose customer messages.
+        """
+        parsed = self.parse(form=form, json=json, headers=headers, params=params)
+        return [parsed] if parsed is not None else []
 
     async def send(
         self, *, binding: AgentChannel, parsed: ParsedInbound, text: str
@@ -193,40 +211,61 @@ class MetaWhatsAppAdapter(ChannelAdapter):
     channels = ("whatsapp",)
 
     def parse(self, *, form, json, headers, params):
+        batch = self.parse_all(form=form, json=json, headers=headers, params=params)
+        return batch[0] if batch else None
+
+    def parse_all(self, *, form, json, headers, params):
         if not json or json.get("object") != "whatsapp_business_account":
-            return None
+            return []
+        out: list[ParsedInbound] = []
         for entry in json.get("entry") or []:
+            if not isinstance(entry, dict):
+                continue
             for change in entry.get("changes") or []:
-                value = change.get("value") or {}
-                messages = value.get("messages") or []
-                if not messages:
-                    # Status callbacks (delivered, read) arrive without messages.
+                if not isinstance(change, dict):
                     continue
-                message = messages[0]
-                sender = message.get("from")
-                text = ((message.get("text") or {}).get("body") or "").strip()
-                if message.get("type") != "text" or not sender or not text:
-                    return None
+                value = change.get("value") or {}
+                # Status callbacks (delivered, read) arrive without messages.
                 contacts = value.get("contacts") or []
-                profile = (contacts[0].get("profile") or {}) if contacts else {}
+                names = {
+                    str(c.get("wa_id")): (c.get("profile") or {}).get("name")
+                    for c in contacts
+                    if isinstance(c, dict) and c.get("wa_id")
+                }
+                fallback_name = (
+                    (contacts[0].get("profile") or {}).get("name")
+                    if contacts and isinstance(contacts[0], dict)
+                    else None
+                )
                 phone_number_id = str(
                     (value.get("metadata") or {}).get("phone_number_id") or ""
                 )
-                wamid = message.get("id")
-                return ParsedInbound(
-                    channel="whatsapp",
-                    provider=self.provider,
-                    text=text,
-                    to_address=phone_number_id or None,
-                    name=profile.get("name"),
-                    phone=sender,
-                    external_id=sender,
-                    external_thread_id=sender,
-                    reply_to=sender,
-                    provider_message_id=f"meta:{wamid}" if wamid else None,
-                    meta={"message_id": wamid},
-                )
-        return None
+                for message in value.get("messages") or []:
+                    if not isinstance(message, dict):
+                        continue
+                    sender = message.get("from")
+                    text = ((message.get("text") or {}).get("body") or "").strip()
+                    # A non-text or empty item is skipped, never allowed to
+                    # abort the rest of the batch.
+                    if message.get("type") != "text" or not sender or not text:
+                        continue
+                    wamid = message.get("id")
+                    out.append(
+                        ParsedInbound(
+                            channel="whatsapp",
+                            provider=self.provider,
+                            text=text,
+                            to_address=phone_number_id or None,
+                            name=names.get(str(sender)) or fallback_name,
+                            phone=sender,
+                            external_id=sender,
+                            external_thread_id=sender,
+                            reply_to=sender,
+                            provider_message_id=f"meta:{wamid}" if wamid else None,
+                            meta={"message_id": wamid},
+                        )
+                    )
+        return out
 
     async def send(self, *, binding, parsed, text):
         cfg = get_channels_config()
@@ -275,10 +314,19 @@ class MetaInstagramAdapter(ChannelAdapter):
     channels = ("instagram",)
 
     def parse(self, *, form, json, headers, params):
+        batch = self.parse_all(form=form, json=json, headers=headers, params=params)
+        return batch[0] if batch else None
+
+    def parse_all(self, *, form, json, headers, params):
         if not json or json.get("object") != "instagram":
-            return None
+            return []
+        out: list[ParsedInbound] = []
         for entry in json.get("entry") or []:
+            if not isinstance(entry, dict):
+                continue
             for event in entry.get("messaging") or []:
+                if not isinstance(event, dict):
+                    continue
                 message = event.get("message") or {}
                 # Read receipts, postbacks and echoes of our own replies carry no
                 # inbound text from a customer, so they are skipped.
@@ -290,18 +338,20 @@ class MetaInstagramAdapter(ChannelAdapter):
                 if not text or not sender or not recipient:
                     continue
                 mid = message.get("mid")
-                return ParsedInbound(
-                    channel="instagram",
-                    provider=self.provider,
-                    text=text,
-                    to_address=recipient,
-                    external_id=sender,
-                    external_thread_id=sender,
-                    reply_to=sender,
-                    provider_message_id=f"meta_instagram:{mid}" if mid else None,
-                    meta={"message_id": mid},
+                out.append(
+                    ParsedInbound(
+                        channel="instagram",
+                        provider=self.provider,
+                        text=text,
+                        to_address=recipient,
+                        external_id=sender,
+                        external_thread_id=sender,
+                        reply_to=sender,
+                        provider_message_id=f"meta_instagram:{mid}" if mid else None,
+                        meta={"message_id": mid},
+                    )
                 )
-        return None
+        return out
 
     async def send(self, *, binding, parsed, text):
         cfg = get_channels_config()
@@ -369,7 +419,12 @@ class TelegramAdapter(ChannelAdapter):
         )
 
     async def send(self, *, binding, parsed, text):
-        token = (binding.configuration or {}).get("bot_token") or parsed.bot_token
+        # Stored encrypted (bot_token_encrypted); legacy plaintext rows are
+        # still read by binding_secrets. The path token is the fallback.
+        token = (
+            binding_secrets.read_secret(binding.configuration, "bot_token")
+            or parsed.bot_token
+        )
         if not token or not text or parsed.reply_to is None:
             return False
         url = f"https://api.telegram.org/bot{token}/sendMessage"

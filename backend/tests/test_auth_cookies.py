@@ -27,16 +27,23 @@ def isolated_rate_limit_cache(monkeypatch):
     monkeypatch.setattr(rate_limit, "_cache", lambda: cache)
 
 
+_SENT_CODES: dict[str, str] = {}
+
+
 @pytest.fixture(autouse=True)
 def stub_code_delivery(monkeypatch):
-    """No SMTP in tests: report the code as delivered so sign-in can proceed."""
+    """No SMTP in tests: capture the code as the inbox would receive it.
+
+    The cache stores only a keyed digest of the code, so tests must read it
+    from the delivery stub, never from the cache.
+    """
     from app.services import email_service
 
-    monkeypatch.setattr(
-        email_service,
-        "send_login_otp",
-        lambda to, *, code, expires_in="10 minutes": True,
-    )
+    def _capture(to, *, code, expires_in="5 minutes"):
+        _SENT_CODES[to] = code
+        return True
+
+    monkeypatch.setattr(email_service, "send_login_otp", _capture)
 
 
 def _postgres_reachable() -> bool:
@@ -109,20 +116,19 @@ async def _seed_user(session, *, email: str, password: str):
 async def _login_via_otp(client, *, email: str, password: str):
     """Sign in through the passwordless flow used by the product.
 
-    The emailed code is read from the shared cache here, standing in for
-    checking the inbox. ``password`` is accepted for signature compatibility
-    with the seeding helper and is not used by the product sign-in.
+    The emailed code is read from the delivery stub here, standing in for
+    checking the inbox (the cache holds only its digest). ``password`` is
+    accepted for signature compatibility with the seeding helper and is not
+    used by the product sign-in.
     """
-    from app.services import auth_service
-
     del password
     request_resp = await client.post(
         "/api/auth/email-code/request", json={"email": email}
     )
     assert request_resp.status_code == 200, request_resp.text
 
-    code = auth_service._cache().get(auth_service._code_key(email))
-    assert code, "sign-in code was not stored in cache"
+    code = _SENT_CODES.get(email)
+    assert code, "sign-in code was not delivered"
 
     return await client.post(
         "/api/auth/email-code/verify", json={"email": email, "code": code}
@@ -220,12 +226,15 @@ async def test_refresh_works_from_cookie_alone_with_no_body(db_session):
     ) as client:
         login_resp = await _login_via_otp(client, email=email, password=password)
         assert login_resp.status_code == 200
-        old_access_token = login_resp.json()["access_token"]
+        old_access_token = client.cookies.get("oraone_access_token")
+        assert old_access_token
+        assert "access_token" not in login_resp.json()
 
         # No JSON body at all — must fall back to the refresh cookie.
         refresh_resp = await client.post("/api/auth/refresh")
         assert refresh_resp.status_code == 200, refresh_resp.text
-        assert refresh_resp.json()["access_token"] != old_access_token
+        assert set(refresh_resp.json()) == {"token_type", "expires_in"}
+        assert client.cookies.get("oraone_access_token") != old_access_token
 
 
 @REQUIRES_DB
@@ -276,3 +285,21 @@ async def test_logout_clears_cookies_and_revokes_refresh(db_session):
             "/api/auth/refresh", json={"refresh_token": original_refresh}
         )
         assert refresh_resp.status_code == 401
+
+
+def test_session_response_body_never_contains_tokens():
+    """Sign-in/refresh bodies carry no tokens; cookies are the only channel."""
+    from app.api.auth.routes import router
+    from app.schemas.auth import SessionResponse
+
+    assert set(SessionResponse(expires_in=900).model_dump()) == {
+        "token_type",
+        "expires_in",
+    }
+    for path in (
+        "/api/auth/email-code/verify",
+        "/api/auth/dev-login",
+        "/api/auth/refresh",
+    ):
+        route = next(r for r in router.routes if getattr(r, "path", None) == path)
+        assert route.response_model is SessionResponse, path

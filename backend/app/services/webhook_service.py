@@ -30,7 +30,9 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import crypto
 from app.database.models.webhook import (
+    LEGACY_SECRET_PREFIX,
     WebhookDelivery,
     WebhookEndpoint,
     WebhookEventType,
@@ -70,6 +72,46 @@ def sign_payload(
 def signature_header(secret: str, body: bytes) -> str:
     ts, sig = sign_payload(secret, body)
     return f"t={ts},v1={sig}"
+
+
+def _signing_secret(endpoint: WebhookEndpoint) -> Optional[str]:
+    """The raw secret to sign with, or None when it cannot be recovered.
+
+    Stored values are Fernet ciphertext. A legacy plaintext row (``whsec_``
+    prefix, written before encryption at rest) still signs with its stored
+    value; only the fact is logged, never the value. Anything else that
+    fails to decrypt (wrong key / corrupt) fails closed instead of signing
+    with the ciphertext.
+    """
+    stored = getattr(endpoint, "secret_ciphertext", None)
+    if stored is None:
+        # Plain object carrying a raw secret (tests / in-memory callers).
+        raw = getattr(endpoint, "secret", None)
+        return raw or None
+    if stored.startswith(LEGACY_SECRET_PREFIX):
+        logger.warning(
+            "webhook endpoint has a legacy plaintext signing secret; "
+            "it will be re-encrypted on delivery"
+        )
+        return stored
+    decrypted = crypto.decrypt(stored)
+    if decrypted is None:
+        logger.error("webhook signing secret could not be decrypted; delivery refused")
+    return decrypted
+
+
+def _reencrypt_legacy_secret(endpoint: WebhookEndpoint) -> None:
+    """Lazily migrate a legacy plaintext secret to ciphertext on next use.
+
+    The caller owns the session/commit, so the upgrade persists with the
+    delivery record written by the same flow.
+    """
+    stored = getattr(endpoint, "secret_ciphertext", None)
+    if stored and stored.startswith(LEGACY_SECRET_PREFIX):
+        logger.warning(
+            "re-encrypting a legacy plaintext webhook signing secret at rest"
+        )
+        endpoint.secret_ciphertext = crypto.encrypt(stored)
 
 
 def _now() -> datetime:
@@ -148,7 +190,7 @@ async def create_endpoint(
         project_id=project_id,
         url=url.strip(),
         description=(description or None),
-        secret=generate_secret(),
+        secret_ciphertext=crypto.encrypt(generate_secret()),
         status=WebhookStatus.ACTIVE,
         events=_normalize_events(events),
         created_by_user_id=created_by_user_id,
@@ -184,7 +226,7 @@ async def update_endpoint(
 async def rotate_secret(
     session: AsyncSession, endpoint: WebhookEndpoint
 ) -> WebhookEndpoint:
-    endpoint.secret = generate_secret()
+    endpoint.secret_ciphertext = crypto.encrypt(generate_secret())
     await session.flush()
     return endpoint
 
@@ -219,11 +261,14 @@ async def _deliver_once(
     *,
     delivery_id: str | None = None,
 ) -> tuple[bool, Optional[int], Optional[str]]:
+    secret = _signing_secret(endpoint)
+    if not secret:
+        return False, None, "signing secret unavailable"
     headers = {
         "Content-Type": "application/json",
         "User-Agent": "OraOne-Webhooks/1.0",
         "X-OraOne-Event": event,
-        "X-OraOne-Signature": signature_header(endpoint.secret, body),
+        "X-OraOne-Signature": signature_header(secret, body),
         "X-OraOne-Delivery": delivery_id or str(uuid.uuid4()),
     }
     try:
@@ -263,6 +308,7 @@ async def _deliver_endpoint(
 
     if endpoint.deleted_at is not None or endpoint.status != WebhookStatus.ACTIVE:
         return False
+    _reencrypt_legacy_secret(endpoint)
 
     for idx in range(_MAX_ATTEMPTS):
         if _RETRY_BACKOFF[idx]:
@@ -415,6 +461,7 @@ async def send_test(
     session: AsyncSession, endpoint: WebhookEndpoint
 ) -> WebhookDelivery:
     """Synchronous single-shot test delivery used by the dashboard 'Send test'."""
+    _reencrypt_legacy_secret(endpoint)
     payload = _envelope(
         "ping.test", endpoint.organization_id, {"message": "OraOne webhook test event"}
     )

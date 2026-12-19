@@ -376,6 +376,7 @@ def test_missing_public_url_fails_closed_even_with_a_valid_signature(monkeypatch
     monkeypatch.setattr(omni_routes, "get_channels_config", lambda: cfg)
     app = FastAPI()
     app.include_router(omni_routes.router)
+    app.dependency_overrides[get_db] = lambda: object()
     response = TestClient(app).post(
         WEBHOOK_PATH,
         data=WHATSAPP_FORM,

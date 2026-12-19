@@ -14,43 +14,21 @@ in CI.
 
 ## End-to-end suites
 
-Playwright suites are tagged in their titles. Each tag can be run on its own.
-
-Only the spec files named in `testMatch` in `playwright.config.ts` run by default:
-`public-site`, `studio`, `channel-setup`, `admin`, `install`, `auth` and `route-health`. The tags
-below apply to tests in those files. The other spec files in `e2e/` are not in that list, so the
-tag commands do not run them unless the config changes.
-
-| Suite         | Tag           | Purpose                                                                                                                                                                     |
-| ------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Smoke         | `@smoke`      | Fast check that the main pages render: brand, logo, hero, sign-in and the sample workspace.                                                                                 |
-| Sanity        | `@sanity`     | Every representative Product 1 route responds with status 200, renders a heading and has no broken images.                                                                  |
-| Critical      | `@critical`   | Sign-in, protected routes, sign-out and the studio flows that must never break.                                                                                             |
-| Regression    | `@regression` | Navigation, product menus, the mobile menu, video sources, error pages and tabs.                                                                                            |
-| Visual        | `@visual`     | Screenshot comparison of the home page, sign-in and the sample dashboard.                                                                                                   |
-| Accessibility | `@regression` | axe scans (WCAG 2.1 AA) of the public pages, sample workspace, studio and install screens. Serious and critical findings fail the run. `e2e/accessibility.spec.ts`          |
-| Responsive    | `@regression` | No horizontal page overflow at 360, 390, 768 and 1280 px across public, sample and studio screens. `e2e/responsive.spec.ts`                                                 |
-| SEO           | `@regression` | Every sitemap page returns 200 with a title, description, a canonical link to itself, one h1 and `lang`. `e2e/seo.spec.ts`                                                  |
-| Links         | `@regression` | Every internal link on the main screens resolves to a page that exists. `e2e/links.spec.ts`                                                                                 |
-| Controls      | `@regression` | Clicks every safe button on the main screens and fails on any uncaught page error. Controls that change data or end the session are skipped by name. `e2e/controls.spec.ts` |
+`bun run test:e2e` runs the default browser suites: the spec files named in
+`testMatch` in `playwright.config.ts` (`public-site`, `studio`,
+`channel-setup`, `admin`, `install`, `auth` and `route-health`) at 390, 768
+and 1280 px. Studio, admin and install tests mock every `/api` request in
+the browser, so **no backend, PostgreSQL or Redis is needed** — Playwright
+starts the Vite dev server itself (or reuses one already on
+`E2E_BASE_URL`, default `http://localhost:5173`). CI runs the 390 and 1280
+projects.
 
 ```bash
-bun run test:e2e:smoke
-bun run test:e2e:sanity
-bun run test:e2e:critical
-bun run test:e2e:regression
-bun run test:e2e:visual
-bun run test:e2e            # all suites, all browsers
+bun run test:e2e                                   # default suites, all widths
+bunx playwright test --project=390                 # one width
+bunx playwright test e2e/admin.spec.ts             # one file
+bunx playwright test --config e2e/journey.config.ts  # real-backend journey (below)
 ```
-
-### Prerequisites
-
-The suites run against the full local stack:
-
-1. Start PostgreSQL and Redis (`docker compose -f docker-compose.dev.yml up -d postgres redis`).
-2. Migrate and seed: `cd backend && alembic upgrade head && python scripts/seed_dev_users.py`.
-3. Start the API with `ALLOW_DEV_PASSWORD_LOGIN=true` in `backend/.env`.
-4. Start the web app with `bun run dev`, or point `E2E_BASE_URL` at a running build.
 
 The first run installs the browser:
 
@@ -58,9 +36,30 @@ The first run installs the browser:
 bunx playwright install --with-deps chromium
 ```
 
-### Sitemap, widget and install
+### Real-backend journey
 
-`e2e/seo.spec.ts` reads `public/sitemap.xml`, which `scripts/generate-sitemap.ts` writes from the route inventory before every build. `e2e/widget.spec.ts` checks that `widget.js` is served and that the install screen offers the script tag, SDK and React code.
+`e2e/journey.spec.ts` (via `e2e/journey.config.ts`) is the one suite that
+needs the full local stack: PostgreSQL and Redis
+(`docker compose -f docker-compose.dev.yml up -d postgres redis`), migrated
+and seeded (`cd backend && alembic upgrade head && python
+scripts/seed_dev_users.py`), the API running with
+`ALLOW_DEV_PASSWORD_LOGIN=true` in `backend/.env`, and
+`E2E_REAL_BACKEND=1`. Its header documents the exact CI services it needs.
+
+### Legacy tagged suites (not in the default run)
+
+Older spec files in `e2e/` (`smoke`, `sanity`, `critical`, `regression`,
+`visual`, `accessibility`, `responsive`, `seo`, `links`, `controls`,
+`widget`, `multi-user`, `auth` helpers and others) carry `@smoke` /
+`@sanity` / `@critical` / `@regression` / `@visual` title tags, but they
+are **not** in `testMatch`, so the default run does not execute them and
+there are no `test:e2e:<tag>` scripts — earlier versions of this guide
+claimed otherwise, which was wrong. They were written against a live API
+stack; re-wiring any of them means adding the file to `testMatch` (or a
+separate config like the journey's), running it against the current UI, and
+fixing stale assertions first. `e2e/seo.spec.ts` additionally reads
+`public/sitemap.xml`, which `scripts/generate-sitemap.ts` writes before
+every build.
 
 ### Browsers and devices
 
@@ -69,12 +68,10 @@ projects. Firefox, WebKit and mobile device emulation are not configured.
 
 ### Visual baselines
 
-Baselines live in `e2e/visual.spec.ts-snapshots/`. Review every change before you
-update them:
-
-```bash
-bun run test:e2e:visual -- --update-snapshots
-```
+The legacy visual suite is not in the default run (see above) and its old
+pre-theme baselines were deleted in December 2026. If it is re-wired,
+generate fresh baselines with `--update-snapshots`, review every image, and
+commit them with the config change.
 
 ### Reports
 

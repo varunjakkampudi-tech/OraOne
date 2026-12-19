@@ -25,9 +25,19 @@ vi.mock("./studio", async () => {
   };
 });
 
-vi.mock("@/lib/studio-helpers", () => ({
-  useWorkspaceId: () => ({ id: "ws-1", error: "", loaded: true }),
-}));
+vi.mock("@/lib/studio-workspace", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/studio-workspace")>();
+  return {
+    ...actual,
+    useStudioWorkspace: () => ({
+      id: "ws-1",
+      name: "Workspace One",
+      workspaces: [{ id: "ws-1", name: "Workspace One" }],
+      error: "",
+      loaded: true,
+    }),
+  };
+});
 
 vi.mock("@/lib/api/marketplace", () => ({
   listMarketplaceListings: vi.fn(),

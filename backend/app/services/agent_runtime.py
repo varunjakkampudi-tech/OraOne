@@ -239,7 +239,7 @@ class AgentRuntime:
         # A deployment can pin every agent to one OpenRouter model via
         # ``AI_FORCE_MODEL``, for example to control cost. When unset, the
         # agent's own configured model is used.
-        forced = os.environ.get("AI_FORCE_MODEL", "").strip()
+        forced = model_router_service.forced_model()
         model = forced or agent.model or DEFAULT_MODEL
         temperature = (
             float(cfg.temperature) if cfg and cfg.temperature is not None else 0.7
@@ -256,7 +256,7 @@ class AgentRuntime:
         the router. Routing failures degrade gracefully to the requested
         model so a policy issue never blocks a reply.
         """
-        if os.environ.get("AI_FORCE_MODEL", "").strip():
+        if model_router_service.forced_model():
             return model
         try:
             return await model_router_service.resolve(
@@ -272,7 +272,7 @@ class AgentRuntime:
         Honours an ``AI_FORCE_MODEL`` pin (single-item chain) and degrades
         to ``[model]`` if the router can't be consulted.
         """
-        if os.environ.get("AI_FORCE_MODEL", "").strip():
+        if model_router_service.forced_model():
             return [model]
         try:
             chain = await model_router_service.ordered_chain(
@@ -300,29 +300,36 @@ class AgentRuntime:
         """
         model, temperature, max_tokens = self._model_params(agent)
         chain = await self._route_chain(model)
-        # Reserve the estimated AI token spend before any paid call. A plan that
-        # cannot cover it is refused here, so no model call is made and no overspend occurs.
-        estimate = sum(len(m.content or "") // 4 + 4 for m in messages) + max_tokens
-        if not await usage_service.reserve_ai_tokens(
-            self.session, self.ctx.organization_id, estimate
-        ):
+        # Reserve the whole call (daily message cap + tokens + USD caps)
+        # before any paid request. A plan that cannot cover it is refused
+        # here, so no model call is made and no overspend occurs. The chain
+        # head is the model that should answer; fallbacks are cheaper or
+        # equal-tier catalogue models, so pricing the head is conservative.
+        reservation = await usage_service.reserve_ai_call(
+            self.session,
+            self.ctx.organization_id,
+            model=chain[0] if chain else model,
+            prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+            max_output_tokens=max_tokens,
+        )
+        if reservation is None:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="Your plan's AI token allowance for this month is used up.",
+                detail="Your plan's AI allowance is used up for now.",
             )
-        actual = 0
         try:
             resp = await self._call_chain(
                 chain, messages, temperature, max_tokens, passages
             )
-            seen = getattr(resp, "usage", None)
-            actual = int(getattr(seen, "total_tokens", 0) or 0) or estimate
-            return resp
-        finally:
-            # Settle to real usage. A failed call is refunded in full.
-            await usage_service.settle_ai_tokens(
-                self.session, self.ctx.organization_id, estimate, actual
-            )
+        except Exception:
+            await usage_service.refund_ai_call(self.session, reservation)
+            raise
+        await usage_service.settle_ai_call(
+            self.session,
+            reservation,
+            **usage_service.settle_from_response(reservation, resp),
+        )
+        return resp
 
     async def _call_chain(
         self,
@@ -370,10 +377,33 @@ class AgentRuntime:
     ) -> AsyncIterator[str]:
         model, temperature, max_tokens = self._model_params(agent)
         model = await self._route_model(model)
-        async for piece in self.provider.stream(
-            messages, model=model, temperature=temperature, max_tokens=max_tokens
-        ):
-            yield piece
+        reservation = await usage_service.reserve_ai_call(
+            self.session,
+            self.ctx.organization_id,
+            model=model,
+            prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+            max_output_tokens=max_tokens,
+        )
+        if reservation is None:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Your plan's AI allowance is used up for now.",
+            )
+        produced = False
+        try:
+            async for piece in self.provider.stream(
+                messages, model=model, temperature=temperature, max_tokens=max_tokens
+            ):
+                produced = True
+                yield piece
+        except Exception:
+            if not produced:
+                await usage_service.refund_ai_call(self.session, reservation)
+            raise
+        # Streams report no usage block: settle at the reserved estimate.
+        await usage_service.settle_ai_call(
+            self.session, reservation, actual_tokens=reservation.token_estimate
+        )
 
     # ───────────────────────── title generation ──────────────────────
 
@@ -398,8 +428,27 @@ class AgentRuntime:
                 ),
                 ChatMessage(role="user", content=text[:500]),
             ]
-            resp = await self.provider.chat(
-                prompt, model=DEFAULT_MODEL, temperature=0.3, max_tokens=20
+            reservation = await usage_service.reserve_ai_call(
+                self.session,
+                self.ctx.organization_id,
+                model=DEFAULT_MODEL,
+                prompt_tokens=usage_service.estimate_prompt_tokens(prompt),
+                max_output_tokens=20,
+                count_message=False,
+            )
+            if reservation is None:
+                raise RuntimeError("AI allowance exhausted; skipping title call")
+            try:
+                resp = await self.provider.chat(
+                    prompt, model=DEFAULT_MODEL, temperature=0.3, max_tokens=20
+                )
+            except Exception:
+                await usage_service.refund_ai_call(self.session, reservation)
+                raise
+            await usage_service.settle_ai_call(
+                self.session,
+                reservation,
+                **usage_service.settle_from_response(reservation, resp),
             )
             title = resp.content.strip().strip('"').strip()
             title = re.sub(r"\s+", " ", title)

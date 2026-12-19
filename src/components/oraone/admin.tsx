@@ -38,6 +38,24 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { products } from "@/lib/oraone";
+import { useAdminAccess } from "@/lib/admin-access";
+import {
+  AdminLiveAudit,
+  AdminLiveBilling,
+  AdminLiveEntitlements,
+  AdminLiveErrors,
+  AdminLiveFeatureFlags,
+  AdminLiveInfrastructure,
+  AdminLiveMonitoring,
+  AdminLiveOrganizationDetail,
+  AdminLiveOrganizations,
+  AdminLiveOverview,
+  AdminLiveProducts,
+  AdminLiveSecurity,
+  AdminLiveSupport,
+  AdminLiveUsage,
+  AdminNeedsSetup,
+} from "./admin-live";
 import "./admin.css";
 
 const sections = [
@@ -127,24 +145,29 @@ const tableDefinitions: Record<string, TableDefinition> = {
     filters: ["All actions", "Identity", "Membership", "Configuration"],
   },
   support: {
-    columns: ["Ticket", "Organization", "Priority", "Status", "Updated"],
-    summary: "Requests from customers that the support team is working on.",
-    text: "Support tickets require verified platform access and a connected support service.",
-    filterLabel: "Status",
-    filters: ["All statuses", "Open", "In progress", "Resolved"],
+    columns: ["Received", "Type", "From", "Message"],
+    summary: "Contact, demo and sales requests sent from the public site.",
+    text: "The support inbox requires verified platform access. Requests are never shown in the design preview.",
+    filterLabel: "Type",
+    filters: ["All types", "Contact", "Demo", "Sales"],
   },
 };
 
 export function AdminPage({
   title,
   pagePath,
+  recordId,
   children,
 }: {
   title: string;
   pagePath: string;
-  /** Replaces the sample body of a page when a page brings its own live content. */
+  /** Record identifier for detail pages (organization or user id). */
+  recordId?: string;
+  /** Live panel supplied by the route (configuration, analytics, logs, beta flags). */
   children?: ReactNode;
 }) {
+  const access = useAdminAccess();
+  const verified = access.mode === "verified";
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
     if (!mobile) return;
@@ -168,9 +191,20 @@ export function AdminPage({
       </Link>
       <span className="admin-label">PLATFORM ADMINISTRATION</span>
       <div className="admin-environment">
-        <LockKeyhole />
+        {verified ? <ShieldCheck /> : <LockKeyhole />}
         <div>
-          Restricted preview<small>Access not verified</small>
+          {verified ? (
+            <>
+              Verified platform access
+              <small>
+                {access.platformRole} · {access.email}
+              </small>
+            </>
+          ) : (
+            <>
+              Restricted preview<small>Access not verified</small>
+            </>
+          )}
         </div>
       </div>
       <nav aria-label="Platform administration">
@@ -183,6 +217,11 @@ export function AdminPage({
                 (s.path === "/admin" ? pagePath === s.path : pagePath.startsWith(s.path))
                   ? "admin-nav-current"
                   : ""
+              }
+              aria-current={
+                (s.path === "/admin" ? pagePath === s.path : pagePath.startsWith(s.path))
+                  ? "page"
+                  : undefined
               }
               onClick={() => setMobile(false)}
             >
@@ -202,6 +241,9 @@ export function AdminPage({
   );
   return (
     <div className="phase-admin">
+      <a href="#admin-content" className="skip-content">
+        Skip to administration content
+      </a>
       {sidebar}
       <Dialog open={mobile} onOpenChange={setMobile}>
         <DialogContent className="translate-x-0 translate-y-0 mobile-navigation-dialog admin-navigation-dialog">
@@ -232,11 +274,11 @@ export function AdminPage({
             <strong>{title}</strong>
           </div>
           <span className="admin-access-state">
-            <LockKeyhole />
-            Unverified access
+            {verified ? <ShieldCheck /> : <LockKeyhole />}
+            {verified ? `Verified · ${access.platformRole}` : "Unverified access"}
           </span>
         </header>
-        <main>
+        <main id="admin-content" tabIndex={-1}>
           <nav className="marketing-breadcrumb" aria-label="Breadcrumb">
             <Link to="/admin">Platform</Link>
             <span>/</span>
@@ -246,36 +288,47 @@ export function AdminPage({
             <div>
               <h1>{title}</h1>
               <p>
-                {detail
+                {detail && !verified
                   ? "Membership, access and activity details remain private until authorization is verified."
                   : slug === "overview"
                     ? "An operations view across identity, organizations, products and platform health."
                     : `Review ${title.toLowerCase()} across the OraOne platform.`}
               </p>
             </div>
-            <Button disabled variant="outline">
-              <SlidersHorizontal />
-              Manage unavailable
-            </Button>
+            {!verified && (
+              <Button disabled variant="outline">
+                <SlidersHorizontal />
+                Manage unavailable
+              </Button>
+            )}
           </div>
-          <div className="admin-access-notice">
-            <ShieldCheck />
-            <div>
-              <strong>Authorized platform access required</strong>
-              <p>
-                Private records and management tools stay locked until your account and platform
-                role are verified.
-              </p>
+          {!verified && (
+            <div className="admin-access-notice">
+              <ShieldCheck />
+              <div>
+                <strong>Authorized platform access required</strong>
+                <p>
+                  Private records and management tools stay locked until your account and platform
+                  role are verified.
+                </p>
+              </div>
+              <Button asChild variant="outline">
+                <Link to="/auth/sign-in">
+                  Sign in
+                  <ArrowRight />
+                </Link>
+              </Button>
             </div>
-            <Button asChild variant="outline">
-              <Link to="/auth/sign-in">
-                Sign in
-                <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-          {children ? (
-            children
+          )}
+          {verified ? (
+            <AdminLiveBody slug={slug} detail={detail} recordId={recordId}>
+              {children}
+            </AdminLiveBody>
+          ) : children ? (
+            <AdminNeedsSetup
+              title="Live panel disabled in design preview"
+              text="This page loads real platform data for verified administrators. The design preview never calls the API, so nothing is loaded or changed here."
+            />
           ) : ["billing", "subscriptions"].includes(slug) ? (
             <section className="admin-section">
               <h2>Free access for everyone</h2>
@@ -303,11 +356,116 @@ export function AdminPage({
             <AdminSettings />
           )}
         </main>
-        <footer>OraOne platform administration · Frontend preview · No privileged access</footer>
+        <footer>
+          {verified
+            ? "OraOne platform administration · Live data where an API exists; pages without one say so"
+            : "OraOne platform administration · Frontend preview · No privileged access"}
+        </footer>
       </div>
     </div>
   );
 }
+// Verified console body: live panels where the backend has a platform-admin
+// endpoint, an honest needs-setup state where it does not. Route-supplied
+// children (configuration, analytics, logs, beta flags) render as-is; those
+// panels enforce their own stricter role checks server-side.
+function AdminLiveBody({
+  slug,
+  detail,
+  recordId,
+  children,
+}: {
+  slug: string;
+  detail: boolean;
+  recordId?: string | undefined;
+  children?: ReactNode;
+}) {
+  if (children) return <>{children}</>;
+  if (detail && slug === "organizations")
+    return recordId ? (
+      <AdminLiveOrganizationDetail organizationId={recordId} />
+    ) : (
+      <AdminNeedsSetup
+        title="Organization details"
+        text="No organization was selected. Open one from the organizations list."
+        linkTo="/admin/organizations"
+        linkLabel="Open organizations"
+      />
+    );
+  if (detail)
+    return (
+      <AdminNeedsSetup
+        title="User details"
+        text="The platform user directory is on the Users page, but there is no per-user detail endpoint yet, so individual account details, suspension and sign-out controls are not available here. Nothing is simulated."
+        linkTo="/admin/organizations"
+        linkLabel="Open organizations"
+      />
+    );
+  switch (slug) {
+    case "overview":
+      return <AdminLiveOverview />;
+    case "organizations":
+      return <AdminLiveOrganizations />;
+    case "audit":
+      return <AdminLiveAudit />;
+    case "usage":
+      return <AdminLiveUsage />;
+    case "billing":
+    case "subscriptions":
+      return <AdminLiveBilling />;
+    case "security":
+      return <AdminLiveSecurity />;
+    case "infrastructure":
+      return <AdminLiveInfrastructure />;
+    case "monitoring":
+      return <AdminLiveMonitoring />;
+    case "errors":
+      return <AdminLiveErrors />;
+    case "products":
+      return <AdminLiveProducts />;
+    case "entitlements":
+      return <AdminLiveEntitlements />;
+    case "feature-flags":
+      return <AdminLiveFeatureFlags />;
+    case "users":
+      return (
+        <AdminNeedsSetup
+          title="Users"
+          text="User records are listed on the Users page. Role changes and suspension are not offered in this console. Registered-user totals are on the overview, and organization members are listed on each organization page."
+          linkTo="/admin/organizations"
+          linkLabel="Open organizations"
+        />
+      );
+    case "support":
+      return <AdminLiveSupport />;
+    case "ai-models":
+      return (
+        <AdminNeedsSetup
+          title="AI providers"
+          text="Provider keys and model settings live in the configuration console (super-admin only). There is no separate platform AI-provider API yet, and no provider status is invented here."
+          linkTo="/admin/config"
+          linkLabel="Open configuration"
+        />
+      );
+    case "settings":
+      return (
+        <AdminNeedsSetup
+          title="Platform settings"
+          text="Platform configuration is managed in the configuration console (super-admin only). There is no separate settings API yet."
+          linkTo="/admin/config"
+          linkLabel="Open configuration"
+        />
+      );
+    default:
+      return (
+        <AdminNeedsSetup
+          title="Not connected yet"
+          text="This page has no platform API endpoint yet, so nothing is shown or simulated here."
+        />
+      );
+  }
+}
+
 function AdminOverview() {
   return (
     <>
@@ -353,17 +511,17 @@ function AdminOverview() {
             {
               title: "Audit activity",
               path: "/admin/audit",
-              text: "Verified event history unavailable",
+              text: "Requires verified platform access",
             },
             {
               title: "Errors to investigate",
               path: "/admin/errors",
-              text: "Error telemetry unavailable",
+              text: "Requires verified platform access",
             },
             {
               title: "Support activity",
               path: "/admin/support",
-              text: "Support service unavailable",
+              text: "Requires verified platform access",
             },
           ].map((i) => (
             <Link to={i.path} key={i.path}>

@@ -21,9 +21,13 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
 from typing import Any, Callable, Optional
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.providers import ChatMessage, DEFAULT_MODEL, get_provider
+from app.services import usage_service
 
 log = logging.getLogger("app.assistants")
 
@@ -281,25 +285,56 @@ def catalog() -> list[dict[str, str]]:
     ]
 
 
-async def run(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Run an assistant; always returns {result, generated}."""
+async def run(
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    session: Optional[AsyncSession] = None,
+    organization_id: Optional[uuid.UUID] = None,
+) -> dict[str, Any]:
+    """Run an assistant; always returns {result, generated}.
+
+    Metered against the org's AI caps (daily messages + tokens + dollars).
+    Without a session/organization — or when the budget is exhausted — no
+    model call is made and the honest fallback is returned instead of
+    spending uncounted.
+    """
     assistant = ASSISTANTS.get(kind)
     if assistant is None:
         raise KeyError(kind)
+    if session is None or organization_id is None:
+        log.info("assistant %s not run: no organization to meter against", kind)
+        return {"result": assistant.fallback(payload), "generated": False}
+    messages = [
+        ChatMessage(role="system", content=assistant.system),
+        ChatMessage(role="user", content=assistant.build(payload)),
+    ]
+    reservation = await usage_service.reserve_ai_call(
+        session,
+        organization_id,
+        model=DEFAULT_MODEL,
+        prompt_tokens=usage_service.estimate_prompt_tokens(messages),
+        max_output_tokens=assistant.max_tokens,
+    )
+    if reservation is None:
+        log.info("assistant %s not run: AI allowance exhausted", kind)
+        return {"result": assistant.fallback(payload), "generated": False}
     try:
         provider = get_provider()
         resp = await provider.chat(
-            [
-                ChatMessage(role="system", content=assistant.system),
-                ChatMessage(role="user", content=assistant.build(payload)),
-            ],
+            messages,
             model=DEFAULT_MODEL,
             temperature=assistant.temperature,
             max_tokens=assistant.max_tokens,
         )
-        data = _extract_json(resp.content)
-        if data:
-            return {"result": data, "generated": True}
     except Exception as e:  # noqa: BLE001 — degrade gracefully
+        await usage_service.refund_ai_call(session, reservation)
         log.info("assistant %s fell back: %s", kind, e)
+        return {"result": assistant.fallback(payload), "generated": False}
+    await usage_service.settle_ai_call(
+        session, reservation, **usage_service.settle_from_response(reservation, resp)
+    )
+    data = _extract_json(resp.content)
+    if data:
+        return {"result": data, "generated": True}
     return {"result": assistant.fallback(payload), "generated": False}

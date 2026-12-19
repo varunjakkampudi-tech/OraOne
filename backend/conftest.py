@@ -19,6 +19,7 @@ from app.services import usage_service as _usage_service  # noqa: E402
 
 REAL_RESERVE_METERED = _usage_service.reserve_metered
 REAL_SETTLE_METERED = _usage_service.settle_metered
+REAL_RESERVE_COUNTER = _usage_service.reserve_counter
 
 
 @pytest.fixture(autouse=True)
@@ -31,3 +32,42 @@ def _ai_budget_allows_by_default(monkeypatch):
 
     monkeypatch.setattr(_usage_service, "reserve_metered", _reserve)
     monkeypatch.setattr(_usage_service, "settle_metered", _settle)
+    # The widget daily-message cap uses the same conditional-upsert pattern;
+    # without this stub those tests need a real Postgres session.
+    monkeypatch.setattr(_usage_service, "reserve_counter", _reserve)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_mail_provider(monkeypatch):
+    """Tests never reach the mail provider.
+
+    A developer machine may have a real Resend key in its environment. Clearing it
+    here means no test can send email; tests that exercise Resend pass an explicit
+    stub or a mock transport.
+    """
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "resend_api_key", "")
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_proxy(monkeypatch):
+    """Tests never route through (or parse) the developer machine's proxy env.
+
+    httpx reads HTTP(S)_PROXY / NO_PROXY at client construction. A NO_PROXY
+    value containing a bare ``::1`` entry makes httpx raise InvalidURL before
+    any request is sent, which silently turned provider-send tests into
+    failures on proxied machines while CI stayed green. Clearing the vars
+    keeps the suite hermetic and identical everywhere.
+    """
+    for name in (
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+    ):
+        monkeypatch.delenv(name, raising=False)

@@ -6,10 +6,10 @@ type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 export function IconTile({ icon: Icon, tone = "brand" }: { icon: Icon; tone?: "brand" | "muted" }) {
   const style =
     tone === "brand"
-      ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15"
+      ? "bg-brand-soft text-brand-strong ring-1 ring-inset ring-border"
       : "bg-muted text-muted-foreground ring-1 ring-inset ring-border";
   return (
-    <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${style}`}>
+    <span className={`grid size-11 shrink-0 place-items-center rounded-[10px] ${style}`}>
       <Icon className="size-5" aria-hidden={true} />
     </span>
   );

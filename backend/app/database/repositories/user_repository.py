@@ -56,8 +56,10 @@ class UserRepository(BaseRepository[User]):
             )
             self.session.add(user)
         else:
-            # Lightweight refresh of mutable fields
-            user.email = email.lower()
+            # Lightweight refresh of mutable fields. Email is NOT refreshed
+            # from the token claim: the verified email-change flow is the
+            # only writer, so a pre-change access token cannot write the
+            # old address back during its remaining TTL.
             if full_name and not user.full_name:
                 user.full_name = full_name
             if avatar_url:

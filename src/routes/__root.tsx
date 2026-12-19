@@ -1,19 +1,23 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  createRootRouteWithContext,
+  createRootRoute,
   useRouter,
   useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-import { WorkspaceShell } from "@/components/oraone/shell";
-import { NavigationProgress } from "@/components/oraone/loading";
-import appCss from "../styles.css?url";
-import polishCss from "../styles/polish.css?url";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
+
+// The workspace shell (sidebar, command dialog, Radix) is only needed under
+// /app. Lazy-loading it keeps that code out of the initial bundle every
+// public page pays for; SSR still renders it for workspace routes.
+const WorkspaceShell = lazy(() =>
+  import("@/components/oraone/shell").then((m) => ({ default: m.WorkspaceShell })),
+);
+import appCss from "../styles/app.css?url";
 
 function NotFoundComponent() {
   return (
@@ -75,39 +79,86 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "OraOne · Unified AI Business Platform" },
+      { title: "OraOne — AI chat for your website. Leads in your inbox." },
       {
         name: "description",
         content:
-          "OraOne brings customer conversations, AI assistants and business knowledge into one workspace.",
+          "OraOne adds an AI chat assistant to your website, answers visitor questions from your business knowledge, and captures leads into one inbox.",
       },
       { name: "author", content: "OraOne" },
-      { property: "og:title", content: "OraOne · Unified AI Business Platform" },
+      { name: "theme-color", content: "#ffffff" },
+      { property: "og:site_name", content: "OraOne" },
+      { property: "og:title", content: "OraOne — AI chat for your website. Leads in your inbox." },
       {
         property: "og:description",
-        content: "One account. One application. Connected AI products.",
+        content:
+          "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://oraone.in/" },
+      { property: "og:image", content: "https://oraone.in/og-image.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      {
+        property: "og:image:alt",
+        content: "OraOne — AI chat for your website. Leads in your inbox.",
+      },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "OraOne — AI chat for your website. Leads in your inbox." },
+      {
+        name: "twitter:description",
+        content:
+          "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
+      },
+      { name: "twitter:image", content: "https://oraone.in/og-image.png" },
     ],
     links: [
+      // Self-hosted variable fonts (public/fonts); no Google Fonts request.
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750&display=swap",
+        rel: "preload",
+        href: "/fonts/inter-var.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
       },
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "stylesheet", href: polishCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": "https://oraone.in/#organization",
+              name: "OraOne",
+              url: "https://oraone.in/",
+              logo: "https://oraone.in/favicon.svg",
+              email: "founder@oraone.in",
+              contactPoint: {
+                "@type": "ContactPoint",
+                email: "founder@oraone.in",
+                contactType: "customer support",
+              },
+            },
+            {
+              "@type": "WebSite",
+              "@id": "https://oraone.in/#website",
+              name: "OraOne",
+              url: "https://oraone.in/",
+              publisher: { "@id": "https://oraone.in/#organization" },
+            },
+          ],
+        }),
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -131,21 +182,22 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const workspace = pathname === "/app" || pathname.startsWith("/app/");
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <>
       <NavigationProgress />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (
-        <WorkspaceShell>
-          <Outlet />
-        </WorkspaceShell>
+        <Suspense fallback={<PageSkeleton />}>
+          <WorkspaceShell>
+            <Outlet />
+          </WorkspaceShell>
+        </Suspense>
       ) : (
         <Outlet />
       )}
-    </QueryClientProvider>
+    </>
   );
 }

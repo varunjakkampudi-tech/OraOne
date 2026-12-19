@@ -21,6 +21,12 @@ class ConversationRename(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
 
 
+class ConversationAssign(BaseModel):
+    """Assign a conversation to a teammate; ``user_id: null`` unassigns."""
+
+    user_id: Optional[uuid.UUID] = None
+
+
 class ChatConversationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,6 +34,8 @@ class ChatConversationOut(BaseModel):
     organization_id: uuid.UUID
     agent_id: uuid.UUID
     user_id: Optional[uuid.UUID] = None
+    assigned_to: Optional[uuid.UUID] = None
+    channel: Optional[str] = None
     title: Optional[str] = None
     status: str
     created_at: datetime

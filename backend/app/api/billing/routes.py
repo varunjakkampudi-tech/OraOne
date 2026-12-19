@@ -105,9 +105,11 @@ async def checkout(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except RuntimeError as e:
+        log.warning("checkout provider unavailable: %s", e)
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)
-        )
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payments are not available right now. Try again later.",
+        ) from e
 
     audit(
         "checkout",
@@ -227,5 +229,8 @@ async def stripe_webhook(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid webhook: {e}"
         )
 
-    await billing_service.handle_webhook_event(session, dict(event))
-    return {"received": True}
+    outcome = await billing_service.handle_webhook_event(session, dict(event))
+    # Acknowledge only once the replay record and the subscription change are committed.
+    # If the commit fails, the error propagates as a 5xx and Stripe retries the event.
+    await session.commit()
+    return {"received": True, "outcome": outcome}

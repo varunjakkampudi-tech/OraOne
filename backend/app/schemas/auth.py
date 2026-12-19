@@ -15,13 +15,64 @@ class EmailCodeRequest(BaseModel):
     email: EmailStr
     # Used only when the address is new and an account is created from this request.
     name: Optional[str] = Field(default=None, max_length=120)
+    # Cloudflare Turnstile token. Required only when Turnstile is configured
+    # (see GET /api/auth/captcha-config); ignored otherwise.
+    turnstile_token: Optional[str] = Field(default=None, max_length=4096)
+
+
+class CaptchaConfigResponse(BaseModel):
+    """Returned by ``GET /api/auth/captcha-config``.
+
+    ``site_key`` is the public Turnstile key the browser renders the widget
+    with; it is present only when ``enabled`` is true.
+    """
+
+    enabled: bool
+    site_key: Optional[str] = None
+
+
+class EmailChangeRequest(BaseModel):
+    """Start an email change: a one-time code is sent to the new address."""
+
+    new_email: EmailStr
+    turnstile_token: Optional[str] = Field(default=None, max_length=4096)
+
+
+class EmailChangeVerifyRequest(BaseModel):
+    """Confirm an email change with the code sent to the new address."""
+
+    code: str = Field(..., min_length=6, max_length=6, pattern=SIGN_IN_CODE_PATTERN)
+
+
+class SessionInfo(BaseModel):
+    """One signed-in session (refresh-token family) of the caller.
+
+    ``created_at`` / ``last_seen_at`` / ``user_agent`` are null for sessions
+    issued before session metadata was recorded. No token material and no
+    IP address are ever included.
+    """
+
+    id: str
+    created_at: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
+    user_agent: Optional[str] = None
+    current: bool = False
 
 
 class VerifyLoginOtpRequest(BaseModel):
-    """Exchange an emailed one-time code for a session."""
+    """Exchange an emailed one-time code for a session.
+
+    The acceptance fields are required only when the code creates a new account. The
+    versions must match the documents currently in force, as the person saw them.
+    """
 
     email: EmailStr
     code: str = Field(..., min_length=6, max_length=6, pattern=SIGN_IN_CODE_PATTERN)
+    terms_accepted: bool = False
+    privacy_accepted: bool = False
+    marketing_consent: bool = False
+    terms_version: Optional[str] = Field(default=None, max_length=64)
+    privacy_version: Optional[str] = Field(default=None, max_length=64)
 
 
 class LoginRequest(BaseModel):
@@ -43,8 +94,19 @@ class UpdateProfileRequest(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=120)
 
 
+class SessionResponse(BaseModel):
+    """Public sign-in/refresh response.
+
+    Session tokens travel only in httpOnly cookies and are never returned in
+    the JSON body, so page scripts (and any XSS) cannot read them.
+    """
+
+    token_type: str = "Bearer"
+    expires_in: int
+
+
 class TokensResponse(BaseModel):
-    """Access and refresh tokens issued after a successful sign-in or refresh."""
+    """Internal token pair. Never serialised to clients; see SessionResponse."""
 
     access_token: str
     id_token: str
@@ -117,3 +179,87 @@ class IdentityResponse(BaseModel):
     organization: IdentityOrganization
     membership: IdentityMembership
     is_new_user: bool
+
+
+class DeleteAccountRequest(BaseModel):
+    """Confirmed account deletion: re-type the account email and ``DELETE``."""
+
+    confirm_email: EmailStr
+    confirmation: str = Field(..., pattern=r"^DELETE$")
+
+
+class ExportedAccount(BaseModel):
+    """The caller's account record inside a data export (never any secret)."""
+
+    id: str
+    email: EmailStr
+    full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    role: str
+    status: str
+    is_email_verified: bool
+    created_at: Optional[datetime] = None
+    last_login_at: Optional[datetime] = None
+
+
+class ExportedConsent(BaseModel):
+    """One recorded signup-consent answer inside a data export."""
+
+    document: str
+    version: str
+    granted: bool
+    recorded_at: datetime
+
+
+class ExportedProject(BaseModel):
+    """Project summary inside a data export."""
+
+    id: str
+    name: str
+    slug: str
+    status: str
+    is_default: bool
+    created_at: Optional[datetime] = None
+
+
+class ExportedOrganization(BaseModel):
+    """Organization and the caller's membership of it, inside a data export."""
+
+    id: str
+    name: str
+    slug: str
+    plan: str
+    is_owner: bool
+    membership_role: str
+    membership_status: str
+    joined_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    projects: list[ExportedProject] = Field(default_factory=list)
+
+
+class AccountExportResponse(BaseModel):
+    """Returned by ``GET /api/auth/account/export``.
+
+    ``scope`` and ``excluded`` state plainly what the export does and does
+    not contain, so it never over-claims completeness.
+    """
+
+    format_version: int = 1
+    exported_at: datetime
+    account: ExportedAccount
+    signup_consents: list[ExportedConsent] = Field(default_factory=list)
+    organizations: list[ExportedOrganization] = Field(default_factory=list)
+    scope: list[str] = Field(default_factory=list)
+    excluded: list[str] = Field(default_factory=list)
+
+
+class DeleteAccountResponse(BaseModel):
+    """Returned by ``DELETE /api/auth/account`` after deletion commits."""
+
+    message: str
+    deleted_at: datetime
+    organizations_deleted: int
+    memberships_removed: int
+    api_keys_revoked: int
+    invitations_revoked: int
+    retention_note: str

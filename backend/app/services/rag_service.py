@@ -29,6 +29,7 @@ column. An optional ``knowledge_base_ids`` filter narrows further.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -220,7 +221,7 @@ async def hybrid_search(
     reordered by a cross-encoder reranker.
 
     ``rerank``/``reranker`` override the default cross-encoder behaviour
-    (``reranker`` is one of ``none|heuristic|cohere|jina|local``). When the
+    (``reranker`` is one of ``none|heuristic|local``). When the
     reranker is disabled or unavailable the deterministic fused order is
     used, so retrieval never hard-fails.
     """
@@ -239,7 +240,9 @@ async def hybrid_search(
         elif "document" in source_types and "website" not in source_types:
             base = base.where(DocumentChunk.document_id.is_not(None))
 
-    vector_rows = await _vector_candidates(session, base, query, candidate_k)
+    vector_rows = await _vector_candidates(
+        session, base, query, candidate_k, organization_id
+    )
     fts_rows = await _fts_candidates(session, base, query, candidate_k)
 
     if not vector_rows and not fts_rows:
@@ -301,6 +304,9 @@ async def hybrid_search(
     # ── cross-encoder rerank of the strongest candidates ──
     use_rerank = DEFAULT_RERANK_ENABLED if rerank is None else rerank
     provider = (reranker or rerank_mod.DEFAULT_PROVIDER).lower()
+    # OpenRouter is the only AI provider: remote rerankers are never called.
+    if provider not in ("none", "heuristic", "local"):
+        provider = "heuristic"
     rerank_scores: dict = {}
     if use_rerank and provider != "none" and base_scored:
         head = base_scored[: max(top_k, min(rerank_top_n, len(base_scored)))]
@@ -351,9 +357,33 @@ async def hybrid_search(
     return out
 
 
-async def _vector_candidates(session, base, query, candidate_k) -> list[tuple]:
+async def _vector_candidates(
+    session, base, query, candidate_k, organization_id=None
+) -> list[tuple]:
+    provider = get_embedding_provider()
+    # Paid (OpenRouter) query embeddings are metered against the org's
+    # token/USD caps; the free hashing fallback is not. Budget exhaustion
+    # degrades to full-text search only, never to uncounted spend.
+    if organization_id is not None and getattr(provider, "name", "") != "hash":
+        from app.services import usage_service
+
+        reservation = await usage_service.reserve_ai_call(
+            session,
+            organization_id,
+            model=getattr(provider, "model", "embedding"),
+            prompt_tokens=max(1, len(query) // 4),
+            max_output_tokens=0,
+            count_message=False,
+        )
+        if reservation is None:
+            log.warning("query embed skipped: AI allowance exhausted")
+            return []
+        await usage_service.settle_ai_call(
+            session, reservation, actual_tokens=reservation.token_estimate
+        )
     try:
-        query_vec = get_embedding_provider().embed_one(query)
+        # embed_one may call a provider over HTTP; never block the loop.
+        query_vec = await asyncio.to_thread(provider.embed_one, query)
     except Exception as e:  # noqa: BLE001 — degrade to FTS only
         log.warning("query embed failed (%s); skipping vector leg.", e)
         return []
