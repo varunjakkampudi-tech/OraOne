@@ -29,6 +29,7 @@ import {
   Boxes,
   Command,
   Globe,
+  Bot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -36,6 +37,7 @@ import { isWorkspaceDestinationActive, sampleWorkspaceName } from "@/lib/oraone"
 import { WorkspaceContext } from "@/lib/workspace-context";
 import { OraOneLogo } from "./logo";
 import { StatusBadge } from "./status-badge";
+import { BottomNav } from "./bottom-nav";
 
 export function Brand() {
   return (
@@ -453,7 +455,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </DialogContent>
         </Dialog>
         {sidebar}
-        <main id="workspace-content" tabIndex={-1} className="workspace-main">
+        <main id="workspace-content" tabIndex={-1} className="workspace-main pb-24 lg:pb-0">
           <p
             role="note"
             className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
@@ -514,6 +516,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             ) && <p className="empty-copy">No matching pages.</p>}
           </DialogContent>
         </Dialog>
+        <BottomNav
+          label="Workspace quick navigation"
+          onMore={() => setMobileOpen(true)}
+          items={[
+            { label: "Home", to: "/app", icon: LayoutDashboard, exact: true },
+            { label: "Assistants", to: "/app/products/chat/assistants", icon: Bot },
+            { label: "Inbox", to: "/app/inbox", icon: Inbox },
+            { label: "Leads", to: "/app/customers", icon: Users },
+          ]}
+        />
       </div>
     </WorkspaceContext.Provider>
   );

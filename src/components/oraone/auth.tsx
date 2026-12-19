@@ -260,7 +260,7 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
       </a>
       <aside
         aria-label="OraOne workspace"
-        className="relative hidden flex-col justify-between gap-10 overflow-hidden border-r border-border bg-brand-soft p-10 text-foreground lg:flex xl:p-14"
+        className="relative hidden flex-col justify-between gap-10 overflow-hidden border-r border-border bg-muted p-10 text-foreground lg:flex xl:p-14"
       >
         <Link
           to="/"

@@ -6487,3 +6487,19 @@ select:focus {
     width: 100%;
   }
 }
+
+/* Mobile 1 bottom navigation: below desktop the sample workspace uses the
+   bottom bar instead of the fixed sidebar (opened via "More"). */
+@media (max-width: 1023px) {
+  .workspace-shell,
+  .sidebar-collapsed {
+    --sidebar-width: 0px;
+  }
+  .workspace-shell .sidebar {
+    width: 232px;
+    transform: translateX(-100%);
+  }
+  .workspace-shell .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+}

@@ -7,6 +7,30 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Security: vite 8.1.7 (19 December 2026)
+
+- Upgraded vite 8.1.6 → 8.1.7, the fixed release for the critical advisory
+  flagged by the CI security job. Production build, typecheck and the
+  338-test unit suite pass on the upgraded toolchain.
+
+### Theme-match polish against the selected Muse 1 design (19 December 2026)
+
+- Landing hero now matches the selected theme proportions: tighter headline,
+  wider product panel with the lead-details column visible at desktop width,
+  indigo-tinted selected conversation, plain eyebrow (no pill), and the
+  secondary action as an underlined text link with arrow.
+- Sign-in left panel moved from a lavender wash to the theme's white/muted
+  ground; pricing hero and cards tightened (spacing, 12px radius, theme
+  shadow, smaller price); Studio sidebar gained the theme's small muted
+  icons beside each label, keeping 44px touch targets.
+- Mobile 1 bottom navigation (Home, Assistants, Inbox, Leads, More) on
+  mobile and tablet for Studio and the sample workspace; desktop keeps the
+  sidebar, same theme/icons/font everywhere.
+- GitHub Pages frontend preview: `PAGES_PREVIEW=1 bun run build` produces a
+  static SPA shell under `/OraOne/` (demo/sample data only, no backend or
+  keys) deployed by `.github/workflows/pages-preview.yml` from `develop`.
+  Production stays on the VPS from `main`.
+
 ### North star: radical simplicity (18 December 2026)
 
 - Recorded in `docs/DECISIONS.md` §0 and the README: every screen must pass

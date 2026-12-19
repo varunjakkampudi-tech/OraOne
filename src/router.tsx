@@ -9,6 +9,8 @@ import { PageSkeleton } from "./components/oraone/loading";
 export const getRouter = () => {
   const router = createRouter({
     routeTree,
+    // GitHub Pages preview serves under /OraOne/; production serves at root.
+    basepath: import.meta.env.BASE_URL.replace(/\/$/, ""),
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 30_000,

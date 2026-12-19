@@ -129,10 +129,10 @@ function PricingTemplate({ page }: { page: PricingPage }) {
   return (
     <>
       <section className="border-b border-border bg-background">
-        <div className={`${CONTAINER} py-16 md:py-24`}>
+        <div className={`${CONTAINER} py-12 md:py-16`}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
+            <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[46px]">
               Free during the beta. Pricing announced later.
             </h1>
             <p className="mt-6 text-lg leading-relaxed text-muted-foreground md:text-xl">
@@ -141,17 +141,17 @@ function PricingTemplate({ page }: { page: PricingPage }) {
           </div>
         </div>
       </section>
-      <section className={SECTION_Y}>
+      <section className="py-10 md:py-14">
         <div className={`${CONTAINER} grid items-start gap-6 lg:grid-cols-12`}>
           <div className="grid gap-4 lg:col-span-7">
             {page.plans.map((plan) => (
               <article
                 key={plan.name}
-                className="rounded-2xl border border-primary/25 bg-background p-6 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] ring-1 ring-primary/10 md:p-8"
+                className="rounded-xl border border-primary/30 bg-background p-6 shadow-[0_1px_2px_rgb(10_14_26/0.04),0_12px_32px_-16px_rgb(10_14_26/0.12)] md:p-8"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
                   <h2 className="text-xl font-semibold tracking-tight">{plan.name}</h2>
-                  <p className="text-[40px] font-semibold leading-none tracking-[-0.03em]">
+                  <p className="text-[34px] font-semibold leading-none tracking-[-0.03em]">
                     {plan.price}
                   </p>
                 </div>
@@ -185,7 +185,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
               ))}
             </ul>
           </div>
-          <aside className="rounded-2xl border border-border bg-background p-6 md:p-8 lg:col-span-5">
+          <aside className="rounded-xl border border-border bg-background p-6 md:p-8 lg:col-span-5">
             <h2 className="text-xl font-semibold tracking-tight">Request access</h2>
             <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
               Paid plans are not yet available, so there is no price list to hide behind. Request

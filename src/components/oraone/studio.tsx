@@ -2,7 +2,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  BarChart3,
   Bot,
+  BookOpen,
+  Camera,
+  CreditCard,
+  HandHelping,
+  Inbox,
+  KeyRound,
+  LayoutGrid,
+  Megaphone,
+  MessageCircle,
+  MessagesSquare,
+  Mic,
+  Phone,
+  Plug,
+  Rocket,
+  Settings,
+  Store,
+  UserRound,
+  Users,
+  Webhook,
+  Workflow,
   Building2,
   Loader2,
   LogOut,
@@ -49,6 +70,7 @@ import {
   useStudioWorkspace,
 } from "@/lib/studio-workspace";
 import { Brand } from "./shell";
+import { BottomNav } from "./bottom-nav";
 import { CitationList, EmptyState, ErrorNotice, Notice, PageHeader } from "./studio-ui";
 
 type Workspace = { id: string; name: string; website: string | null };
@@ -165,13 +187,43 @@ const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+// Theme v3 sidebar: small muted icon + label, indigo-tinted active row.
+const NAV_ICONS: Record<string, typeof Inbox> = {
+  "Getting started": Rocket,
+  Assistants: Bot,
+  "Your documents": BookOpen,
+  "Website chat": MessagesSquare,
+  Inbox,
+  Leads: UserRound,
+  "Needs a person": HandHelping,
+  WhatsApp: MessageCircle,
+  Instagram: Camera,
+  Voice: Mic,
+  Calls: Phone,
+  Marketing: Megaphone,
+  Automations: Workflow,
+  Analytics: BarChart3,
+  Marketplace: Store,
+  Team: Users,
+  Billing: CreditCard,
+  Account: Settings,
+  Integrations: Plug,
+  Webhooks: Webhook,
+  "API keys": KeyRound,
+};
+
 const NAV_ACTIVE = {
   "aria-current": "page",
   className: "bg-accent font-semibold text-accent-foreground",
 } as const;
 
 const NAV_ITEM_CLASS =
-  "flex min-h-11 items-center rounded-md px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2.5 text-[15px] outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+function NavIcon({ label }: { label: string }) {
+  const Icon = NAV_ICONS[label] ?? LayoutGrid;
+  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+}
 
 function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   if ("channel" in item) {
@@ -183,6 +235,7 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
         activeProps={NAV_ACTIVE}
         className={NAV_ITEM_CLASS}
       >
+        <NavIcon label={item.label} />
         {item.label}
       </Link>
     );
@@ -192,14 +245,16 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
       <span
         aria-disabled="true"
         title="Not connected yet"
-        className="flex min-h-11 items-center rounded-md px-3 py-2.5 text-muted-foreground"
+        className="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2.5 text-[15px] text-muted-foreground"
       >
+        <NavIcon label={item.label} />
         {item.label}
       </span>
     );
   }
   return (
     <Link to={item.to} onClick={onNavigate} activeProps={NAV_ACTIVE} className={NAV_ITEM_CLASS}>
+      <NavIcon label={item.label} />
       {item.label}
     </Link>
   );
@@ -364,7 +419,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex w-full max-w-[90rem] items-start">
         <nav
           aria-label="Studio sections"
-          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border px-3 py-5 text-sm font-medium md:block"
+          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border px-3 py-5 text-sm font-medium lg:block"
         >
           <div className="grid gap-5">
             {STUDIO_NAV_GROUPS.map((group) => (
@@ -386,11 +441,21 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
         <main
           id="studio-content"
           tabIndex={-1}
-          className="w-full min-w-0 max-w-6xl flex-1 px-4 py-8 text-base outline-none sm:px-6"
+          className="w-full min-w-0 max-w-6xl flex-1 px-4 pt-8 pb-28 text-base outline-none sm:px-6 lg:pb-8"
         >
           {children}
         </main>
       </div>
+      <BottomNav
+        label="Studio quick navigation"
+        onMore={() => setMenuOpen(true)}
+        items={[
+          { label: "Home", to: "/studio", icon: LayoutGrid, exact: true },
+          { label: "Assistants", to: "/studio/assistants", icon: Bot },
+          { label: "Inbox", to: "/studio/inbox", icon: Inbox },
+          { label: "Leads", to: "/studio/leads", icon: UserRound },
+        ]}
+      />
     </div>
   );
 }

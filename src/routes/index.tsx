@@ -31,7 +31,7 @@ import { pageHead } from "@/lib/oraone";
 // Copy stays data-driven from src/content/site so the truthful status
 // wording (free beta, billing off, channels planned) cannot drift.
 
-const CONTAINER = "mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8";
+const CONTAINER = "mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8";
 
 const HERO_FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   {
@@ -161,7 +161,7 @@ function ProductPanel() {
 
         <div className="flex min-w-0">
           {/* Workspace nav */}
-          <div className="hidden w-[132px] shrink-0 flex-col border-r border-border bg-muted/60 p-2.5 @[700px]:flex">
+          <div className="hidden w-[118px] shrink-0 flex-col border-r border-border bg-muted/60 p-2.5 @[700px]:flex">
             <ul className="grid gap-0.5">
               {nav.map((item) => (
                 <li
@@ -188,22 +188,24 @@ function ProductPanel() {
           </div>
 
           {/* Inbox list */}
-          <div className="hidden w-[196px] shrink-0 border-r border-border @[520px]:block">
+          <div className="hidden w-[192px] shrink-0 border-r border-border @[520px]:block">
             <div className="flex items-center justify-between px-3.5 pt-3">
               <p className="font-semibold">Inbox</p>
-              <span className="text-muted-foreground">Website chat</span>
+              <span className="hidden text-muted-foreground @[860px]:block">Website chat</span>
             </div>
             <div className="flex gap-1 px-3.5 pt-2.5">
               <span className="rounded-md bg-muted px-2 py-1 font-medium">All</span>
               <span className="rounded-md px-2 py-1 text-muted-foreground">Unassigned</span>
-              <span className="rounded-md px-2 py-1 text-muted-foreground">Assigned</span>
+              <span className="hidden rounded-md px-2 py-1 text-muted-foreground @[860px]:block">
+                Assigned
+              </span>
             </div>
             <ul className="mt-2">
               {conversations.map((item) => (
                 <li
                   key={item.name}
                   className={`border-l-2 px-3.5 py-3 ${
-                    item.active ? "border-brand bg-brand-soft/60" : "border-transparent"
+                    item.active ? "border-brand bg-brand-soft" : "border-transparent"
                   }`}
                 >
                   <span className="flex items-baseline gap-2">
@@ -281,7 +283,7 @@ function ProductPanel() {
           </div>
 
           {/* Lead details */}
-          <div className="hidden w-[188px] shrink-0 border-l border-border @[780px]:block">
+          <div className="hidden w-[158px] shrink-0 border-l border-border @[720px]:block">
             <div className="flex items-center justify-between gap-2 px-3.5 py-3">
               <p className="font-semibold">Lead details</p>
               <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
@@ -335,19 +337,17 @@ function HomePage() {
       {/* Hero */}
       <section className="border-b border-border">
         <div
-          className={`${CONTAINER} grid items-start gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-12 lg:py-20 xl:gap-16`}
+          className={`${CONTAINER} grid items-start gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:py-16 xl:gap-14`}
         >
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-strong">
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-strong">
               <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               {home.eyebrow}
             </p>
-            <h1 className="mt-6 text-[40px] leading-[1.06] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[52px] xl:text-[56px]">
+            <h1 className="mt-5 text-[40px] leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[46px]">
               {hero.title}
             </h1>
-            <p className="mt-6 text-lg leading-relaxed text-muted-foreground md:text-xl">
-              {hero.lead}
-            </p>
+            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{hero.lead}</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button asChild size="lg" className="h-12 rounded-lg px-6 text-base font-semibold">
                 <Link to={hero.primary.to}>
@@ -356,14 +356,13 @@ function HomePage() {
                 </Link>
               </Button>
               {hero.secondary ? (
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="h-12 rounded-lg px-6 text-base font-semibold"
+                <Link
+                  to={hero.secondary.to}
+                  className="inline-flex h-12 items-center gap-2 px-2 text-base font-semibold underline decoration-border underline-offset-4 transition-colors hover:text-brand-strong hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <Link to={hero.secondary.to}>{hero.secondary.label}</Link>
-                </Button>
+                  {hero.secondary.label}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
               ) : null}
             </div>
             {hero.note ? (

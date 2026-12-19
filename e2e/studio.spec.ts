@@ -112,7 +112,7 @@ test.describe("OraOne OS hub and channel setup", () => {
     await expect(voice.getByText("Not connected yet", { exact: true })).toBeVisible();
   });
 
-  test("the navigation shows the four groups and keeps every studio route reachable", async ({
+  test("the navigation shows the plain-language groups and keeps every studio route reachable", async ({
     page,
   }) => {
     await page.goto("/studio");
@@ -120,25 +120,27 @@ test.describe("OraOne OS hub and channel setup", () => {
 
     const width = page.viewportSize()?.width ?? 1280;
     let nav: Locator;
-    if (width < 768) {
-      await page.getByRole("button", { name: "Menu" }).click();
+    if (width < 1024) {
+      // Below lg the full navigation lives in a sheet: the header Menu button
+      // on phones, the bottom navigation's More button on tablets.
+      await page.getByRole("button", { name: width < 768 ? "Menu" : "More" }).click();
       nav = page.getByRole("navigation", { name: "All studio sections" });
     } else {
       nav = page.getByRole("navigation", { name: "Studio sections" });
     }
 
-    for (const group of ["Conversations", "Channels", "Grow", "Build"]) {
+    for (const group of ["Start here", "Customers", "More channels", "Grow", "Settings"]) {
       await expect(nav.getByRole("region", { name: group })).toBeVisible();
     }
     await expect(nav.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
       "href",
       "/studio/channels/whatsapp",
     );
-    await expect(nav.getByRole("link", { name: "AI Studio" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Assistants" })).toHaveAttribute(
       "href",
       "/studio/assistants",
     );
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Account" })).toHaveAttribute(
       "href",
       "/studio/account",
     );

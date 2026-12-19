@@ -6,6 +6,10 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
 
+// GitHub Pages live UI preview (frontend only, demo/sample data, no backend):
+// PAGES_PREVIEW=1 bun run build  ->  static SPA shell under /OraOne/.
+const pagesPreview = process.env["PAGES_PREVIEW"] === "1";
+
 /** Backend origin used by the development server and the preview server. */
 const apiTarget = process.env["API_PROXY_TARGET"] ?? "http://localhost:8000";
 
@@ -32,6 +36,7 @@ export default defineConfig(({ command, mode }) => {
   );
 
   return {
+    base: pagesPreview ? "/OraOne/" : "/",
     define: envDefine,
     resolve: {
       alias: { "@": srcDir },
@@ -66,13 +71,27 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         server: { entry: "server" },
+        ...(pagesPreview
+          ? {
+              spa: {
+                enabled: true,
+                maskPath: "/",
+                prerender: {
+                  enabled: true,
+                  outputPath: "/index.html",
+                  crawlLinks: false,
+                  retryCount: 2,
+                },
+              },
+            }
+          : {}),
       }),
       // The production preset comes from NITRO_PRESET (frontend.Dockerfile sets node-server).
       // Pre-compress public assets (JS/CSS/font) so the frontend serves
       // brotli/gzip itself; Caddy in front then passes the encoded response
       // through instead of compressing on the fly, and a direct frontend
       // port is no longer served uncompressed.
-      ...(command === "build"
+      ...(command === "build" && !pagesPreview
         ? [nitro({ compressPublicAssets: { gzip: true, brotli: true } })]
         : []),
       viteReact(),
