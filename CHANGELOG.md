@@ -25,6 +25,11 @@ below is under **Unreleased** until the first release is tagged.
 - `docs/operations/CI-JOURNEY-PACK.md` holds the ready-to-paste CI job
   (Postgres/pgvector, Redis and Mailpit services, stub, seed, journey)
   for the workflow file, which is changed through the GitHub web UI.
+- Fixed the inbox for customer conversations: widget/channel threads have
+  no staff owner, but inbox reads were owner-scoped, so they never listed
+  and 404'd when opened. Staff can now open their own threads plus
+  ownerless customer threads in their organization; another member's
+  personal thread stays private. Found by running the journey end to end.
 
 ### Backend type gate complete, authorization fails closed (19 December 2026)
 

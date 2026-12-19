@@ -239,6 +239,7 @@ export function createStubServer() {
   return createServer(async (request, response) => {
     try {
       const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+      console.log(`openrouter-stub ${request.method} ${path}`);
       if (request.method === "GET" && (path === "/health" || path.endsWith("/health"))) {
         sendJson(response, 200, { status: "ok", stub: "openrouter" });
         return;
