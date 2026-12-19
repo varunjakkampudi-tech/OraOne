@@ -47,6 +47,28 @@ type LoadState =
   | { kind: "signin"; message: string }
   | { kind: "error"; message: string };
 
+/** Load configuration as a state value; callers decide when to apply it. */
+async function fetchConfig(env: ConfigEnvironment): Promise<LoadState> {
+  try {
+    const data = await listAdminConfig(env);
+    return { kind: "ready", data };
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      return {
+        kind: "signin",
+        message:
+          error.status === 403
+            ? "This account is not a super-admin. Only super-admins can view or change configuration."
+            : "Sign in with a super-admin account to view configuration.",
+      };
+    }
+    return {
+      kind: "error",
+      message: messageOf(error, "Configuration could not be loaded. Try again shortly."),
+    };
+  }
+}
+
 export function AdminConfigPanel() {
   const [environment, setEnvironment] = useState<ConfigEnvironment>("local");
   const [state, setState] = useState<LoadState>({ kind: "loading" });
@@ -56,42 +78,39 @@ export function AdminConfigPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const load = useCallback(async (env: ConfigEnvironment) => {
+  // Show the loading state again when the environment changes, adjusting
+  // state during render instead of inside the loading effect.
+  const [stateFor, setStateFor] = useState(environment);
+  if (stateFor !== environment) {
+    setStateFor(environment);
     setState({ kind: "loading" });
-    try {
-      const data = await listAdminConfig(env);
-      setState({ kind: "ready", data });
-    } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        setState({
-          kind: "signin",
-          message:
-            error.status === 403
-              ? "This account is not a super-admin. Only super-admins can view or change configuration."
-              : "Sign in with a super-admin account to view configuration.",
-        });
-      } else {
-        setState({
-          kind: "error",
-          message: messageOf(error, "Configuration could not be loaded. Try again shortly."),
-        });
-      }
-    }
-  }, []);
+  }
 
   useEffect(() => {
-    void load(environment);
-  }, [environment, load]);
+    let cancelled = false;
+    void fetchConfig(environment).then((next) => {
+      if (!cancelled) setState(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [environment]);
 
   /** After a draft, publish or discard: say what happened and refresh every panel. */
   const changed = useCallback(
     (message: string) => {
       setNotice(message);
       setRefreshKey((key) => key + 1);
-      void load(environment);
+      setState({ kind: "loading" });
+      void fetchConfig(environment).then(setState);
     },
-    [environment, load],
+    [environment],
   );
+
+  const retry = () => {
+    setState({ kind: "loading" });
+    void fetchConfig(environment).then(setState);
+  };
 
   const groups = useMemo(
     () => (state.kind === "ready" ? groupItems(state.data, query) : []),
@@ -162,12 +181,7 @@ export function AdminConfigPanel() {
           className="rounded-xl border border-destructive bg-card p-4 text-sm shadow-sm"
         >
           <p>{state.message}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3"
-            onClick={() => void load(environment)}
-          >
+          <Button type="button" variant="outline" className="mt-3" onClick={retry}>
             Try again
           </Button>
         </div>
@@ -267,7 +281,7 @@ export function AdminConfigPanel() {
                 ? `Reloaded this server: ${reloaded.length} setting(s) changed. Restart all workers to apply everything.`
                 : "Reloaded this server. Nothing changed. Restart all workers to apply published changes.",
             );
-            void load(environment);
+            retry();
           }}
         />
       )}

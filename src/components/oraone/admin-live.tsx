@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { LockKeyhole } from "lucide-react";
 import { ApiError, messageOf } from "@/lib/api/client";
@@ -62,27 +62,39 @@ function adminErrorMessage(error: unknown, fallback: string): string {
   return messageOf(error, fallback);
 }
 
-function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): LoadState<T> {
-  const [state, setState] = useState<LoadState<T>>({ kind: "loading" });
+/**
+ * Load one admin endpoint. The loader must be referentially stable
+ * (a module-level function or useCallback): its identity is the request
+ * key, so a new loader means "load again" and the previous result is
+ * never shown for it. Tagging the result with its loader derives the
+ * loading state instead of setting it synchronously inside the effect.
+ */
+function useLoad<T>(load: () => Promise<T>): LoadState<T> {
+  const [result, setResult] = useState<{
+    load: () => Promise<T>;
+    state: LoadState<T>;
+  } | null>(null);
   useEffect(() => {
     let active = true;
-    setState({ kind: "loading" });
     load()
       .then((data) => {
-        if (active) setState({ kind: "ready", data });
+        if (active) setResult({ load, state: { kind: "ready", data } });
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setState({
-          kind: "error",
-          message: adminErrorMessage(error, "This data could not be loaded. Try again shortly."),
+        setResult({
+          load,
+          state: {
+            kind: "error",
+            message: adminErrorMessage(error, "This data could not be loaded. Try again shortly."),
+          },
         });
       });
     return () => {
       active = false;
     };
-  }, deps);
-  return state;
+  }, [load]);
+  return result?.load === load ? result.state : { kind: "loading" };
 }
 
 function Panel<T>({
@@ -356,7 +368,7 @@ export function AdminLiveOverview() {
 }
 
 export function AdminLiveOrganizations() {
-  const state = useLoad(() => listAdminOrganizations());
+  const state = useLoad(useCallback(() => listAdminOrganizations(), []));
   return (
     <Panel
       title="Organizations"
@@ -401,7 +413,7 @@ export function AdminLiveOrganizations() {
 }
 
 export function AdminLiveOrganizationDetail({ organizationId }: { organizationId: string }) {
-  const state = useLoad(() => getAdminOrganization(organizationId), [organizationId]);
+  const state = useLoad(useCallback(() => getAdminOrganization(organizationId), [organizationId]));
   return (
     <Panel
       title="Organization details"
@@ -449,7 +461,7 @@ export function AdminLiveOrganizationDetail({ organizationId }: { organizationId
 }
 
 export function AdminLiveAudit() {
-  const state = useLoad(() => listAdminAuditLogs());
+  const state = useLoad(useCallback(() => listAdminAuditLogs(), []));
   return (
     <Panel
       title="Audit logs"
@@ -660,7 +672,7 @@ export function AdminLiveMonitoring() {
 }
 
 export function AdminLiveErrors() {
-  const state = useLoad(() => listAdminErrors("limit=50&offset=0"));
+  const state = useLoad(useCallback(() => listAdminErrors("limit=50&offset=0"), []));
   return (
     <Panel
       title="Error logs"
@@ -841,39 +853,47 @@ export function AdminLiveProducts() {
 }
 
 function OrgEntitlementManager() {
-  const orgsState = useLoad(() => listAdminOrganizations(100, 0));
+  const orgsState = useLoad(useCallback(() => listAdminOrganizations(100, 0), []));
   const [organizationId, setOrganizationId] = useState("");
-  const [rows, setRows] = useState<AdminOrgEntitlement[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadingRows, setLoadingRows] = useState(false);
+  // Rows/error are tagged with the organization they belong to, so
+  // selecting another organization derives the loading state (and never
+  // shows the previous organization's rows) without resetting state
+  // inside the effect.
+  const [entitlements, setEntitlements] = useState<{
+    organizationId: string;
+    rows: AdminOrgEntitlement[] | null;
+    error: string | null;
+  } | null>(null);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!organizationId) {
-      setRows(null);
-      return;
-    }
+    if (!organizationId) return;
     let active = true;
-    setLoadingRows(true);
-    setLoadError(null);
     listAdminOrgEntitlements(organizationId)
       .then((data) => {
-        if (active) setRows(data);
+        if (active) setEntitlements({ organizationId, rows: data, error: null });
       })
       .catch((error: unknown) => {
         if (active)
-          setLoadError(
-            adminErrorMessage(error, "Entitlements for this organization could not be loaded."),
-          );
-      })
-      .finally(() => {
-        if (active) setLoadingRows(false);
+          setEntitlements({
+            organizationId,
+            rows: null,
+            error: adminErrorMessage(
+              error,
+              "Entitlements for this organization could not be loaded.",
+            ),
+          });
       });
     return () => {
       active = false;
     };
   }, [organizationId]);
+
+  const current = entitlements?.organizationId === organizationId ? entitlements : null;
+  const rows = current?.rows ?? null;
+  const loadError = current?.error ?? null;
+  const loadingRows = organizationId !== "" && current === null;
 
   const orgName =
     orgsState.kind === "ready"
@@ -980,18 +1000,24 @@ function OrgEntitlementManager() {
                     try {
                       // Re-read effective access; the PATCH answer alone does
                       // not say whether product status still blocks the org.
-                      setRows(await listAdminOrgEntitlements(organizationId));
+                      setEntitlements({
+                        organizationId,
+                        rows: await listAdminOrgEntitlements(organizationId),
+                        error: null,
+                      });
                       setNotice(
                         `Saved. The server confirmed the ${name} override for ${orgName} is ${result.enabled ? "enabled" : "disabled"}.`,
                       );
                     } catch (error) {
-                      setRows((current) =>
-                        (current ?? []).map((row) =>
+                      setEntitlements((previous) => ({
+                        organizationId,
+                        error: null,
+                        rows: (previous?.rows ?? []).map((row) =>
                           row.key === p.key
                             ? { ...row, has_override: true, override_enabled: result.enabled }
                             : row,
                         ),
-                      );
+                      }));
                       setNotice(
                         `Saved — the server confirmed the ${name} override is ${result.enabled ? "enabled" : "disabled"} — but reloading effective access failed: ${adminErrorMessage(error, "unknown error")}`,
                       );
@@ -1171,8 +1197,10 @@ export function AdminLiveUsers() {
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const state = useLoad(
-    () => listAdminUsers(USERS_PAGE_SIZE, offset, submittedQuery || undefined),
-    [offset, submittedQuery],
+    useCallback(
+      () => listAdminUsers(USERS_PAGE_SIZE, offset, submittedQuery || undefined),
+      [offset, submittedQuery],
+    ),
   );
   return (
     <Panel
@@ -1291,14 +1319,16 @@ export function AdminLiveSupport() {
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [type, setType] = useState("");
   const state = useLoad(
-    () =>
-      listAdminContactSubmissions(
-        SUPPORT_PAGE_SIZE,
-        offset,
-        submittedQuery || undefined,
-        type || undefined,
-      ),
-    [offset, submittedQuery, type],
+    useCallback(
+      () =>
+        listAdminContactSubmissions(
+          SUPPORT_PAGE_SIZE,
+          offset,
+          submittedQuery || undefined,
+          type || undefined,
+        ),
+      [offset, submittedQuery, type],
+    ),
   );
   return (
     <Panel

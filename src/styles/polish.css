@@ -1461,3 +1461,54 @@ label.auth-consent a {
     gap: 6px;
   }
 }
+
+/* ---- Night UI audit 2026-12-19: highest-impact responsive fixes ----
+   1. Workspace topbar at phone width: the workspace switcher would not
+      shrink (flex items default to min-width:auto), so the bell and
+      profile avatar were clipped off the right edge on every /app route
+      at 390px. Let the switcher shrink and ellipsize the workspace name;
+      keep brand and actions at their natural size.
+   2. Settings tab strip: tabs scroll horizontally but the last visible
+      tab was hard-clipped mid-word, reading as broken layout. Fade the
+      right edge so it reads as scrollable, hide the scrollbar, and give
+      tabs a comfortable tap height. */
+@media (max-width: 767px) {
+  .topbar .brand-link,
+  .topbar .mobile-menu,
+  .topbar .top-actions {
+    flex: none;
+  }
+  .topbar .workspace-switcher {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .topbar .workspace-switcher > button {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .topbar .workspace-switcher > button > span:nth-child(2) {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .topbar .workspace-switcher .workspace-letter,
+  .topbar .workspace-switcher > button > svg {
+    flex: none;
+  }
+}
+.page-tabs {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 44px), transparent);
+  padding-right: 44px;
+}
+.page-tabs::-webkit-scrollbar {
+  display: none;
+}
+.page-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+}

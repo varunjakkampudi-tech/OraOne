@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Copy, Download, RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,25 @@ function statusTone(status: number): "destructive" | "secondary" {
   return status >= 500 ? "destructive" : "secondary";
 }
 
+/** Load error logs as a state value; callers decide when to apply it. */
+async function fetchLogs(filters: LogFilters, pageIndex: number): Promise<LoadState> {
+  try {
+    const data = await listAdminErrors(errorListQuery(filters, new Date(), pageIndex));
+    return { kind: "ready", data };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) {
+      return {
+        kind: "forbidden",
+        message: "Only platform administrators can view error logs.",
+      };
+    }
+    return {
+      kind: "error",
+      message: messageOf(error, "Error logs could not be loaded. Try again shortly."),
+    };
+  }
+}
+
 export function AdminLogsPanel() {
   const [draft, setDraft] = useState<LogFilters>(DEFAULT_LOG_FILTERS);
   const [applied, setApplied] = useState<LogFilters>(DEFAULT_LOG_FILTERS);
@@ -80,29 +99,33 @@ export function AdminLogsPanel() {
 
   const requestIdError = requestIdProblem(draft.requestId);
 
-  const load = useCallback(async (filters: LogFilters, pageIndex: number) => {
+  // Show the loading state again when the applied filters, page or
+  // refresh key change, adjusting state during render instead of in
+  // the loading effect.
+  const [stateFor, setStateFor] = useState({ applied, page, refreshKey });
+  if (
+    stateFor.applied !== applied ||
+    stateFor.page !== page ||
+    stateFor.refreshKey !== refreshKey
+  ) {
+    setStateFor({ applied, page, refreshKey });
     setState({ kind: "loading" });
-    try {
-      const data = await listAdminErrors(errorListQuery(filters, new Date(), pageIndex));
-      setState({ kind: "ready", data });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setState({
-          kind: "forbidden",
-          message: "Only platform administrators can view error logs.",
-        });
-      } else {
-        setState({
-          kind: "error",
-          message: messageOf(error, "Error logs could not be loaded. Try again shortly."),
-        });
-      }
-    }
-  }, []);
+  }
 
   useEffect(() => {
-    void load(applied, page);
-  }, [applied, page, refreshKey, load]);
+    let cancelled = false;
+    void fetchLogs(applied, page).then((next) => {
+      if (!cancelled) setState(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applied, page, refreshKey]);
+
+  function retry() {
+    setState({ kind: "loading" });
+    void fetchLogs(applied, page).then(setState);
+  }
 
   function onApply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -301,12 +324,7 @@ export function AdminLogsPanel() {
         <div role="alert" className="rounded-md border border-destructive p-4 text-sm">
           <p>{state.message}</p>
           {state.kind === "error" && (
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3"
-              onClick={() => void load(applied, page)}
-            >
+            <Button type="button" variant="outline" className="mt-3" onClick={retry}>
               Try again
             </Button>
           )}

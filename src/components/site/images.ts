@@ -51,6 +51,6 @@ export const USE_CASE_PHOTOS: Record<string, UseCasePhoto> = {
   },
 };
 
-export function useCasePhoto(industry: string): UseCasePhoto | undefined {
+export function photoForUseCase(industry: string): UseCasePhoto | undefined {
   return USE_CASE_PHOTOS[industry];
 }

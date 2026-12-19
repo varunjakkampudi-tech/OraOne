@@ -76,12 +76,22 @@ export function TurnstileWidget({
 }: { action?: string } & WidgetCallbacks) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const callbacksRef = useRef<WidgetCallbacks>({ onToken, onRequired, onLoadError });
-  callbacksRef.current = { onToken, onRequired, onLoadError };
+  // Keep the latest callbacks for the widget/fetch handlers, which only
+  // run asynchronously. Updating the ref in an effect (not during render)
+  // is the React Compiler-safe pattern; it runs before the effects below.
+  useEffect(() => {
+    callbacksRef.current = { onToken, onRequired, onLoadError };
+  });
   const [siteKey, setSiteKey] = useState<string | null>(null);
-  const [scriptFailed, setScriptFailed] = useState(false);
+  // Script failure is tagged with the attempt that produced it, so a
+  // retry (or a new site key/action) derives "not failed" for the new
+  // attempt without resetting state inside the loading effect.
+  const [scriptFailure, setScriptFailure] = useState<string | null>(null);
   const [challengeFailed, setChallengeFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const widgetIdRef = useRef<string | null>(null);
+  const attempt = `${siteKey ?? ""}:${action ?? ""}:${retryCount}`;
+  const scriptFailed = scriptFailure === attempt;
 
   // Ask the backend whether the check is on. Any failure here means "absent":
   // render nothing and let the form work as it did before Turnstile existed.
@@ -111,8 +121,6 @@ export function TurnstileWidget({
   useEffect(() => {
     if (!siteKey) return;
     let active = true;
-    setScriptFailed(false);
-    callbacksRef.current.onLoadError(false);
     loadTurnstileScript()
       .then(() => {
         if (!active || !containerRef.current || !window.turnstile) return;
@@ -138,7 +146,7 @@ export function TurnstileWidget({
       })
       .catch(() => {
         if (!active) return;
-        setScriptFailed(true);
+        setScriptFailure(attempt);
         callbacksRef.current.onToken(null);
         callbacksRef.current.onLoadError(true);
       });
@@ -153,7 +161,7 @@ export function TurnstileWidget({
       }
       widgetIdRef.current = null;
     };
-  }, [siteKey, action, retryCount]);
+  }, [siteKey, action, retryCount, attempt]);
 
   if (!siteKey) return null;
 
@@ -172,7 +180,10 @@ export function TurnstileWidget({
           variant="outline"
           size="sm"
           className="justify-self-start"
-          onClick={() => setRetryCount((count) => count + 1)}
+          onClick={() => {
+            onLoadError(false);
+            setRetryCount((count) => count + 1);
+          }}
         >
           Retry security check
         </Button>

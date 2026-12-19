@@ -36,7 +36,7 @@ from app.database.models.organization_member import (
     OrganizationMember,
 )
 from app.database.models.user import User
-from app.database.rls import RLSContextError, stamp_org_context
+from app.database.rls import RLSContextError, stamp_org_context, stamp_service_context
 from app.database.session import get_db
 from app.core.log_redaction import fingerprint
 from app.middleware.access_log import request_route_label
@@ -135,6 +135,21 @@ async def get_current_organization(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token claims.",
         )
+
+    # Identity tables are RLS-scoped to the pinned user/org (migration
+    # 0079_rls_stage2), but org resolution reads them *before* either can
+    # be pinned — the auth subject is all we have. Stamp an explicit,
+    # reason-logged service context for this lookup only; it is replaced
+    # by the tenant context below before any business query runs, and a
+    # failed stamp fails closed (503) instead of resolving unstamped.
+    try:
+        await stamp_service_context(session, reason="org_resolution")
+    except RLSContextError:
+        log.error("rls_session_stamp_failed phase=org_resolution")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant context could not be established. Please retry.",
+        ) from None
 
     found = await _resolve_org_from_db(session, auth_subject)
     if not found:

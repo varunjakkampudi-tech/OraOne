@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   getSubscription,
   getUsage,
@@ -43,8 +43,7 @@ function useSection<T>(load: () => Promise<T>, failure: string): Section<T> {
     return () => {
       cancelled = true;
     };
-    // The loaders are module-level functions, so the effect runs once per mount.
-  }, []);
+  }, [load, failure]);
   return state;
 }
 
@@ -53,14 +52,18 @@ export function BillingPage() {
     getSubscription,
     "Couldn't load your subscription.",
   );
-  const usage = useSection<UsageSnapshot>(async () => {
+  // Loaders are memoised so useSection's effect runs once per mount
+  // instead of refetching on every render.
+  const loadUsage = useCallback(async () => {
     const snapshot = await getUsage();
     return { ...snapshot, metrics: Array.isArray(snapshot.metrics) ? snapshot.metrics : [] };
-  }, "Couldn't load your usage.");
-  const plans = useSection<Plan[]>(async () => {
+  }, []);
+  const usage = useSection<UsageSnapshot>(loadUsage, "Couldn't load your usage.");
+  const loadPlans = useCallback(async () => {
     const list = await listPlans();
     return Array.isArray(list.items) ? list.items : [];
-  }, "Couldn't load plans.");
+  }, []);
+  const plans = useSection<Plan[]>(loadPlans, "Couldn't load plans.");
 
   const current = subscription.data;
 

@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useRouterState } from "@tanstack/react-router";
 
+// Hydration gate without a set-state-in-effect: the server snapshot is
+// false and the client snapshot is true, so the first client pass matches
+// the SSR markup and React re-renders once mounted. Nothing ever changes
+// after that, so the subscription is a no-op.
+const subscribeNever = () => () => {};
+const clientMounted = () => true;
+const serverMounted = () => false;
+
 export function NavigationProgress() {
-  // Render nothing on the server and first client pass so hydration matches the SSR markup.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(subscribeNever, clientMounted, serverMounted);
   const pending = useRouterState({ select: (s) => s.status === "pending" });
   return mounted && pending ? (
     <div className="navigation-progress" role="status" aria-label="Loading page">
