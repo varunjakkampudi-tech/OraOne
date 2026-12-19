@@ -111,7 +111,7 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-background">
       <div
-        className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:py-16 lg:grid-cols-6`}
+        className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:py-12 lg:grid-cols-6`}
       >
         <div className="col-span-2 lg:col-span-2">
           <Brand />

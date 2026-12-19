@@ -59,7 +59,7 @@ export const homePage: LandingPage = {
   title: "OraOne | AI chat for your website",
   eyebrow: "Website AI chat · Free beta",
   hero: {
-    title: "Your website answers questions and captures leads, even after hours",
+    title: "Answer customers from your own documents.",
     lead: "OraOne trains a chat assistant on your own business documents. It answers visitors on your website, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
     primary: SIGNUP,
     secondary: SAMPLE,

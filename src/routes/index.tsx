@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
+import { BUSINESS_PHOTOS } from "@/components/site/images";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
 import { STATUS_LABEL } from "@/content/site/navigation";
@@ -31,7 +32,7 @@ import { pageHead } from "@/lib/oraone";
 // Copy stays data-driven from src/content/site so the truthful status
 // wording (free beta, billing off, channels planned) cannot drift.
 
-const CONTAINER = "mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8";
+const CONTAINER = "mx-auto w-full max-w-[1280px] px-5 sm:px-6 lg:px-8";
 
 const HERO_FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   {
@@ -91,10 +92,12 @@ function SectionHeading({
   return (
     <div className="max-w-2xl">
       <p className="text-sm font-semibold text-brand-strong">{eyebrow}</p>
-      <h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] text-balance md:text-4xl">
+      <h2 className="mt-2 text-[28px] font-bold tracking-[-0.03em] text-balance md:text-[34px]">
         {title}
       </h2>
-      {lead ? <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lead}</p> : null}
+      {lead ? (
+        <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">{lead}</p>
+      ) : null}
     </div>
   );
 }
@@ -337,18 +340,18 @@ function HomePage() {
       {/* Hero */}
       <section className="border-b border-border">
         <div
-          className={`${CONTAINER} grid items-start gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:py-16 xl:gap-14`}
+          className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10 lg:py-12`}
         >
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-strong">
               <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               {home.eyebrow}
             </p>
-            <h1 className="mt-5 text-[40px] leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[46px]">
+            <h1 className="mt-4 text-[38px] leading-[1.04] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[52px]">
               {hero.title}
             </h1>
-            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{hero.lead}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">{hero.lead}</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button asChild size="lg" className="h-12 rounded-lg px-6 text-base font-semibold">
                 <Link to={hero.primary.to}>
                   {hero.primary.label}
@@ -366,9 +369,11 @@ function HomePage() {
               ) : null}
             </div>
             {hero.note ? (
-              <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">{hero.note}</p>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+                {hero.note}
+              </p>
             ) : null}
-            <ul className="mt-10 grid gap-5 border-t border-border pt-8">
+            <ul className="mt-7 grid gap-4 border-t border-border pt-6">
               {HERO_FEATURES.map((feature) => (
                 <li key={feature.title} className="flex gap-3.5">
                   <IconTile icon={feature.icon} />
@@ -387,20 +392,20 @@ function HomePage() {
       </section>
 
       {/* How it works */}
-      <section className="py-16 md:py-24">
+      <section className="py-12 md:py-16">
         <div className={CONTAINER}>
           <SectionHeading
             eyebrow="How it works"
             title="From your documents to a working assistant"
             lead="No developer needed. Test the answers yourself before anything goes live on your site."
           />
-          <ol className="mt-12 grid gap-5 md:grid-cols-3">
+          <ol className="mt-8 grid gap-4 md:grid-cols-3">
             {home.steps.map((step, index) => (
-              <li key={step.title} className="rounded-xl border border-border bg-background p-6">
+              <li key={step.title} className="rounded-xl border border-border bg-background p-5">
                 <span className="grid size-9 place-items-center rounded-full bg-brand-soft font-bold text-brand-strong">
                   {index + 1}
                 </span>
-                <h3 className="mt-5 text-xl font-semibold tracking-[-0.02em]">{step.title}</h3>
+                <h3 className="mt-4 text-lg font-semibold tracking-[-0.02em]">{step.title}</h3>
                 <p className="mt-2.5 leading-relaxed text-muted-foreground">{step.text}</p>
               </li>
             ))}
@@ -409,26 +414,26 @@ function HomePage() {
       </section>
 
       {/* Capabilities with honest status */}
-      <section className="border-y border-border bg-muted/60 py-16 md:py-24">
+      <section className="border-y border-border bg-muted/60 py-12 md:py-16">
         <div className={CONTAINER}>
           <SectionHeading
             eyebrow="Capabilities"
             title="What works today — and what is planned"
             lead="Every capability is labelled with its real status. Planned channels need setup and testing before they can go live."
           />
-          <ul className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {home.capabilities.map((item, index) => {
               const Icon = CAPABILITY_ICONS[index] ?? MessageSquare;
               return (
                 <li
                   key={item.title}
-                  className="flex flex-col rounded-xl border border-border bg-background p-6"
+                  className="flex flex-col rounded-xl border border-border bg-background p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <IconTile icon={Icon} />
                     <StatusBadge status={item.status} />
                   </div>
-                  <h3 className="mt-5 text-xl font-semibold tracking-[-0.02em]">{item.title}</h3>
+                  <h3 className="mt-4 text-lg font-semibold tracking-[-0.02em]">{item.title}</h3>
                   <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.text}</p>
                 </li>
               );
@@ -438,28 +443,44 @@ function HomePage() {
       </section>
 
       {/* Illustrative use cases */}
-      <section className="py-16 md:py-24">
+      <section className="py-12 md:py-16">
         <div className={CONTAINER}>
           <SectionHeading
             eyebrow="Use cases"
             title="Built for businesses that answer the same questions daily"
             lead="Illustrative examples of the intended workflow — not customers or results."
           />
-          <ul className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {home.useCases.map((item) => (
-              <li key={item.industry} className="rounded-xl border border-border bg-background p-6">
-                <h3 className="text-xl font-semibold tracking-[-0.02em]">{item.industry}</h3>
-                <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}.</p>
-                <dl className="mt-5 grid gap-3.5 border-t border-border pt-5">
-                  <div>
-                    <dt className="text-sm font-semibold text-brand-strong">Assistant</dt>
-                    <dd className="mt-1 leading-relaxed text-muted-foreground">{item.assistant}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm font-semibold">Your team</dt>
-                    <dd className="mt-1 leading-relaxed text-muted-foreground">{item.team}</dd>
-                  </div>
-                </dl>
+          <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {home.useCases.map((item, index) => (
+              <li
+                key={item.industry}
+                className="overflow-hidden rounded-xl border border-border bg-background"
+              >
+                <img
+                  src={BUSINESS_PHOTOS[index % BUSINESS_PHOTOS.length]!.src}
+                  alt={BUSINESS_PHOTOS[index % BUSINESS_PHOTOS.length]!.alt}
+                  width={960}
+                  height={640}
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[16/9] w-full object-cover"
+                />
+                <div className="p-5">
+                  <h3 className="text-lg font-semibold tracking-[-0.02em]">{item.industry}</h3>
+                  <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}.</p>
+                  <dl className="mt-5 grid gap-3.5 border-t border-border pt-5">
+                    <div>
+                      <dt className="text-sm font-semibold text-brand-strong">Assistant</dt>
+                      <dd className="mt-1 leading-relaxed text-muted-foreground">
+                        {item.assistant}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold">Your team</dt>
+                      <dd className="mt-1 leading-relaxed text-muted-foreground">{item.team}</dd>
+                    </div>
+                  </dl>
+                </div>
               </li>
             ))}
           </ul>
@@ -467,7 +488,7 @@ function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section className="border-t border-border py-16 md:py-24">
+      <section className="border-t border-border py-12 md:py-16">
         <div className={`${CONTAINER} grid gap-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]`}>
           <SectionHeading
             eyebrow="Questions"
@@ -492,9 +513,9 @@ function HomePage() {
       </section>
 
       {/* Closing CTA */}
-      <section className="border-t border-border bg-muted/60 py-16 md:py-24">
+      <section className="border-t border-border bg-muted/60 py-12 md:py-16">
         <div className={`${CONTAINER} text-center`}>
-          <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-[-0.03em] text-balance md:text-4xl">
+          <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-[-0.03em] text-balance md:text-[34px]">
             {home.cta.title}
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">

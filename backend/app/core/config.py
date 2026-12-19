@@ -18,20 +18,15 @@ from dotenv import load_dotenv
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(_BACKEND_ROOT / ".env", override=False)
 
-# Values saved from the admin configuration console take effect at start-up,
-# before the settings below are read. Failures never block start-up.
-from app.core.config_overrides import (  # noqa: E402
-    apply_stored_overrides_at_startup,
-)
-
-apply_stored_overrides_at_startup()
-
 #: The only ENVIRONMENT values that enable development behaviour. Every
 #: other value -- unset, empty, unknown, ``staging``, ``prod`` -- is treated
 #: as production (fail closed). This module is the single source of truth;
 #: other modules must use ``settings.is_development`` /
 #: ``settings.is_production`` (or the helpers below for an explicit mapping)
 #: instead of reading ``ENVIRONMENT`` themselves.
+#: Defined before the console-overrides load below: that load runs during
+#: this module's import, before ``settings`` exists, and maps the process
+#: to its override bucket with these helpers.
 DEVELOPMENT_ENVIRONMENTS = frozenset({"development", "dev", "local", "test"})
 _MIN_JWT_SECRET_LENGTH = 32
 
@@ -53,6 +48,15 @@ def is_production_environment(raw: str | None) -> bool:
     typo can never silently enable development behaviour.
     """
     return not is_development_environment(raw)
+
+
+# Values saved from the admin configuration console take effect at start-up,
+# before the settings below are read. Failures never block start-up.
+from app.core.config_overrides import (  # noqa: E402
+    apply_stored_overrides_at_startup,
+)
+
+apply_stored_overrides_at_startup()
 
 
 class Settings:

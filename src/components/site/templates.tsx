@@ -157,7 +157,7 @@ export function ChatDemo() {
           Sample data
         </span>
       </figcaption>
-      <div className="flex flex-col gap-4 p-5 text-base leading-relaxed sm:p-6">
+      <div className="flex flex-col gap-4 p-5 text-base leading-relaxed sm:p-5">
         <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
           What are your opening hours on Saturday?
         </p>
@@ -213,7 +213,7 @@ export function Hero({
   return (
     <section className="border-b border-border bg-background text-foreground">
       <div
-        className={`${CONTAINER} grid items-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:py-28`}
+        className={`${CONTAINER} grid items-center gap-8 py-12 md:py-16 lg:grid-cols-12 lg:py-16`}
       >
         <div className="min-w-0 lg:col-span-6">
           {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
@@ -243,7 +243,7 @@ export function CapabilityGrid({ items }: { items: Capability[] }) {
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex flex-col gap-4 rounded-xl border border-border bg-background p-6 transition-colors hover:border-primary/30"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-background p-5 transition-colors hover:border-primary/30"
         >
           <div className="flex items-start justify-between gap-3">
             <IconTile icon={capabilityIcon(item.title)} />
@@ -359,7 +359,7 @@ function FeaturePreview({ title }: { title: string }) {
 
 function FeatureRows({ items }: { items: Capability[] }) {
   return (
-    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
         <li
           key={item.title}
@@ -385,7 +385,7 @@ export function Steps({ steps }: { steps: Step[] }) {
       {steps.map((step, index) => (
         <li
           key={step.title}
-          className="relative flex flex-col gap-4 rounded-xl border border-border bg-background p-6"
+          className="relative flex flex-col gap-4 rounded-xl border border-border bg-background p-5"
         >
           <div className="flex items-center gap-3">
             <IconTile icon={stepIcon(index)} tone="muted" />
@@ -403,12 +403,12 @@ export function Steps({ steps }: { steps: Step[] }) {
 
 export function UseCaseGrid({ items }: { items: UseCase[] }) {
   return (
-    <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => {
         return (
           <li
             key={item.industry}
-            className="flex flex-col rounded-xl border border-border bg-background p-6 md:last:col-span-2 lg:last:col-span-1"
+            className="flex flex-col rounded-xl border border-border bg-background p-5 md:last:col-span-2 lg:last:col-span-1"
           >
             <div className="flex flex-1 flex-col gap-3">
               <p className="text-sm font-semibold uppercase tracking-wide text-primary">
@@ -545,7 +545,7 @@ export function CtaBand({
   primary: SiteLink;
 }) {
   return (
-    <section className="py-16 md:py-24">
+    <section className="py-12 md:py-16">
       <div className={CONTAINER}>
         <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-8 md:p-12">
           <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
@@ -604,7 +604,7 @@ export function InboxPreview() {
             </li>
           ))}
         </ul>
-        <div className="hidden flex-col gap-3 p-6 lg:col-span-5 lg:flex">
+        <div className="hidden flex-col gap-3 p-5 lg:col-span-5 lg:flex">
           <p className="text-sm font-semibold text-foreground">Clinic website chat</p>
           <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base text-primary-foreground">
             Can I book a clean and check-up?
@@ -619,7 +619,7 @@ export function InboxPreview() {
             Thanks, Visitor A. The team will confirm your Saturday appointment.
           </p>
         </div>
-        <aside className="border-t border-border p-6 md:border-l md:border-t-0 lg:col-span-3">
+        <aside className="border-t border-border p-5 md:border-l md:border-t-0 lg:col-span-3">
           <p className="text-sm font-semibold text-foreground">Captured lead</p>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
@@ -706,7 +706,7 @@ function LandingTemplate({ page }: { page: LandingPage }) {
           ].map((item) => (
             <li
               key={item.title}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-background p-6"
+              className="flex flex-col gap-3 rounded-xl border border-border bg-background p-5"
             >
               <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
                 <item.icon className="size-5" aria-hidden="true" />

@@ -142,12 +142,12 @@ function PricingTemplate({ page }: { page: PricingPage }) {
         </div>
       </section>
       <section className="py-10 md:py-14">
-        <div className={`${CONTAINER} grid items-start gap-6 lg:grid-cols-12`}>
+        <div className={`${CONTAINER} grid items-start gap-5 lg:grid-cols-12`}>
           <div className="grid gap-4 lg:col-span-7">
             {page.plans.map((plan) => (
               <article
                 key={plan.name}
-                className="rounded-xl border border-primary/30 bg-background p-6 shadow-[0_1px_2px_rgb(10_14_26/0.04),0_12px_32px_-16px_rgb(10_14_26/0.12)] md:p-8"
+                className="rounded-xl border border-primary/30 bg-background p-5 shadow-[0_1px_2px_rgb(10_14_26/0.04),0_12px_32px_-16px_rgb(10_14_26/0.12)] md:p-8"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
                   <h2 className="text-xl font-semibold tracking-tight">{plan.name}</h2>
@@ -176,7 +176,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                 </p>
               </article>
             ))}
-            <ul className="grid gap-2.5 rounded-xl border border-border bg-muted/30 p-6 text-base leading-relaxed text-foreground/85">
+            <ul className="grid gap-2.5 rounded-xl border border-border bg-muted/30 p-5 text-base leading-relaxed text-foreground/85">
               {page.notes.map((note) => (
                 <li key={note} className="flex items-start gap-3">
                   <CircleCheck className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
@@ -185,7 +185,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
               ))}
             </ul>
           </div>
-          <aside className="rounded-xl border border-border bg-background p-6 md:p-8 lg:col-span-5">
+          <aside className="rounded-xl border border-border bg-background p-5 md:p-8 lg:col-span-5">
             <h2 className="text-xl font-semibold tracking-tight">Request access</h2>
             <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
               Paid plans are not yet available, so there is no price list to hide behind. Request
@@ -222,7 +222,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
       className={`${CONTAINER} grid grid-cols-1 gap-10 py-12 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16 lg:py-16`}
     >
       <aside aria-label="Documentation" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-        <nav className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-1 lg:gap-6">
+        <nav className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-1 lg:gap-5">
           {DOCS_TREE.map((group) => (
             <div key={group.group}>
               <p className="px-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -285,7 +285,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           ))}
         </div>
         {page.checkpoint && (
-          <aside className="mt-10 flex gap-4 rounded-xl border border-primary/20 bg-primary/[0.04] p-6 text-foreground">
+          <aside className="mt-10 flex gap-4 rounded-xl border border-primary/20 bg-primary/[0.04] p-5 text-foreground">
             <CircleCheck className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" />
             <div>
               <p className="text-lg font-semibold">Check it works</p>
@@ -294,7 +294,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           </aside>
         )}
         {page.next && (
-          <div className="mt-12 border-t border-border pt-8">
+          <div className="mt-8 border-t border-border pt-6">
             <Link
               to={page.next.to}
               className="group flex items-center justify-between gap-4 rounded-xl border border-border bg-background p-5 transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -321,7 +321,7 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
   return (
     <>
       <div className="border-b border-border bg-background">
-        <div className={`${CONTAINER} py-14 md:py-20`}>
+        <div className={`${CONTAINER} py-10 md:py-14`}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-[-0.025em] text-balance md:text-[44px]">
@@ -335,7 +335,7 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           </div>
         </div>
       </div>
-      <div className={`${CONTAINER} grid gap-12 py-14 md:py-20 lg:grid-cols-12`}>
+      <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12`}>
         <div className="min-w-0 max-w-[42rem] lg:col-span-8">
           {page.draft && (
             <div
@@ -384,7 +384,7 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           </div>
         </div>
         <aside className="lg:col-span-4">
-          <div className="grid gap-6 rounded-xl border border-border bg-background p-6 lg:sticky lg:top-24">
+          <div className="grid gap-5 rounded-xl border border-border bg-background p-5 lg:sticky lg:top-24">
             {page.draft ? (
               <div>
                 <p className="text-lg font-semibold tracking-tight text-foreground">
@@ -443,7 +443,7 @@ function ListTemplate({ page }: { page: ListPage }) {
   const groups: Status[] = ["available", "active", "in-development", "planned", "vision"];
   return (
     <>
-      <div className={`${CONTAINER} py-14 md:py-20`}>
+      <div className={`${CONTAINER} py-10 md:py-14`}>
         <div className="max-w-3xl">
           <Eyebrow>{page.eyebrow}</Eyebrow>
           <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
@@ -473,7 +473,7 @@ function ListTemplate({ page }: { page: ListPage }) {
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="grid gap-1.5 p-5 transition-colors hover:bg-muted/30 md:grid-cols-[16rem_1fr] md:gap-6 md:p-6"
+                      className="grid gap-1.5 p-5 transition-colors hover:bg-muted/30 md:grid-cols-[16rem_1fr] md:gap-5 md:p-5"
                     >
                       <span className="flex items-start gap-3 text-base font-semibold tracking-tight">
                         <IconTile icon={capabilityIcon(item.title)} tone="muted" />
@@ -520,7 +520,7 @@ function HubTemplate({ page }: { page: HubPage }) {
               </p>
             )}
           </div>
-          <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {page.cards.map((card) => (
               <li key={card.to + card.title}>
                 <Link
@@ -541,7 +541,7 @@ function HubTemplate({ page }: { page: HubPage }) {
                       />
                     </span>
                   )}
-                  <span className="flex flex-1 flex-col gap-3 p-6">
+                  <span className="flex flex-1 flex-col gap-3 p-5">
                     {card.status && <StatusBadge status={card.status} />}
                     <span className="text-lg font-semibold tracking-tight">{card.title}</span>
                     <span className="text-[15px] leading-relaxed text-muted-foreground">
@@ -585,7 +585,7 @@ function FormTemplate({ page }: { page: FormPage }) {
   ];
   return (
     <>
-      <div className={`${CONTAINER} grid gap-12 py-14 md:py-20 lg:grid-cols-12`}>
+      <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12`}>
         <div className="min-w-0 lg:col-span-5">
           <Eyebrow>{page.eyebrow}</Eyebrow>
           <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
@@ -637,7 +637,7 @@ function FormTemplate({ page }: { page: FormPage }) {
           )}
         </div>
         <form
-          className="grid min-w-0 gap-5 self-start rounded-2xl border border-border bg-background p-6 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-8 lg:col-span-6 lg:col-start-7"
+          className="grid min-w-0 gap-5 self-start rounded-2xl border border-border bg-background p-5 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-8 lg:col-span-6 lg:col-start-7"
           onSubmit={async (event) => {
             event.preventDefault();
             setFormError("");
@@ -753,7 +753,7 @@ function FormTemplate({ page }: { page: FormPage }) {
           lead="An example clinic conversation and the lead it captures, exactly as your team would see them in the inbox. Names, numbers and times are made up for the sample."
           muted
         >
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
             <ChatDemo />
             <InboxPreview />
           </div>

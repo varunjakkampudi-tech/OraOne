@@ -39,7 +39,7 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+      className="flex h-full flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={headingId} className="min-w-0 text-base font-semibold">
@@ -92,8 +92,8 @@ export function StudioOsHub() {
           <ErrorNotice message={view.error} />
         </div>
       )}
-      <section aria-labelledby="os-areas-heading" className="mt-8 grid gap-4">
-        <h2 id="os-areas-heading" className="text-xl font-semibold">
+      <section aria-labelledby="os-areas-heading" className="mt-6 grid gap-3">
+        <h2 id="os-areas-heading" className="text-lg font-semibold">
           Product areas
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -5,7 +5,7 @@
 export const CONTAINER = "mx-auto w-full max-w-[1240px] px-5 sm:px-6 lg:px-8";
 
 /** Vertical rhythm between sections. */
-export const SECTION_Y = "py-16 md:py-24";
+export const SECTION_Y = "py-12 md:py-16";
 
 /**
  * Sign-up is closed until the legal documents are approved, so the primary
