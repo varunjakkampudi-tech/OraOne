@@ -94,10 +94,11 @@ async def _seed(session: AsyncSession, suffix: str):
         )
         await session.execute(
             text(
-                "INSERT INTO agents (id, organization_id, name, type, status) "
-                "VALUES (:id, :org, :name, 'chat', 'draft')"
+                "INSERT INTO agents "
+                "(id, organization_id, name, type, status, model) "
+                "VALUES (:id, :org, :name, 'chat', 'draft', 'test-model')"
             ),
-            {"id": agent_id, "org": org_id, "name": f"agent-{label}"},
+            {"id": agent_id, "org": org_id, "name": f"agent-{label}-{suffix}"},
         )
         ids[label] = (user_id, org_id, agent_id)
     await session.commit()
@@ -113,9 +114,12 @@ async def _cleanup(session: AsyncSession, ids) -> None:
     await session.commit()
 
 
-async def _agent_names(session: AsyncSession) -> list[str]:
+async def _agent_names(session: AsyncSession, suffix: str) -> list[str]:
+    # Scoped to this run's suffix: other DB-backed suites share the CI
+    # database and may leave agent rows behind.
     rows = await session.execute(
-        text("SELECT name FROM agents WHERE name LIKE 'agent-%' ORDER BY name")
+        text("SELECT name FROM agents WHERE name LIKE :pattern ORDER BY name"),
+        {"pattern": f"agent-%-{suffix}"},
     )
     return [row[0] for row in rows]
 
@@ -141,20 +145,22 @@ async def test_rls_policies_bite_as_oraone_app():
         async with factory() as session:
             # Unstamped: zero tenant rows.
             await session.execute(text("SET LOCAL ROLE oraone_app"))
-            assert await _agent_names(session) == []
+            assert await _agent_names(session, suffix) == []
             await session.rollback()
 
             # Tenant A stamp: sees A only.
             await session.execute(text("SET LOCAL ROLE oraone_app"))
             await stamp_org_context(session, organization_id=org_a, user_id=user_a)
-            assert await _agent_names(session) == ["agent-a"]
+            assert await _agent_names(session, suffix) == [f"agent-a-{suffix}"]
 
             # Wrong-tenant write is rejected by WITH CHECK.
             with pytest.raises(DBAPIError):
                 await session.execute(
                     text(
-                        "INSERT INTO agents (id, organization_id, name, type, status) "
-                        "VALUES (:id, :org, 'agent-x', 'chat', 'draft')"
+                        "INSERT INTO agents "
+                        "(id, organization_id, name, type, status, model) "
+                        "VALUES (:id, :org, 'agent-x', 'chat', 'draft', "
+                        "'test-model')"
                     ),
                     {"id": uuid.uuid4(), "org": org_b},
                 )
@@ -167,7 +173,7 @@ async def test_rls_policies_bite_as_oraone_app():
             await stamp_org_context(session, organization_id=org_a, user_id=user_a)
             await session.commit()
             await session.execute(text("SET LOCAL ROLE oraone_app"))
-            assert await _agent_names(session) == ["agent-a"]
+            assert await _agent_names(session, suffix) == [f"agent-a-{suffix}"]
             await session.rollback()
 
             # User-only context: own identity row, no tenant rows.
@@ -177,17 +183,20 @@ async def test_rls_policies_bite_as_oraone_app():
                 text("SELECT email FROM users WHERE email LIKE 'rls-proof-%'")
             )
             assert [row[0] for row in rows] == [f"rls-proof-a-{suffix}@example.test"]
-            assert await _agent_names(session) == []
+            assert await _agent_names(session, suffix) == []
             await session.rollback()
 
             # Service context: both tenants.
             await session.execute(text("SET LOCAL ROLE oraone_app"))
             await stamp_service_context(session, reason="rls_live_proof")
-            assert await _agent_names(session) == ["agent-a", "agent-b"]
+            assert await _agent_names(session, suffix) == [
+                f"agent-a-{suffix}",
+                f"agent-b-{suffix}",
+            ]
 
             # Clearing returns to zero rows.
             await clear_rls_context(session)
-            assert await _agent_names(session) == []
+            assert await _agent_names(session, suffix) == []
             await session.rollback()
     finally:
         async with factory() as session:
