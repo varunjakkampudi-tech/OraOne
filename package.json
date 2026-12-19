@@ -73,5 +73,15 @@
     "typescript-eslint": "^8.56.1",
     "vite": "8.1.7",
     "vitest": "^5.0.5"
+  },
+  "description": "OraOne \u2014 AI chat assistant for business websites, grounded in your own documents.",
+  "license": "UNLICENSED",
+  "homepage": "https://oraone.in",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/varunjakkampudi-tech/OraOne.git"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
