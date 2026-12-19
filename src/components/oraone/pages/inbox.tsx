@@ -1,5 +1,5 @@
 // Split from ../pages.tsx (UI batch B); behavior and exports preserved.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bot, Search, ArrowRight, ArrowUpRight, Globe, Users, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,10 +22,15 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
       (c.name + " " + c.preview).toLowerCase().includes(query.toLowerCase()),
   );
   const current = matches.find((c) => c.id === visibleConversationId(selected?.id, filter, query));
-  useEffect(() => {
+  // A reply typed for one conversation must not carry into another: reset
+  // it when the visible conversation changes, adjusting state during
+  // render instead of in an effect.
+  const [replyFor, setReplyFor] = useState(current?.id);
+  if (replyFor !== current?.id) {
+    setReplyFor(current?.id);
     setDrafts([]);
     setReply("");
-  }, [current?.id]);
+  }
   if (!sample) return <Empty title="Your inbox is ready" />;
   return (
     <>

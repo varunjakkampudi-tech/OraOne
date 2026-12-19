@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,39 +198,45 @@ function FlagCard({ flag, onSaved }: { flag: AdminFlag; onSaved: (notice: Notice
   );
 }
 
+/** Load the flags as a state value; callers decide when to apply it. */
+async function fetchFlags(): Promise<LoadState> {
+  try {
+    const data = await listAdminFeatureFlags();
+    return { kind: "ready", flags: data.flags };
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      return {
+        kind: "signin",
+        message:
+          error.status === 403
+            ? "This account is not a super-admin. Only super-admins can change beta flags."
+            : "Sign in with a super-admin account to manage beta flags.",
+      };
+    }
+    return {
+      kind: "error",
+      message: messageOf(error, "Beta flags could not be loaded. Try again shortly."),
+    };
+  }
+}
+
 export function AdminBetaPanel() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const data = await listAdminFeatureFlags();
-      setState({ kind: "ready", flags: data.flags });
-    } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        setState({
-          kind: "signin",
-          message:
-            error.status === 403
-              ? "This account is not a super-admin. Only super-admins can change beta flags."
-              : "Sign in with a super-admin account to manage beta flags.",
-        });
-      } else {
-        setState({
-          kind: "error",
-          message: messageOf(error, "Beta flags could not be loaded. Try again shortly."),
-        });
-      }
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    void fetchFlags().then((next) => {
+      if (!cancelled) setState(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSaved = (result: Notice) => {
     setNotice(result);
-    if (result.tone === "ok") void load();
+    if (result.tone === "ok") void fetchFlags().then(setState);
   };
 
   return (

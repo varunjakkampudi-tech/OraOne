@@ -203,10 +203,18 @@ export function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsOverview | null>(null);
   const [error, setError] = useState("");
 
+  // Clear a previous load error as soon as the workspace/period changes,
+  // adjusting state during render instead of inside the effect below.
+  const analyticsKey = `${workspace.id}:${days}`;
+  const [errorFor, setErrorFor] = useState(analyticsKey);
+  if (errorFor !== analyticsKey) {
+    setErrorFor(analyticsKey);
+    setError("");
+  }
+
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     getAnalyticsOverview(workspace.id, days)
       .then((d) => {
         if (!cancelled) setData(d);

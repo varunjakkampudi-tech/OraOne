@@ -7,6 +7,39 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Row-level security stage 3 prep (20 December 2026)
+
+- Migration `0080_rls_stage3_global` installs fail-closed policies
+  (`ENABLE`, not `FORCE`, `TO oraone_app`) on the nine global/platform
+  tables stage 2 left undecided, so every ORM table now carries a
+  policy: `plans`/`products` readable by stamped sessions but
+  service-write-only; admin config, `error_events`,
+  `contact_submissions` and `newsletter_subscribers` service-only
+  (no public-insert policy — the newsletter upsert needs UPDATE on
+  conflict, so the public handlers stamp service context at cutover);
+  `feature_flag_overrides` readable only for the pinned tenant's
+  organisation-scope rows, cohort rows and writes service-only.
+  Still inert while the app connects as owner/superuser; the cutover
+  (context stamping on the remaining paths, role switch) is unchanged
+  as a deployment gate. Plan and rollback:
+  `docs/security/ROW-LEVEL-SECURITY.md`.
+
+### Row-level security stage 2 (19 December 2026)
+
+- Migration `0079_rls_stage2` extends fail-closed `tenant_isolation`
+  policies (`ENABLE`, not `FORCE`, `TO oraone_app`) to the remaining
+  64 tenant-scoped tables: 49 direct `organization_id` tables,
+  nullable-org log/history tables (NULL-org rows service-only;
+  `feature_flags` global rows readable by a stamped session but never
+  tenant-writable), join-based policies for org-less child tables
+  (`messages`, `agent_configs`, `crawl_logs`, `team_members`,
+  `widget_domains`), and identity tables scoped to the pinned
+  user/org. Org resolution now stamps an explicit service context for
+  the pre-tenant identity lookup, then the tenant context. Still
+  inert while the app connects as owner/superuser; nine
+  global/platform tables remain for a cutover-stage policy decision.
+  Plan and rollback: `docs/security/ROW-LEVEL-SECURITY.md`.
+
 ### Row-level security stage 0+1 (19 December 2026)
 
 - Tenant-context stamping is now fail-closed and survives mid-request

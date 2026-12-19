@@ -1,5 +1,5 @@
 // Split from ../pages.tsx (UI batch B); behavior and exports preserved.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bot,
@@ -202,18 +202,21 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
   const actual = useRouterState({ select: (s) => s.location.pathname });
   const id = actual.split("/")[5] || "support";
   const name = demoAssistants.find((a) => a.id === id)?.name ?? "Assistant not found";
-  const [instructions, setInstructions] = useState(
-    "You are a helpful customer support assistant. Answer clearly and accurately using the connected knowledge base. If you do not know the answer, offer to connect the customer with a teammate.",
-  );
-  useEffect(() => {
-    setInstructions(
-      id === "sales"
-        ? "Qualify sales inquiries, understand customer needs and offer a sales teammate. Never invent prices."
-        : id === "onboarding"
-          ? "Guide customers through onboarding with approved setup documentation."
-          : "Answer support questions clearly using approved knowledge; offer a teammate when unsure.",
-    );
-  }, [id]);
+  const defaultInstructions =
+    id === "sales"
+      ? "Qualify sales inquiries, understand customer needs and offer a sales teammate. Never invent prices."
+      : id === "onboarding"
+        ? "Guide customers through onboarding with approved setup documentation."
+        : "Answer support questions clearly using approved knowledge; offer a teammate when unsure.";
+  const [instructions, setInstructions] = useState(defaultInstructions);
+  // Reset the editable instructions when navigating to another assistant.
+  // Adjusting state during render (React's recommended pattern for state
+  // derived from a changed prop/route) avoids an extra effect render.
+  const [instructionsFor, setInstructionsFor] = useState(id);
+  if (instructionsFor !== id) {
+    setInstructionsFor(id);
+    setInstructions(defaultInstructions);
+  }
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [widgetColor, setWidgetColor] = useState("blue");

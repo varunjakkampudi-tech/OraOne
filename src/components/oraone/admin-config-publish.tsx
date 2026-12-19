@@ -337,6 +337,16 @@ export function PublishDialog({
   );
 }
 
+/** Load publish history as a state value; callers decide when to apply it. */
+async function fetchHistory(environment: ConfigEnvironment): Promise<HistoryState> {
+  try {
+    const data = await listAdminPublishHistory(environment);
+    return { kind: "ready", data };
+  } catch (caught) {
+    return { kind: "error", message: messageOf(caught, "History could not be loaded.") };
+  }
+}
+
 /** The last 50 publishes for one environment. Key names and reasons only. */
 export function PublishHistoryPanel({
   environment,
@@ -347,19 +357,29 @@ export function PublishHistoryPanel({
 }) {
   const [state, setState] = useState<HistoryState>({ kind: "loading" });
 
-  const load = useCallback(async () => {
+  // Show the loading state again when the environment or refresh key
+  // changes, adjusting state during render instead of in the effect.
+  const requestKey = `${environment}:${refreshKey}`;
+  const [stateFor, setStateFor] = useState(requestKey);
+  if (stateFor !== requestKey) {
+    setStateFor(requestKey);
     setState({ kind: "loading" });
-    try {
-      const data = await listAdminPublishHistory(environment);
-      setState({ kind: "ready", data });
-    } catch (caught) {
-      setState({ kind: "error", message: messageOf(caught, "History could not be loaded.") });
-    }
-  }, [environment]);
+  }
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let cancelled = false;
+    void fetchHistory(environment).then((next) => {
+      if (!cancelled) setState(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [environment, refreshKey]);
+
+  const retry = () => {
+    setState({ kind: "loading" });
+    void fetchHistory(environment).then(setState);
+  };
 
   return (
     <section aria-labelledby="publish-history-heading" className="mb-8">
@@ -374,7 +394,7 @@ export function PublishHistoryPanel({
       {state.kind === "error" && (
         <div role="alert" className="text-sm text-destructive">
           <p>{state.message}</p>
-          <Button type="button" variant="outline" className="mt-2" onClick={() => void load()}>
+          <Button type="button" variant="outline" className="mt-2" onClick={retry}>
             Try again
           </Button>
         </div>

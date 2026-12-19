@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
-import { useCasePhoto } from "@/components/site/images";
+import { photoForUseCase } from "@/components/site/images";
 import { CONTAINER, TYPE } from "@/components/site/layout";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
@@ -453,7 +453,7 @@ function HomePage() {
           />
           <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {home.useCases.map((item) => {
-              const photo = useCasePhoto(item.industry)!;
+              const photo = photoForUseCase(item.industry)!;
               return (
                 <li
                   key={item.industry}

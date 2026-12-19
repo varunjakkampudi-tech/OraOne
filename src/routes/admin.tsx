@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getMe } from "@/lib/api/auth";
 import { isPlatformAdminRole } from "@/lib/api/admin";
 import { ApiError, messageOf } from "@/lib/api/client";
@@ -23,71 +23,100 @@ const PREVIEW_ALLOWED = import.meta.env.DEV;
 
 type GateState =
   | { kind: "checking" }
-  | { kind: "preview" }
   | { kind: "verified"; access: Extract<AdminAccess, { mode: "verified" }> }
   | { kind: "sign-in" }
   | { kind: "restricted"; email: string }
   | { kind: "error"; message: string };
 
+// The preview flag lives in sessionStorage (an external store), so it is
+// read with useSyncExternalStore instead of copying it into state from
+// an effect. Same-tab writes do not fire storage events, so writes go
+// through setPreviewStored, which notifies subscribers itself.
+const previewListeners = new Set<() => void>();
+
+function subscribePreview(listener: () => void): () => void {
+  previewListeners.add(listener);
+  return () => {
+    previewListeners.delete(listener);
+  };
+}
+
+function previewSnapshot(): boolean {
+  return PREVIEW_ALLOWED && sessionStorage.getItem(KEY) === "1";
+}
+
+function previewServerSnapshot(): boolean {
+  return false;
+}
+
+function setPreviewStored(on: boolean): void {
+  if (on) sessionStorage.setItem(KEY, "1");
+  else sessionStorage.removeItem(KEY);
+  previewListeners.forEach((listener) => listener());
+}
+
+/** Verify the signed-in account as a state value; callers apply it. */
+async function fetchGateState(): Promise<Exclude<GateState, { kind: "checking" }>> {
+  try {
+    const me = await getMe();
+    if (isPlatformAdminRole(me.platform_role)) {
+      return {
+        kind: "verified",
+        access: { mode: "verified", email: me.email, platformRole: me.platform_role },
+      };
+    }
+    return { kind: "restricted", email: me.email };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return { kind: "sign-in" };
+    }
+    return {
+      kind: "error",
+      message: messageOf(error, "Your access could not be verified right now. Nothing was opened."),
+    };
+  }
+}
+
 function AdminGate() {
   const { preview } = Route.useSearch();
+  const previewActive = useSyncExternalStore(
+    subscribePreview,
+    previewSnapshot,
+    previewServerSnapshot,
+  );
   const [state, setState] = useState<GateState>({ kind: "checking" });
+  const [verifyKey, setVerifyKey] = useState(0);
 
-  const verify = useCallback(async () => {
-    setState({ kind: "checking" });
-    try {
-      const me = await getMe();
-      if (isPlatformAdminRole(me.platform_role)) {
-        setState({
-          kind: "verified",
-          access: { mode: "verified", email: me.email, platformRole: me.platform_role },
-        });
-      } else {
-        setState({ kind: "restricted", email: me.email });
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        setState({ kind: "sign-in" });
-      } else {
-        setState({
-          kind: "error",
-          message: messageOf(
-            error,
-            "Your access could not be verified right now. Nothing was opened.",
-          ),
-        });
-      }
-    }
-  }, []);
-
+  // Persist the preview flag from the URL (dev only); production builds
+  // always clear it so a stale flag can never open the preview.
   useEffect(() => {
     if (!PREVIEW_ALLOWED) {
-      sessionStorage.removeItem(KEY);
+      setPreviewStored(false);
     } else if (preview === "design") {
-      sessionStorage.setItem(KEY, "1");
+      setPreviewStored(true);
     }
-    if (PREVIEW_ALLOWED && sessionStorage.getItem(KEY) === "1") {
-      setState({ kind: "preview" });
-      return;
-    }
-    void verify();
-  }, [preview, verify]);
+  }, [preview]);
 
-  if (state.kind === "checking")
-    return (
-      <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true">
-        <p>Verifying your platform access…</p>
-      </main>
-    );
+  useEffect(() => {
+    // The storage check also covers the first pass with ?preview=design,
+    // where the effect above has written the flag but previewActive has
+    // not re-rendered yet.
+    if (previewActive || (PREVIEW_ALLOWED && sessionStorage.getItem(KEY) === "1")) return;
+    let cancelled = false;
+    void fetchGateState().then((next) => {
+      if (!cancelled) setState(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewActive, verifyKey]);
 
-  if (state.kind === "verified")
-    return (
-      <AdminAccessProvider access={state.access}>
-        <Outlet />
-      </AdminAccessProvider>
-    );
+  const reverify = () => {
+    setState({ kind: "checking" });
+    setVerifyKey((key) => key + 1);
+  };
 
-  if (state.kind === "preview")
+  if (previewActive)
     return (
       <div className="admin-preview-frame">
         <div
@@ -113,8 +142,8 @@ function AdminGate() {
               cursor: "pointer",
             }}
             onClick={() => {
-              sessionStorage.removeItem(KEY);
-              void verify();
+              setPreviewStored(false);
+              reverify();
             }}
           >
             Exit preview
@@ -124,6 +153,20 @@ function AdminGate() {
           <Outlet />
         </AdminAccessProvider>
       </div>
+    );
+
+  if (state.kind === "checking")
+    return (
+      <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true">
+        <p>Verifying your platform access…</p>
+      </main>
+    );
+
+  if (state.kind === "verified")
+    return (
+      <AdminAccessProvider access={state.access}>
+        <Outlet />
+      </AdminAccessProvider>
     );
 
   const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(window.location.pathname)}`;
@@ -174,7 +217,7 @@ function AdminGate() {
           <h1>Access could not be verified</h1>
           <p role="alert">{state.message}</p>
           <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
-            <button type="button" className="btn btn-primary" onClick={() => void verify()}>
+            <button type="button" className="btn btn-primary" onClick={reverify}>
               Try again
             </button>
             <Link to="/" className="btn">

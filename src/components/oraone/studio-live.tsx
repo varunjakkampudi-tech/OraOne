@@ -111,9 +111,17 @@ export function InboxPage() {
       (statusFilter === "" || c.status.toLowerCase() === statusFilter),
   );
 
+  // Clear a previous load error as soon as a new request is issued,
+  // adjusting state during render instead of inside the effect below.
+  const requestKey = `${reloadKey}:${submittedQuery}`;
+  const [errorFor, setErrorFor] = useState(requestKey);
+  if (errorFor !== requestKey) {
+    setErrorFor(requestKey);
+    setError("");
+  }
+
   useEffect(() => {
     let cancelled = false;
-    setError("");
     // Search runs on the server (title + message text) when a query is submitted.
     const request = listConversations(100, submittedQuery || undefined);
     request

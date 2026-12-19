@@ -5,9 +5,9 @@ Tenant isolation is enforced today by application queries
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
 line of defence. **RLS is not yet enforcing anything in production**:
-stage 0+1 below are installed but inert until the cutover stage switches
-the application to the non-owner role. Do not claim otherwise in product
-copy.
+stages 0–3 prep below are installed but inert until the cutover stage
+switches the application to the non-owner role. Do not claim otherwise
+in product copy.
 
 ## Audit findings (19 December 2026)
 
@@ -75,37 +75,133 @@ Migration `0078_rls_stage01`:
 - Because the app still connects as owner/superuser, deploying this
   migration changes **no runtime behaviour**. That is deliberate: it
   separates "policies exist and are reviewed" from "policies bite".
-- Excluded for now, with reasons: identity tables (pre-tenant reads,
-  finding 5); tables without their own `organization_id` (`messages`,
-  `agent_configs`, `crawl_logs`, `team_members`, `widget_domains`, …)
-  need join-based policies; nullable-org tables (`audit_logs`,
-  `api_request_logs`, `feature_flags`, …) need a NULL-row policy
-  decision. `document_chunks.organization_id` is nullable for legacy
-  rows: NULL-org chunks will be invisible to `oraone_app` until
-  backfilled — backfill before cutover.
+- Tables not covered by stage 1 (identity tables, org-less child
+  tables, nullable-org tables) are covered by stage 2 below, except
+  ``document_chunks.organization_id`` NULL legacy rows: invisible to
+  ``oraone_app`` until backfilled — backfill before cutover.
 
-## Stage 2 — cutover (not done; deployment gate)
+## Stage 2 — remaining tenant tables (done, inert until cutover)
+
+Migration `0079_rls_stage2` extends the same fail-closed,
+`ENABLE`-not-`FORCE`, `TO oraone_app` policies to every remaining
+tenant-scoped table (64 tables; 78 of 87 ORM tables now carry a
+policy):
+
+- **49 direct tables** with non-null `organization_id` (workflows,
+  billing subscriptions/invoices, collaboration, marketing,
+  marketplace, sync, webhooks deliveries/outbox, widget
+  sessions/events, website pages, crawl jobs/frontier, analytics,
+  escalations, teams, entitlements, invitations, …): predicate
+  identical to stage 1 — explicit service bypass, or
+  `organization_id = app_current_org_id()`, for both `USING` and
+  `WITH CHECK`.
+- **Nullable-org tables** (`api_request_logs`, `audit_logs`,
+  `billing_webhook_events`, `deployment_history`,
+  `security_events`): same strict predicate, so NULL-org
+  platform/system rows are visible only to the service context.
+  `feature_flags` is the exception: NULL org means a global flag
+  tenant code reads, so it has per-command policies — SELECT admits
+  global rows to a *stamped* session, INSERT/UPDATE/DELETE stay
+  strict (a looser `FOR ALL` `USING` would have let a tenant DELETE
+  global flags, since DELETE is governed by `USING` alone).
+- **Org-less child tables** get join-based policies through their
+  parent: `messages`→`conversations`, `agent_configs`→`agents`,
+  `crawl_logs`→`crawl_jobs`, `team_members`→`teams`,
+  `widget_domains`→`widgets`.
+- **Identity tables**: `users` / `signup_consents` scoped to the
+  pinned `app.user_id` (new `app_current_user_id()` helper),
+  `organizations` to `app.org_id`, `organization_members` to either
+  — always with the explicit service-bypass alternative.
+  `get_current_organization` now stamps a reason-logged service
+  context (`reason=org_resolution`) for the pre-tenant identity
+  lookup and replaces it with the tenant context before any business
+  query; a stamp failure is HTTP 503, never an unstamped lookup.
+
+The nine tables stage 2 left uncovered (`plans`, `products`,
+`admin_config_drafts`, `admin_config_overrides`,
+`admin_config_publish_events`, `contact_submissions`,
+`newsletter_subscribers`, `error_events`, `feature_flag_overrides`)
+are not tenant-scoped; stage 3 prep below gives each its own
+decision. Every ORM table's classification is pinned by
+`backend/tests/test_rls_stage2.py` and
+`backend/tests/test_rls_stage3_global.py`; a new table fails those
+tests until it is classified.
+
+## Stage 3 prep — global/platform policies (done, inert until cutover)
+
+Migration `0080_rls_stage3_global` installs `ENABLE`-not-`FORCE`,
+`TO oraone_app` policies on the nine remaining tables, so **every ORM
+table (87/87) now carries a policy**:
+
+- **Global catalogue** (`plans`, `products`): per-command policies —
+  SELECT admits a stamped tenant/user session or the service context,
+  INSERT/UPDATE/DELETE are service-only (same DELETE-governed-by-
+  `USING` reasoning as `feature_flags` in stage 2). Unstamped
+  sessions read nothing.
+- **Service-only** (`admin_config_drafts`, `admin_config_overrides`,
+  `admin_config_publish_events`, `error_events`,
+  `contact_submissions`, `newsletter_subscribers`): every command
+  requires the explicit service context. Contact/newsletter are
+  deliberately **not** public-insert policies: the newsletter upsert
+  (`INSERT ... ON CONFLICT DO UPDATE`) needs UPDATE rights on
+  conflict, which cannot be granted publicly without letting any
+  session rewrite subscriber rows. The public handlers stamp a
+  reason-logged service context after validation at cutover instead.
+- **Scope-aware read** (`feature_flag_overrides`): SELECT admits the
+  service context or the pinned tenant's own
+  `scope = 'organization'` rows (`scope_value` = pinned org id as
+  text). Cohort-member rows are keyed by email hash, which no
+  session GUC carries, so they stay service-only; writes are
+  service-only.
+
+This closes the old cutover step "decide the nine tables" and removes
+the stage-1-grants write exposure on them once policies bite. It is
+prep, not the cutover: no runtime behaviour changes while the app
+connects as owner/superuser.
+
+## Stage 3 — cutover (not done; deployment gate)
 
 In order, each step verified before the next:
 
 1. Stamp explicit service/org context on every remaining path in
    finding 5 (workers per-job org pin where possible, service context
    only for claim/sweep queries; public widget and API-key resolution
-   stamp the resolved org immediately after lookup; identity bootstrap
-   gets a pre-auth user-scoped design or a narrowly-scoped service
-   stamp).
-2. Extend policies to the remaining tenant tables, including
-   join-based policies for org-less child tables and the identity
-   tables.
-3. Backfill `document_chunks.organization_id` NULLs; add a
+   stamp the resolved org immediately after lookup; identity
+   bootstrap, org creation and invite acceptance stamp service
+   context for the pre-tenant writes, then the tenant context).
+   Org resolution and platform admin (`get_platform_admin`) already
+   stamp (stages 0/2). Known unstamped paths audited 20 December
+   2026, each needing a reason-logged stamp before the role switch:
+   - `app/middleware/platform_context.py`
+     (`get_current_platform_context` / `require_platform_role`) does
+     not stamp at all, yet gates `admin_analytics`, `admin_config`,
+     `admin_logs`, `feature_flags` (user flag read + super-admin
+     writes) and `rbac` routes — including its own pre-tenant
+     `users` lookup. It needs the same service-stamp treatment as
+     org resolution (service for the lookup; service retained only
+     where the platform role authorises cross-tenant access).
+   - Public `POST /api/contact` and `POST /api/newsletter` handlers
+     (service stamp after Turnstile/validation; reads are already
+     platform-admin-only).
+   - `error_events.persist_error_event` opens a fresh unstamped
+     session per failure (service stamp, reason-logged).
+   - Lazy catalogue seeding from tenant requests
+     (`billing_service.ensure_plans_seeded`,
+     `entitlements._seed_missing_products`) writes `plans`/`products`,
+     which are service-write-only under stage 3 prep — pre-seed at
+     deploy time or stamp service context for the seed.
+   - Feature-flag resolution (`enabled_flag_keys`) reads cohort
+     overrides, which are service-only; it runs under the unstamped
+     platform context today.
+2. Backfill `document_chunks.organization_id` NULLs; add a
    `NOT NULL` migration if the column can be tightened.
-4. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`
+3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`
    (not `ALEMBIC_DATABASE_URL`, which stays on the owner role) to
    `oraone_app`, and run the full backend suite + tenant-isolation
    HTTP tests against a real PostgreSQL as that role, including a
    direct proof that an unstamped session reads zero tenant rows and a
    wrong-tenant session cannot read or write another tenant's rows.
-5. Only then consider `FORCE ROW LEVEL SECURITY` (protects against a
+4. Only then consider `FORCE ROW LEVEL SECURITY` (protects against a
    future owner-role connection being used for tenant queries) and
    update product/security copy to say RLS is enforced.
 
@@ -113,6 +209,15 @@ In order, each step verified before the next:
 
 - Stage 0 code: revert the commit; the old non-fatal stamp returns.
   No data impact.
+- Stage 3 prep migration: `alembic downgrade 0079_rls_stage2` drops
+  the nine global/platform policies and disables RLS on those tables;
+  stage-1/2 objects are untouched. Safe at any point before cutover
+  for the same reason as stage 2.
+- Stage 2 migration: `alembic downgrade 0078_rls_stage01` drops the
+  stage-2 policies, disables RLS on the stage-2 tables and drops
+  `app_current_user_id()`; stage-1 objects are untouched. The
+  org-resolution service stamp is harmless without the policies (it is
+  replaced by the tenant stamp in the same request).
 - Stage 1 migration: `alembic downgrade 0077_conversation_assigned_to`
   drops the policies, disables RLS on the core tables, drops
   `app_current_org_id()`, revokes the grants and drops `oraone_app`.

@@ -113,12 +113,15 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
   const sample = workspace === sampleWorkspaceName;
   const workspaceValue = useMemo(() => ({ workspace, sample }), [workspace, sample]);
-  useEffect(() => {
+  // Close the mobile drawer and any open menu on navigation, adjusting
+  // state during render instead of in an effect. The three menus share
+  // the single `menu` state, so clearing it closes whichever was open.
+  const [menusForPath, setMenusForPath] = useState(path);
+  if (menusForPath !== path) {
+    setMenusForPath(path);
     setMobileOpen(false);
-    setWorkspaceMenu(false);
-    setCreateMenu(false);
-    setProfileMenu(false);
-  }, [path]);
+    setMenu(null);
+  }
   useEffect(() => {
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;

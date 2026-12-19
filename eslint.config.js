@@ -2,7 +2,8 @@
 //
 // Rules:
 //   * JavaScript and TypeScript recommended sets
-//   * React Hooks rules (hook order and dependencies)
+//   * React Hooks rules, recommended-latest set (hook order, dependencies,
+//     and the React Compiler rules such as set-state-in-effect and refs)
 //   * Fast Refresh boundaries, so components hot-reload safely
 //   * Prettier is enforced as a lint rule, so formatting drift is reported here
 //
@@ -40,7 +41,11 @@ export default tseslint.config(
       "react-refresh": reactRefresh,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // In eslint-plugin-react-hooks v6 the flat configs are arrays of config
+      // objects, so the rules live on the first entry. Spreading
+      // `configs.recommended.rules` (the v5 shape) silently enabled no
+      // react-hooks rules at all.
+      ...reactHooks.configs["recommended-latest"][0].rules,
       "no-restricted-imports": [
         "error",
         {
