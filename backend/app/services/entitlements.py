@@ -41,6 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.operations import FeatureFlag
 from app.database.models.organization_entitlement import OrganizationEntitlement
 from app.database.models.product import Product, ProductStatus, ProductVisibility
+from app.database.rls import RLSContext, scoped_rls_context
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.services import cache
@@ -156,7 +157,18 @@ def invalidate_all() -> None:
 # Product catalog                                                              #
 # --------------------------------------------------------------------------- #
 async def _seed_missing_products(session: AsyncSession) -> None:
-    """Ensure every default product exists (idempotent)."""
+    """Ensure every default product exists (idempotent).
+
+    ``products`` is service-write-only under RLS stage 3; seed inside a
+    reason-logged scoped service context that restores the caller's pin.
+    """
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="product_catalogue_seed"
+    ):
+        await _seed_missing_products_inner(session)
+
+
+async def _seed_missing_products_inner(session: AsyncSession) -> None:
     rows = (await session.scalars(select(Product))).all()
     by_key = {p.key: p for p in rows}
     created = False

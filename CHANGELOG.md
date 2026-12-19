@@ -7,6 +7,44 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### RLS cutover prep: context stamps, live proof, workflow pins (20 December 2026)
+
+- RLS context plumbing gains a user-only shape (pre-tenant identity
+  paths) and `scoped_rls_context` (stamp for a block, restore the
+  previous pin — a scoped service stamp cannot leak bypass).
+  Platform-context and platform-admin resolution now stamp service
+  context for the pre-tenant user lookup (the admin lookup previously
+  ran unstamped and would have 403'd every admin at cutover), then
+  downgrade to user-only or re-stamp service once the platform role
+  authorises cross-tenant access. Public contact/newsletter handlers
+  and error-event persistence stamp reason-logged service context.
+  Catalogue seeding (plans/products) and feature-flag resolution
+  (cohort overrides) stamp scoped service context and restore the
+  caller's tenant pin. Remaining unstamped paths (workers,
+  widget/API-key resolution, inbound webhooks, identity bootstrap)
+  are listed in `docs/security/ROW-LEVEL-SECURITY.md`; still inert
+  until the `oraone_app` role switch.
+- `backend/tests/test_rls_live_pg.py` proves the policies bite against
+  real PostgreSQL in CI (`SET LOCAL ROLE oraone_app`): unstamped reads
+  zero tenant rows, wrong-tenant writes fail `WITH CHECK`, user-only
+  sees only its identity row, service sees both tenants, pin survives
+  commit. Skips where Postgres is unreachable.
+- Every GitHub Actions workflow is now pinned to full commit SHAs
+  (`pages-preview.yml` was the last tag-pinned one) with
+  `persist-credentials: false` on its checkout.
+- `studio-more.tsx` split into six sibling modules behind a barrel;
+  `studio.tsx` frame/navigation split into `studio-frame.tsx`
+  (re-exported, no route or behaviour change);
+  eslint-plugin-react-hooks 7.1.1 (fixes its eslint 10 peer range;
+  two React Compiler rules held at warn for the effect-driven data
+  loads). TypeScript 7 remains blocked by typescript-eslint's
+  `<6.1.0` peer range.
+- Signed-in UI honesty fixes: admin "Customer workspace" links to
+  `/studio` (not the sample `/app`), organisation roles list corrected,
+  marketplace install no longer claims success without a returned
+  assistant/workflow, webhook secret rotation requires confirmation,
+  API-keys/analytics clear stale data on workspace/period switch.
+
 ### Row-level security stage 3 prep (20 December 2026)
 
 - Migration `0080_rls_stage3_global` installs fail-closed policies

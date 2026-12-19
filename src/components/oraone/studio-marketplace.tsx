@@ -52,7 +52,11 @@ function describeInstall(
       agentId: res.agent_id,
     };
   }
-  return { slug: listing.slug, text: "Added to this workspace.", agentId: null };
+  return {
+    slug: listing.slug,
+    text: "The install finished without returning an assistant or workflow. Check your assistants and workflows before trying again.",
+    agentId: null,
+  };
 }
 
 const PILL_TONE: Record<ListingStatus | "installed", string> = {

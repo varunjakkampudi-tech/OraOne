@@ -41,11 +41,16 @@ export default tseslint.config(
       "react-refresh": reactRefresh,
     },
     rules: {
-      // In eslint-plugin-react-hooks v6 the flat configs are arrays of config
-      // objects, so the rules live on the first entry. Spreading
-      // `configs.recommended.rules` (the v5 shape) silently enabled no
-      // react-hooks rules at all.
-      ...reactHooks.configs["recommended-latest"][0].rules,
+      // In eslint-plugin-react-hooks v7 the flat config is a single object,
+      // so the rules live directly on it. (v6 wrapped it in an array; the
+      // wrong shape either throws or silently enables no hooks rules.)
+      ...reactHooks.configs["recommended-latest"].rules,
+      // v7 promotes these React Compiler rules to error; the signed-in
+      // screens load data in effects (29 sites) and one reads a ref during
+      // render. Keep them visible as warnings until those screens move to
+      // loader/query-driven data, then restore error.
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/refs": "warn",
       "no-restricted-imports": [
         "error",
         {

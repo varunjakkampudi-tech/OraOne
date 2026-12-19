@@ -23,6 +23,11 @@ _PATH_PARAM = re.compile(r"\{[^}]+\}")
 class _OrdinaryUserSession:
     """Answers the one lookup the platform-admin check makes: a plain user."""
 
+    # RLS stamps record into session.info and skip set_config on a known
+    # non-PostgreSQL dialect, so the stamp seam needs no execute().
+    info: dict = {}
+    bind = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
     async def scalar(self, _stmt):
         return SimpleNamespace(
             id=uuid.uuid4(),

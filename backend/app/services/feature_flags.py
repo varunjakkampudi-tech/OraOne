@@ -31,6 +31,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.feature_flag_override import FeatureFlagOverride
+from app.database.rls import RLSContext, scoped_rls_context
 from app.services.audit import audit
 
 log = logging.getLogger("app.feature_flags")
@@ -115,6 +116,21 @@ def invalidate_cache() -> None:
 
 
 async def _load_overrides(
+    session: AsyncSession, email_hash: str, organization_id: Optional[str]
+) -> tuple[dict[str, bool], dict[str, bool]]:
+    """Load org + cohort overrides.
+
+    Cohort rows are service-only under RLS stage 3 (no session GUC carries
+    the email hash), so resolution runs in a reason-logged scoped service
+    context and restores the caller's pin afterwards.
+    """
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="feature_flag_resolution"
+    ):
+        return await _load_overrides_inner(session, email_hash, organization_id)
+
+
+async def _load_overrides_inner(
     session: AsyncSession, email_hash: str, organization_id: Optional[str]
 ) -> tuple[dict[str, bool], dict[str, bool]]:
     conditions = [

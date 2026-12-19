@@ -124,6 +124,12 @@ async def persist_error_event(data: dict[str, Any]) -> bool:
         if factory is None:
             return False
         async with factory() as session:
+            # error_events is service-only under RLS stage 3 prep. A stamp
+            # failure lands in the swallow-all below (recording must never
+            # fail a request) but is logged by type there.
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="error_event_persist")
             session.add(ErrorEvent(**data))
             await session.commit()
         return True

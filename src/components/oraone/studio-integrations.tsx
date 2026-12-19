@@ -453,6 +453,7 @@ export function WebhooksPage() {
   const [openDeliveries, setOpenDeliveries] = useState<string | null>(null);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[] | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [confirmRotateId, setConfirmRotateId] = useState<string | null>(null);
 
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
@@ -680,14 +681,37 @@ export function WebhooksPage() {
                       >
                         Send test
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => rotate(hook)}
-                      >
-                        Rotate secret
-                      </Button>
+                      {confirmRotateId === hook.id ? (
+                        <>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setConfirmRotateId(null);
+                              rotate(hook);
+                            }}
+                          >
+                            Confirm rotate — old secret stops working
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setConfirmRotateId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => setConfirmRotateId(hook.id)}
+                        >
+                          Rotate secret
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" onClick={() => toggleDeliveries(hook)}>
                         {openDeliveries === hook.id ? "Hide deliveries" : "Recent deliveries"}
                       </Button>
