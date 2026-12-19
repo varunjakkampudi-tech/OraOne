@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from typing import Optional
 
@@ -65,7 +66,7 @@ class WorkflowRepository:
             q = q.where(Workflow.project_id == self.project_id)
         return int((await self.session.scalar(q)) or 0)
 
-    async def steps_for(self, workflow_id: uuid.UUID) -> list[WorkflowStep]:
+    async def steps_for(self, workflow_id: uuid.UUID) -> builtins.list[WorkflowStep]:
         q = (
             select(WorkflowStep)
             .where(WorkflowStep.workflow_id == workflow_id)
@@ -87,7 +88,7 @@ class WorkflowRepository:
         workflow_id: Optional[uuid.UUID] = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[WorkflowRun]:
+    ) -> builtins.list[WorkflowRun]:
         q = (
             select(WorkflowRun)
             .where(WorkflowRun.organization_id == self.organization_id)
@@ -107,7 +108,7 @@ class WorkflowRepository:
             q = q.where(WorkflowRun.workflow_id == workflow_id)
         return int((await self.session.scalar(q)) or 0)
 
-    async def run_steps_for(self, run_id: uuid.UUID) -> list[WorkflowRunStep]:
+    async def run_steps_for(self, run_id: uuid.UUID) -> builtins.list[WorkflowRunStep]:
         q = (
             select(WorkflowRunStep)
             .where(WorkflowRunStep.run_id == run_id)
@@ -125,7 +126,9 @@ class WorkflowRepository:
         )
         return int((await self.session.scalar(q)) or 0) + 1
 
-    async def list_versions(self, workflow_id: uuid.UUID) -> list[WorkflowVersion]:
+    async def list_versions(
+        self, workflow_id: uuid.UUID
+    ) -> builtins.list[WorkflowVersion]:
         q = (
             select(WorkflowVersion)
             .where(WorkflowVersion.workflow_id == workflow_id)

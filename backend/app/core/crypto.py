@@ -23,6 +23,7 @@ import hashlib
 import logging
 import os
 from functools import lru_cache
+from typing import overload
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -63,6 +64,14 @@ def _fernet() -> Fernet:
             "SECRET_KEY, or JWT_SECRET_KEY. Refusing to use an insecure hardcoded fallback."
         )
     return Fernet(_derive_key_from_secret(seed))
+
+
+@overload
+def encrypt(plaintext: str) -> str: ...
+
+
+@overload
+def encrypt(plaintext: None) -> None: ...
 
 
 def encrypt(plaintext: str | None) -> str | None:

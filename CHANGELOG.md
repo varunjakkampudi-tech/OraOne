@@ -7,6 +7,82 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Real-backend journey runnable in CI (19 December 2026)
+
+- The SMTP fallback gained `SMTP_USE_STARTTLS` (default `true`): a plain
+  connection is still upgraded with STARTTLS unless explicitly opted out,
+  which is what a local Mailpit capture server needs. Previously every
+  non-SSL connection was upgraded, so Mailpit could never receive a
+  sign-in code.
+- Added the deterministic OpenRouter stub
+  (`e2e/support/openrouter-stub.mjs`, chat + embeddings, answers verbatim
+  from retrieved context) with contract tests, and
+  `backend/scripts/seed_e2e_journey.py` for the journey's existing
+  passwordless account.
+- `e2e/journey.spec.ts` now reads the sign-in code from Mailpit's API,
+  shares one signed-in browser session across its steps (per-test contexts
+  signed later steps out), and matches the current studio labels.
+- `docs/operations/CI-JOURNEY-PACK.md` holds the ready-to-paste CI job
+  (Postgres/pgvector, Redis and Mailpit services, stub, seed, journey)
+  for the workflow file, which is changed through the GitHub web UI.
+
+### Backend type gate complete, authorization fails closed (19 December 2026)
+
+- Fixed the last 6 mypy errors in `app/services/authorization.py`: when the
+  DB session or organization is missing, subscription resolution now reports
+  a blocked "unknown" posture, the entitlement snapshot is empty (entitles
+  nothing), and the quota policy denies as unavailable — previously a missing
+  session could fall through to the default-Free allow path. Three new tests
+  pin the fail-closed behaviour.
+- CI now runs `mypy app` over the whole backend (325 source files,
+  error-free) instead of a clean-packages subset.
+
+### Backend type and coverage gates, phase 2 (19 December 2026)
+
+- Removed all 19 unused `# type: ignore` comments and fixed the feasible
+  mypy errors across `app/api` and `app/services` (annotation and guard
+  fixes only; no behaviour change intended), taking `mypy app` from 140
+  errors in 38 files to 6 errors in `app/services/authorization.py`, where
+  an optional session/organization can reach DB-backed policies.
+- The CI mypy gate now also covers `app/core`, `app/providers` and
+  `app/database` (142 source files, error-free).
+- Added a backend coverage ratchet: the CI test step runs with coverage and
+  `fail_under = 60` in `backend/pyproject.toml` (measured 64.8% when added;
+  the floor only moves up), plus a pull-request diff-cover gate requiring
+  80% coverage of changed backend production lines. See
+  `docs/guides/TESTING.md`.
+
+### Home use-case photography, hero panel and type scale (19 December 2026)
+
+- Each of the six home use-case cards now has its own industry-matched
+  photograph (dental clinic, plumbing, fitness studio, online shop,
+  professional practice, letting agency) instead of cycling four generic
+  shop photos with repeats; credits in `docs/IMAGE-CREDITS.md`, and a unit
+  test pins one unique photo per industry.
+- Hero product panel widened (narrower copy column, slimmer panel side
+  columns) so the conversation column is no longer squeezed and its labels
+  no longer truncate at desktop width; on mobile the panel is compact
+  (tighter spacing, draft hint hidden) while keeping the cited answer and
+  composer visible.
+- One shared type scale (`TYPE` in `src/components/site/layout.ts`) now
+  drives headings, leads and body copy across the home page, templates and
+  header/footer, replacing one-off arbitrary sizes.
+- Removed the last orphan generated images
+  (`public/media/generated/solution-*.webp`, unreferenced since solution
+  cards moved to photography) and their generator script.
+
+### Backend type-check gate, phase 1 (19 December 2026)
+
+- Added mypy to the backend dev tools with a strictness baseline in
+  `backend/pyproject.toml`. CI now type-checks the error-free packages
+  (`app/schemas`, `app/middleware`, `app/connectors`, `app/emails`, plus
+  everything they import) so they cannot regress; the remaining known
+  errors in `app/services` and `app/api` are being fixed package by
+  package before the gate covers the whole backend.
+- Fixed the eight type errors that gate surfaced in shared modules:
+  egress-guard address typing, Redis cache return casts, structlog
+  processor typing, and a misplaced ignore in the org-scoped repository.
+
 ### Security: vite 8.1.7 (19 December 2026)
 
 - Upgraded vite 8.1.6 → 8.1.7, the fixed release for the critical advisory

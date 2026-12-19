@@ -159,7 +159,7 @@ def queued_runs_query(now: datetime, limit: int = 100):
 async def _dispatch_queued_runs() -> None:
     """Start queued runs that were committed but never started."""
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         run_ids = list((await session.scalars(queued_runs_query(_utcnow()))).all())
     for run_id in run_ids:
         task = asyncio.create_task(execute_run(run_id))
@@ -169,7 +169,7 @@ async def _dispatch_queued_runs() -> None:
 
 async def _tick() -> None:
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         rows = list(
             (
                 await session.scalars(

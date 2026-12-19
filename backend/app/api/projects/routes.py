@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -51,7 +52,7 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 # Resource models counted per project. Deleting a project is blocked while
 # any of these still reference it.
-_COUNT_MODELS: dict[str, type] = {
+_COUNT_MODELS: dict[str, Any] = {
     "agents": Agent,
     "knowledge_bases": KnowledgeBase,
     "conversations": Conversation,

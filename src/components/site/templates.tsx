@@ -35,7 +35,7 @@ import type {
   UseCase,
 } from "@/content/site/types";
 import { SiteLayout } from "./SiteLayout";
-import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y } from "./layout";
+import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE } from "./layout";
 import { capabilityIcon, industryIcon, productIcon, stepIcon } from "./icons";
 import { IconTile } from "./IconTile";
 import { solutionImage } from "./images";
@@ -65,7 +65,7 @@ export function StatusBadge({ status }: { status: Status }) {
   const Icon = STATUS_ICON[status];
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}
+      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 ${TYPE.caption} font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       {STATUS_LABEL[status]}
@@ -74,9 +74,7 @@ export function StatusBadge({ status }: { status: Status }) {
 }
 
 export function Eyebrow({ children }: { children: ReactNode; dark?: boolean }) {
-  return (
-    <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-primary">{children}</p>
-  );
+  return <p className={`${TYPE.eyebrow} uppercase text-primary`}>{children}</p>;
 }
 
 export function Section({
@@ -103,10 +101,8 @@ export function Section({
         {title && (
           <div className="max-w-2xl">
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-            <h2 className="mt-3 text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]">
-              {title}
-            </h2>
-            {lead && <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lead}</p>}
+            <h2 className={`mt-3 ${TYPE.sectionTitle}`}>{title}</h2>
+            {lead && <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{lead}</p>}
           </div>
         )}
         <div className={title ? "mt-12" : ""}>{children}</div>
@@ -117,7 +113,11 @@ export function Section({
 
 export function PrimaryLink({ link }: { link: SiteLink }) {
   return (
-    <Button asChild size="lg" className="h-11 rounded-lg px-5 text-[15px] font-medium shadow-none">
+    <Button
+      asChild
+      size="lg"
+      className={`h-11 rounded-lg px-5 ${TYPE.small} font-medium shadow-none`}
+    >
       <Link to={link.to}>
         {link.label}
         <ArrowRight aria-hidden="true" />
@@ -132,7 +132,7 @@ export function SecondaryLink({ link }: { link: SiteLink; dark?: boolean }) {
       asChild
       variant="outline"
       size="lg"
-      className="h-11 rounded-lg bg-background px-5 text-[15px] font-medium shadow-none hover:bg-muted/60"
+      className={`h-11 rounded-lg bg-background px-5 ${TYPE.small} font-medium shadow-none hover:bg-muted/60`}
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>
@@ -157,7 +157,7 @@ export function ChatDemo() {
           Sample data
         </span>
       </figcaption>
-      <div className="flex flex-col gap-4 p-5 text-base leading-relaxed sm:p-5">
+      <div className={`flex flex-col gap-4 p-5 ${TYPE.body} sm:p-5`}>
         <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
           What are your opening hours on Saturday?
         </p>
@@ -217,12 +217,8 @@ export function Hero({
       >
         <div className="min-w-0 lg:col-span-6">
           {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h1 className="mt-5 text-[40px] font-semibold leading-[1.06] tracking-[-0.03em] text-balance sm:text-5xl lg:text-[56px]">
-            {title}
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground md:text-xl">
-            {lead}
-          </p>
+          <h1 className={`mt-5 ${TYPE.display}`}>{title}</h1>
+          <p className={`mt-6 max-w-xl ${TYPE.lead} text-muted-foreground`}>{lead}</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
@@ -249,8 +245,8 @@ export function CapabilityGrid({ items }: { items: Capability[] }) {
             <IconTile icon={capabilityIcon(item.title)} />
             <StatusBadge status={item.status} />
           </div>
-          <h3 className="text-lg font-semibold tracking-tight">{item.title}</h3>
-          <p className="text-[15px] leading-relaxed text-muted-foreground">{item.text}</p>
+          <h3 className={`${TYPE.cardTitle}`}>{item.title}</h3>
+          <p className={`${TYPE.small} text-muted-foreground`}>{item.text}</p>
         </li>
       ))}
     </ul>
@@ -370,8 +366,8 @@ function FeatureRows({ items }: { items: Capability[] }) {
           </div>
           <div>
             <StatusBadge status={item.status} />
-            <h3 className="mt-3 text-xl font-semibold tracking-tight">{item.title}</h3>
-            <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">{item.text}</p>
+            <h3 className={`mt-3 ${TYPE.subTitle}`}>{item.title}</h3>
+            <p className={`mt-2 ${TYPE.lead} text-foreground/80`}>{item.text}</p>
           </div>
         </li>
       ))}
@@ -393,8 +389,8 @@ export function Steps({ steps }: { steps: Step[] }) {
               Step {index + 1}
             </span>
           </div>
-          <h3 className="text-xl font-semibold">{step.title}</h3>
-          <p className="text-[17px] leading-relaxed text-muted-foreground">{step.text}</p>
+          <h3 className={`${TYPE.subTitle}`}>{step.title}</h3>
+          <p className={`${TYPE.lead} text-muted-foreground`}>{step.text}</p>
         </li>
       ))}
     </ol>
@@ -414,12 +410,12 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
               <p className="text-sm font-semibold uppercase tracking-wide text-primary">
                 {item.industry}
               </p>
-              <h3 className="text-xl font-semibold leading-snug">{item.problem}</h3>
-              <p className="text-[17px] leading-relaxed text-muted-foreground">
+              <h3 className={`${TYPE.subTitle}`}>{item.problem}</h3>
+              <p className={`${TYPE.lead} text-muted-foreground`}>
                 <span className="font-medium text-foreground">The assistant </span>
                 {item.assistant}
               </p>
-              <p className="text-[17px] leading-relaxed text-muted-foreground">
+              <p className={`${TYPE.lead} text-muted-foreground`}>
                 <span className="font-medium text-foreground">Your team </span>
                 {item.team}
               </p>
@@ -445,9 +441,7 @@ export function Faqs({ items }: { items: Faq[] }) {
               +
             </span>
           </summary>
-          <p className="max-w-2xl pb-4 text-[15px] leading-relaxed text-muted-foreground">
-            {item.a}
-          </p>
+          <p className={`max-w-2xl pb-4 ${TYPE.small} text-muted-foreground`}>{item.a}</p>
         </details>
       ))}
     </div>
@@ -484,13 +478,10 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
       <div className={CONTAINER}>
         <div className="max-w-2xl">
           <Eyebrow>Roadmap</Eyebrow>
-          <h2
-            id={`${id}-heading`}
-            className="mt-3 text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]"
-          >
+          <h2 id={`${id}-heading`} className={`mt-3 ${TYPE.sectionTitle}`}>
             What works today — and what is only planned
           </h2>
-          <p className={`mt-4 text-lg leading-relaxed ${muted}`}>
+          <p className={`mt-4 ${TYPE.lead} ${muted}`}>
             We would rather label things honestly than sell you a roadmap. Anything not yet
             available says so.
           </p>
@@ -498,8 +489,8 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
         <div className="mt-10 grid gap-10">
           {groups.map((group) => (
             <div key={group.title}>
-              <h3 className="text-lg font-semibold">{group.title}</h3>
-              <p className={`mt-1 max-w-2xl text-base leading-relaxed ${muted}`}>{group.note}</p>
+              <h3 className={`${TYPE.cardTitle}`}>{group.title}</h3>
+              <p className={`mt-1 max-w-2xl ${TYPE.body} ${muted}`}>{group.note}</p>
               <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((product) => (
                   <li
@@ -517,9 +508,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
                       >
                         {product.capability}
                       </Link>
-                      <p className={`mt-1 text-[15px] leading-relaxed ${muted}`}>
-                        {product.summary}
-                      </p>
+                      <p className={`mt-1 ${TYPE.small} ${muted}`}>{product.summary}</p>
                       <div className="mt-2">
                         <StatusBadge status={product.status} />
                       </div>
@@ -550,10 +539,8 @@ export function CtaBand({
         <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-8 md:p-12">
           <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
-              <h2 className="text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] text-balance md:text-[40px]">
-                {title}
-              </h2>
-              <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{text}</p>
+              <h2 className={`${TYPE.sectionTitle}`}>{title}</h2>
+              <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>{text}</p>
             </div>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <PrimaryLink link={primary} />
@@ -596,7 +583,7 @@ export function InboxPreview() {
               key={row.q}
               className={`border-t border-border px-5 py-4 ${row.active ? "bg-primary/5" : ""}`}
             >
-              <p className="text-base md:text-[15px] font-medium text-foreground">{row.q}</p>
+              <p className={`${TYPE.body} font-medium text-foreground`}>{row.q}</p>
               <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                 <span>{row.status}</span>
                 <span>{row.time}</span>
@@ -711,8 +698,8 @@ function LandingTemplate({ page }: { page: LandingPage }) {
               <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
                 <item.icon className="size-5" aria-hidden="true" />
               </span>
-              <h3 className="text-lg font-semibold">{item.title}</h3>
-              <p className="text-base leading-relaxed text-muted-foreground">{item.text}</p>
+              <h3 className={`${TYPE.cardTitle}`}>{item.title}</h3>
+              <p className={`${TYPE.body} text-muted-foreground`}>{item.text}</p>
             </li>
           ))}
         </ul>

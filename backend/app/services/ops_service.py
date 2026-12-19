@@ -13,11 +13,12 @@ import os
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
 from sqlalchemy import func, select, text
 
 from app.core.config import settings
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.api_log import ApiRequestLog
@@ -462,4 +463,4 @@ async def prune_error_events(
         delete(ErrorEvent).where(ErrorEvent.occurred_at < cutoff)
     )
     await session.commit()
-    return int(result.rowcount or 0)
+    return int(cast("CursorResult[Any]", result).rowcount or 0)

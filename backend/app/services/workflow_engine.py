@@ -45,10 +45,11 @@ import socket
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional, Protocol
+from typing import Any, Optional, Protocol, cast
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -75,7 +76,7 @@ from app.services import model_router_service, rag_service, usage_service
 from app.services.agent_runtime import AgentRuntime
 from app.services.audit import audit
 from app.services import contact_policy_service
-from app.services.outreach_policy import ContactState, check_outbound
+from app.services.outreach_policy import Consent, ContactState, check_outbound
 from app.services.workflow_senders import (
     SUPPORTED_CHANNELS,
     ChannelOutboundSender,
@@ -109,7 +110,7 @@ async def execute_run(run_id: uuid.UUID) -> None:
     """Background entry point for a fresh run. Owns its own DB session."""
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         try:
             await _start(session, run_id)
         except Exception as exc:  # pragma: no cover - last-resort guard
@@ -122,7 +123,7 @@ async def resume_run(run_id: uuid.UUID, *, approved: bool, note: str = "") -> No
     """Resume a run that paused on a human-approval step."""
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         try:
             await _resume(session, run_id, approved=approved, note=note)
         except Exception as exc:  # pragma: no cover - last-resort guard
@@ -904,7 +905,7 @@ async def _assert_public_webhook_target(url: str) -> None:
     addresses = {info[4][0] for info in infos}
     if not addresses:
         raise ValueError("webhook host could not be resolved.")
-    if any(_is_blocked_address(addr) for addr in addresses):
+    if any(_is_blocked_address(str(addr)) for addr in addresses):
         raise ValueError(
             "webhook url resolves to a private or internal address and was not called."
         )
@@ -977,7 +978,7 @@ _MAX_WAIT_SECONDS = 30 * 86400
 _PRIVATE_CHANNEL_FIELDS = {"whatsapp": "phone", "sms": "phone", "email": "email"}
 # Instagram DMs are addressed by the lead's Instagram-scoped id, kept in lead.extra.
 _INSTAGRAM_ID_KEY = "instagram_id"
-_CONSENT_STATES = {
+_CONSENT_STATES: dict[str, Consent] = {
     "granted": "given",
     "given": "given",
     "denied": "withdrawn",
@@ -1034,7 +1035,7 @@ class OutboundSender(Protocol):
         text: str,
         organization_id: uuid.UUID,
         lead_id: uuid.UUID,
-    ) -> None: ...
+    ) -> dict[str, Any] | None: ...
 
 
 _OUTBOUND_SENDERS: dict[str, OutboundSender] = {}
@@ -1205,7 +1206,7 @@ async def _claim_queued_run(session: AsyncSession, run_id: uuid.UUID) -> bool:
         .execution_options(synchronize_session=False)
     )
     await session.commit()
-    return (result.rowcount or 0) == 1
+    return (cast("CursorResult[Any]", result).rowcount or 0) == 1
 
 
 async def _claim_awaiting_approval(session: AsyncSession, run_id: uuid.UUID) -> bool:
@@ -1223,7 +1224,7 @@ async def _claim_awaiting_approval(session: AsyncSession, run_id: uuid.UUID) -> 
         .values(status=RunStatus.running)
         .execution_options(synchronize_session=False)
     )
-    return (result.rowcount or 0) == 1
+    return (cast("CursorResult[Any]", result).rowcount or 0) == 1
 
 
 async def _skip_remaining(
@@ -1250,7 +1251,7 @@ async def _load_lead(
     return await session.scalar(stmt)
 
 
-def _policy_consent(raw: Any) -> str:
+def _policy_consent(raw: Any) -> Consent:
     return _CONSENT_STATES.get(str(raw or "").lower(), "unknown")
 
 
@@ -1517,7 +1518,7 @@ async def resume_due_waits(now: Optional[datetime] = None) -> int:
     now = now or _utcnow()
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         candidates = list(
             (
                 await session.scalars(
@@ -1545,7 +1546,7 @@ async def resume_due_waits(now: Optional[datetime] = None) -> int:
 
 async def _resume_wait(run_id: uuid.UUID, step_id: uuid.UUID, now: datetime) -> bool:
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         claim = await session.execute(
             update(WorkflowRunStep)
             .where(
@@ -1643,7 +1644,7 @@ async def reap_interrupted_runs(
     cutoff = now - INTERRUPTED_RUN_AFTER
     counts = {"requeued": 0, "completed": 0, "failed": 0, "waiting": 0}
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         runs = list(
             (
                 await session.scalars(

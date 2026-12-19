@@ -463,7 +463,8 @@ async def _record_manifest(
         meta = rd.metadata or {}
         size = None
         try:
-            size = int(meta.get("size")) if meta.get("size") else len(rd.as_bytes())
+            raw_size = meta.get("size")
+            size = int(raw_size) if raw_size else len(rd.as_bytes())
         except (TypeError, ValueError):
             size = len(rd.as_bytes())
         doc = doc_by_ext.get(rd.external_id)

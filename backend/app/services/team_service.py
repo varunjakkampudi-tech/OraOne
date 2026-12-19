@@ -190,6 +190,8 @@ async def accept_invitation(
     await session.flush()
 
     org = await session.get(Organization, invite.organization_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found.")
     return org, invite.role
 
 

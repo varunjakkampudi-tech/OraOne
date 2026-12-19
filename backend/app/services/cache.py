@@ -33,7 +33,7 @@ import os
 import threading
 import time
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
 log = logging.getLogger("app.cache")
 
@@ -204,7 +204,7 @@ class RedisCacheBackend(CacheBackend):
 
     def __init__(self, url: str, *, prefix: str = "oraone:ent:") -> None:
         try:
-            import redis  # type: ignore
+            import redis
         except Exception as e:  # pragma: no cover — optional dependency
             raise RuntimeError(
                 "RedisCacheBackend requires the 'redis' package. "
@@ -221,7 +221,7 @@ class RedisCacheBackend(CacheBackend):
         return f"{self._prefix}{key}"
 
     def get(self, key: str) -> Optional[Any]:  # pragma: no cover — needs redis
-        raw = self._redis.get(self._k(key))
+        raw = cast("str | None", self._redis.get(self._k(key)))
         return json.loads(raw) if raw is not None else None
 
     def set(
@@ -237,7 +237,7 @@ class RedisCacheBackend(CacheBackend):
         self._redis.delete(self._k(key))
 
     def consume(self, key: str) -> Optional[Any]:  # pragma: no cover
-        raw = self._redis.getdel(self._k(key))
+        raw = cast("str | None", self._redis.getdel(self._k(key)))
         return json.loads(raw) if raw is not None else None
 
     def clear(self) -> None:  # pragma: no cover — needs redis
@@ -260,7 +260,7 @@ class RedisCacheBackend(CacheBackend):
     def increment(
         self, key: str, ttl_seconds: Optional[float] = None
     ) -> int:  # pragma: no cover
-        value = int(self._redis.incr(self._k(key)))
+        value = int(cast(int, self._redis.incr(self._k(key))))
         if value == 1 and ttl_seconds:
             self._redis.expire(self._k(key), int(ttl_seconds))
         return value

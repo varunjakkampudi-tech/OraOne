@@ -15,7 +15,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.super_admin.deps import PlatformAdminContext, get_platform_admin
@@ -149,7 +149,7 @@ async def get_users(
     token material (``password_hash``, ``auth_subject``). Soft-deleted
     accounts are excluded. Newest first.
     """
-    conditions = [User.deleted_at.is_(None)]
+    conditions: list[ColumnElement[bool]] = [User.deleted_at.is_(None)]
     if q and q.strip():
         escaped = (
             q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

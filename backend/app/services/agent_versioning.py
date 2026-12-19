@@ -148,6 +148,7 @@ async def publish_version(
                 AgentPromptVersion.agent_id == agent_id
             )
         )
+        or 0
     ) + 1
 
     # Demote any previous "current" snapshot.

@@ -127,7 +127,7 @@ async def _loop() -> None:
 async def _tick() -> None:
 
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         # Reclaim rows stuck in PROCESSING past the stale threshold — this is
         # what happens if the worker process crashes/is killed between
         # claiming a batch and finishing delivery. Without this, such rows
@@ -194,7 +194,7 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
     from app.services import webhook_service
 
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         row = await session.scalar(
             select(WebhookOutbox)
             .where(WebhookOutbox.id == outbox_id)

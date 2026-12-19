@@ -1,27 +1,37 @@
 # Public media review
 
-Status: **not visually reviewed** (brand assets below derive from the Theme v3 logo component; the favicon SVG was checked in code — indigo tile, white ring/dot — but no image was visually inspected). No image was opened or inspected for this review. The findings below come only from the file list, the generation prompts in `scripts/generate-images.ts` (which ask for no text, logos or human faces), and the page usage in `src/components/site/images.ts` and `src/components/site/templates.tsx`. A visual check by the owner is still required before launch.
+Status: the home use-case photographs below were visually checked when they
+were added (December 2026) — each one shows the industry its card describes,
+with no readable personal data or client logos. Brand assets derive from the
+Theme v3 logo component; the favicon SVG was checked in code (indigo tile,
+white ring/dot). The owner should still look over the full set before launch.
 
 ## Images used on the public site
 
-These generated images are referenced by the public site through `solutionImage()`, shown on the solution cards that link to:
+All public-site imagery is photography under the Pexels License (credits in
+[IMAGE-CREDITS](../IMAGE-CREDITS.md)), referenced from
+`src/components/site/images.ts`:
 
-| File                                           | Used on                                        | Prompt asks for                              | Action                                                 |
-| ---------------------------------------------- | ---------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
-| `public/media/generated/solution-support.webp` | Solution card to `/solutions/customer-support` | Help-centre book, question mark, chat bubble | Owner to confirm visually. No person or logo expected. |
-| `public/media/generated/solution-leads.webp`   | Solution card to `/solutions/lead-generation`  | Glass funnel with dots                       | Owner to confirm visually.                             |
-| `public/media/generated/solution-sales.webp`   | Solution card to `/solutions/sales`            | Rising light line over tiles                 | Owner to confirm visually.                             |
-| `public/media/generated/solution-small.webp`   | Solution card to `/solutions/small-business`   | Storefront with open sign                    | Owner to confirm visually.                             |
+- Solution cards (`solutionImage()`): `cafe-counter.webp`,
+  `boutique-customers.webp`, `retail-counter.webp` and
+  `shop-owner-customer.webp` in `public/media/photos/`.
+- Home use-case cards (`useCasePhoto()`): one industry-matched photo per
+  card — `dental-clinic.webp`, `plumbing-repair.webp`,
+  `fitness-studio.webp`, `online-shop-packing.webp`,
+  `professional-practice.webp` and `letting-agency.webp`. No card repeats
+  another card's photo; `src/components/site/images.test.ts` pins this.
 
-No image in this list is known to show a person or a client logo, so no replacement is recommended on current evidence. Generated images can still contain unrequested details, so the owner should look at all four before launch.
+The people in these photographs are stock-photo subjects, not customers;
+the use-case section is labelled as illustrative examples on the page.
 
-## Generated images not referenced by the public site
+## Generated images
 
-None remain: the 13 previously unreferenced generated images (`hero-*`, `feature-*`,
-`use-*`, `about-mission.webp`) were deleted in the December 2026 cleanup (see
-[CLEANUP-INVENTORY](CLEANUP-INVENTORY.md)). `public/media/generated/` now holds only
-the four referenced `solution-*.webp` files above. Do not add new generated images to
-a public page until the owner has viewed them.
+None remain. The last four (`public/media/generated/solution-*.webp`) were
+deleted in December 2026 after `solutionImage()` moved to photography and
+nothing referenced them, along with the `scripts/generate-images.ts`
+generator that produced them (see [CLEANUP-INVENTORY](CLEANUP-INVENTORY.md)).
+Do not add new generated images to a public page until the owner has viewed
+them.
 
 ## Studio screenshots — deleted in Phase 2
 
@@ -30,9 +40,9 @@ The product-screen captures that used to live at `public/media/studio-inbox.jpg`
 `studio-knowledge.jpg` and `studio-leads.jpg` were **deleted in Phase 2** (with the old
 logo and workspace-preview PNGs). They showed a personal account email in the header, so
 they must not be restored or republished. The public site now frames the product with
-labelled sample-data mockups instead (`src/components/site/images.ts` records this rule).
-Any future screenshot must be captured from a generic sample workspace, checked for real
-names, phone numbers and email addresses, and added to this review before publishing.
+labelled sample-data mockups instead. Any future screenshot must be captured from a
+generic sample workspace, checked for real names, phone numbers and email addresses,
+and added to this review before publishing.
 
 ## Brand assets (Theme v3)
 

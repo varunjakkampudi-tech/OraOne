@@ -290,16 +290,33 @@ class AuthorizationContext:
     # -- lazily-resolved state --------------------------------------------- #
     async def subscription(self) -> dict[str, Any]:
         if self._subscription is None:
-            self._subscription = await _subscription_state(
-                self.session, self.organization_id
-            )
+            session, organization_id = self.session, self.organization_id
+            if session is None or organization_id is None:
+                # Fail closed: without a DB session/org the subscription
+                # posture cannot be verified, so never fall through to the
+                # default-Free allow path in _subscription_state.
+                self._subscription = {
+                    "status": "unknown",
+                    "plan_code": quotas._DEFAULT_PLAN,
+                    "plan_limits": None,
+                    "blocked": True,
+                    "outcome": AuthzOutcome.QUOTA_UNAVAILABLE,
+                    "reason": "Authorization is temporarily unavailable. "
+                    "Please try again shortly.",
+                    "plan_source": "unavailable",
+                }
+            else:
+                self._subscription = await _subscription_state(session, organization_id)
         return self._subscription
 
     async def snapshot(self) -> dict[str, Any]:
         if self._snapshot is None:
-            self._snapshot = await ent.get_cached_snapshot(
-                self.session, self.organization_id
-            )
+            session, organization_id = self.session, self.organization_id
+            if session is None or organization_id is None:
+                # Fail closed: an empty snapshot entitles no product/feature.
+                self._snapshot = {}
+            else:
+                self._snapshot = await ent.get_cached_snapshot(session, organization_id)
         return self._snapshot
 
     @property
@@ -444,10 +461,19 @@ class QuotaPolicy(Policy):
     async def evaluate(self, actx: AuthorizationContext) -> PolicyEval:
         if not actx.quota:
             return PolicyEval(PolicyResult.SKIP)
+        session, organization_id = actx.session, actx.organization_id
+        if session is None or organization_id is None:
+            # Fail closed, like the unmeasured-quota path below: a limit
+            # that cannot be verified is never silently allowed.
+            return PolicyEval(
+                PolicyResult.DENY,
+                AuthzOutcome.QUOTA_UNAVAILABLE,
+                "Usage limits cannot be verified right now. Please try again shortly.",
+            )
         sub = await actx.subscription()
         qd = await quotas.check_quota(
-            actx.session,
-            actx.organization_id,
+            session,
+            organization_id,
             actx.quota,
             amount=actx.quota_amount,
             plan_code=sub["plan_code"],

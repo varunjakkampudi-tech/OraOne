@@ -349,7 +349,7 @@ async def get_campaign_with_recipients(
             .limit(MAX_RECIPIENTS)
         )
     ).all()
-    return campaign, [tuple(row) for row in rows]  # type: ignore[misc]
+    return campaign, [tuple(row) for row in rows]
 
 
 async def begin_send(
@@ -543,15 +543,17 @@ async def send_next_batch(
 
     # Phase 3: record.
     for recipient_id, failure in outcomes.items():
-        recipient = await session.get(MarketingRecipient, recipient_id)
+        recorded = await session.get(MarketingRecipient, recipient_id)
+        if recorded is None:
+            continue
         if failure is None:
-            recipient.status = MarketingRecipientStatus.sent
-            recipient.sent_at = current
-            recipient.failure_reason = None
+            recorded.status = MarketingRecipientStatus.sent
+            recorded.sent_at = current
+            recorded.failure_reason = None
             campaign.sent_count += 1
         else:
-            recipient.status = MarketingRecipientStatus.failed
-            recipient.failure_reason = failure
+            recorded.status = MarketingRecipientStatus.failed
+            recorded.failure_reason = failure
             campaign.failed_count += 1
     await session.commit()
     return len(rows)

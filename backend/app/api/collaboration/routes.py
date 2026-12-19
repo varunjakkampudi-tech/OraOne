@@ -145,7 +145,10 @@ async def create_team(
         user_id=str(ctx.user_id),
         after={"name": team.name},
     )
-    return await collab.get_team(session, ctx.organization_id, team.id)
+    created = await collab.get_team(session, ctx.organization_id, team.id)
+    if created is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    return created
 
 
 @router.get("/api/teams/{team_id}")
@@ -172,7 +175,10 @@ async def update_team(
     )
     if team is None:
         raise HTTPException(status_code=404, detail="Team not found.")
-    return await collab.get_team(session, ctx.organization_id, team_id)
+    updated = await collab.get_team(session, ctx.organization_id, team_id)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    return updated
 
 
 @router.delete("/api/teams/{team_id}")
@@ -206,7 +212,10 @@ async def add_team_member(
     )
     if member is None:
         raise HTTPException(status_code=404, detail="Team not found.")
-    return await collab.get_team(session, ctx.organization_id, team_id)
+    with_member = await collab.get_team(session, ctx.organization_id, team_id)
+    if with_member is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    return with_member
 
 
 @router.delete("/api/teams/{team_id}/members/{member_id}")

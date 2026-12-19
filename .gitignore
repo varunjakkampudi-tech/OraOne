@@ -46,6 +46,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 backend/output/
+backend/.coverage
+backend/coverage.xml
+backend/htmlcov/
 
 # Logs and editor files
 *.log

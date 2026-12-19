@@ -52,6 +52,10 @@ def _smtp_config() -> dict | None:
         "password": os.environ.get("SMTP_PASSWORD"),
         "from": os.environ.get("SMTP_FROM") or os.environ.get("SMTP_USER"),
         "use_ssl": os.environ.get("SMTP_USE_SSL", "true").lower() != "false",
+        # STARTTLS upgrade on a plain connection. On by default; set
+        # SMTP_USE_STARTTLS=false only for a local capture server that does
+        # not offer it (for example Mailpit in CI), never for a real relay.
+        "use_starttls": os.environ.get("SMTP_USE_STARTTLS", "true").lower() != "false",
     }
 
 
@@ -67,6 +71,7 @@ def _send_via_smtp(*, to: str, subject: str, html_body: str, cfg: dict) -> bool:
     msg["To"] = to
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
+    server: smtplib.SMTP
     if cfg["use_ssl"]:
         server = smtplib.SMTP_SSL(
             cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15
@@ -74,7 +79,7 @@ def _send_via_smtp(*, to: str, subject: str, html_body: str, cfg: dict) -> bool:
     else:
         server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=15)
     try:
-        if not cfg["use_ssl"]:
+        if not cfg["use_ssl"] and cfg.get("use_starttls", True):
             server.starttls(context=ssl.create_default_context())
         if cfg["user"] and cfg["password"]:
             server.login(cfg["user"], cfg["password"])

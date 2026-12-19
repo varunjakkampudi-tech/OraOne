@@ -84,6 +84,37 @@ and `playwright-report/` as an artifact.
 `backend/tests/` uses a real PostgreSQL database for database-backed tests, and
 skips them cleanly when none is reachable. CI runs them against a pgvector service.
 
+## Backend quality gates
+
+CI's backend job enforces three gates, all configured in `backend/pyproject.toml`:
+
+- **Types (mypy).** `mypy app/core app/providers app/database app/schemas
+  app/middleware app/connectors app/emails` must stay error-free, with
+  `warn_unused_ignores` on so stale `# type: ignore` comments fail the build.
+  `mypy app` currently reports only the known errors in
+  `app/services/authorization.py`, where an optional session/organization can
+  reach DB-backed policies; once those are fixed the gate becomes `mypy app`.
+  Do not silence errors (new ignores, per-module overrides) to widen the gate.
+- **Coverage ratchet.** The full backend suite runs with
+  `--cov=app --cov-report=term --cov-report=xml` and
+  `[tool.coverage.report] fail_under = 60`. Measured coverage was 64.8%
+  (16,213 of 25,026 lines) when the gate was added, so the floor sits below
+  the measured value to absorb normal churn. The floor only moves up: raise
+  it toward the measured value as coverage improves, never lower it to make
+  a red build green. Branch coverage is not enabled yet; turning it on is a
+  separate ratchet step once line coverage is comfortably above the floor.
+  Subset runs (`pytest -m smoke`, one test file) deliberately do not pass
+  `--cov`, so they are not held to the floor.
+- **Diff coverage.** On pull requests, `diff-cover` compares the coverage XML
+  against the base branch and requires at least 80% of changed backend
+  production lines to be covered (`backend/tests/`, `backend/alembic/` and
+  `backend/scripts/` are excluded because they are outside the coverage
+  source). This is what stops new untested code from hiding behind the
+  overall floor while it ratchets up. Locally:
+  `cd backend && python -m pytest -q --cov=app --cov-report=xml`, then from
+  the repository root
+  `diff-cover backend/coverage.xml --compare-branch origin/develop --include 'backend/**/*.py' --exclude 'backend/tests/**' 'backend/alembic/**' 'backend/scripts/**' --fail-under 80`.
+
 ## Formatting
 
 - Web: `bun run format` (Prettier) and `bun run lint:fix` (ESLint).

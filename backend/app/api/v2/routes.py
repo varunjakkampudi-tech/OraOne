@@ -293,7 +293,7 @@ async def create_message(
     payload: MessageIn,
     ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
-) -> Message:
+) -> MessageOut:
     try:
         sender = MessageSender(payload.sender)
     except ValueError as e:

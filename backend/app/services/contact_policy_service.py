@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional, cast
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.do_not_contact import ContactScope, ContactSource, DoNotContact
@@ -166,7 +167,7 @@ async def record_opt_out(
         .on_conflict_do_nothing(constraint="uq_do_not_contact_org_value_scope")
     )
     await session.flush()
-    return int(result.rowcount or 0)
+    return int(cast("CursorResult[Any]", result).rowcount or 0)
 
 
 async def list_entries(

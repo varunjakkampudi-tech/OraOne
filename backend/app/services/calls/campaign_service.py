@@ -737,7 +737,7 @@ async def record_call_status(
         return None  # queued / initiated / ringing / in-progress: still calling
     attempt.outcome = call_status
     try:
-        attempt.duration_seconds = int(duration) if duration not in (None, "") else None
+        attempt.duration_seconds = int(duration) if duration else None
     except (TypeError, ValueError):
         attempt.duration_seconds = None
     await session.flush()

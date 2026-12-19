@@ -56,7 +56,7 @@ def configure_logging() -> None:
     # renderer; unset/unknown ENVIRONMENT logs JSON like production.
     is_dev = settings.is_development
 
-    shared_processors = [
+    shared_processors: list[structlog.typing.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),

@@ -1,0 +1,199 @@
+# CI pack: real-backend journey job
+
+`e2e/journey.spec.ts` walks the whole product against a real backend
+(sign-up gate, emailed-code sign-in, workspace, assistant, knowledge upload,
+cited playground answer, widget publish, lead capture, inbox reply). It is
+not in the default Playwright `testMatch`, because it needs services the
+mocked browser job does not provide.
+
+Everything the journey needs is now in the repository:
+
+| Need               | Provided by                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mail capture       | Mailpit service container; backend SMTP fallback with `SMTP_USE_SSL=false` and `SMTP_USE_STARTTLS=false` (plain SMTP, no login, no `RESEND_API_KEY`) |
+| Code reading       | The spec reads Mailpit's `/api/v1/messages` API; the code is in the subject                                                                          |
+| AI provider        | `e2e/support/openrouter-stub.mjs` via `OPENROUTER_BASE_URL`, fake key                                                                                |
+| Seeded account     | `backend/scripts/seed_e2e_journey.py` (`E2E_JOURNEY_EMAIL`)                                                                                          |
+| Database and cache | `pgvector/pgvector:pg16` and `redis:7-alpine` service containers, migrated                                                                           |
+
+The only missing piece is the workflow job itself. Workflow files are
+changed through the GitHub web UI in this repository's current setup, so
+this pack holds the job ready to paste: copy the `journey:` job from the
+block below under `jobs:` in `.github/workflows/ci.yml`, next to the
+existing `browser` job. Action
+versions below match the pins already in `ci.yml`; keep them in step when
+Dependabot updates those. No repository secrets are needed — every value is
+a throwaway CI-only constant, and the AI and mail providers are local stubs.
+
+After pasting, decide whether `Real-backend journey` should be a required
+status check in branch protection. It is slower than the mocked browser job
+(it boots the full stack), so run it on pull requests and pushes like the
+other jobs first, then make it required once it has a green history.
+
+```yaml
+jobs:
+  journey:
+    name: Real-backend journey (Mailpit + OpenRouter stub)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: oraone_admin
+          POSTGRES_PASSWORD: oraone-ci-password
+          POSTGRES_DB: oraone
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U oraone_admin -d oraone"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        # Plain SMTP capture on 1025, HTTP API/UI on 8025.
+        image: axllent/mailpit:v1.35.1
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      ENVIRONMENT: development
+      JWT_SECRET_KEY: ci-only-jwt-secret-key-change-me-32-bytes-long
+      DATABASE_URL: postgresql+asyncpg://oraone_admin:oraone-ci-password@127.0.0.1:5432/oraone
+      ALEMBIC_DATABASE_URL: postgresql+psycopg2://oraone_admin:oraone-ci-password@127.0.0.1:5432/oraone
+      REDIS_URL: redis://127.0.0.1:6379/0
+      RUN_BACKGROUND_WORKERS: "false"
+      FRONTEND_URL: http://localhost:5173
+      APP_URL: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173
+      # Mail: SMTP fallback into Mailpit. No RESEND_API_KEY, so Resend is
+      # never tried; no SMTP login, Mailpit accepts plain SMTP.
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "1025"
+      SMTP_USE_SSL: "false"
+      SMTP_USE_STARTTLS: "false"
+      SMTP_FROM: auth@example.test
+      # AI: the in-repo stub. The key is fake and never leaves the runner.
+      OPENROUTER_API_KEY: ci-stub-key
+      OPENROUTER_BASE_URL: http://127.0.0.1:4010/v1
+      E2E_JOURNEY_EMAIL: journey@example.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.2"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install web dependencies
+        run: bun install --frozen-lockfile
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+      - name: OpenRouter stub contract tests
+        run: node --test e2e/support/openrouter-stub.test.mjs
+      - name: Start OpenRouter stub and Mailpit wait
+        run: |
+          node e2e/support/openrouter-stub.mjs > openrouter-stub.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4010/v1/health > /dev/null \
+               && curl -fsS http://127.0.0.1:8025/api/v1/info > /dev/null; then
+              echo "stub and Mailpit are up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "--- openrouter-stub log ---"
+          cat openrouter-stub.log
+          exit 1
+      - name: Migrate and seed the journey account
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          python scripts/seed_e2e_journey.py
+      - name: Start backend and wait for readiness
+        working-directory: backend
+        run: |
+          python -m uvicorn server:app --host 127.0.0.1 --port 8000 > ../backend.log 2>&1 &
+          for i in $(seq 1 45); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/health/ready || true)
+            echo "backend attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "--- backend log ---"
+          cat ../backend.log
+          exit 1
+      - name: Start web dev server and wait for it
+        env:
+          API_PROXY_TARGET: http://127.0.0.1:8000
+        run: |
+          bun run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5173/ || true)
+            echo "web attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "--- dev server log ---"
+          cat dev-server.log
+          exit 1
+      - name: Real-backend journey
+        env:
+          E2E_REAL_BACKEND: "1"
+          E2E_OTP_MAILBOX_URL: http://127.0.0.1:8025
+          E2E_BASE_URL: http://localhost:5173
+        run: bunx playwright test --config e2e/journey.config.ts --project=1280
+      - name: Print service logs on failure
+        if: failure()
+        run: |
+          echo "--- backend log ---"
+          cat backend.log 2>/dev/null || true
+          echo "--- openrouter-stub log ---"
+          cat openrouter-stub.log 2>/dev/null || true
+          echo "--- dev server log ---"
+          cat dev-server.log 2>/dev/null || true
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: journey-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+```
+
+## Running the same stack locally
+
+With Postgres, Redis and Mailpit running (for example
+`docker compose -f docker-compose.dev.yml up -d` for the first two, plus a
+Mailpit container publishing 1025/8025), and the backend environment set as
+in the job above:
+
+```sh
+node e2e/support/openrouter-stub.mjs &
+cd backend && alembic upgrade head && python scripts/seed_e2e_journey.py
+python -m uvicorn server:app --host 127.0.0.1 --port 8000 &
+cd .. && API_PROXY_TARGET=http://127.0.0.1:8000 bun run dev -- --port 5173 &
+E2E_REAL_BACKEND=1 E2E_JOURNEY_EMAIL=journey@example.test \
+  E2E_OTP_MAILBOX_URL=http://127.0.0.1:8025 \
+  bunx playwright test --config e2e/journey.config.ts --project=1280
+```
+
+Notes:
+
+- Document processing runs as a background task inside the API process, so
+  the journey does not need `worker.py` or `RUN_BACKGROUND_WORKERS=true`.
+- The journey signs in once and shares that session across its steps; the
+  60-second sign-in code cooldown therefore never blocks it. Re-running the
+  journey within a minute of a previous run against the same backend can
+  still hit that cooldown — wait, or restart the backend/Redis.
+- A skip is not a pass: without `E2E_REAL_BACKEND=1`, the seeded email and
+  the Mailpit URL, every journey test skips with the reason.

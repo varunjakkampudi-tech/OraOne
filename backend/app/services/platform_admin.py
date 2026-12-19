@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import Select, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.agent import Agent
@@ -49,11 +49,11 @@ from app.database.models.workflow import Workflow
 log = logging.getLogger("app.super_admin")
 
 try:  # optional host metrics
-    import psutil  # type: ignore
+    import psutil
 
     _HAS_PSUTIL = True
 except Exception:  # pragma: no cover
-    psutil = None  # type: ignore
+    psutil = None
     _HAS_PSUTIL = False
 
 
@@ -930,7 +930,7 @@ async def set_feature_flag(
     enabled: Optional[bool] = None,
     rollout_percentage: Optional[int] = None,
     admin_user_id: Optional[uuid.UUID] = None,
-) -> Optional[dict[str, Any]]:
+) -> dict[str, Any]:
     flag = await session.scalar(
         select(FeatureFlag).where(
             FeatureFlag.organization_id.is_(None), FeatureFlag.name == key
@@ -1071,7 +1071,7 @@ async def list_resource(
             return []
 
     if kind == "agents":
-        stmt = (
+        stmt: Select[Any] = (
             select(
                 Agent.id,
                 Agent.name,
@@ -1318,7 +1318,7 @@ async def list_resource(
             .order_by(User.created_at.desc())
             .limit(limit)
         )
-        if like:
+        if like and q:
             stmt = stmt.where(
                 or_(
                     User.email.ilike(like),

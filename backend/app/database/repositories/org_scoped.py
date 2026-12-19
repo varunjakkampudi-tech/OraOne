@@ -59,8 +59,8 @@ class OrgScopedRepository(BaseRepository[ModelT]):
         """
         q = (
             select(self.model)
-            .where(self.model.id == id_)
-            .where(  # type: ignore[attr-defined]
+            .where(self.model.id == id_)  # type: ignore[attr-defined]
+            .where(
                 self.model.organization_id == self.organization_id  # type: ignore[attr-defined]
             )
         )
@@ -110,7 +110,7 @@ class OrgScopedRepository(BaseRepository[ModelT]):
         if obj is None:
             return False
         if hasattr(obj, "deleted_at"):
-            obj.deleted_at = datetime.now(timezone.utc)  # type: ignore[attr-defined]
+            obj.deleted_at = datetime.now(timezone.utc)
             await self.session.flush()
             return True
         await self.session.delete(obj)

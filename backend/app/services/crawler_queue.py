@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta, timezone
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.crawl_frontier import CrawlFrontier, FrontierStatus
@@ -69,7 +71,7 @@ async def enqueue(
     stmt = pg_insert(CrawlFrontier).values(rows)
     stmt = stmt.on_conflict_do_nothing(constraint="uq_crawl_frontier_job_url")
     result = await session.execute(stmt)
-    return int(result.rowcount or 0)
+    return int(cast("CursorResult[Any]", result).rowcount or 0)
 
 
 async def claim_batch(
@@ -173,7 +175,7 @@ async def requeue_stale(
         .where(CrawlFrontier.claimed_at < cutoff)
         .values(status=FrontierStatus.pending, claimed_by=None, claimed_at=None)
     )
-    return int(result.rowcount or 0)
+    return int(cast("CursorResult[Any]", result).rowcount or 0)
 
 
 __all__ = [

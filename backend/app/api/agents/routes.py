@@ -374,10 +374,11 @@ async def create_agent(
 
     await session.commit()
     # Re-load to get DB-side defaults (created_at, updated_at).
-    agent = await _load_for_org(
+    reloaded = await _load_for_org(
         session, agent_id=agent.id, organization_id=ctx.organization_id
     )
-    assert agent is not None
+    assert reloaded is not None
+    agent = reloaded
 
     # If a website was supplied at creation, start crawling it into a knowledge
     # base right away so the agent begins learning from the site immediately.
@@ -395,10 +396,11 @@ async def create_agent(
             logging.getLogger("app.agents").warning(
                 "website crawl provisioning failed for new agent %s: %s", agent.id, exc
             )
-        agent = await _load_for_org(
+        reloaded = await _load_for_org(
             session, agent_id=agent.id, organization_id=ctx.organization_id
         )
-        assert agent is not None
+        assert reloaded is not None
+        agent = reloaded
 
     audit(
         "create",

@@ -434,8 +434,14 @@ async def refresh_tokens(
     opened for the status check. If the account store cannot be reached the
     refresh fails closed (503) without consuming the presented token.
     """
+    refresh_token = data.refresh_token
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has expired. Please sign in again.",
+        )
     try:
-        user_id = token_service.peek_user_id(data.refresh_token)
+        user_id = token_service.peek_user_id(refresh_token)
     except Exception as exc:  # noqa: BLE001 - the token store is unreachable
         log.error("token_refresh_failed err=%s", type(exc).__name__)
         raise HTTPException(
@@ -458,7 +464,7 @@ async def refresh_tokens(
                 detail="This account has been disabled.",
             )
     try:
-        pair = token_service.rotate(data.refresh_token, user_agent=user_agent)
+        pair = token_service.rotate(refresh_token, user_agent=user_agent)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
