@@ -10,7 +10,7 @@ import {
   TOP_LINKS,
 } from "@/content/site/navigation";
 import type { Link as SiteLink } from "@/content/site/types";
-import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SIGN_IN_CTA } from "./layout";
+import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SIGN_IN_CTA, TYPE } from "./layout";
 import { Brand } from "./Brand";
 
 // Loaded on first tap of the hamburger so the Radix dialog code stays out of
@@ -47,7 +47,9 @@ function MobileMenuButton() {
 function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) {
   return (
     <details className="group relative">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary
+        className={`flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-2 ${TYPE.small} font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+      >
         {label}
         <ChevronDown
           className="size-4 transition-transform group-open:rotate-180"
@@ -60,7 +62,7 @@ function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) 
             key={item.to + item.label}
             to={item.to}
             onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
-            className="rounded-lg px-3 py-2.5 text-[15px] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={`rounded-lg px-3 py-2.5 ${TYPE.small} hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
           >
             {item.label}
           </Link>
@@ -84,7 +86,7 @@ export function SiteHeader() {
             <Link
               key={item.to}
               to={item.to}
-              className="flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={`flex min-h-11 items-center rounded-lg px-3 py-2 ${TYPE.small} font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
             >
               {item.label}
             </Link>
@@ -96,7 +98,7 @@ export function SiteHeader() {
           </Button>
           <Button
             asChild
-            className="hidden h-9 px-3 text-sm min-[360px]:inline-flex sm:h-10 sm:px-4 sm:text-base"
+            className="hidden h-11 px-3 text-sm min-[360px]:inline-flex sm:h-10 sm:px-4 sm:text-base"
           >
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>
@@ -115,11 +117,11 @@ export function SiteFooter() {
       >
         <div className="col-span-2 lg:col-span-2">
           <Brand />
-          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
+          <p className={`mt-4 max-w-sm ${TYPE.small} text-muted-foreground`}>
             A website AI chat assistant trained on your business documents, with lead capture and a
             team inbox. Free while in beta. WhatsApp, voice and Telugu are on the roadmap.
           </p>
-          <p className="mt-4 text-[15px]">
+          <p className={`mt-4 ${TYPE.small}`}>
             <a
               href={`mailto:${CONTACT_EMAIL}`}
               className="font-medium text-brand-strong underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -136,7 +138,7 @@ export function SiteFooter() {
                 <li key={item.to + item.label}>
                   <Link
                     to={item.to}
-                    className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className={`inline-flex min-h-11 items-center ${TYPE.small} text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                   >
                     {item.label}
                   </Link>
@@ -156,7 +158,7 @@ export function SiteFooter() {
               <Link
                 key={item.to}
                 to={item.to}
-                className="inline-flex min-h-8 items-center hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {item.label}
               </Link>

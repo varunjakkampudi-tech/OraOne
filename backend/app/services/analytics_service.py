@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
+from collections.abc import Awaitable, Callable
+from typing import Any, Optional
 
 from sqlalchemy import Date, Float, case, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -385,7 +386,9 @@ async def _token_sum(
     return int(await session.scalar(stmt) or 0)
 
 
-async def _feedback_counts(session: AsyncSession, org_id: uuid.UUID) -> dict[str, int]:
+async def _feedback_counts(
+    session: AsyncSession, org_id: uuid.UUID
+) -> dict[str, float]:
     up = await _count(
         session,
         AnswerFeedback,
@@ -399,12 +402,13 @@ async def _feedback_counts(session: AsyncSession, org_id: uuid.UUID) -> dict[str
         AnswerFeedback.rating < 0,
     )
     total = up + down
-    return {
+    result: dict[str, float] = {
         "positive": up,
         "negative": down,
         "total": total,
         "satisfaction_rate": round((up / total) * 100, 1) if total else 0.0,
     }
+    return result
 
 
 async def chat_analytics(
@@ -1117,8 +1121,10 @@ async def executive_summary(
 
 
 # Module dispatch table consumed by the API layer (/api/analytics/{module},
-# /api/v1/analytics/{module}).
-MODULE_FUNCTIONS = {
+# /api/v1/analytics/{module}). Entries share the (session, org_id, days)
+# shape; "agents" additionally accepts agent_id/project_id keywords, hence
+# the open Callable signature.
+MODULE_FUNCTIONS: dict[str, Callable[..., Awaitable[dict[str, Any]]]] = {
     "chat": chat_analytics,
     "conversations": chat_analytics,
     "agents": agent_analytics,

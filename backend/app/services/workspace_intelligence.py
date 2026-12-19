@@ -21,7 +21,7 @@ import logging
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -351,7 +351,7 @@ async def knowledge_coverage(
     )
 
     # Duplicate detection via shared checksums.
-    dup_rows = []
+    dup_rows: Sequence[Any] = []
     try:
         dup_rows = (
             await session.execute(
@@ -557,18 +557,19 @@ async def revenue_attribution(
         except Exception:  # pragma: no cover
             pass
 
+    channel_rows: list[dict[str, Any]] = [
+        {
+            "channel": k,
+            "leads": v["leads"],
+            "won": v["won"],
+            "pipeline": _round(v["pipeline"]),
+            "revenue": _round(v["revenue"]),
+        }
+        for k, v in by_channel.items()
+    ]
     channels = sorted(
-        [
-            {
-                "channel": k,
-                "leads": v["leads"],
-                "won": v["won"],
-                "pipeline": _round(v["pipeline"]),
-                "revenue": _round(v["revenue"]),
-            }
-            for k, v in by_channel.items()
-        ],
-        key=lambda x: x["revenue"],
+        channel_rows,
+        key=lambda x: float(x["revenue"]),
         reverse=True,
     )
     agents = sorted(
@@ -803,7 +804,7 @@ async def confidence_heatmap(
     agent_msgs = [
         m for m in msgs if str(getattr(m.sender, "value", m.sender)) == "agent"
     ]
-    timeline = []
+    timeline: list[dict[str, Any]] = []
     for i, m in enumerate(agent_msgs):
         txt = m.message or ""
         low = txt.lower()
@@ -843,9 +844,9 @@ async def confidence_heatmap(
         )
 
     # Aggregate per phase.
-    by_phase = {}
+    by_phase: dict[str, list[float]] = {}
     for seg in timeline:
-        by_phase.setdefault(seg["phase"], []).append(seg["confidence"])
+        by_phase.setdefault(str(seg["phase"]), []).append(float(seg["confidence"]))
     phases = [
         {
             "phase": p,
@@ -856,7 +857,7 @@ async def confidence_heatmap(
         for p in _PHASES
     ]
     overall = (
-        _round(sum(s["confidence"] for s in timeline) / len(timeline))
+        _round(sum(float(s["confidence"]) for s in timeline) / len(timeline))
         if timeline
         else 0.0
     )

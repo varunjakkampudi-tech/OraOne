@@ -188,7 +188,7 @@ def _local_scores_sync(query: str, docs: list[str]) -> Optional[list[float]]:
         return None
     if _local_model is None:
         try:
-            from sentence_transformers import CrossEncoder  # type: ignore
+            from sentence_transformers import CrossEncoder
 
             _local_model = CrossEncoder(_LOCAL_MODEL)
         except Exception as e:  # noqa: BLE001 — not installed / no weights

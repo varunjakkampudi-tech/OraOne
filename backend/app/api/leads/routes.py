@@ -220,24 +220,26 @@ async def lead_stats(
         Lead.deleted_at.is_(None),
     ]
 
-    by_status = dict(
-        (
+    by_status: dict[LeadStatus, int] = {
+        row[0]: row[1]
+        for row in (
             await session.execute(
                 select(Lead.status, func.count(Lead.id))
                 .where(*base)
                 .group_by(Lead.status)
             )
         ).all()
-    )
-    by_temp = dict(
-        (
+    }
+    by_temp: dict[LeadTemperature, int] = {
+        row[0]: row[1]
+        for row in (
             await session.execute(
                 select(Lead.temperature, func.count(Lead.id))
                 .where(*base)
                 .group_by(Lead.temperature)
             )
         ).all()
-    )
+    }
 
     def s(key: LeadStatus) -> int:
         return int(by_status.get(key, 0))
@@ -383,9 +385,13 @@ async def update_lead(
     if payload.intent is not None:
         lead.intent = payload.intent or None
     if payload.status is not None:
-        lead.status = _parse_status(payload.status)
+        parsed_status = _parse_status(payload.status)
+        if parsed_status is not None:
+            lead.status = parsed_status
     if payload.temperature is not None:
-        lead.temperature = _parse_temperature(payload.temperature)
+        parsed_temperature = _parse_temperature(payload.temperature)
+        if parsed_temperature is not None:
+            lead.temperature = parsed_temperature
     if payload.score is not None:
         lead.score = payload.score
     if "assigned_to" in payload.model_fields_set:

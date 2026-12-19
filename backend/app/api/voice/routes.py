@@ -99,7 +99,7 @@ def _handoff_number() -> Optional[str]:
 def _action_url(direction: str, retry: int) -> str:
     """Absolute gather action so Twilio posts back to a URL we can verify."""
     base = get_channels_config().public_api_base_url + "/api/voice/gather"
-    params = {"retry": retry}
+    params: dict[str, str | int] = {"retry": retry}
     if direction == "outbound":
         params["direction"] = "outbound"
     return f"{base}?{urlencode(params)}"

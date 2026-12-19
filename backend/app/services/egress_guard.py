@@ -79,7 +79,7 @@ def resolve_public_addresses(host: str, port: int) -> list[str]:
             ) from exc
         addresses = []
         for info in infos:
-            address = info[4][0]
+            address = str(info[4][0])
             if address not in addresses:
                 addresses.append(address)
     if not addresses:

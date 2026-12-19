@@ -202,10 +202,13 @@ async def create_invitation(
     # Best-effort transactional email (no-op/log when email isn't configured).
     try:
         org = await session.get(Organization, ctx.organization_id)
+        inviter = invite.invited_by
         email_service.send_team_invite(
             invite.email,
             org_name=org.name if org else "your team",
-            inviter_name=(invite.invited_by.full_name or invite.invited_by.email),
+            inviter_name=(
+                (inviter.full_name or inviter.email) if inviter else "your team"
+            ),
             role=invite.role.value,
             accept_url=team_service.build_invite_url(_APP_URL, raw_invite_token),
         )
@@ -253,7 +256,7 @@ async def preview_invitation(
         session, token=token
     )
     await session.commit()
-    if not valid:
+    if not valid or invite is None:
         return InvitePreviewResponse(
             valid=False,
             email=invite.email if invite else None,

@@ -82,7 +82,7 @@ class ChannelOutboundSender:
         recipient: str,
         text: str,
         organization_id: uuid.UUID,
-        lead_id: uuid.UUID,
+        lead_id: Optional[uuid.UUID] = None,
         subject: Optional[str] = None,
     ) -> dict[str, Any]:
         if channel not in SUPPORTED_CHANNELS:

@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
-import { BUSINESS_PHOTOS } from "@/components/site/images";
+import { useCasePhoto } from "@/components/site/images";
+import { CONTAINER, TYPE } from "@/components/site/layout";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
 import { STATUS_LABEL } from "@/content/site/navigation";
@@ -31,8 +32,6 @@ import { pageHead } from "@/lib/oraone";
 // product panel (inbox + cited answer + lead details) instead of a photo.
 // Copy stays data-driven from src/content/site so the truthful status
 // wording (free beta, billing off, channels planned) cannot drift.
-
-const CONTAINER = "mx-auto w-full max-w-[1280px] px-5 sm:px-6 lg:px-8";
 
 const HERO_FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   {
@@ -91,13 +90,9 @@ function SectionHeading({
 }) {
   return (
     <div className="max-w-2xl">
-      <p className="text-sm font-semibold text-brand-strong">{eyebrow}</p>
-      <h2 className="mt-2 text-[28px] font-bold tracking-[-0.03em] text-balance md:text-[34px]">
-        {title}
-      </h2>
-      {lead ? (
-        <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">{lead}</p>
-      ) : null}
+      <p className={`${TYPE.eyebrow} text-brand-strong`}>{eyebrow}</p>
+      <h2 className={`mt-2 ${TYPE.sectionTitle}`}>{title}</h2>
+      {lead ? <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>{lead}</p> : null}
     </div>
   );
 }
@@ -139,11 +134,13 @@ function ProductPanel() {
       aria-label="Sample OraOne workspace: a team inbox where the assistant answers a website visitor from an uploaded document, cites the source, and captures the enquiry as a lead. Sample data."
       className="@container min-w-0 overflow-hidden rounded-2xl border border-border bg-background text-left shadow-[0_1px_2px_rgb(10_14_26/0.05),0_24px_48px_-24px_rgb(10_14_26/0.18)]"
     >
-      <div aria-hidden="true" className="text-[13px] leading-snug">
+      <div aria-hidden="true" className={TYPE.caption}>
         {/* Panel top bar */}
-        <div className="flex h-11 items-center gap-3 border-b border-border px-4">
+        <div className="flex h-10 items-center gap-3 border-b border-border px-3.5 @[520px]:h-11 @[520px]:px-4">
           <span className="flex min-w-0 items-center gap-2 font-semibold">
-            <span className="grid size-5 shrink-0 place-items-center rounded bg-brand text-[11px] font-bold text-brand-foreground">
+            <span
+              className={`grid size-5 shrink-0 place-items-center rounded bg-brand ${TYPE.micro} font-bold text-brand-foreground`}
+            >
               S
             </span>
             <span className="truncate">Sample workspace</span>
@@ -153,11 +150,11 @@ function ProductPanel() {
             Support Assistant
             <span className="font-medium text-success">Live</span>
           </span>
-          <span className="ml-auto hidden h-7 w-44 items-center gap-2 rounded-md border border-border px-2.5 text-muted-foreground @[700px]:flex">
+          <span className="ml-auto hidden h-7 w-44 shrink-0 items-center whitespace-nowrap gap-2 rounded-md border border-border px-2.5 text-muted-foreground @[720px]:flex">
             <Search className="size-3.5" />
             Search conversations
           </span>
-          <span className="ml-auto rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong @[700px]:ml-0">
+          <span className="ml-auto rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong @[720px]:ml-0">
             Sample data
           </span>
         </div>
@@ -176,7 +173,9 @@ function ProductPanel() {
                   <item.icon className="size-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
                   {item.badge ? (
-                    <span className="ml-auto grid size-4.5 place-items-center rounded-full bg-brand text-[11px] font-bold text-brand-foreground">
+                    <span
+                      className={`ml-auto grid size-4.5 place-items-center rounded-full bg-brand ${TYPE.micro} font-bold text-brand-foreground`}
+                    >
                       {item.badge}
                     </span>
                   ) : null}
@@ -191,7 +190,7 @@ function ProductPanel() {
           </div>
 
           {/* Inbox list */}
-          <div className="hidden w-[192px] shrink-0 border-r border-border @[520px]:block">
+          <div className="hidden w-[188px] shrink-0 border-r border-border @[520px]:block">
             <div className="flex items-center justify-between px-3.5 pt-3">
               <p className="font-semibold">Inbox</p>
               <span className="hidden text-muted-foreground @[860px]:block">Website chat</span>
@@ -212,7 +211,9 @@ function ProductPanel() {
                   }`}
                 >
                   <span className="flex items-baseline gap-2">
-                    <span className="grid size-6 shrink-0 translate-y-1 place-items-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground ring-1 ring-inset ring-border">
+                    <span
+                      className={`grid size-6 shrink-0 translate-y-1 place-items-center rounded-full bg-muted ${TYPE.micro} font-bold text-muted-foreground ring-1 ring-inset ring-border`}
+                    >
                       {item.initials}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{item.name}</span>
@@ -229,7 +230,7 @@ function ProductPanel() {
 
           {/* Conversation */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+            <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5 @[520px]:px-4 @[520px]:py-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold">Website visitor</p>
                 <p className="truncate text-muted-foreground">Website chat · Just now</p>
@@ -241,10 +242,10 @@ function ProductPanel() {
                 Reply
               </span>
             </div>
-            <div className="grid gap-4 px-4 py-4">
+            <div className="grid gap-3 px-3.5 py-3 @[520px]:gap-4 @[520px]:px-4 @[520px]:py-4">
               <div>
                 <p className="font-semibold">Website visitor</p>
-                <p className="mt-1.5 max-w-[92%] rounded-xl rounded-tl-sm bg-muted px-3.5 py-2.5">
+                <p className="mt-1.5 max-w-[92%] rounded-xl rounded-tl-sm bg-muted px-3 py-2 @[520px]:px-3.5 @[520px]:py-2.5">
                   Hi, what time do you open on Saturday? And can I book a visit?
                 </p>
               </div>
@@ -253,7 +254,7 @@ function ProductPanel() {
                   <Sparkles className="size-4" />
                   OraOne AI
                 </p>
-                <div className="mt-1.5 max-w-[92%] rounded-xl rounded-tl-sm border border-border px-3.5 py-2.5">
+                <div className="mt-1.5 max-w-[92%] rounded-xl rounded-tl-sm border border-border px-3 py-2 @[520px]:px-3.5 @[520px]:py-2.5">
                   <p>
                     We open at 9:00 AM on Saturdays. Share your name and phone number and the team
                     will confirm a visit time with you.
@@ -272,22 +273,22 @@ function ProductPanel() {
                 </p>
               </div>
             </div>
-            <div className="mt-auto px-4 pb-4">
+            <div className="mt-auto px-3.5 pb-3.5 @[520px]:px-4 @[520px]:pb-4">
               <div className="flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-muted-foreground">
                 <span className="min-w-0 flex-1 truncate">Type a message or assign…</span>
                 <span className="rounded-md bg-foreground px-2.5 py-1 font-medium text-background">
                   Send
                 </span>
               </div>
-              <p className="mt-2 text-muted-foreground">
+              <p className="mt-2 hidden text-muted-foreground @[520px]:block">
                 The assistant suggests a draft from your documents.
               </p>
             </div>
           </div>
 
           {/* Lead details */}
-          <div className="hidden w-[158px] shrink-0 border-l border-border @[720px]:block">
-            <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+          <div className="hidden w-[150px] shrink-0 border-l border-border @[760px]:block">
+            <div className="flex flex-col items-start gap-1.5 px-3.5 py-3">
               <p className="font-semibold">Lead details</p>
               <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
                 <span className="size-1.5 rounded-full bg-success" />
@@ -340,17 +341,15 @@ function HomePage() {
       {/* Hero */}
       <section className="border-b border-border">
         <div
-          className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10 lg:py-12`}
+          className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,356px)_minmax(0,1fr)] lg:gap-8 lg:py-12`}
         >
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-strong">
+            <p className={`inline-flex items-center gap-2 ${TYPE.eyebrow} text-brand-strong`}>
               <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               {home.eyebrow}
             </p>
-            <h1 className="mt-4 text-[38px] leading-[1.04] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[52px]">
-              {hero.title}
-            </h1>
-            <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">{hero.lead}</p>
+            <h1 className={`mt-4 ${TYPE.display}`}>{hero.title}</h1>
+            <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{hero.lead}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button asChild size="lg" className="h-12 rounded-lg px-6 text-base font-semibold">
                 <Link to={hero.primary.to}>
@@ -369,9 +368,7 @@ function HomePage() {
               ) : null}
             </div>
             {hero.note ? (
-              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-                {hero.note}
-              </p>
+              <p className={`mt-4 max-w-md ${TYPE.small} text-muted-foreground`}>{hero.note}</p>
             ) : null}
             <ul className="mt-7 grid gap-4 border-t border-border pt-6">
               {HERO_FEATURES.map((feature) => (
@@ -405,7 +402,7 @@ function HomePage() {
                 <span className="grid size-9 place-items-center rounded-full bg-brand-soft font-bold text-brand-strong">
                   {index + 1}
                 </span>
-                <h3 className="mt-4 text-lg font-semibold tracking-[-0.02em]">{step.title}</h3>
+                <h3 className={`mt-4 ${TYPE.cardTitle}`}>{step.title}</h3>
                 <p className="mt-2.5 leading-relaxed text-muted-foreground">{step.text}</p>
               </li>
             ))}
@@ -433,7 +430,7 @@ function HomePage() {
                     <IconTile icon={Icon} />
                     <StatusBadge status={item.status} />
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold tracking-[-0.02em]">{item.title}</h3>
+                  <h3 className={`mt-4 ${TYPE.cardTitle}`}>{item.title}</h3>
                   <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.text}</p>
                 </li>
               );
@@ -451,38 +448,41 @@ function HomePage() {
             lead="Illustrative examples of the intended workflow — not customers or results."
           />
           <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {home.useCases.map((item, index) => (
-              <li
-                key={item.industry}
-                className="overflow-hidden rounded-xl border border-border bg-background"
-              >
-                <img
-                  src={BUSINESS_PHOTOS[index % BUSINESS_PHOTOS.length]!.src}
-                  alt={BUSINESS_PHOTOS[index % BUSINESS_PHOTOS.length]!.alt}
-                  width={960}
-                  height={640}
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[16/9] w-full object-cover"
-                />
-                <div className="p-5">
-                  <h3 className="text-lg font-semibold tracking-[-0.02em]">{item.industry}</h3>
-                  <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}.</p>
-                  <dl className="mt-5 grid gap-3.5 border-t border-border pt-5">
-                    <div>
-                      <dt className="text-sm font-semibold text-brand-strong">Assistant</dt>
-                      <dd className="mt-1 leading-relaxed text-muted-foreground">
-                        {item.assistant}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-sm font-semibold">Your team</dt>
-                      <dd className="mt-1 leading-relaxed text-muted-foreground">{item.team}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </li>
-            ))}
+            {home.useCases.map((item) => {
+              const photo = useCasePhoto(item.industry)!;
+              return (
+                <li
+                  key={item.industry}
+                  className="overflow-hidden rounded-xl border border-border bg-background"
+                >
+                  <img
+                    src={photo.src}
+                    alt={photo.alt}
+                    width={960}
+                    height={640}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                  <div className="p-5">
+                    <h3 className={TYPE.cardTitle}>{item.industry}</h3>
+                    <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}.</p>
+                    <dl className="mt-5 grid gap-3.5 border-t border-border pt-5">
+                      <div>
+                        <dt className="text-sm font-semibold text-brand-strong">Assistant</dt>
+                        <dd className="mt-1 leading-relaxed text-muted-foreground">
+                          {item.assistant}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm font-semibold">Your team</dt>
+                        <dd className="mt-1 leading-relaxed text-muted-foreground">{item.team}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
@@ -498,7 +498,9 @@ function HomePage() {
           <div className="min-w-0">
             {home.faqs.map((faq) => (
               <details key={faq.q} className="group border-b border-border first:border-t">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <summary
+                  className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 ${TYPE.cardTitle} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+                >
                   {faq.q}
                   <Plus
                     className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-45"
@@ -515,10 +517,8 @@ function HomePage() {
       {/* Closing CTA */}
       <section className="border-t border-border bg-muted/60 py-12 md:py-16">
         <div className={`${CONTAINER} text-center`}>
-          <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-[-0.03em] text-balance md:text-[34px]">
-            {home.cta.title}
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+          <h2 className={`mx-auto max-w-2xl ${TYPE.sectionTitle}`}>{home.cta.title}</h2>
+          <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>
             {home.cta.text}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

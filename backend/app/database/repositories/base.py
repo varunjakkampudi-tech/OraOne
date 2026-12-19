@@ -48,7 +48,7 @@ class BaseRepository(Generic[ModelT]):
     async def delete(self, obj: ModelT) -> None:
         """Soft-delete if the model has `deleted_at`, else hard-delete."""
         if hasattr(obj, "deleted_at"):
-            obj.deleted_at = datetime.now(timezone.utc)  # type: ignore[attr-defined]
+            obj.deleted_at = datetime.now(timezone.utc)
             await self.session.flush()
             return
         await self.session.delete(obj)

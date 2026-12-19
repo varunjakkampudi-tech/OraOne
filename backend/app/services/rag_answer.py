@@ -230,7 +230,8 @@ async def answer_query(
     context = rag_service.build_context(chunks, max_chars=6000)
     grounded = True
     generated = False  # True only when the model itself produced the answer
-    used_model = await _resolve_model(session, organization_id, model)
+    model_name = await _resolve_model(session, organization_id, model)
+    used_model: str | None = model_name
     latency_ms = 0
     usage = None
 
@@ -280,7 +281,7 @@ async def answer_query(
         reservation = await usage_service.reserve_ai_call(
             session,
             organization_id,
-            model=used_model,
+            model=model_name,
             prompt_tokens=_estimate_prompt_tokens(messages),
             max_output_tokens=max_tokens,
         )
@@ -290,7 +291,7 @@ async def answer_query(
         try:
             resp = await provider.chat(
                 messages,
-                model=used_model,
+                model=model_name,
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
@@ -304,7 +305,7 @@ async def answer_query(
         )
         latency_ms = int((time.perf_counter() - _t0) * 1000)
         answer = (resp.content or "").strip()
-        used_model = resp.model or used_model
+        used_model = resp.model or model_name
         usage = getattr(resp, "usage", None)
         if answer and _NO_INFO_RE.match(answer):
             # The model found no supporting passage. Hand off instead of its wording.

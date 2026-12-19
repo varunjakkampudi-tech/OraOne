@@ -67,6 +67,7 @@ def _send_via_smtp(*, to: str, subject: str, html_body: str, cfg: dict) -> bool:
     msg["To"] = to
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
+    server: smtplib.SMTP
     if cfg["use_ssl"]:
         server = smtplib.SMTP_SSL(
             cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15

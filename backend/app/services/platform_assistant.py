@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import String, cast, or_, select
+from sqlalchemy import Select, String, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.agent import Agent
@@ -50,7 +50,7 @@ def _iso(dt: Optional[datetime]) -> Optional[str]:
 
 async def _rows(session: AsyncSession, stmt) -> list:
     try:
-        return (await session.execute(stmt)).all()
+        return list((await session.execute(stmt)).all())
     except Exception as e:  # pragma: no cover - defensive
         log.warning("assistant query failed: %s", e)
         return []
@@ -106,7 +106,7 @@ async def universal_search(
             groups.append({"type": kind, "label": label, "icon": icon, "items": items})
 
     if "customers" in wanted:
-        stmt = (
+        stmt: Select[Any] = (
             select(
                 Organization.id,
                 Organization.name,
@@ -531,7 +531,7 @@ async def generate_report(
     customers = ov.get("customers") or {}
     reliability = ov.get("reliability") or {}
 
-    sections = [
+    sections: list[dict[str, Any]] = [
         {
             "title": "Growth",
             "metrics": [

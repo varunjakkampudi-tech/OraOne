@@ -122,7 +122,7 @@ def _host_is_safe(host: str) -> bool:
     except (socket.gaierror, UnicodeError, OSError):
         return False
     addrs = {info[4][0] for info in infos}
-    return bool(addrs) and all(_is_public_ip(a) for a in addrs)
+    return bool(addrs) and all(_is_public_ip(str(a)) for a in addrs)
 
 
 def validate_url(raw: str, *, require_safe_host: bool = True) -> str:
@@ -729,7 +729,7 @@ async def _flush_counts(engine: "_Engine") -> None:
     Maker = _maker()
     for attempt in range(5):
         try:
-            async with Maker() as session:  # type: ignore[misc]
+            async with Maker() as session:
                 await session.execute(
                     update(CrawlJob)
                     .where(CrawlJob.id == engine.job_id)
@@ -757,7 +757,7 @@ async def _flush_counts(engine: "_Engine") -> None:
 async def run_crawl(job_id) -> None:
     """Public entry point — seed + run a distributed crawl for ``job_id``."""
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         await _seed_and_run(session, job_id)
 
 
@@ -922,7 +922,7 @@ async def _controller(engine: "_Engine", headers, basic) -> None:
     to the ``crawl_jobs`` row for the UI.
     """
     Maker = _maker()
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         while not engine.stop.is_set():
             try:
                 await asyncio.sleep(HEARTBEAT_EVERY)
@@ -983,7 +983,7 @@ async def _worker(index: int, engine: "_Engine", headers, basic) -> None:
 
     Maker = _maker()
     worker_id = f"w{index}-{os.getpid()}"
-    async with Maker() as session:  # type: ignore[misc]
+    async with Maker() as session:
         async with httpx.AsyncClient(
             timeout=FETCH_TIMEOUT, headers=headers, auth=basic, max_redirects=5
         ) as client:
@@ -1082,7 +1082,7 @@ async def _render_html(engine: "_Engine", url: str) -> Optional[str]:
     never a hard dependency.
     """
     try:
-        from playwright.async_api import async_playwright  # type: ignore
+        from playwright.async_api import async_playwright
     except Exception:  # noqa: BLE001
         if not engine.render_warned:
             log.warning(
@@ -1204,6 +1204,7 @@ async def _process_one(
     await _politeness(engine, url)
     engine.inflight += 1
     t0 = time.monotonic()
+    payload: tuple[int, str, str] | Exception
     try:
         payload = await _fetch_page(engine, client, url)
         fetch_ok = True
@@ -1230,7 +1231,8 @@ async def _process_one(
         )
         return
 
-    status_code, ctype, text = payload  # type: ignore[misc]
+    assert isinstance(payload, tuple)
+    status_code, ctype, text = payload
     if status_code != 200 or "html" not in ctype.lower():
         engine.recent.append((False, latency))
         await crawler_queue.mark(session, frontier_id=fid, status=FrontierStatus.error)

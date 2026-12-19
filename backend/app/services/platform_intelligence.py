@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -408,7 +408,7 @@ async def quality_monitoring(session: AsyncSession, limit: int = 60) -> dict[str
     now = _now()
     since = now - timedelta(days=30)
 
-    rows: list[Any] = []
+    rows: Sequence[Any] = []
     try:
         rows = (
             await session.execute(

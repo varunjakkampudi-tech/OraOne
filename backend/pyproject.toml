@@ -9,3 +9,35 @@ select = ["F"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"
+
+[tool.mypy]
+# Type gate: the packages CI runs mypy on (app/core, app/providers,
+# app/database, app/schemas, app/middleware, app/connectors, app/emails)
+# are error-free and must stay that way. `mypy app` is down to the known
+# errors in app/services/authorization.py (Optional session/organization
+# reaching DB-backed policies); fix those, then switch CI to `mypy app`.
+# Do not silence errors to grow the list.
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[tool.coverage.run]
+# Line coverage of the application package only. Migrations, scripts and
+# tests are exercised by their own CI steps, not counted here.
+source = ["app"]
+branch = false
+
+[tool.coverage.report]
+# Ratchet gate: measured 64.8% (16,213/25,026 lines, 19 Dec 2026).
+# fail_under sits below that so normal churn does not flake CI, and it
+# only ever moves up: raise it toward the measured value as coverage
+# improves, never lower it to make a red build green.
+fail_under = 60
+precision = 1
+skip_covered = true
+show_missing = false
+
+[tool.coverage.xml]
+output = "coverage.xml"

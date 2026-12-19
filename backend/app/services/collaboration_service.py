@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, delete, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.collaboration import (
@@ -77,17 +77,18 @@ async def list_teams(session: AsyncSession, org_id: uuid.UUID) -> list[dict[str,
         .scalars()
         .all()
     )
-    counts = dict(
-        (
+    counts: dict[uuid.UUID, int] = {
+        row[0]: row[1]
+        for row in (
             await session.execute(
                 select(TeamMember.team_id, func.count(TeamMember.id))
                 .where(
-                    TeamMember.team_id.in_([t.id for t in teams]) if teams else False
+                    TeamMember.team_id.in_([t.id for t in teams]) if teams else false()
                 )
                 .group_by(TeamMember.team_id)
             )
         ).all()
-    )
+    }
     return [
         {
             "id": str(t.id),
@@ -370,15 +371,16 @@ async def list_permissions(
         for g in grants
         if g.principal_type == PrincipalType.TEAM and g.principal_id
     ]
-    team_names = dict(
-        (
+    team_names: dict[uuid.UUID, str] = {
+        row[0]: row[1]
+        for row in (
             await session.execute(
                 select(Team.id, Team.name).where(
-                    Team.id.in_(team_ids) if team_ids else False
+                    Team.id.in_(team_ids) if team_ids else false()
                 )
             )
         ).all()
-    )
+    }
     out: list[dict[str, Any]] = []
     for g in grants:
         label = "Entire organization"
@@ -1049,7 +1051,7 @@ async def list_follows(
 async def _follower_user_ids(
     session: AsyncSession, resource_type: str, resource_id: str
 ) -> list[uuid.UUID]:
-    return (
+    return list(
         (
             await session.execute(
                 select(ResourceFollow.user_id).where(

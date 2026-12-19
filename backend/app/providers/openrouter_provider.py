@@ -121,7 +121,7 @@ class OpenRouterProvider(AIProvider):
         if self._client is not None:
             return self._client
         try:
-            from openai import AsyncOpenAI  # type: ignore
+            from openai import AsyncOpenAI
         except ImportError as e:  # pragma: no cover - env dependent
             raise AIProviderError(
                 "The 'openai' package is not installed.",

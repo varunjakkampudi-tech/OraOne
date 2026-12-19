@@ -45,18 +45,24 @@ def _routing_strategy(policy: Optional[AIModelPolicy]) -> str:
 
 def _monthly_budget(policy: Optional[AIModelPolicy]) -> Optional[float]:
     val = _settings(policy).get("monthly_budget_usd")
+    if val is None or val == "":
+        return None
     try:
-        return float(val) if val not in (None, "") and float(val) > 0 else None
+        parsed = float(val)
     except (TypeError, ValueError):
         return None
+    return parsed if parsed > 0 else None
 
 
 def _max_latency(policy: Optional[AIModelPolicy]) -> Optional[int]:
     val = _settings(policy).get("max_latency_ms")
+    if val is None or val == "":
+        return None
     try:
-        return int(val) if val not in (None, "") and int(val) > 0 else None
+        parsed = int(val)
     except (TypeError, ValueError):
         return None
+    return parsed if parsed > 0 else None
 
 
 def _retrieval(policy: Optional[AIModelPolicy]) -> dict:
@@ -327,15 +333,13 @@ async def update_policy(
     # ``monthly_budget_usd`` / ``max_latency_ms``: a value of 0 or None clears.
     budget = None
     try:
-        budget = (
-            float(monthly_budget_usd) if monthly_budget_usd not in (None, "") else None
-        )
+        budget = float(monthly_budget_usd) if monthly_budget_usd is not None else None
     except (TypeError, ValueError):
         budget = None
     settings["monthly_budget_usd"] = budget if budget and budget > 0 else None
     latency = None
     try:
-        latency = int(max_latency_ms) if max_latency_ms not in (None, "") else None
+        latency = int(max_latency_ms) if max_latency_ms is not None else None
     except (TypeError, ValueError):
         latency = None
     settings["max_latency_ms"] = latency if latency and latency > 0 else None

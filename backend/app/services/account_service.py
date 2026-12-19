@@ -37,9 +37,10 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import Sequence
+from typing import Any, Sequence, cast
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.api_key import ApiKey
@@ -327,12 +328,13 @@ async def delete_account(
     key_conditions = [ApiKey.created_by_user_id == user.id]
     if owned_org_ids:
         key_conditions.append(ApiKey.organization_id.in_(owned_org_ids))
-    api_keys_revoked = (
+    api_keys_revoked = cast(
+        "CursorResult[Any]",
         await session.execute(
             update(ApiKey)
             .where(ApiKey.deleted_at.is_(None), or_(*key_conditions))
             .values(deleted_at=now)
-        )
+        ),
     ).rowcount
 
     # Revoke pending invitations addressed to the caller and pending
@@ -342,7 +344,8 @@ async def delete_account(
         invite_conditions.append(
             OrganizationInvitation.organization_id.in_(owned_org_ids)
         )
-    invitations_revoked = (
+    invitations_revoked = cast(
+        "CursorResult[Any]",
         await session.execute(
             update(OrganizationInvitation)
             .where(
@@ -350,7 +353,7 @@ async def delete_account(
                 or_(*invite_conditions),
             )
             .values(status=InvitationStatus.revoked)
-        )
+        ),
     ).rowcount
 
     if owned_org_ids:
@@ -375,7 +378,8 @@ async def delete_account(
         membership_conditions.append(
             OrganizationMember.organization_id.in_(owned_org_ids)
         )
-    memberships_removed = (
+    memberships_removed = cast(
+        "CursorResult[Any]",
         await session.execute(
             update(OrganizationMember)
             .where(
@@ -383,7 +387,7 @@ async def delete_account(
                 or_(*membership_conditions),
             )
             .values(status=MemberStatus.removed, deleted_at=now)
-        )
+        ),
     ).rowcount
 
     user_id = user.id

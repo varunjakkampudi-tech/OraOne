@@ -26,6 +26,7 @@ import {
   SECTION_Y,
   SECURITY_EMAIL,
   SUPPORT_EMAIL,
+  TYPE,
 } from "./layout";
 import { capabilityIcon } from "./icons";
 import { IconTile } from "./IconTile";
@@ -67,12 +68,13 @@ function ProductTemplate({ page }: { page: ProductPage }) {
             <figure className="overflow-hidden rounded-xl border border-border shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
               <img
                 src={solutionImage(page.path)}
-                alt="Illustrative image for this use case"
-                width={1024}
-                height={768}
+                alt={`${page.hero.title} — business photo`}
+                width={960}
+                height={640}
                 loading="eager"
+                fetchPriority="high"
                 decoding="async"
-                className="block aspect-[4/3] h-auto w-full object-cover"
+                className="block aspect-[16/10] h-auto w-full object-cover"
               />
             </figure>
           ) : (
@@ -82,7 +84,7 @@ function ProductTemplate({ page }: { page: ProductPage }) {
       />
       {page.showcase && <Showcase />}
       <Section title="The problem it solves">
-        <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground">{page.problem}</p>
+        <p className={`max-w-3xl ${TYPE.lead} text-muted-foreground`}>{page.problem}</p>
         <ul className="mt-6 grid gap-4 md:grid-cols-3">
           {page.outcomes.map((item) => (
             <li
@@ -90,7 +92,7 @@ function ProductTemplate({ page }: { page: ProductPage }) {
               className="flex items-start gap-3 rounded-xl border border-border bg-background p-5"
             >
               <Check className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="text-[17px]">{item}</span>
+              <span className={`${TYPE.lead}`}>{item}</span>
             </li>
           ))}
         </ul>
@@ -132,12 +134,10 @@ function PricingTemplate({ page }: { page: PricingPage }) {
         <div className={`${CONTAINER} py-12 md:py-16`}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[46px]">
+            <h1 className={`mt-5 ${TYPE.display}`}>
               Free during the beta. Pricing announced later.
             </h1>
-            <p className="mt-6 text-lg leading-relaxed text-muted-foreground md:text-xl">
-              {page.lead}
-            </p>
+            <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           </div>
         </div>
       </section>
@@ -150,17 +150,13 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                 className="rounded-xl border border-primary/30 bg-background p-5 shadow-[0_1px_2px_rgb(10_14_26/0.04),0_12px_32px_-16px_rgb(10_14_26/0.12)] md:p-8"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 className="text-xl font-semibold tracking-tight">{plan.name}</h2>
-                  <p className="text-[34px] font-semibold leading-none tracking-[-0.03em]">
-                    {plan.price}
-                  </p>
+                  <h2 className={`${TYPE.subTitle}`}>{plan.name}</h2>
+                  <p className={`${TYPE.stat}`}>{plan.price}</p>
                 </div>
-                <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">
-                  {plan.summary}
-                </p>
+                <p className={`mt-2 ${TYPE.lead} text-muted-foreground`}>{plan.summary}</p>
                 <ul className="mt-6 grid gap-3 sm:grid-cols-2">
                   {plan.items.map((item) => (
-                    <li key={item} className="flex items-start gap-3 text-[17px]">
+                    <li key={item} className={`flex items-start gap-3 ${TYPE.lead}`}>
                       <Check className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
                       {item}
                     </li>
@@ -176,7 +172,9 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                 </p>
               </article>
             ))}
-            <ul className="grid gap-2.5 rounded-xl border border-border bg-muted/30 p-5 text-base leading-relaxed text-foreground/85">
+            <ul
+              className={`grid gap-2.5 rounded-xl border border-border bg-muted/30 p-5 ${TYPE.body} text-foreground/85`}
+            >
               {page.notes.map((note) => (
                 <li key={note} className="flex items-start gap-3">
                   <CircleCheck className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
@@ -186,8 +184,8 @@ function PricingTemplate({ page }: { page: PricingPage }) {
             </ul>
           </div>
           <aside className="rounded-xl border border-border bg-background p-5 md:p-8 lg:col-span-5">
-            <h2 className="text-xl font-semibold tracking-tight">Request access</h2>
-            <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
+            <h2 className={`${TYPE.subTitle}`}>Request access</h2>
+            <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>
               Paid plans are not yet available, so there is no price list to hide behind. Request
               free beta access and tell us about your business — you will get a straight answer on
               what is free today and what is still planned.
@@ -196,7 +194,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
               <PrimaryLink link={PRIMARY_CTA} />
               <a
                 href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne beta access request")}`}
-                className="inline-flex min-h-11 items-center gap-2 break-all rounded-lg border border-border px-5 py-2.5 text-[15px] font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={`inline-flex min-h-11 items-center gap-2 break-all rounded-lg border border-border px-5 py-2.5 ${TYPE.small} font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
               >
                 Email {CONTACT_EMAIL}
               </a>
@@ -235,7 +233,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
                       to={item.to}
                       activeOptions={{ exact: true }}
                       aria-current={item.to === page.path ? "page" : undefined}
-                      className={`block rounded-md px-2.5 py-1.5 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${item.to === page.path ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
+                      className={`block rounded-md px-2.5 py-1.5 ${TYPE.small} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${item.to === page.path ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
                     >
                       {item.label}
                     </Link>
@@ -248,9 +246,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
       </aside>
       <article className="min-w-0 max-w-[44rem]">
         <Eyebrow>{page.group}</Eyebrow>
-        <h1 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.025em] md:text-[44px]">
-          {page.title.split(" | ")[0]}
-        </h1>
+        <h1 className={`mt-4 ${TYPE.pageTitle}`}>{page.title.split(" | ")[0]}</h1>
         <p
           role="note"
           className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground/85"
@@ -258,15 +254,15 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           Documentation status: AI Chat is in free beta. These guides describe the intended setup.
           Steps are not yet verified for production use.
         </p>
-        <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{page.lead}</p>
+        <p className={`mt-5 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
         <div className="mt-10 grid gap-10">
           {page.sections.map((section, index) => (
             <section key={section.heading} aria-labelledby={`sec-${index}`} className="min-w-0">
-              <h2 id={`sec-${index}`} className="text-[22px] font-semibold tracking-tight">
+              <h2 id={`sec-${index}`} className={`${TYPE.subTitle}`}>
                 {section.heading}
               </h2>
               {section.body.map((p) => (
-                <p key={p} className="mt-3 text-base leading-7 text-foreground/85">
+                <p key={p} className={`mt-3 ${TYPE.body} text-foreground/85`}>
                   {p}
                 </p>
               ))}
@@ -274,7 +270,9 @@ function DocsTemplate({ page }: { page: DocsPage }) {
                 <ul className="mt-4 grid min-w-0 gap-2">
                   {section.list.map((item) => (
                     <li key={item} className="min-w-0">
-                      <code className="block overflow-x-auto whitespace-pre rounded-lg border border-border bg-muted/50 px-4 py-3 font-mono text-[13.5px] leading-relaxed text-foreground">
+                      <code
+                        className={`block overflow-x-auto whitespace-pre rounded-lg border border-border bg-muted/50 px-4 py-3 font-mono ${TYPE.caption} leading-relaxed text-foreground`}
+                      >
                         {item}
                       </code>
                     </li>
@@ -288,8 +286,8 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           <aside className="mt-10 flex gap-4 rounded-xl border border-primary/20 bg-primary/[0.04] p-5 text-foreground">
             <CircleCheck className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" />
             <div>
-              <p className="text-lg font-semibold">Check it works</p>
-              <p className="mt-1 text-[17px]">{page.checkpoint}</p>
+              <p className={`${TYPE.cardTitle}`}>Check it works</p>
+              <p className={`mt-1 ${TYPE.lead}`}>{page.checkpoint}</p>
             </div>
           </aside>
         )}
@@ -301,9 +299,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
             >
               <span>
                 <span className="block text-sm text-muted-foreground">Next</span>
-                <span className="mt-1 block text-lg font-semibold tracking-tight">
-                  {page.next.label}
-                </span>
+                <span className={`mt-1 block ${TYPE.cardTitle}`}>{page.next.label}</span>
               </span>
               <ArrowRight
                 className="size-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5"
@@ -324,10 +320,8 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
         <div className={`${CONTAINER} py-10 md:py-14`}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-[-0.025em] text-balance md:text-[44px]">
-              {page.title.split(" | ")[0]}
-            </h1>
-            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{page.lead}</p>
+            <h1 className={`mt-5 ${TYPE.pageTitle}`}>{page.title.split(" | ")[0]}</h1>
+            <p className={`mt-5 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
             <p className="mt-4 text-sm text-muted-foreground">
               {page.draft ? "Draft. Last revised " : "Page last reviewed "}
               {page.updated}
@@ -340,7 +334,7 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           {page.draft && (
             <div
               role="note"
-              className="mb-10 rounded-xl border border-primary/25 bg-primary/[0.04] p-5 text-[15px] leading-relaxed"
+              className={`mb-10 rounded-xl border border-primary/25 bg-primary/[0.04] p-5 ${TYPE.small}`}
             >
               <p className="font-semibold">Draft — pending approval.</p>
               <p className="mt-1 text-foreground/85">
@@ -364,14 +358,16 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           <div className="grid gap-10">
             {page.sections.map((section) => (
               <section key={section.heading}>
-                <h2 className="text-xl font-semibold tracking-tight">{section.heading}</h2>
+                <h2 className={`${TYPE.subTitle}`}>{section.heading}</h2>
                 {section.body.map((p) => (
-                  <p key={p} className="mt-3 text-base leading-7 text-foreground/85">
+                  <p key={p} className={`mt-3 ${TYPE.body} text-foreground/85`}>
                     {p}
                   </p>
                 ))}
                 {section.list && (
-                  <ul className="mt-4 grid list-disc gap-2 pl-6 text-base leading-7 text-foreground/85 marker:text-primary">
+                  <ul
+                    className={`mt-4 grid list-disc gap-2 pl-6 ${TYPE.body} text-foreground/85 marker:text-primary`}
+                  >
                     {section.list.map((item) => (
                       <li key={item} className="min-w-0">
                         {item}
@@ -387,10 +383,8 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
           <div className="grid gap-5 rounded-xl border border-border bg-background p-5 lg:sticky lg:top-24">
             {page.draft ? (
               <div>
-                <p className="text-lg font-semibold tracking-tight text-foreground">
-                  Questions about this draft
-                </p>
-                <p className="mt-2 text-[16px] leading-relaxed text-foreground/85">
+                <p className={`${TYPE.cardTitle} text-foreground`}>Questions about this draft</p>
+                <p className={`mt-2 ${TYPE.body} text-foreground/85`}>
                   Email{" "}
                   <a
                     className="font-medium underline underline-offset-4"
@@ -410,10 +404,8 @@ function ArticleTemplate({ page }: { page: ArticlePage }) {
               </div>
             ) : (
               <div>
-                <p className="text-lg font-semibold tracking-tight text-foreground">
-                  See what works today
-                </p>
-                <p className="mt-2 text-[16px] leading-relaxed text-foreground/85">
+                <p className={`${TYPE.cardTitle} text-foreground`}>See what works today</p>
+                <p className={`mt-2 ${TYPE.body} text-foreground/85`}>
                   The website chat assistant is in free beta. Sign-up is closed until legal
                   approval, so request access — or view the sample demo first, which uses example
                   data only.
@@ -446,12 +438,8 @@ function ListTemplate({ page }: { page: ListPage }) {
       <div className={`${CONTAINER} py-10 md:py-14`}>
         <div className="max-w-3xl">
           <Eyebrow>{page.eyebrow}</Eyebrow>
-          <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
-            {page.title.split(" | ")[0]}
-          </h1>
-          <p className="mt-6 text-lg leading-relaxed text-muted-foreground md:text-xl">
-            {page.lead}
-          </p>
+          <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+          <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <PrimaryLink link={PRIMARY_CTA} />
             <SecondaryLink link={SECONDARY_CTA} />
@@ -479,7 +467,7 @@ function ListTemplate({ page }: { page: ListPage }) {
                         <IconTile icon={capabilityIcon(item.title)} tone="muted" />
                         <span className="pt-2">{item.title}</span>
                       </span>
-                      <span className="text-[15px] leading-relaxed text-muted-foreground md:pt-2">
+                      <span className={`${TYPE.small} text-muted-foreground md:pt-2`}>
                         {item.text}
                       </span>
                     </li>
@@ -506,10 +494,8 @@ function HubTemplate({ page }: { page: HubPage }) {
         <div className={CONTAINER}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
-              {page.title.split(" | ")[0]}
-            </h1>
-            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{page.lead}</p>
+            <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            <p className={`mt-5 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
             {page.path.startsWith("/docs") && (
               <p
                 role="note"
@@ -528,7 +514,7 @@ function HubTemplate({ page }: { page: HubPage }) {
                   className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {solutionImage(card.to) && (
-                    <span className="block aspect-[4/3] overflow-hidden bg-muted">
+                    <span className="block aspect-[16/10] overflow-hidden bg-muted">
                       <img
                         src={solutionImage(card.to)}
                         alt=""
@@ -543,10 +529,8 @@ function HubTemplate({ page }: { page: HubPage }) {
                   )}
                   <span className="flex flex-1 flex-col gap-3 p-5">
                     {card.status && <StatusBadge status={card.status} />}
-                    <span className="text-lg font-semibold tracking-tight">{card.title}</span>
-                    <span className="text-[15px] leading-relaxed text-muted-foreground">
-                      {card.text}
-                    </span>
+                    <span className={`${TYPE.cardTitle}`}>{card.title}</span>
+                    <span className={`${TYPE.small} text-muted-foreground`}>{card.text}</span>
                     <span className="mt-auto inline-flex items-center gap-2 pt-2 text-sm font-medium text-primary">
                       Open
                       <ArrowRight
@@ -588,22 +572,18 @@ function FormTemplate({ page }: { page: FormPage }) {
       <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12`}>
         <div className="min-w-0 lg:col-span-5">
           <Eyebrow>{page.eyebrow}</Eyebrow>
-          <h1 className="mt-5 text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance md:text-[52px]">
-            {page.title.split(" | ")[0]}
-          </h1>
-          <p className="mt-6 text-lg leading-relaxed text-muted-foreground md:text-xl">
-            {page.lead}
-          </p>
+          <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+          <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           <p
             role="note"
-            className="mt-6 rounded-xl border border-primary/20 bg-primary/[0.04] p-4 text-[15px] leading-relaxed"
+            className={`mt-6 rounded-xl border border-primary/20 bg-primary/[0.04] p-4 ${TYPE.small}`}
           >
             {page.notice}
           </p>
           {page.sample ? (
             <div className="mt-8 grid gap-3">
               <PrimaryLink link={PRIMARY_CTA} />
-              <p className="text-base leading-relaxed text-muted-foreground">
+              <p className={`${TYPE.body} text-muted-foreground`}>
                 Or open the sample workspace to click through the inbox and leads with example data.
                 It is not a live account and holds no real customer information.
               </p>
@@ -619,10 +599,10 @@ function FormTemplate({ page }: { page: FormPage }) {
             </div>
           ) : (
             <div className="mt-8">
-              <h2 className="text-lg font-semibold">Email us directly</h2>
+              <h2 className={`${TYPE.cardTitle}`}>Email us directly</h2>
               <ul className="mt-3 grid gap-2">
                 {mailboxes.map((box) => (
-                  <li key={box.label} className="flex flex-wrap gap-x-3 text-[17px]">
+                  <li key={box.label} className={`flex flex-wrap gap-x-3 ${TYPE.lead}`}>
                     <span className="text-muted-foreground">{box.label}:</span>
                     <a
                       href={`mailto:${box.email}`}
@@ -714,7 +694,7 @@ function FormTemplate({ page }: { page: FormPage }) {
           {formError && (
             <p
               role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-[15px] leading-relaxed text-destructive"
+              className={`rounded-lg border border-destructive/40 bg-destructive/5 p-4 ${TYPE.small} text-destructive`}
             >
               {formError} You can also email{" "}
               <a
@@ -730,7 +710,7 @@ function FormTemplate({ page }: { page: FormPage }) {
             type="submit"
             size="lg"
             disabled={sending}
-            className="h-11 justify-self-start rounded-lg px-5 text-[15px] font-medium shadow-none"
+            className={`h-11 justify-self-start rounded-lg px-5 ${TYPE.small} font-medium shadow-none`}
           >
             {sending ? "Sending…" : page.submitLabel}
             <ArrowRight aria-hidden="true" />
@@ -738,7 +718,7 @@ function FormTemplate({ page }: { page: FormPage }) {
           {sentTo && (
             <p
               role="status"
-              className="rounded-lg border border-border bg-muted/40 p-4 text-[15px] leading-relaxed"
+              className={`rounded-lg border border-border bg-muted/40 p-4 ${TYPE.small}`}
             >
               Message received. We will reply to {sentTo}. If you do not hear back, email{" "}
               {CONTACT_EMAIL} directly.
