@@ -30,7 +30,7 @@ SQLAlchemy[asyncio]>=2.0,<2.1
 asyncpg>=0.29,<1.0              # async driver used by the app
 psycopg2-binary>=2.9,<3.0       # sync driver used by Alembic
 alembic>=1.13,<2.0
-Mako>=1.3,<2.0                  # required by Alembic at runtime
+Mako>=1.4.3,<2.0                  # required by Alembic at runtime
 greenlet>=3.0,<4.0              # required by SQLAlchemy async
 pgvector>=0.3,<1.0             # pgvector column type + cosine search (Phase 9 RAG)
 
