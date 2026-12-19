@@ -26,6 +26,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.api_scopes import normalize_scopes
 from app.database.models.api_key import ApiKey
+from app.database.rls import (
+    RLSContext,
+    RLSContextError,
+    scoped_rls_context,
+    stamp_org_context,
+)
 from app.services import billing_service, usage_service
 
 _KEY_BYTES = 32
@@ -127,15 +133,36 @@ async def revoke_key(
 
 # ── authentication ──────────────────────────────────────────────────────
 async def authenticate(session: AsyncSession, full_key: str) -> ApiKey:
-    """Resolve + verify a presented key. Raises 401 on any failure."""
+    """Resolve + verify a presented key. Raises 401 on any failure.
+
+    ``api_keys`` is tenant-scoped under RLS, but the presented key is what
+    resolves the tenant, so the prefix lookup runs in a reason-logged
+    scoped service context (restored/cleared on exit). The resolved
+    organization is stamped only *after* the secret and expiry verify —
+    a known prefix alone must never pin a tenant — and before the
+    project check, so that and every later query in the request
+    (rate-limit subscription/usage, last-used, handler queries) run
+    tenant-scoped. A stamp failure fails closed with 503.
+    """
     prefix = _prefix_of(full_key or "")
     if prefix is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed API key."
         )
-    row = await session.scalar(
-        select(ApiKey).where(ApiKey.prefix == prefix).where(ApiKey.deleted_at.is_(None))
-    )
+    try:
+        async with scoped_rls_context(
+            session, RLSContext(service_bypass=True), reason="api_key_resolution"
+        ):
+            row = await session.scalar(
+                select(ApiKey)
+                .where(ApiKey.prefix == prefix)
+                .where(ApiKey.deleted_at.is_(None))
+            )
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant context could not be established. Please retry.",
+        ) from None
     if row is None or not secrets.compare_digest(row.key_hash, _hash(full_key)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key."
@@ -144,6 +171,13 @@ async def authenticate(session: AsyncSession, full_key: str) -> ApiKey:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="API key has expired."
         )
+    try:
+        await stamp_org_context(session, organization_id=row.organization_id)
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant context could not be established. Please retry.",
+        ) from None
     if row.project_id is not None:
         # A key bound to a deleted or archived project must stop working at once.
         from app.database.models.project import Project, ProjectStatus

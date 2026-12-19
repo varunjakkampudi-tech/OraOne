@@ -21,6 +21,7 @@ from app.database.models.agent import Agent, AgentStatus
 from app.database.models.widget import Widget
 from app.database.models.widget_domain import WidgetDomain
 from app.database.models.widget_event import WidgetEvent
+from app.database.rls import RLSContext, scoped_rls_context, stamp_org_context
 from app.services.cache import get_shared_cache
 
 
@@ -127,11 +128,29 @@ def rate_limited(key: str, *, limit: int, window_seconds: int = 60) -> bool:
 
 
 async def get_widget_by_key(session: AsyncSession, public_key: str) -> Optional[Widget]:
-    return await session.scalar(
-        select(Widget)
-        .where(Widget.public_key == public_key)
-        .where(Widget.deleted_at.is_(None))
-    )
+    """Resolve a widget by public key and pin its tenant on the session.
+
+    ``widgets`` is tenant-scoped under RLS, but a public visitor has no
+    tenant pinned yet — the key *is* the resolution. The lookup therefore
+    runs in a reason-logged scoped service context (restored/cleared on
+    exit, so bypass never lingers), and the resolved widget's
+    organization is stamped immediately afterwards: every later query in
+    the request (domains, visitor sessions, conversations, leads) runs
+    tenant-scoped. An unknown key leaves no context behind. A stamp
+    failure raises :class:`~app.database.rls.RLSContextError`; callers
+    fail closed (HTTP 503) rather than serving unstamped.
+    """
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="public_widget_resolution"
+    ):
+        widget = await session.scalar(
+            select(Widget)
+            .where(Widget.public_key == public_key)
+            .where(Widget.deleted_at.is_(None))
+        )
+    if widget is not None:
+        await stamp_org_context(session, organization_id=widget.organization_id)
+    return widget
 
 
 async def widget_domains(session: AsyncSession, widget_id: uuid.UUID) -> list[str]:
