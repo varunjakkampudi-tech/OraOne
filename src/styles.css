@@ -993,8 +993,11 @@ select:focus {
   place-items: center;
   color: var(--destructive);
   background: var(--danger-soft);
-  font-size: 23px;
   border-radius: 5px;
+}
+.attention-symbol svg {
+  width: 16px;
+  height: 16px;
 }
 .attention-title h2 {
   font-size: 12px;
@@ -3721,7 +3724,10 @@ select:focus {
   .attention-symbol {
     width: 22px;
     height: 22px;
-    font-size: 20px;
+  }
+  .attention-symbol svg {
+    width: 14px;
+    height: 14px;
   }
   .attention-badge {
     font-size: 12px;

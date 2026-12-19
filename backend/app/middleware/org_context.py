@@ -11,9 +11,12 @@ endpoints get an `OrgContext` object holding the verified `user_id`,
 `organization_id`, and `membership_role`. Repositories must scope every
 query by `OrgContext.organization_id`.
 
-This module stamps `app.org_id` / `app.user_id` on the transaction so a
-future database-level RLS policy can read them. Application-level tenant
-scoping remains mandatory until RLS policies are deployed and verified.
+This module stamps `app.org_id` / `app.user_id` on the session (via
+``app.database.rls``, fail-closed and re-stamped after every commit) so
+the PostgreSQL RLS policies from migration ``0078_rls_stage01`` can read
+them once the app connects as the non-owner ``oraone_app`` role.
+Application-level tenant scoping remains mandatory until that cutover is
+deployed and verified — see ``docs/security/ROW-LEVEL-SECURITY.md``.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.organization import Organization
@@ -33,6 +36,7 @@ from app.database.models.organization_member import (
     OrganizationMember,
 )
 from app.database.models.user import User
+from app.database.rls import RLSContextError, stamp_org_context
 from app.database.session import get_db
 from app.core.log_redaction import fingerprint
 from app.middleware.access_log import request_route_label
@@ -63,33 +67,16 @@ class OrgContext:
 
 
 async def apply_rls_on_session(session: AsyncSession, ctx: OrgContext) -> None:
-    """Stamp the SQL session with the active tenant.
+    """Stamp the SQL session with the active tenant, failing closed.
 
-    Sets two transaction-local variables that Row-Level Security policies
-    can reference.
-
-    Failure is logged and remains non-fatal for local compatibility; the
-    deployment gate must still verify database policies separately.
+    Delegates to :func:`app.database.rls.stamp_org_context`: the pin is
+    re-applied after every commit on this session, and a stamp failure
+    raises :class:`RLSContextError` instead of logging and continuing
+    with no tenant pinned.
     """
-    try:
-        await session.execute(
-            text("SELECT set_config('app.org_id', :v, true)").bindparams(
-                v=str(ctx.organization_id)
-            )
-        )
-        await session.execute(
-            text("SELECT set_config('app.user_id', :v, true)").bindparams(
-                v=str(ctx.user_id)
-            )
-        )
-    except Exception as e:  # pragma: no cover — compatibility fallback
-        log.warning(
-            "rls_session_stamp_failed org=%s user=%s err=%s: %s",
-            ctx.organization_id,
-            ctx.user_id,
-            type(e).__name__,
-            e,
-        )
+    await stamp_org_context(
+        session, organization_id=ctx.organization_id, user_id=ctx.user_id
+    )
 
 
 async def _resolve_org_from_db(
@@ -140,7 +127,7 @@ async def get_current_organization(
         ``X-Org-Id`` / ``organization_id`` body field from the client is
         intentionally ignored to prevent IDOR / tenant-spoofing.
       - The session is stamped with ``app.org_id`` / ``app.user_id`` for
-        forward-compat with Phase 6 RLS.
+        the RLS policies (fail-closed: HTTP 503 if the stamp fails).
     """
     auth_subject = claims.get("sub")
     if not auth_subject:
@@ -182,7 +169,21 @@ async def get_current_organization(
     # Attach to the request for easy logging downstream (e.g. access logs).
     request.state.org_context = ctx
     request.state.org_hash = fingerprint(ctx.organization_id)
-    await apply_rls_on_session(session, ctx)
+    try:
+        await apply_rls_on_session(session, ctx)
+    except RLSContextError:
+        # Fail closed: never serve tenant data on a session whose tenant
+        # pin could not be established.
+        log.error(
+            "rls_session_stamp_failed actor=%s org=%s route=%s",
+            fingerprint(ctx.user_id),
+            request.state.org_hash,
+            request_route_label(request),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant context could not be established. Please retry.",
+        ) from None
 
     log.info(
         "org_context actor=%s org=%s role=%s route=%s",

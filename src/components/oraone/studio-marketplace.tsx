@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Bot, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
@@ -120,8 +121,8 @@ function ListingCard({
     <article className="grid min-w-0 gap-3 rounded-xl border border-border p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 break-words text-lg font-semibold">
-          <span aria-hidden="true" className="mr-2">
-            {listing.icon}
+          <span aria-hidden="true" className="mr-2 inline-flex align-[-3px] text-primary">
+            {isWorkflow ? <Workflow className="size-5" /> : <Bot className="size-5" />}
           </span>
           {listing.name}
         </h3>

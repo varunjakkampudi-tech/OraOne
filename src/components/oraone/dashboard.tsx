@@ -18,6 +18,7 @@ import {
   BookOpen,
   ShieldCheck,
   Activity,
+  TriangleAlert,
 } from "lucide-react";
 const PerformanceChart = lazy(() => import("./performance-chart"));
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,9 @@ export const Dashboard = memo(function Dashboard() {
         <section className="attention-panel">
           <div className="attention-heading">
             <div className="attention-title">
-              <span className="attention-symbol">✳</span>
+              <span className="attention-symbol" aria-hidden="true">
+                <TriangleAlert />
+              </span>
               <div>
                 <h2>
                   Needs your attention <span className="attention-badge">4 sample items</span>

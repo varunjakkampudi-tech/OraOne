@@ -7,6 +7,21 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Row-level security stage 0+1 (19 December 2026)
+
+- Tenant-context stamping is now fail-closed and survives mid-request
+  commits: `backend/app/database/rls.py` pins `app.org_id` /
+  `app.user_id` / `app.bypass_rls`, re-stamps after every commit via an
+  `after_begin` listener, and raises instead of logging-and-continuing
+  (org and platform-admin dependencies return HTTP 503). Platform
+  admins stamp an explicit, reason-logged service-bypass context.
+- Migration `0078_rls_stage01` creates the non-owner, `NOBYPASSRLS`,
+  `NOLOGIN` `oraone_app` role and fail-closed `tenant_isolation`
+  policies (`ENABLE`, not `FORCE`) on 14 core tenant tables. Inert
+  while the app still connects as the owner/superuser role — no runtime
+  behaviour change; enforcement starts at the documented cutover.
+  Audit, staged plan and rollback: `docs/security/ROW-LEVEL-SECURITY.md`.
+
 ### Real-backend journey runnable in CI (19 December 2026)
 
 - The SMTP fallback gained `SMTP_USE_STARTTLS` (default `true`): a plain

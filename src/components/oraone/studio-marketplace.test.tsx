@@ -177,6 +177,8 @@ describe("MarketplacePage install confirmation", () => {
   it("only offers Install for installable listings", async () => {
     render(<MarketplacePage />);
     await screen.findByRole("button", { name: "Install Support agent" });
+    // Backend icon strings (emoji) are never rendered; cards use Lucide SVG icons.
+    expect(screen.queryByText("🤖")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Install Lead follow-up" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Install CRM sync" })).toBeNull();
     const crmCard = screen.getByRole("heading", { name: "CRM sync" }).closest("article");

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -262,7 +263,9 @@ export function PublishDialog({
                 <span className="rounded bg-muted px-1.5 py-0.5 text-xs">{row.actionLabel}</span>
               </div>
               <p className="mt-1 break-all text-muted-foreground">
-                {row.before} <span aria-hidden="true">→</span> {row.after}
+                {row.before}{" "}
+                <ArrowRight className="inline size-3.5 align-[-2px]" aria-hidden="true" />{" "}
+                {row.after}
               </p>
             </li>
           ))}

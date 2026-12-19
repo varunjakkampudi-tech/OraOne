@@ -1,0 +1,126 @@
+# PostgreSQL row-level security (RLS) — staged plan
+
+Tenant isolation is enforced today by application queries
+(`organization_id` filters, org resolved server-side from membership).
+This document records the audit of the database-level seam and the
+staged move to PostgreSQL row-level security as a second, independent
+line of defence. **RLS is not yet enforcing anything in production**:
+stage 0+1 below are installed but inert until the cutover stage switches
+the application to the non-owner role. Do not claim otherwise in product
+copy.
+
+## Audit findings (19 December 2026)
+
+1. **Table-owner / superuser bypass.** The application connects as
+   `oraone_admin` (`docker-compose.prod.yml` builds `DATABASE_URL` from
+   it), which Compose also creates as the PostgreSQL superuser
+   (`POSTGRES_USER`) and which owns every table. A superuser bypasses
+   RLS unconditionally; a table owner bypasses it unless `FORCE ROW
+   LEVEL SECURITY` is set. Policies without a role split would have
+   been theatre.
+2. **Non-fatal session stamp.** `apply_rls_on_session` caught every
+   exception, logged `rls_session_stamp_failed`, and continued — a
+   request could run tenant queries with no tenant pinned.
+3. **Transaction-local stamp vs. mid-request commits.** The stamp used
+   `set_config(..., true)` (transaction-local), while route handlers
+   call `session.commit()` mid-request in ~249 places. The first commit
+   silently dropped the tenant pin for the rest of the request.
+4. **No policies at all.** No migration created a policy; the stamp was
+   forward-compatibility only.
+5. **Legitimate cross-tenant / pre-tenant paths exist** and must not be
+   broken by a naive switch: identity bootstrap and org resolution
+   (reads `users` / `organization_members` / `organizations` before any
+   tenant can be pinned), platform-admin reads, public widget/session
+   resolution by widget key, API-key auth, inbound webhooks, and
+   background workers claiming jobs across organizations.
+
+## Stage 0 — context plumbing (done)
+
+`backend/app/database/rls.py`:
+
+- `stamp_org_context` / `stamp_service_context` / `clear_rls_context`
+  pin `app.org_id`, `app.user_id`, `app.bypass_rls` — always all three,
+  so a re-stamp clears stale values.
+- **Fail closed:** a stamp failure on PostgreSQL raises
+  `RLSContextError`; `get_current_organization` and
+  `get_platform_admin` turn it into HTTP 503 instead of serving
+  unstamped. Stamping is skipped only on a known non-PostgreSQL
+  dialect (SQLite unit tests), where `set_config` does not exist.
+- **Survives commits:** the context is stored in `session.info` and an
+  `after_begin` listener re-stamps it at the start of every new
+  transaction on that session.
+- **Explicit bypass:** platform-admin requests stamp
+  `app.bypass_rls = 'on'` (with a greppable `reason=`) after the
+  platform role is verified, instead of merely leaving the session
+  unstamped. Policies treat unstamped as "no tenant" (zero rows).
+
+## Stage 1 — role + core-table policies (done, inert until cutover)
+
+Migration `0078_rls_stage01`:
+
+- Creates role `oraone_app`: `NOLOGIN NOSUPERUSER NOCREATEDB
+  NOCREATEROLE NOREPLICATION NOBYPASSRLS`, not a table owner. No
+  password is committed or generated; operations sets one out-of-band
+  at cutover. Ordinary DML grants on tables/sequences (plus default
+  privileges for future objects), revoked on `alembic_version`.
+- `public.app_current_org_id()` returns the pinned tenant or NULL.
+- `ENABLE ROW LEVEL SECURITY` (**not** `FORCE`) plus a
+  `tenant_isolation` policy `FOR ALL TO oraone_app` on the core tenant
+  tables: `projects`, `agents`, `knowledge_bases`, `documents`,
+  `document_chunks`, `conversations`, `leads`, `websites`, `widgets`,
+  `api_keys`, `integrations`, `webhook_endpoints`, `org_branding`,
+  `visitor_profiles`. Predicate (both `USING` and `WITH CHECK`):
+  explicit service bypass, or `organization_id =
+  app_current_org_id()`. Unstamped sessions match nothing.
+- Because the app still connects as owner/superuser, deploying this
+  migration changes **no runtime behaviour**. That is deliberate: it
+  separates "policies exist and are reviewed" from "policies bite".
+- Excluded for now, with reasons: identity tables (pre-tenant reads,
+  finding 5); tables without their own `organization_id` (`messages`,
+  `agent_configs`, `crawl_logs`, `team_members`, `widget_domains`, …)
+  need join-based policies; nullable-org tables (`audit_logs`,
+  `api_request_logs`, `feature_flags`, …) need a NULL-row policy
+  decision. `document_chunks.organization_id` is nullable for legacy
+  rows: NULL-org chunks will be invisible to `oraone_app` until
+  backfilled — backfill before cutover.
+
+## Stage 2 — cutover (not done; deployment gate)
+
+In order, each step verified before the next:
+
+1. Stamp explicit service/org context on every remaining path in
+   finding 5 (workers per-job org pin where possible, service context
+   only for claim/sweep queries; public widget and API-key resolution
+   stamp the resolved org immediately after lookup; identity bootstrap
+   gets a pre-auth user-scoped design or a narrowly-scoped service
+   stamp).
+2. Extend policies to the remaining tenant tables, including
+   join-based policies for org-less child tables and the identity
+   tables.
+3. Backfill `document_chunks.organization_id` NULLs; add a
+   `NOT NULL` migration if the column can be tightened.
+4. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`
+   (not `ALEMBIC_DATABASE_URL`, which stays on the owner role) to
+   `oraone_app`, and run the full backend suite + tenant-isolation
+   HTTP tests against a real PostgreSQL as that role, including a
+   direct proof that an unstamped session reads zero tenant rows and a
+   wrong-tenant session cannot read or write another tenant's rows.
+5. Only then consider `FORCE ROW LEVEL SECURITY` (protects against a
+   future owner-role connection being used for tenant queries) and
+   update product/security copy to say RLS is enforced.
+
+## Rollback
+
+- Stage 0 code: revert the commit; the old non-fatal stamp returns.
+  No data impact.
+- Stage 1 migration: `alembic downgrade 0077_conversation_assigned_to`
+  drops the policies, disables RLS on the core tables, drops
+  `app_current_org_id()`, revokes the grants and drops `oraone_app`.
+  Safe at any point before cutover because nothing connects as
+  `oraone_app` yet. After cutover, first switch `DATABASE_URL` back to
+  the owner role, then downgrade.
+- The migration needs a role that can `CREATE ROLE` (the Compose
+  superuser can). On a managed database without that privilege,
+  pre-create `oraone_app` with the attributes above; the migration
+  reuses and re-asserts them. Otherwise the upgrade fails loudly
+  rather than silently skipping tenant isolation.
