@@ -32,6 +32,7 @@ from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.services import workflow_engine as engine
+from app.services.workflow import runner as workflow_runner
 from app.services import workflow_scheduler as scheduler
 from app.services import workflow_triggers as triggers
 
@@ -154,15 +155,17 @@ def _workflow(**overrides):
 @pytest.fixture
 def approval_env(monkeypatch):
     env = SimpleNamespace(loop_calls=[], audits=[], session=FakeSession())
-    monkeypatch.setattr(engine, "_maker", lambda: FakeMaker(env.session))
+    monkeypatch.setattr(workflow_runner, "_maker", lambda: FakeMaker(env.session))
     monkeypatch.setattr(
-        engine, "_audit_run", lambda wf, run, extra=None: env.audits.append(extra or {})
+        workflow_runner,
+        "_audit_run",
+        lambda wf, run, extra=None: env.audits.append(extra or {}),
     )
 
     async def fake_loop(session, workflow, run, steps, context, *, start_index):
         env.loop_calls.append(start_index)
 
-    monkeypatch.setattr(engine, "_run_loop", fake_loop)
+    monkeypatch.setattr(workflow_runner, "_run_loop", fake_loop)
     return env
 
 
@@ -193,7 +196,7 @@ def test_approved_run_resumes_after_the_approval_step(approval_env, monkeypatch)
     steps = _paused_steps()
     run = _run()
     workflow = _workflow()
-    monkeypatch.setattr(engine, "_load", _loader(run, workflow, steps))
+    monkeypatch.setattr(workflow_runner, "_load", _loader(run, workflow, steps))
 
     asyncio.run(engine.resume_run(run.id, approved=True, note="looks good"))
 
@@ -209,7 +212,7 @@ def test_rejected_run_is_cancelled_and_later_steps_never_run(approval_env, monke
     steps = _paused_steps()
     run = _run()
     workflow = _workflow(run_count=4)
-    monkeypatch.setattr(engine, "_load", _loader(run, workflow, steps))
+    monkeypatch.setattr(workflow_runner, "_load", _loader(run, workflow, steps))
 
     asyncio.run(engine.resume_run(run.id, approved=False, note="not today"))
 
@@ -228,7 +231,7 @@ def test_rejected_run_is_cancelled_and_later_steps_never_run(approval_env, monke
 def test_a_run_that_is_not_waiting_cannot_be_resumed(approval_env, monkeypatch):
     steps = _paused_steps()
     run = _run(status=RunStatus.completed)
-    monkeypatch.setattr(engine, "_load", _loader(run, _workflow(), steps))
+    monkeypatch.setattr(workflow_runner, "_load", _loader(run, _workflow(), steps))
 
     asyncio.run(engine.resume_run(run.id, approved=True))
 
@@ -238,7 +241,7 @@ def test_a_run_that_is_not_waiting_cannot_be_resumed(approval_env, monkeypatch):
 
 
 def test_resuming_a_missing_run_does_nothing(approval_env, monkeypatch):
-    monkeypatch.setattr(engine, "_load", _loader(None, None, []))
+    monkeypatch.setattr(workflow_runner, "_load", _loader(None, None, []))
     asyncio.run(engine.resume_run(uuid.uuid4(), approved=True))
     assert approval_env.loop_calls == []
 
@@ -266,7 +269,7 @@ def test_reaching_an_approval_step_pauses_the_run_before_later_steps(monkeypatch
     session = FakeSession()
     audits = []
     monkeypatch.setattr(
-        engine, "_audit_run", lambda wf, r, extra=None: audits.append(extra)
+        workflow_runner, "_audit_run", lambda wf, r, extra=None: audits.append(extra)
     )
 
     asyncio.run(

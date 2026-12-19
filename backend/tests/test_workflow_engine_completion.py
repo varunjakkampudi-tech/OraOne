@@ -30,6 +30,10 @@ from app.database.models.workflow import (
     WorkflowTrigger,
 )
 from app.services import workflow_engine as engine
+from app.services.workflow import basic_steps as workflow_basic_steps
+from app.services.workflow import outbound as workflow_outbound
+from app.services.workflow import runner as workflow_runner
+from app.services.workflow import scheduling as workflow_scheduling
 from app.services import workflow_triggers as triggers
 
 DAYTIME = datetime(2026, 10, 17, 14, 0, tzinfo=timezone.utc)  # 15:00 in London
@@ -95,8 +99,14 @@ class RecordingSender:
 @pytest.fixture(autouse=True)
 def _quiet_engine(monkeypatch):
     """Fixed daytime clock, no audit writes, no real sleeps, no attempt history."""
-    monkeypatch.setattr(engine, "_utcnow", lambda: DAYTIME)
-    monkeypatch.setattr(engine, "_audit_run", lambda *a, **k: None)
+    for _mod in (
+        workflow_runner,
+        workflow_outbound,
+        workflow_basic_steps,
+        workflow_scheduling,
+    ):
+        monkeypatch.setattr(_mod, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(workflow_runner, "_audit_run", lambda *a, **k: None)
 
     async def no_history(*_args, **_kwargs):
         return 0
@@ -104,8 +114,8 @@ def _quiet_engine(monkeypatch):
     async def no_inbound(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(engine, "_attempts_last_24h", no_history)
-    monkeypatch.setattr(engine, "_last_inbound_at", no_inbound)
+    monkeypatch.setattr(workflow_outbound, "_attempts_last_24h", no_history)
+    monkeypatch.setattr(workflow_outbound, "_last_inbound_at", no_inbound)
     yield
     engine.unregister_outbound_sender("whatsapp")
     engine.unregister_outbound_sender("email")
@@ -346,7 +356,7 @@ async def _run_send(
     async def load_lead(_session, _workflow, _context):
         return lead
 
-    monkeypatch.setattr(engine, "_load_lead", load_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", load_lead)
     workflow = _workflow(org)
     run, steps = _run_with_steps(
         workflow, [("notification", "send", {"action": "send_message", **cfg})]
@@ -432,7 +442,7 @@ async def test_send_needs_a_lead_and_says_so(monkeypatch):
     async def no_lead(_session, _workflow, _context):
         return None
 
-    monkeypatch.setattr(engine, "_load_lead", no_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", no_lead)
     workflow = _workflow(org)
     run, steps = _run_with_steps(
         workflow,
@@ -459,7 +469,7 @@ async def test_condition_not_met_skips_the_rest_with_a_reason(monkeypatch):
     async def load_lead(_session, _workflow, _context):
         return lead
 
-    monkeypatch.setattr(engine, "_load_lead", load_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", load_lead)
     workflow = _workflow(org)
     run, steps = _run_with_steps(
         workflow,
@@ -492,7 +502,7 @@ async def test_condition_met_lets_the_next_step_run(monkeypatch):
     async def load_lead(_session, _workflow, _context):
         return lead
 
-    monkeypatch.setattr(engine, "_load_lead", load_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", load_lead)
     workflow = _workflow(org)
     run, steps = _run_with_steps(
         workflow,
@@ -526,7 +536,7 @@ async def test_create_task_writes_a_task_in_the_workflow_org(monkeypatch):
     async def load_lead(_session, _workflow, _context):
         return lead
 
-    monkeypatch.setattr(engine, "_load_lead", load_lead)
+    monkeypatch.setattr(workflow_runner, "_load_lead", load_lead)
     workflow = _workflow(org)
     run, steps = _run_with_steps(
         workflow,
@@ -576,7 +586,7 @@ async def test_a_run_that_is_not_queued_is_never_loaded_or_executed(monkeypatch)
     async def must_not_load(*_args, **_kwargs):
         raise AssertionError("an already-claimed run must not be loaded")
 
-    monkeypatch.setattr(engine, "_load", must_not_load)
+    monkeypatch.setattr(workflow_runner, "_load", must_not_load)
     await engine._start(FakeSession(rowcount=0), uuid.uuid4())
 
 
