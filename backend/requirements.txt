@@ -70,7 +70,7 @@ urllib3>=2.8.0,<3.0
 # Test and lint tools live in requirements-dev.txt (not installed in the image).
 
 # ---- Structured logging ----
-structlog>=24.1,<25.0
+structlog>=26.1.0,<27.0
 
 # ---- Distributed tracing (optional — no-op unless OTEL_EXPORTER_OTLP_ENDPOINT
 # is set; see app/core/tracing.py) ----
