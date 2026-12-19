@@ -406,38 +406,42 @@ async def test_export_and_delete_round_trip(db_session):
 
     user, org, _ = await _seed_account(db_session)
     original_email = user.email
+    auth_subject = user.auth_subject
+    user_id = user.id
+    org_id = org.id
+    org_slug = org.slug
 
-    export = await account_service.export_account(db_session, user.auth_subject)
+    export = await account_service.export_account(db_session, auth_subject)
     assert export.account.email == original_email
-    assert [o.slug for o in export.organizations] == [org.slug]
+    assert [o.slug for o in export.organizations] == [org_slug]
     assert export.organizations[0].projects[0].slug == "main"
     assert export.signup_consents[0].document == "terms"
 
     with pytest.raises(account_service.ConfirmationMismatchError):
         await account_service.delete_account(
-            db_session, user.auth_subject, confirm_email="wrong@example.com"
+            db_session, auth_subject, confirm_email="wrong@example.com"
         )
     await db_session.rollback()
 
     result = await account_service.delete_account(
-        db_session, user.auth_subject, confirm_email=original_email
+        db_session, auth_subject, confirm_email=original_email
     )
     assert result.organizations_deleted == 1
     assert result.memberships_removed == 1
 
-    deleted_user = await db_session.scalar(select(User).where(User.id == user.id))
+    deleted_user = await db_session.scalar(select(User).where(User.id == user_id))
     assert deleted_user.status == UserStatus.deleted
     assert deleted_user.email.endswith("@deleted.invalid")
     assert deleted_user.full_name is None
     assert deleted_user.password_hash is None
     deleted_org = await db_session.scalar(
-        select(Organization).where(Organization.id == org.id)
+        select(Organization).where(Organization.id == org_id)
     )
     assert deleted_org.deleted_at is not None
 
     # A deleted account can neither export nor delete again.
     with pytest.raises(account_service.AccountInactiveError):
-        await account_service.export_account(db_session, user.auth_subject)
+        await account_service.export_account(db_session, auth_subject)
 
 
 @REQUIRES_DB

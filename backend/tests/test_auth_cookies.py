@@ -226,7 +226,9 @@ async def test_refresh_works_from_cookie_alone_with_no_body(db_session):
     ) as client:
         login_resp = await _login_via_otp(client, email=email, password=password)
         assert login_resp.status_code == 200
-        old_access_token = login_resp.json()["access_token"]
+        old_access_token = client.cookies.get("oraone_access_token")
+        assert old_access_token
+        assert "access_token" not in login_resp.json()
 
         # No JSON body at all — must fall back to the refresh cookie.
         refresh_resp = await client.post("/api/auth/refresh")
