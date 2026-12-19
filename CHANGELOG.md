@@ -7,6 +7,23 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Row-level security stage 3 prep (20 December 2026)
+
+- Migration `0080_rls_stage3_global` installs fail-closed policies
+  (`ENABLE`, not `FORCE`, `TO oraone_app`) on the nine global/platform
+  tables stage 2 left undecided, so every ORM table now carries a
+  policy: `plans`/`products` readable by stamped sessions but
+  service-write-only; admin config, `error_events`,
+  `contact_submissions` and `newsletter_subscribers` service-only
+  (no public-insert policy — the newsletter upsert needs UPDATE on
+  conflict, so the public handlers stamp service context at cutover);
+  `feature_flag_overrides` readable only for the pinned tenant's
+  organisation-scope rows, cohort rows and writes service-only.
+  Still inert while the app connects as owner/superuser; the cutover
+  (context stamping on the remaining paths, role switch) is unchanged
+  as a deployment gate. Plan and rollback:
+  `docs/security/ROW-LEVEL-SECURITY.md`.
+
 ### Row-level security stage 2 (19 December 2026)
 
 - Migration `0079_rls_stage2` extends fail-closed `tenant_isolation`

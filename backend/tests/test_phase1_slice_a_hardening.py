@@ -362,9 +362,16 @@ async def test_disabled_user_current_organization_is_denied(monkeypatch):
 
     monkeypatch.setattr(org_context, "_resolve_org_from_db", _resolve)
     request = SimpleNamespace(state=SimpleNamespace())
+
+    class _StampableSession:
+        info: dict = {}
+
+        async def execute(self, _stmt):
+            return SimpleNamespace()
+
     with pytest.raises(HTTPException) as exc:
         await org_context.get_current_organization(
-            request, claims={"sub": "sub-disabled"}, session=SimpleNamespace()
+            request, claims={"sub": "sub-disabled"}, session=_StampableSession()
         )
     assert exc.value.status_code == 403
 
