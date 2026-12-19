@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.contact import ContactSubmission, NewsletterSubscriber
+from app.database.rls import RLSContextError, stamp_service_context
 
 
 class ContactIn(BaseModel):
@@ -25,7 +26,7 @@ class NewsletterIn(BaseModel):
 
 def register_contact_routes(api, get_db) -> None:
     """``get_db`` is the FastAPI dependency callable (app.database.session.get_db)."""
-    from fastapi import BackgroundTasks, Depends
+    from fastapi import BackgroundTasks, Depends, HTTPException, status
 
     from app.services import notifications, turnstile
 
@@ -36,6 +37,15 @@ def register_contact_routes(api, get_db) -> None:
         session: AsyncSession = Depends(get_db),
     ):
         await turnstile.verify_turnstile(payload.turnstile_token)
+        # contact_submissions is service-only under RLS stage 3 prep;
+        # stamp after validation, fail closed.
+        try:
+            await stamp_service_context(session, reason="public_contact_submission")
+        except RLSContextError:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not accept the submission. Please retry.",
+            ) from None
         row = ContactSubmission(
             name=payload.name,
             email=payload.email,
@@ -64,6 +74,15 @@ def register_contact_routes(api, get_db) -> None:
         payload: NewsletterIn, session: AsyncSession = Depends(get_db)
     ):
         email = payload.email.lower()
+        # newsletter_subscribers is service-only under RLS stage 3 prep
+        # (the upsert needs UPDATE on conflict, which cannot be public).
+        try:
+            await stamp_service_context(session, reason="public_newsletter_subscribe")
+        except RLSContextError:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not subscribe. Please retry.",
+            ) from None
         stmt = (
             pg_insert(NewsletterSubscriber)
             .values(email=email)

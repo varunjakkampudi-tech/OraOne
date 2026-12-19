@@ -29,8 +29,10 @@ from app.database.rls import (
     RLSContextError,
     _restamp_on_begin,
     clear_rls_context,
+    scoped_rls_context,
     stamp_org_context,
     stamp_service_context,
+    stamp_user_context,
 )
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -125,6 +127,44 @@ def test_context_shape_is_validated():
         RLSContext()  # neither tenant nor explicit bypass
     with pytest.raises(ValueError):
         RLSContext(organization_id=ORG, service_bypass=True)
+
+
+async def test_user_only_context_pins_user_without_org_or_bypass():
+    session = FakeSession()
+    await stamp_user_context(session, user_id=USER)
+    assert session.stamps == [
+        ("app.org_id", ""),
+        ("app.user_id", str(USER)),
+        ("app.bypass_rls", "off"),
+    ]
+    assert session.info[SESSION_INFO_KEY] == RLSContext(user_id=USER)
+
+
+async def test_scoped_context_restores_previous_pin():
+    """A scoped service stamp must not leak bypass past the block."""
+    session = FakeSession()
+    await stamp_org_context(session, organization_id=ORG, user_id=USER)
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="catalogue_seed"
+    ):
+        assert session.info[SESSION_INFO_KEY].service_bypass is True
+    assert session.info[SESSION_INFO_KEY] == RLSContext(
+        organization_id=ORG, user_id=USER
+    )
+    assert session.stamps[-3:] == [
+        ("app.org_id", str(ORG)),
+        ("app.user_id", str(USER)),
+        ("app.bypass_rls", "off"),
+    ]
+
+
+async def test_scoped_context_clears_when_no_previous_pin():
+    session = FakeSession()
+    async with scoped_rls_context(
+        session, RLSContext(service_bypass=True), reason="invite_preview"
+    ):
+        assert SESSION_INFO_KEY in session.info
+    assert SESSION_INFO_KEY not in session.info
 
 
 async def test_clear_rls_context_drops_pin():

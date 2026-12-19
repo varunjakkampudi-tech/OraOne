@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import logging
 import uuid
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -67,9 +69,12 @@ class RLSContextError(RuntimeError):
 class RLSContext:
     """Tenant context pinned to a database session.
 
-    Exactly one of two shapes is valid:
+    Exactly one of three shapes is valid:
 
     - tenant context: ``organization_id`` set, ``service_bypass`` false;
+    - user-only context: ``user_id`` set, no organization, no bypass —
+      identity/profile paths before a tenant is chosen; stage-2 policies
+      admit the pinned user's own identity rows and nothing tenant-scoped;
     - service context: ``service_bypass`` true, no organization — only for
       code paths that are authorised to read across tenants (platform
       admin today; workers and public-widget resolution at cutover).
@@ -84,10 +89,14 @@ class RLSContext:
             raise ValueError(
                 "RLSContext cannot pin an organization and bypass RLS at once."
             )
-        if not self.service_bypass and self.organization_id is None:
+        if (
+            not self.service_bypass
+            and self.organization_id is None
+            and self.user_id is None
+        ):
             raise ValueError(
-                "RLSContext needs an organization_id unless service_bypass "
-                "is explicitly set."
+                "RLSContext needs an organization_id or user_id unless "
+                "service_bypass is explicitly set."
             )
 
     def settings(self) -> tuple[tuple[str, str], ...]:
@@ -165,6 +174,38 @@ async def stamp_service_context(
     """
     log.info("rls_service_context reason=%s", reason)
     await stamp_rls_context(session, RLSContext(user_id=user_id, service_bypass=True))
+
+
+async def stamp_user_context(session: AsyncSession, *, user_id: uuid.UUID) -> None:
+    """Pin only the user (pre-tenant identity/profile paths)."""
+    await stamp_rls_context(session, RLSContext(user_id=user_id))
+
+
+@asynccontextmanager
+async def scoped_rls_context(
+    session: AsyncSession, context: RLSContext, *, reason: str = ""
+) -> AsyncIterator[None]:
+    """Stamp ``context`` for the block, then restore the previous context.
+
+    For paths that run inside an already-stamped request but briefly need
+    a different context (catalogue seeding, feature-flag resolution,
+    invite preview): a bare re-stamp would leave the rest of the request
+    in the new context — service bypass leaking past the block is worse
+    than no stamp at all. Restores (or clears, if there was none) in
+    ``finally``; a restore failure raises :class:`RLSContextError`.
+    """
+    info = getattr(session, "info", None)
+    previous = info.get(SESSION_INFO_KEY) if isinstance(info, dict) else None
+    if context.service_bypass:
+        log.info("rls_service_context reason=%s", reason or "scoped")
+    await stamp_rls_context(session, context)
+    try:
+        yield
+    finally:
+        if previous is None:
+            await clear_rls_context(session)
+        else:
+            await stamp_rls_context(session, previous)
 
 
 async def clear_rls_context(session: AsyncSession) -> None:

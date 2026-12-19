@@ -63,6 +63,17 @@ async def get_platform_admin(
             detail="Invalid token claims.",
         )
 
+    # The users policy admits only the pinned user or the service
+    # context; nobody is pinned yet, so stamp service for the resolution
+    # lookup itself (without this, every platform admin 403s once RLS
+    # enforces), then re-stamp with the verified user id below.
+    try:
+        await stamp_service_context(session, reason="platform_admin_resolution")
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Platform context could not be established. Please retry.",
+        ) from None
     user = await session.scalar(select(User).where(User.auth_subject == auth_subject))
     if (
         user is None

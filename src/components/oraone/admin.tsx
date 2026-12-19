@@ -232,7 +232,7 @@ export function AdminPage({
         ))}
       </nav>
       <Button asChild variant="topbar">
-        <Link to="/app">
+        <Link to="/studio">
           Customer workspace
           <ArrowUpRight />
         </Link>
@@ -751,7 +751,7 @@ function AdminSecurity() {
             <h3>Organization roles</h3>
             <p>Workspace membership and collaboration</p>
             <ul>
-              {["admin", "admin", "member", "viewer"].map((r) => (
+              {["owner", "admin", "member", "viewer"].map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>

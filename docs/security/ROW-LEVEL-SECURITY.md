@@ -170,21 +170,19 @@ In order, each step verified before the next:
    bootstrap, org creation and invite acceptance stamp service
    context for the pre-tenant writes, then the tenant context).
    Org resolution and platform admin (`get_platform_admin`) already
-   stamp (stages 0/2). Known unstamped paths audited 20 December
-   2026, each needing a reason-logged stamp before the role switch:
-   - `app/middleware/platform_context.py`
-     (`get_current_platform_context` / `require_platform_role`) does
-     not stamp at all, yet gates `admin_analytics`, `admin_config`,
-     `admin_logs`, `feature_flags` (user flag read + super-admin
-     writes) and `rbac` routes — including its own pre-tenant
-     `users` lookup. It needs the same service-stamp treatment as
-     org resolution (service for the lookup; service retained only
-     where the platform role authorises cross-tenant access).
-   - Public `POST /api/contact` and `POST /api/newsletter` handlers
-     (service stamp after Turnstile/validation; reads are already
-     platform-admin-only).
-   - `error_events.persist_error_event` opens a fresh unstamped
-     session per failure (service stamp, reason-logged).
+   stamp (stages 0/2). Done 20 December 2026: the context plumbing
+   gained a user-only shape and `scoped_rls_context` (stamp + restore,
+   so a scoped service stamp cannot leak bypass past its block);
+   `platform_context` stamps service for its pre-tenant lookup then
+   downgrades to user-only, `require_platform_role` re-stamps service
+   once the role authorises cross-tenant access, `get_platform_admin`
+   stamps service before its own lookup (it previously ran unstamped
+   and would have 403'd every admin at cutover), and the public
+   contact/newsletter handlers plus `error_events.persist_error_event`
+   stamp reason-logged service context. The live proof
+   `backend/tests/test_rls_live_pg.py` runs in CI against real
+   PostgreSQL as `oraone_app`. Still unstamped, each needing a
+   reason-logged stamp before the role switch:
    - Lazy catalogue seeding from tenant requests
      (`billing_service.ensure_plans_seeded`,
      `entitlements._seed_missing_products`) writes `plans`/`products`,
