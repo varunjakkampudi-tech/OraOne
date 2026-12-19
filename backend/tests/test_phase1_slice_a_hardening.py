@@ -393,6 +393,12 @@ async def test_disabled_platform_admin_is_denied():
     )
 
     class _Session:
+        info: dict = {}
+
+        async def execute(self, _stmt):
+            # Accept RLS set_config stamps.
+            return SimpleNamespace()
+
         async def scalar(self, _query):
             return admin
 

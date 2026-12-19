@@ -97,6 +97,11 @@ class _FakeSession:
     def __init__(self):
         self.commits = 0
         self.rollbacks = 0
+        self.info: dict = {}
+
+    async def execute(self, _stmt):
+        # Accept RLS set_config stamps.
+        return None
 
     async def commit(self):
         self.commits += 1

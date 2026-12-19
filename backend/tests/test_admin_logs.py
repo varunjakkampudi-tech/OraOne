@@ -77,6 +77,12 @@ class _ExportSession:
     def __init__(self, rows):
         self.rows = rows
         self.statements = []
+        self.info: dict = {}
+
+    async def execute(self, stmt):
+        # Accept RLS set_config stamps.
+        self.statements.append(stmt)
+        return _Result([])
 
     async def scalars(self, stmt):
         self.statements.append(stmt)
@@ -86,6 +92,11 @@ class _ExportSession:
 class _CaptureSession:
     def __init__(self, sink):
         self.sink = sink
+        self.info: dict = {}
+
+    async def execute(self, _stmt):
+        # Accept RLS set_config stamps.
+        return None
 
     async def __aenter__(self):
         return self
@@ -142,8 +153,15 @@ def server_app():
 
 
 def _client(app, role: UserRole | None) -> AsyncClient:
+    class _StampableSession:
+        info: dict = {}
+
+        async def execute(self, _stmt):
+            # Accept RLS set_config stamps.
+            return None
+
     async def _db():
-        yield SimpleNamespace()
+        yield _StampableSession()
 
     app.dependency_overrides[get_db] = _db
     if role is not None:

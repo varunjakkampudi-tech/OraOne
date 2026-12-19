@@ -522,6 +522,12 @@ def test_contact_route_stores_and_schedules_notification(monkeypatch):
     monkeypatch.setattr(notifications, "notify_contact_submission", fake_notify)
 
     class Session:
+        info: dict = {}
+
+        async def execute(self, _stmt):
+            # Accept RLS set_config stamps.
+            return None
+
         def add(self, row):
             row.id = uuid.uuid4()
 
