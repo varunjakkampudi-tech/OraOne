@@ -26,6 +26,10 @@ from app.database.models.integration import IntegrationStatus
 from app.database.models.sync_job import SyncJobStatus
 from app.database.models.website import WebsiteStatus
 from app.services import email_service, notifications, stuck_jobs, usage_service
+from app.services.usage_service import (
+    metering as usage_metering,
+    reservations as usage_reservations,
+)
 from app.services.channels import adapters
 from app.services.search_terms import ilike, like_pattern
 
@@ -781,8 +785,9 @@ async def test_project_quota_enforced_at_free_limit(monkeypatch):
     async def fake_count(_session, _org, _metric):
         return 1
 
-    monkeypatch.setattr(usage_service, "_plan_for", fake_plan)
-    monkeypatch.setattr(usage_service, "_resource_count", fake_count)
+    monkeypatch.setattr(usage_metering, "_plan_for", fake_plan)
+    monkeypatch.setattr(usage_reservations, "_plan_for", fake_plan)
+    monkeypatch.setattr(usage_metering, "_resource_count", fake_count)
     with pytest.raises(HTTPException) as excinfo:
         await usage_service.enforce_quota(None, uuid.uuid4(), "projects")
     assert excinfo.value.status_code == 402
@@ -790,5 +795,5 @@ async def test_project_quota_enforced_at_free_limit(monkeypatch):
     async def fake_count_below(_session, _org, _metric):
         return 0
 
-    monkeypatch.setattr(usage_service, "_resource_count", fake_count_below)
+    monkeypatch.setattr(usage_metering, "_resource_count", fake_count_below)
     await usage_service.enforce_quota(None, uuid.uuid4(), "projects")

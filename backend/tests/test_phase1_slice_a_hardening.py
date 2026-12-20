@@ -192,13 +192,20 @@ def test_inprocess_set_if_not_exists_respects_expiry():
 async def test_otp_is_stored_only_as_keyed_digest(monkeypatch):
     from app.schemas.auth import EmailCodeRequest
     from app.services import auth_service, email_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        email_change as auth_email_change,
+        common as auth_common,
+        sessions as auth_sessions,
+    )
     from app.services.cache import InProcessCacheBackend
 
     monkeypatch.setattr(auth_service.settings, "environment", "development")
     codes = InProcessCacheBackend()
     guard = InProcessCacheBackend()
-    monkeypatch.setattr(auth_service, "_cache", lambda: codes)
-    monkeypatch.setattr(auth_service, "get_shared_cache", lambda namespace: guard)
+    monkeypatch.setattr(auth_email_code, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_email_change, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_common, "get_shared_cache", lambda namespace: guard)
 
     sent: dict[str, str] = {}
     monkeypatch.setattr(
@@ -217,7 +224,9 @@ async def test_otp_is_stored_only_as_keyed_digest(monkeypatch):
         async def get_by_email(self, _email):
             return user
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
     email = "otp-hash@example.com"
     await auth_service.request_email_code(None, EmailCodeRequest(email=email))
 
@@ -278,6 +287,11 @@ def _user(status_value: str):
 async def test_disabled_user_refresh_is_denied_and_family_revoked(monkeypatch):
     from app.schemas.auth import RefreshTokenRequest
     from app.services import auth_service, token_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
     from app.services.cache import InProcessCacheBackend
 
     store = InProcessCacheBackend()
@@ -293,7 +307,9 @@ async def test_disabled_user_refresh_is_denied_and_family_revoked(monkeypatch):
         async def get_by_auth_subject(self, _subject):
             return _user("suspended")
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
     with pytest.raises(HTTPException) as exc:
         await auth_service.refresh_tokens(
             RefreshTokenRequest(refresh_token=pair.refresh_token),
@@ -309,13 +325,20 @@ async def test_disabled_user_refresh_is_denied_and_family_revoked(monkeypatch):
 async def test_disabled_user_verify_email_code_is_denied(monkeypatch):
     from app.schemas.auth import VerifyLoginOtpRequest
     from app.services import auth_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        email_change as auth_email_change,
+        common as auth_common,
+        sessions as auth_sessions,
+    )
     from app.services.cache import InProcessCacheBackend
 
     monkeypatch.setattr(auth_service.settings, "environment", "development")
     codes = InProcessCacheBackend()
     guard = InProcessCacheBackend()
-    monkeypatch.setattr(auth_service, "_cache", lambda: codes)
-    monkeypatch.setattr(auth_service, "get_shared_cache", lambda namespace: guard)
+    monkeypatch.setattr(auth_email_code, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_email_change, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_common, "get_shared_cache", lambda namespace: guard)
     email = "disabled@example.com"
     codes.set(
         auth_service._code_key(email),
@@ -330,9 +353,13 @@ async def test_disabled_user_verify_email_code_is_denied(monkeypatch):
         async def get_by_email(self, _email):
             return _user("deleted")
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
     revoked: list[str] = []
-    monkeypatch.setattr(auth_service, "logout_all", revoked.append)
+    monkeypatch.setattr(auth_email_code, "logout_all", revoked.append)
+    monkeypatch.setattr(auth_email_change, "logout_all", revoked.append)
+    monkeypatch.setattr(auth_sessions, "logout_all", revoked.append)
     with pytest.raises(HTTPException) as exc:
         await auth_service.verify_email_code(
             SimpleNamespace(commit=_noop),

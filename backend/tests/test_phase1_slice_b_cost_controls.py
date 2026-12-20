@@ -31,6 +31,10 @@ from app.services import (
     widget_service,
     workflow_engine,
 )
+from app.services.usage_service import (
+    reservations as usage_reservations,
+    ai_reservations as usage_ai_reservations,
+)
 from app.services.workflow import ai_steps as workflow_ai_steps
 
 ORG = uuid.UUID("cccccccc-0000-0000-0000-000000000003")
@@ -227,8 +231,10 @@ def _recording_meters(monkeypatch, *, refuse: str | None = None):
     async def _settle(_session, _org, metric, reserved_amount, actual):
         settled.append((metric, reserved_amount, actual))
 
-    monkeypatch.setattr(usage_service, "reserve_metered", _reserve)
-    monkeypatch.setattr(usage_service, "settle_metered", _settle)
+    monkeypatch.setattr(usage_reservations, "reserve_metered", _reserve)
+    monkeypatch.setattr(usage_ai_reservations, "reserve_metered", _reserve)
+    monkeypatch.setattr(usage_reservations, "settle_metered", _settle)
+    monkeypatch.setattr(usage_ai_reservations, "settle_metered", _settle)
     return reserved, settled
 
 

@@ -46,11 +46,11 @@ def two_instances():
 @pytest.fixture
 def alternate_instances(monkeypatch, two_instances):
     """Make every shared-cache lookup in the auth service alternate between instances."""
-    from app.services import auth_service
+    from app.services.auth_service import common as auth_common
 
     first, second = two_instances
     turn = itertools.cycle([first, second])
-    monkeypatch.setattr(auth_service, "get_shared_cache", lambda namespace: next(turn))
+    monkeypatch.setattr(auth_common, "get_shared_cache", lambda namespace: next(turn))
     return first, second
 
 
@@ -92,6 +92,11 @@ def test_cooldown_can_be_taken_by_only_one_instance(two_instances):
 def test_send_limit_holds_across_instances(alternate_instances, monkeypatch):
     from app.schemas.auth import EmailCodeRequest
     from app.services import auth_service, email_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     sent: list[str] = []
     monkeypatch.setattr(
@@ -99,7 +104,9 @@ def test_send_limit_holds_across_instances(alternate_instances, monkeypatch):
         "send_login_otp",
         lambda to, *, code, expires_in="5 minutes": sent.append(to) or True,
     )
-    monkeypatch.setattr(auth_service, "UserRepository", lambda session: _NoRows())
+    monkeypatch.setattr(auth_email_code, "UserRepository", lambda session: _NoRows())
+    monkeypatch.setattr(auth_sessions, "UserRepository", lambda session: _NoRows())
+    monkeypatch.setattr(auth_email_change, "UserRepository", lambda session: _NoRows())
     email = f"limit-{uuid.uuid4().hex[:8]}@example.com"
 
     for _ in range(auth_service.MAX_CODE_SENDS + 2):
@@ -159,6 +166,11 @@ def _race(alternate_instances, monkeypatch, *, parties: int):
     from app.core.config import settings
     from app.schemas.auth import VerifyLoginOtpRequest
     from app.services import auth_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     monkeypatch.setattr(settings, "jwt_secret_key", "s" * 64)
     email = f"race-{uuid.uuid4().hex[:8]}@example.com"
@@ -170,7 +182,9 @@ def _race(alternate_instances, monkeypatch, *, parties: int):
         ttl_seconds=300,
     )
     users = type("Users", (), {"get_by_email": lambda self, e: _async(_ActiveUser())})
-    monkeypatch.setattr(auth_service, "UserRepository", lambda session: users())
+    monkeypatch.setattr(auth_email_code, "UserRepository", lambda session: users())
+    monkeypatch.setattr(auth_sessions, "UserRepository", lambda session: users())
+    monkeypatch.setattr(auth_email_change, "UserRepository", lambda session: users())
 
     barrier = threading.Barrier(parties)
     outcomes: list[str] = []

@@ -256,6 +256,11 @@ async def test_losing_the_atomic_take_refuses_the_code(monkeypatch):
     from app.core.config import settings
     from app.schemas.auth import VerifyLoginOtpRequest
     from app.services import auth_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     monkeypatch.setattr(settings, "jwt_secret_key", "x" * 64)
     email = f"race-{uuid.uuid4().hex[:8]}@example.com"
@@ -280,7 +285,9 @@ async def test_losing_the_atomic_take_refuses_the_code(monkeypatch):
                 status=SimpleNamespace(value="active"),
             )
 
-    monkeypatch.setattr(auth_service, "UserRepository", _ExistingUsers)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _ExistingUsers)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _ExistingUsers)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _ExistingUsers)
     # Another request took the code between our compare and our take.
     monkeypatch.setattr(auth_service._cache(), "consume", lambda key: None)
     with pytest.raises(HTTPException) as exc:

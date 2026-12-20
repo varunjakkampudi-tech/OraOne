@@ -16,6 +16,15 @@ load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 # Most tests run without a database. By default a reservation succeeds and
 # settlement does nothing. Budget tests use the real functions kept below.
 from app.services import usage_service as _usage_service  # noqa: E402
+from app.services.usage_service import (  # noqa: E402
+    ai_reservations as _usage_ai_reservations,
+)
+from app.services.usage_service import (  # noqa: E402
+    counters as _usage_counters,
+)
+from app.services.usage_service import (  # noqa: E402
+    reservations as _usage_reservations,
+)
 
 REAL_RESERVE_METERED = _usage_service.reserve_metered
 REAL_SETTLE_METERED = _usage_service.settle_metered
@@ -30,11 +39,15 @@ def _ai_budget_allows_by_default(monkeypatch):
     async def _settle(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(_usage_service, "reserve_metered", _reserve)
-    monkeypatch.setattr(_usage_service, "settle_metered", _settle)
+    # Patch the package (external callers) and the submodules whose
+    # functions look these names up in their own globals.
+    for module in (_usage_service, _usage_reservations, _usage_ai_reservations):
+        monkeypatch.setattr(module, "reserve_metered", _reserve)
+        monkeypatch.setattr(module, "settle_metered", _settle)
     # The widget daily-message cap uses the same conditional-upsert pattern;
     # without this stub those tests need a real Postgres session.
     monkeypatch.setattr(_usage_service, "reserve_counter", _reserve)
+    monkeypatch.setattr(_usage_counters, "reserve_counter", _reserve)
 
 
 @pytest.fixture(autouse=True)

@@ -25,13 +25,19 @@ from starlette.requests import Request
 def otp_stores(monkeypatch):
     """Fresh code and guard stores for the auth service, in development mode."""
     from app.services import auth_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        email_change as auth_email_change,
+        common as auth_common,
+    )
     from app.services.cache import InProcessCacheBackend
 
     monkeypatch.setattr(auth_service.settings, "environment", "development")
     codes = InProcessCacheBackend()
     guard = InProcessCacheBackend()
-    monkeypatch.setattr(auth_service, "_cache", lambda: codes)
-    monkeypatch.setattr(auth_service, "get_shared_cache", lambda namespace: guard)
+    monkeypatch.setattr(auth_email_code, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_email_change, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_common, "get_shared_cache", lambda namespace: guard)
     return codes, guard
 
 
@@ -85,6 +91,11 @@ async def test_correct_code_within_attempt_budget_is_single_use(
 ):
     from app.schemas.auth import VerifyLoginOtpRequest
     from app.services import auth_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     codes, _guard = otp_stores
     email = "budget@example.com"
@@ -101,7 +112,9 @@ async def test_correct_code_within_attempt_budget_is_single_use(
         async def get_by_email(self, _email):
             return None
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
 
     # A wrong guess first, then the right one: still within the budget.
     with pytest.raises(HTTPException) as exc:
@@ -153,6 +166,11 @@ async def test_send_limit_caps_codes_per_email_and_hides_the_limit(
 ):
     from app.schemas.auth import EmailCodeRequest
     from app.services import auth_service, email_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     codes, _guard = otp_stores
     sent: list[str] = []
@@ -174,7 +192,9 @@ async def test_send_limit_caps_codes_per_email_and_hides_the_limit(
         async def get_by_email(self, _email):
             return user
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
 
     email = "sendlimit-person@example.com"
     session = SimpleNamespace(add=lambda obj: None, commit=_noop)
@@ -540,6 +560,11 @@ async def test_undelivered_code_is_not_issued_and_reports_failure(
     """A send that fails must not leave a usable code behind or report success."""
     from app.schemas.auth import EmailCodeRequest
     from app.services import auth_service, email_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     codes, _guard = otp_stores
     monkeypatch.setattr(
@@ -559,7 +584,9 @@ async def test_undelivered_code_is_not_issued_and_reports_failure(
         async def get_by_email(self, _email):
             return user
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
     session = SimpleNamespace(add=lambda obj: None, commit=None)
 
     with pytest.raises(auth_service.EmailDeliveryError):
