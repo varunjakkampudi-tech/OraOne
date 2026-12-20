@@ -11,8 +11,9 @@ below is under **Unreleased** until the first release is tagged.
 
 - Sample workspace totals, rates and attention counts are now derived from
   one sample daily-activity seed and the loaded sample records, so the
-  dashboard, inbox and analytics agree (the answered-by-AI rate corrects
-  from 78.4% to the derived 78.5%). Chart and analytics labels show the
+  dashboard, inbox and analytics agree (the daily rows previously summed
+  to 9,798 answered while the cards said 9,788; the seed now sums to the
+  displayed 9,788, i.e. 78.4%). Chart and analytics labels show the
   last seven days relative to today instead of a fixed October week, and
   public pages revised in December no longer say "October 2026".
 - README and product portfolio now state the same internal ~84% / overall

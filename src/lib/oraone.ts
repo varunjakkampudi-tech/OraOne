@@ -198,7 +198,7 @@ const sampleDailySeed = [
   { conversations: 1930, resolved: 1420 },
   { conversations: 1740, resolved: 1360 },
   { conversations: 2210, resolved: 1620 },
-  { conversations: 2286, resolved: 2188 },
+  { conversations: 2286, resolved: 2178 },
 ] as const;
 
 export function sampleDailyActivity(now = new Date()) {
