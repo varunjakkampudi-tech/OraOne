@@ -9,7 +9,13 @@ import time
 import pytest
 from fastapi import status
 
-from app.services import authorization, contact_policy_service, entitlements, metrics, quotas
+from app.services import (
+    authorization,
+    contact_policy_service,
+    entitlements,
+    metrics,
+    quotas,
+)
 from app.services import cache as cache_module
 from app.services.marketing import campaigns
 from app.services.outreach_policy import check_outbound
