@@ -77,6 +77,14 @@ export default tseslint.config(
     },
   },
   {
+    // TanStack file routes must export the Route object next to the page
+    // component; that is the router contract, not a fast-refresh boundary.
+    files: ["src/routes/**/*.{ts,tsx}"],
+    rules: {
+      "react-refresh/only-export-components": "off",
+    },
+  },
+  {
     // End-to-end tests run in Node and use Playwright's fixtures.
     files: ["e2e/**/*.ts", "playwright.config.ts"],
     rules: {
