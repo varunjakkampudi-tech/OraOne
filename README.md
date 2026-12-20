@@ -64,7 +64,7 @@ the team instead of inventing an answer.
 > roadmap until each gate is actually done.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.
 
-## What works today vs. what is roadmap
+## What is built vs. what is roadmap
 
 Status labels are defined in the [product portfolio](docs/PRODUCT-PORTFOLIO.md):
 **Built** = code and automated tests exist here; **Live-needs-account** = built, but a

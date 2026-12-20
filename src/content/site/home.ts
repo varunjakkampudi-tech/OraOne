@@ -116,8 +116,8 @@ export const homePage: LandingPage = {
   useCases: USE_CASES.slice(0, 6),
   faqs: [
     {
-      q: "What works today?",
-      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta, so expect rough edges.",
+      q: "What is built so far?",
+      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta with access by request, so expect rough edges.",
     },
     {
       q: "Where do the answers come from?",

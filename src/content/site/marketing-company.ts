@@ -17,7 +17,7 @@ export const marketingCompanyPages: SitePage[] = [
         name: "Free beta",
         price: "Free",
         summary:
-          "Access is by request while the website chat assistant is in beta. Everything that works today is included at no charge.",
+          "Access is by request while the website chat assistant is in beta. Everything built so far is included at no charge.",
         items: [
           "Assistants and knowledge uploads",
           "Website widget and browser SDK",
@@ -195,7 +195,7 @@ export const marketingCompanyPages: SitePage[] = [
     path: "/about",
     title: "About | OraOne",
     eyebrow: "About",
-    lead: "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the product today — everything else is roadmap.",
+    lead: "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
     updated: "December 2026",
     pullquote:
       "Knowledge, conversations and leads, designed to stay connected so that answers and handoffs make sense.",

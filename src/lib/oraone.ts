@@ -43,7 +43,7 @@ export function isIndexablePath(path: string) {
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/": "OraOne adds an AI chat assistant to your website that answers visitor questions from your own business documents, cites its sources and captures leads into one inbox.",
   "/about":
-    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the product today — everything else is roadmap.",
+    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
   "/changelog": "What has changed in OraOne, release by release, in plain language.",
   "/contact":
     "Request free-beta access, ask about pricing, or ask anything else. Send the form or email founder@oraone.in directly.",
@@ -71,7 +71,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/pricing":
     "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected.",
   "/products":
-    "One OraOne product works today: the website AI chat assistant, in free beta. Everything else is labelled with its real status.",
+    "One OraOne product is built so far: the website AI chat assistant, in free beta with access by request. Everything else is labelled with its real status.",
   "/products/ai-chat":
     "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
   "/roadmap":
