@@ -14,7 +14,7 @@ repository; overall also counts the owner-paused gates below (legal approval,
 provider activation, production deployment), which are paused until all
 projects are complete and are not current blockers. Neither figure is a
 live-availability claim. A commit is not a
-live service: **OraOne is not deployed and there is no production server yet.** The public
+live service: **OraOne has no production deployment and no production server yet.** A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend, no live customer accounts, and sign-up stays closed. It is not a production deployment. The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
 is the product offered today; WhatsApp, voice and Telugu are presented as roadmap even where
 code exists, until provider setup and live testing are done.

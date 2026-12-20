@@ -184,6 +184,37 @@ export const demoAssistants = [
   { id: "onboarding", name: "Onboarding Assistant", sources: 12 },
 ];
 
+export const demoKnowledgeSources = [
+  {
+    name: "Acme Help Center",
+    type: "Website",
+    url: "help.sample.invalid",
+    size: "84 pages",
+    status: "Sample source",
+  },
+  {
+    name: "Product documentation",
+    type: "Website",
+    url: "docs.sample.invalid",
+    size: "58 pages",
+    status: "Sample source",
+  },
+  {
+    name: "Customer support handbook.pdf",
+    type: "Document",
+    url: "PDF document",
+    size: "2.4 MB",
+    status: "Sample source",
+  },
+  {
+    name: "Product FAQs.pdf",
+    type: "Document",
+    url: "PDF document",
+    size: "840 KB",
+    status: "Needs review",
+  },
+] as const;
+
 /**
  * Sample workspace figures. The daily rows below are the single seed; every
  * total, rate and label shown in the sample workspace is derived from them
@@ -230,8 +261,21 @@ export const sampleMetrics = (() => {
     appointments: sampleAppointments,
     appointmentsViaChatPercent: (sampleAppointmentsViaChat / sampleAppointments) * 100,
     awaitingPerson: demoConversations.filter((c) => c.status !== "Resolved").length,
+    unreadConversations: demoConversations.filter((c) => c.unread).length,
+    sampleConversations: demoConversations.length,
+    sampleCustomers: demoCustomers.length,
     leadsNeedingFollowUp: demoCustomers.filter((c) => c.status !== "Customer").length,
     assistantsToReview: demoAssistants.length,
+    connectionsNeedingAttention: 1,
+    attentionItems: [
+      demoConversations.some((c) => c.status !== "Resolved"),
+      demoAssistants.length > 0,
+      demoCustomers.some((c) => c.status !== "Customer"),
+      true,
+    ].filter(Boolean).length,
+    knowledgeSources: demoAssistants.find((a) => a.id === "support")?.sources ?? 0,
+    knowledgeDocuments: demoKnowledgeSources.filter((s) => s.type === "Document").length,
+    knowledgeWebsites: demoKnowledgeSources.filter((s) => s.type === "Website").length,
   };
 })();
 

@@ -1,7 +1,8 @@
 # Hostinger production deployment (oraone.in)
 
 > **Current status (December 2026): there is no production server yet.** No host is
-> currently provisioned or serving `oraone.in`; the previous VPS is gone and a new
+> currently provisioned for production; `oraone.in` currently serves only a static
+> frontend preview from GitHub Pages, with no production backend. The previous VPS is gone and a new
 > server will be provisioned when the product is ready to deploy. Everything below
 > is the deployment plan and checklist for that future server — read present-tense
 > statements about "the server" as "the server, once provisioned", and verify each

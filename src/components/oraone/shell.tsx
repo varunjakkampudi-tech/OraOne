@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { isWorkspaceDestinationActive, sampleWorkspaceName } from "@/lib/oraone";
+import { isWorkspaceDestinationActive, sampleMetrics, sampleWorkspaceName } from "@/lib/oraone";
 import { WorkspaceContext } from "@/lib/workspace-context";
 import { OraOneLogo } from "./logo";
 import { StatusBadge } from "./status-badge";
@@ -48,8 +48,18 @@ export function Brand() {
 }
 const workspaceLinks = [
   { title: "Overview", to: "/app", icon: LayoutDashboard },
-  { title: "Unified Inbox", to: "/app/inbox", icon: Inbox, badge: "5" },
-  { title: "Customers & Leads", to: "/app/customers", icon: Users, badge: "5" },
+  {
+    title: "Unified Inbox",
+    to: "/app/inbox",
+    icon: Inbox,
+    badge: String(sampleMetrics.sampleConversations),
+  },
+  {
+    title: "Customers & Leads",
+    to: "/app/customers",
+    icon: Users,
+    badge: String(sampleMetrics.sampleCustomers),
+  },
   { title: "Analytics", to: "/app/analytics", icon: ChartNoAxesCombined },
 ] as const;
 const productLinks = [{ title: "AI Chat", to: "/app/products/chat", icon: MessageSquare }] as const;
@@ -61,14 +71,26 @@ const managementLinks = [
 ] as const;
 const chatLinks = [
   { title: "Overview", to: "/app/products/chat" },
-  { title: "AI Assistants", to: "/app/products/chat/assistants", badge: "3" },
-  { title: "Knowledge Base", to: "/app/products/chat/knowledge", badge: "142" },
+  {
+    title: "AI Assistants",
+    to: "/app/products/chat/assistants",
+    badge: String(sampleMetrics.assistantsToReview),
+  },
+  {
+    title: "Knowledge Base",
+    to: "/app/products/chat/knowledge",
+    badge: String(sampleMetrics.knowledgeSources),
+  },
   {
     title: "Website Widget",
     to: "/app/products/chat/assistants/$id/widget",
     params: { id: "support" },
   },
-  { title: "Chat History", to: "/app/products/chat/conversations", badge: "5" },
+  {
+    title: "Chat History",
+    to: "/app/products/chat/conversations",
+    badge: String(sampleMetrics.sampleConversations),
+  },
 ] as const;
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -398,12 +420,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               variant="topbar"
               size="icon"
               title="Notifications"
-              aria-label="Notifications, 4 unread"
+              aria-label={`Notifications, ${sampleMetrics.unreadConversations} unread sample conversations`}
               className="notification-control"
             >
               <Link to="/app/notifications">
                 <Bell />
-                <span className="notification-dot">4</span>
+                <span className="notification-dot">{sampleMetrics.unreadConversations}</span>
               </Link>
             </Button>
             <div className="menu-anchor">

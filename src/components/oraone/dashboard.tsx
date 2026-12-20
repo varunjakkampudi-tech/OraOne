@@ -321,7 +321,10 @@ export const Dashboard = memo(function Dashboard() {
               </span>
               <div>
                 <h2>
-                  Needs your attention <span className="attention-badge">4 sample items</span>
+                  Needs your attention{" "}
+                  <span className="attention-badge">
+                    {sampleMetrics.attentionItems} sample items
+                  </span>
                 </h2>
                 <p>Sample items that may need a closer look.</p>
               </div>
@@ -377,7 +380,7 @@ export const Dashboard = memo(function Dashboard() {
                 <span className="status-dot" />
                 Connection check<small>Check needed</small>
               </div>
-              <h3>1 connection needs attention</h3>
+              <h3>{sampleMetrics.connectionsNeedingAttention} connection needs attention</h3>
               <p>Review the sample CRM connection configuration.</p>
               <Link to="/app/integrations/connected">
                 View Connections

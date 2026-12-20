@@ -2,10 +2,26 @@
 
 All notable changes to OraOne are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne has not had a
-public release yet and is not deployed to a production server, so everything
-below is under **Unreleased** until the first release is tagged.
+public release yet and is not deployed to a production server. A static
+frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for
+review only, with no production backend or live customer accounts, so
+everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
+
+### Review fixes: preview caveat, derived metrics, punctuation test (21 December 2026)
+
+- Documentation now states consistently that oraone.in is a static frontend
+  preview on GitHub Pages for review only, with no production backend, no
+  live customer accounts and sign-up closed; it is not a production
+  deployment.
+- Remaining sample counts (navigation badges, notifications, assistants,
+  knowledge sources and dashboard attention items) are derived from the
+  central sample records and labelled as sample data, fixing the onboarding
+  assistant source count disagreement.
+- A punctuation regression test checks public prose and the preview caveat
+  for terminal punctuation, doubled punctuation and stray spaces before
+  punctuation.
 
 ### Sample figures derived, status wording aligned (20 December 2026)
 
