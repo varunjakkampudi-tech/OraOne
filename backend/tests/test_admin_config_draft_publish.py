@@ -1,7 +1,7 @@
 """Admin configuration console: drafts, guarded publish, diff masking, history.
 
 No test touches a real database or real provider. The table helpers in
-``app.services.config_console`` are replaced with an in-memory store, audit
+``app.services.config_console.store`` are replaced with an in-memory store, audit
 calls are captured, and the router is mounted on a small FastAPI app so the
 test does not depend on the full server import.
 """
@@ -30,7 +30,10 @@ from app.middleware.platform_context import (
     PlatformContext,
     get_current_platform_context,
 )
-from app.services import config_console
+from app.services.config_console import drafts as console_drafts
+from app.services.config_console import guards as console_guards
+from app.services.config_console import publish as console_publish
+from app.services.config_console import store as console_store
 
 SECRET_VALUE = "sk-or-live-THE-FULL-SECRET-9876"
 DRAFT_SECRET = "sk-or-draft-SECRET-5555"
@@ -134,15 +137,15 @@ class _FakeSession:
 @pytest.fixture
 def store(monkeypatch):
     fake = _Store()
-    monkeypatch.setattr(config_console, "_fetch_rows", fake.fetch_rows)
-    monkeypatch.setattr(config_console, "_upsert_row", fake.upsert_row)
-    monkeypatch.setattr(config_console, "_delete_row", fake.delete_row)
-    monkeypatch.setattr(config_console, "_fetch_drafts", fake.fetch_drafts)
-    monkeypatch.setattr(config_console, "_upsert_draft", fake.upsert_draft)
-    monkeypatch.setattr(config_console, "_delete_draft", fake.delete_draft)
-    monkeypatch.setattr(config_console, "_delete_drafts", fake.delete_drafts)
-    monkeypatch.setattr(config_console, "_fetch_publish_events", fake.fetch_events)
-    monkeypatch.setattr(config_console, "_add_publish_event", fake.add_event)
+    monkeypatch.setattr(console_store, "_fetch_rows", fake.fetch_rows)
+    monkeypatch.setattr(console_store, "_upsert_row", fake.upsert_row)
+    monkeypatch.setattr(console_store, "_delete_row", fake.delete_row)
+    monkeypatch.setattr(console_store, "_fetch_drafts", fake.fetch_drafts)
+    monkeypatch.setattr(console_store, "_upsert_draft", fake.upsert_draft)
+    monkeypatch.setattr(console_store, "_delete_draft", fake.delete_draft)
+    monkeypatch.setattr(console_store, "_delete_drafts", fake.delete_drafts)
+    monkeypatch.setattr(console_store, "_fetch_publish_events", fake.fetch_events)
+    monkeypatch.setattr(console_store, "_add_publish_event", fake.add_event)
     return fake
 
 
@@ -156,8 +159,10 @@ def audit_calls(monkeypatch):
     async def _noop_flush(session):
         return 0
 
-    monkeypatch.setattr(config_console, "audit", _capture)
-    monkeypatch.setattr(config_console, "flush_pending", _noop_flush)
+    monkeypatch.setattr(console_guards, "audit", _capture)
+    monkeypatch.setattr(console_publish, "audit", _capture)
+    monkeypatch.setattr(console_drafts, "flush_pending", _noop_flush)
+    monkeypatch.setattr(console_publish, "flush_pending", _noop_flush)
     monkeypatch.setattr(admin_config_routes, "flush_pending", _noop_flush)
     return calls
 

@@ -20,6 +20,10 @@ from app.database.session import get_db
 from app.middleware import platform_context
 from app.middleware.platform_context import PlatformContext
 from app.services import config_console as console
+from app.services.config_console import drafts as console_drafts
+from app.services.config_console import guards as console_guards
+from app.services.config_console import publish as console_publish
+from app.services.config_console import store as console_store
 from scenario_support import FakeSession, sql
 
 KEY = "LOG_LEVEL"  # plain, console-managed, applies to local and production
@@ -48,17 +52,20 @@ def console_fakes(monkeypatch):
     async def no_flush(session):
         return None
 
-    monkeypatch.setattr(console, "_fetch_rows", fetch_rows)
-    monkeypatch.setattr(console, "_fetch_drafts", fetch_drafts)
-    monkeypatch.setattr(console, "_upsert_draft", upsert_draft)
-    monkeypatch.setattr(console, "_upsert_row", upsert_live)
-    monkeypatch.setattr(console, "flush_pending", no_flush)
-    monkeypatch.setattr(console, "encrypt", lambda value: f"enc::{len(value)}")
+    monkeypatch.setattr(console_store, "_fetch_rows", fetch_rows)
+    monkeypatch.setattr(console_store, "_fetch_drafts", fetch_drafts)
+    monkeypatch.setattr(console_store, "_upsert_draft", upsert_draft)
+    monkeypatch.setattr(console_store, "_upsert_row", upsert_live)
+    monkeypatch.setattr(console_drafts, "flush_pending", no_flush)
+    monkeypatch.setattr(console_publish, "flush_pending", no_flush)
+    monkeypatch.setattr(console_drafts, "encrypt", lambda value: f"enc::{len(value)}")
     monkeypatch.setattr(
-        console, "_audit_draft", lambda ctx, key, env, **kw: state.audits.append(kw)
+        console_drafts,
+        "_audit_draft",
+        lambda ctx, key, env, **kw: state.audits.append(kw),
     )
     monkeypatch.setattr(
-        console,
+        console_guards,
         "_audit_rejected",
         lambda ctx, *, environment, name, code: state.rejected.append(code),
     )
@@ -213,7 +220,7 @@ async def test_missing_encryption_key_stops_the_draft_with_a_503(
     def no_key(value):
         raise RuntimeError("scenario: no key material")
 
-    monkeypatch.setattr(console, "encrypt", no_key)
+    monkeypatch.setattr(console_drafts, "encrypt", no_key)
     session = FakeSession()
 
     with pytest.raises(console.ConfigConsoleError) as failed:
@@ -239,7 +246,7 @@ async def test_missing_encryption_key_stops_the_draft_with_a_503(
 async def test_active_values_are_read_only_for_the_requested_environment():
     session = FakeSession()
 
-    await console._fetch_rows(session, "production")
+    await console_store._fetch_rows(session, "production")
 
     statement = sql(session.statements[0])
     assert "'production'" in statement
