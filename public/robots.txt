@@ -1,9 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /app
 Disallow: /app/
+Disallow: /studio
 Disallow: /studio/
+Disallow: /admin
 Disallow: /admin/
+Disallow: /auth
 Disallow: /auth/
+Disallow: /onboarding
 Disallow: /onboarding/
 Disallow: /reset-password
 

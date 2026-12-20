@@ -9,6 +9,20 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Public pages prerendered with page-specific metadata (21 December 2026)
+
+- The GitHub Pages preview now prerenders every static route to its own
+  HTML file instead of serving the homepage shell with a 404 status for
+  deep links, so each public page carries its own title, description,
+  canonical and social-preview tags before any JavaScript runs.
+- Every indexable page has a unique, honest search/social description
+  (previously one templated sentence, and four public pages were described
+  as a "workspace preview"); the homepage tagline is one shared constant
+  across the root head, home route and content.
+- Added `llms.txt`, `.well-known/security.txt` and a web app manifest;
+  robots.txt now disallows the bare private roots (`/app`, `/studio`, …)
+  as well as their subpaths; solution photos carry descriptive alt text
+  and correct dimensions.
 ### Review fixes: preview caveat, derived metrics, punctuation test (21 December 2026)
 
 - Documentation now states consistently that oraone.in is a static frontend

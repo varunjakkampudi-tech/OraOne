@@ -1,0 +1,19 @@
+# OraOne
+
+> OraOne is a website AI chat assistant that answers visitor questions from a
+> business's own documents, cites its sources, captures leads and puts every
+> conversation in one team inbox. It is in free beta; sign-up is closed until
+> legal approval, so access is by request. WhatsApp, voice calls and Telugu
+> chat are roadmap, not live features. Billing is off — no paid pricing has
+> been announced.
+
+## Pages
+
+- [Home](https://oraone.in/): what OraOne does today
+- [Features](https://oraone.in/features): built, building and roadmap, each labelled
+- [Pricing](https://oraone.in/pricing): free beta, no paid checkout
+- [AI Chat product](https://oraone.in/products/ai-chat): the current product
+- [Docs](https://oraone.in/docs): setup, website install, API and webhooks
+- [Security](https://oraone.in/security): how accounts and business data are protected
+- [Roadmap](https://oraone.in/roadmap): development, planned and long-term vision
+- [Contact](https://oraone.in/contact): request access or ask a question

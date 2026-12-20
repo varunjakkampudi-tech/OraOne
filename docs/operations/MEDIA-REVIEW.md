@@ -12,10 +12,10 @@ All public-site imagery is photography under the Pexels License (credits in
 [IMAGE-CREDITS](../IMAGE-CREDITS.md)), referenced from
 `src/components/site/images.ts`:
 
-- Solution cards (`solutionImage()`): `cafe-counter.webp`,
+- Solution pages (`solutionPhoto()`, with descriptive alt text): `cafe-counter.webp`,
   `boutique-customers.webp`, `retail-counter.webp` and
   `shop-owner-customer.webp` in `public/media/photos/`.
-- Home use-case cards (`useCasePhoto()`): one industry-matched photo per
+- Home use-case cards (`photoForUseCase()`): one industry-matched photo per
   card — `dental-clinic.webp`, `plumbing-repair.webp`,
   `fitness-studio.webp`, `online-shop-packing.webp`,
   `professional-practice.webp` and `letting-agency.webp`. No card repeats

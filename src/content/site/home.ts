@@ -56,7 +56,7 @@ const SIGNUP = PRIMARY_CTA;
 export const homePage: LandingPage = {
   kind: "landing",
   path: "/",
-  title: "OraOne | AI chat for your website",
+  title: "OraOne — AI chat for your website. Leads in your inbox.",
   eyebrow: "Website AI chat · Free beta",
   hero: {
     title: "Answer customers from your own documents.",

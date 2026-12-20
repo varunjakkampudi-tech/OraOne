@@ -2,15 +2,36 @@
 // docs/IMAGE-CREDITS.md). Optimized WebP, lazy-loaded at render sites.
 const PHOTOS = "/media/photos";
 
-const SOLUTION_IMAGE: Record<string, string> = {
-  "/solutions/customer-support": `${PHOTOS}/cafe-counter.webp`,
-  "/solutions/lead-generation": `${PHOTOS}/boutique-customers.webp`,
-  "/solutions/sales": `${PHOTOS}/retail-counter.webp`,
-  "/solutions/small-business": `${PHOTOS}/shop-owner-customer.webp`,
+export interface SolutionPhoto {
+  src: string;
+  alt: string;
+}
+
+const SOLUTION_PHOTOS: Record<string, SolutionPhoto> = {
+  "/solutions/customer-support": {
+    src: `${PHOTOS}/cafe-counter.webp`,
+    alt: "Cafe team member serving a customer across the counter",
+  },
+  "/solutions/lead-generation": {
+    src: `${PHOTOS}/boutique-customers.webp`,
+    alt: "Boutique customers browsing clothes with help from the shop team",
+  },
+  "/solutions/sales": {
+    src: `${PHOTOS}/retail-counter.webp`,
+    alt: "Retail assistant helping a customer at the shop counter",
+  },
+  "/solutions/small-business": {
+    src: `${PHOTOS}/shop-owner-customer.webp`,
+    alt: "Small shop owner talking with a customer in the shop",
+  },
 };
 
+export function solutionPhoto(path: string): SolutionPhoto | undefined {
+  return SOLUTION_PHOTOS[path];
+}
+
 export function solutionImage(path: string): string | undefined {
-  return SOLUTION_IMAGE[path];
+  return SOLUTION_PHOTOS[path]?.src;
 }
 
 export interface UseCasePhoto {

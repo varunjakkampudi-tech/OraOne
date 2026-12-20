@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
+import { SITE_TAGLINE } from "@/lib/site";
 
 // The workspace shell (sidebar, command dialog, Radix) is only needed under
 // /app. Lazy-loading it keeps that code out of the initial bundle every
@@ -84,7 +85,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "OraOne — AI chat for your website. Leads in your inbox." },
+      { title: SITE_TAGLINE },
       {
         name: "description",
         content:
@@ -93,7 +94,8 @@ export const Route = createRootRoute({
       { name: "author", content: "OraOne" },
       { name: "theme-color", content: "#ffffff" },
       { property: "og:site_name", content: "OraOne" },
-      { property: "og:title", content: "OraOne — AI chat for your website. Leads in your inbox." },
+      { property: "og:locale", content: "en_IN" },
+      { property: "og:title", content: SITE_TAGLINE },
       {
         property: "og:description",
         content:
@@ -106,16 +108,17 @@ export const Route = createRootRoute({
       { property: "og:image:height", content: "630" },
       {
         property: "og:image:alt",
-        content: "OraOne — AI chat for your website. Leads in your inbox.",
+        content: SITE_TAGLINE,
       },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "OraOne — AI chat for your website. Leads in your inbox." },
+      { name: "twitter:title", content: SITE_TAGLINE },
       {
         name: "twitter:description",
         content:
           "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
       },
       { name: "twitter:image", content: "https://oraone.in/og-image.png" },
+      { name: "twitter:image:alt", content: SITE_TAGLINE },
     ],
     links: [
       // Self-hosted variable fonts (public/fonts); no Google Fonts request.
@@ -128,7 +131,8 @@ export const Route = createRootRoute({
       },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
     scripts: [
       {

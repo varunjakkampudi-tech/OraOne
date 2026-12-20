@@ -35,14 +35,73 @@ export function isIndexablePath(path: string) {
   );
 }
 
+/**
+ * One honest, page-specific search/social description per indexable route.
+ * Wording follows the page's own lead copy and the truthful wedge: website
+ * AI chat + lead capture today, other channels roadmap, billing off.
+ */
+export const PAGE_DESCRIPTIONS: Record<string, string> = {
+  "/": "OraOne adds an AI chat assistant to your website that answers visitor questions from your own business documents, cites its sources and captures leads into one inbox.",
+  "/about":
+    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the product today — everything else is roadmap.",
+  "/changelog": "What has changed in OraOne, release by release, in plain language.",
+  "/contact":
+    "Request free-beta access, ask about pricing, or ask anything else. Send the form or email founder@oraone.in directly.",
+  "/demo":
+    "See how the OraOne assistant, team inbox and lead capture fit together, with clearly labelled example data.",
+  "/docs":
+    "OraOne guides: set up an assistant, add it to your website and connect your systems, step by step.",
+  "/docs/ai-chat": "How OraOne assistants use your instructions and knowledge documents to answer.",
+  "/docs/api":
+    "Send a message to an OraOne assistant from your own server and receive the answer as JSON.",
+  "/docs/getting-started":
+    "In about ten minutes you can test an OraOne assistant and put it on your website.",
+  "/docs/integrations":
+    "Three ways to add OraOne chat to a site: a script tag for any site, the browser SDK, or a React component.",
+  "/docs/webhooks": "Receive OraOne events at your own endpoint when something happens.",
+  "/features":
+    "What the OraOne website chat assistant does today, what is still being built, and what is only on the roadmap — every feature with its real status.",
+  "/help": "Find answers about OraOne, or contact the team if you are stuck.",
+  "/help/contact":
+    "Tell the OraOne team what went wrong and what you expected. Please do not include passwords or API keys.",
+  "/integrations":
+    "What connects to OraOne today and what is only planned. Nothing is a live integration unless it is labelled available.",
+  "/platform":
+    "How the OraOne pieces fit: an assistant answers first from your documents, and your team takes over when a person is needed.",
+  "/pricing":
+    "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected.",
+  "/products":
+    "One OraOne product works today: the website AI chat assistant, in free beta. Everything else is labelled with its real status.",
+  "/products/ai-chat":
+    "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
+  "/roadmap":
+    "What is in development, what is planned and what is a long-term vision for OraOne. No dates are promised.",
+  "/security": "How OraOne protects accounts and business information today.",
+  "/solutions": "How businesses use an OraOne assistant day to day.",
+  "/solutions/customer-support":
+    "Your OraOne assistant answers from your help content and gives your team the conversations that need a person.",
+  "/solutions/lead-generation":
+    "The OraOne assistant asks the right questions, records the details and scores each lead for your team.",
+  "/solutions/sales":
+    "The OraOne assistant answers product questions from your material and records what each prospect needs.",
+  "/solutions/small-business":
+    "Set OraOne up in an afternoon with your own information, and keep answering customers while you work.",
+  "/status": "Beta status for OraOne AI Chat, and what is not published yet.",
+};
+
 export function pageHead(title: string, routePath?: string) {
   const normalizedTitle = title.split(" · ")[0] || title;
-  const entry = routeManifest.find((r) => r.title === normalizedTitle);
-  const path = routePath || (title.startsWith("OraOne —") ? "/" : entry?.path);
+  const path =
+    routePath ||
+    (title.startsWith("OraOne —")
+      ? "/"
+      : routeManifest.find((r) => r.title === normalizedTitle)?.path);
   const publicPage = path ? isIndexablePath(path) : false;
-  const description = title.startsWith("OraOne —")
-    ? "Explore OraOne: AI assistants, business knowledge and customer conversations in one connected workspace. View the sample experience and product roadmap."
-    : `${normalizedTitle} with OraOne. ${entry?.family === "public" ? "Explore business-aware AI assistants, customer communication and the connected product vision." : "Review the OraOne workspace preview. Live operations require verified access and connected services."}`;
+  const description =
+    (path ? PAGE_DESCRIPTIONS[path] : undefined) ??
+    (publicPage
+      ? `${normalizedTitle} with OraOne — a website AI chat assistant that answers from your own documents and captures leads.`
+      : "Review the OraOne workspace preview. Live operations require verified access and connected services.");
   const pageTitle = title.startsWith("OraOne —") ? title : `${title} · OraOne`;
   const url = path && !path.includes("$") ? `${SITE_URL}${path}` : undefined;
   return {
