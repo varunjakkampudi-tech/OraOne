@@ -186,10 +186,20 @@ In order, each step verified before the next:
    `entitlements._seed_missing_products`) and feature-flag resolution
    (`feature_flags._load_overrides`; cohort rows are service-only) now
    stamp reason-logged scoped service context and restore the caller's
-   tenant pin (`backend/tests/test_rls_scoped_stamps.py`). Still
-   unstamped, each needing a reason-logged stamp before the role
-   switch: workers, public widget/API-key resolution, inbound
-   webhooks, and identity bootstrap / org creation / invite acceptance.
+   tenant pin (`backend/tests/test_rls_scoped_stamps.py`). Public
+   widget and API-key resolution now stamp too: the public-key /
+   key-prefix lookup runs in a reason-logged scoped service context
+   (`public_widget_resolution` / `api_key_resolution`, restored or
+   cleared on exit so bypass never lingers), then the resolved
+   organization is stamped immediately — for API keys only after the
+   secret and expiry verify, so a known prefix alone never pins a
+   tenant; unknown keys and unverified secrets leave no context, and a
+   stamp failure is HTTP 503, never an unstamped request
+   (`widget_service.get_widget_by_key`,
+   `api_key_service.authenticate`, same test file). Still unstamped,
+   each needing a reason-logged stamp before the role switch: workers,
+   inbound webhooks, and identity bootstrap / org creation / invite
+   acceptance.
 2. Backfill `document_chunks.organization_id` NULLs; add a
    `NOT NULL` migration if the column can be tightened.
 3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`

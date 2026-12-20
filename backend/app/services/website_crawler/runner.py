@@ -1,58 +1,25 @@
-"""Website crawling engine (R3).
-
-Turns a website into searchable knowledge:
-
-    validate → robots.txt → sitemap → recursive crawl → extract → clean →
-    markdown → chunk → embed → document_chunks (RAG-ready)
-
-Design goals
-------------
-* **Dependency-free extraction.** Uses ``httpx`` (already a dependency)
-  for async fetching and the stdlib ``html.parser`` for a robust
-  HTML→markdown conversion that strips nav/header/footer/script/style.
-  No BeautifulSoup / Playwright / trafilatura required, so it deploys
-  anywhere the API runs.
-* **SSRF-safe.** Every URL is validated: only http(s), public DNS, no
-  loopback / private / link-local / reserved IPs.
-* **Incremental.** Page content is checksummed; unchanged pages are
-  skipped on recrawl (no re-embedding) — a major cost saver.
-* **Tenant-scoped.** Pages + chunks carry ``organization_id`` and
-  ``knowledge_base_id`` so website knowledge is isolated and retrievable
-  through the same RAG path as uploaded documents.
-"""
+"""Crawl orchestration: seed, workers, processing and finalisation."""
 
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import logging
 import os
 import re
-import socket
 import time
-import urllib.robotparser
-from collections import deque
 from datetime import datetime, timezone
 from typing import Optional
-from urllib.parse import urljoin, urlparse, urldefrag
+from urllib.parse import urlparse, urldefrag
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.crawl_frontier import CrawlFrontier, FrontierStatus
-from app.database.models.crawl_job import CrawlJob, CrawlJobStatus, CrawlLog
+from app.database.models.crawl_job import CrawlJob, CrawlJobStatus
 from app.database.models.document_chunk import DocumentChunk
 from app.database.models.website import CrawlMode, Website, WebsiteStatus
 from app.database.models.website_page import PageStatus, WebsitePage
 from app.services import crawler_queue
-from app.services.egress_guard import (
-    REASON_UNRESOLVABLE,
-    PinnedTarget,
-    UnsafeDestinationError,
-    pinned_request,
-    resolve_public_target,
-)
 from app.services.document_processing import (
     ExtractedPage,
     _embed_chunks,
@@ -60,475 +27,39 @@ from app.services.document_processing import (
     compute_checksum,
 )
 from app.services.website_content import classify_url, html_to_markdown
-
-log = logging.getLogger("app.crawler")
-
-USER_AGENT = "OraOneBot/1.0 (+https://oraone.in/bot)"
-FETCH_TIMEOUT = 15.0
-MAX_BYTES = 5 * 1024 * 1024  # 5 MB cap per page
-HARD_PAGE_CAP = 100_000  # absolute ceiling regardless of user setting
-MAX_WORKERS = 6  # hard ceiling on parallel workers (DB-pool aware)
-DEFAULT_TARGET = 5  # initial adaptive concurrency (all workers pre-open a
-# DB session regardless, so a high start target is a
-# pure speed win — the controller still backs off on
-# error/latency spikes and per-host politeness applies)
-CLAIM_BATCH = 4  # URLs a worker leases from the frontier at once
-HEARTBEAT_EVERY = 2.0  # seconds between adaptive-controller ticks
-STALE_LEASE_SECONDS = 120  # reclaim URLs leased by a dead worker after this
-# Some sites publish an enormous robots.txt Crawl-delay (e.g. ford.com asks for
-# 10s). Honouring it verbatim serialises a whole-site crawl to one page every N
-# seconds and looks broken. Googlebot ignores Crawl-delay outright; we honour it
-# only up to this small, still-polite ceiling.
-MAX_ROBOTS_CRAWL_DELAY = 2.0  # seconds
-
-
-# ────────────────────────── URL validation (SSRF) ──────────────────────────
-
-
-class URLValidationError(ValueError):
-    """Raised when a URL fails safety/format validation."""
-
-
-def _is_public_ip(ip_str: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(ip_str)
-    except ValueError:
-        return False
-    return not (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_reserved
-        or ip.is_multicast
-        or ip.is_unspecified
-    )
-
-
-def _host_is_safe(host: str) -> bool:
-    """Resolve ``host`` and require every address to be a public IP."""
-    if not host:
-        return False
-    low = host.lower()
-    if low in ("localhost",) or low.endswith(".local") or low.endswith(".internal"):
-        return False
-    # Literal IP?
-    try:
-        ipaddress.ip_address(host)
-        return _is_public_ip(host)
-    except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, UnicodeError, OSError):
-        return False
-    addrs = {info[4][0] for info in infos}
-    return bool(addrs) and all(_is_public_ip(str(a)) for a in addrs)
-
-
-def validate_url(raw: str, *, require_safe_host: bool = True) -> str:
-    """Normalise + validate a crawl URL. Returns the cleaned URL.
-
-    Rejects non-http(s) schemes and (optionally) hosts that resolve to
-    private / loopback / reserved addresses (SSRF protection).
-    """
-    raw = (raw or "").strip()
-    if not raw:
-        raise URLValidationError("URL is required.")
-    if "://" not in raw:
-        raw = "https://" + raw
-    parsed = urlparse(raw)
-    if parsed.scheme not in ("http", "https"):
-        raise URLValidationError("Only http and https URLs are supported.")
-    if not parsed.hostname:
-        raise URLValidationError("URL has no host.")
-    if require_safe_host and not _host_is_safe(parsed.hostname):
-        raise URLValidationError(
-            "URL host is not reachable on the public internet (or is a private address)."
-        )
-    return parsed.geturl()
-
-
-# ────────────────────────── robots + sitemap ──────────────────────────
-
-
-async def _pin_public_target(url: str) -> PinnedTarget:
-    """Resolve and validate a crawl hop, returning a connection pinned to it."""
-    try:
-        return await asyncio.to_thread(resolve_public_target, url)
-    except UnsafeDestinationError as exc:
-        if exc.reason == REASON_UNRESOLVABLE:
-            raise URLValidationError("URL host could not be resolved.") from exc
-        raise URLValidationError(
-            "URL host is not reachable on the public internet (or is a private address)."
-        ) from exc
-
-
-async def _fetch(client, url: str) -> tuple[int, str, str]:
-    """GET a URL with SSRF validation on every redirect hop.
-
-    Validating only the initial hostname is unsafe because an attacker can
-    redirect a public URL to loopback/private/link-local space. Each target is
-    resolved and checked before the next request.
-    """
-    current = validate_url(url, require_safe_host=False)
-    resp = None
-    for _ in range(5):
-        # Resolve once, validate every address, and connect to that address.
-        # The connection cannot be rebound to a private IP between the check
-        # and the request because the request never resolves the hostname.
-        target = await _pin_public_target(current)
-        resp = await pinned_request(client, "GET", target, follow_redirects=False)
-        if resp.status_code not in {301, 302, 303, 307, 308}:
-            break
-        location = resp.headers.get("location")
-        if not location:
-            break
-        current = validate_url(urljoin(current, location), require_safe_host=False)
-    if resp is None:
-        raise URLValidationError("No response received.")
-    ctype = resp.headers.get("content-type", "")
-    raw = resp.content[:MAX_BYTES]
-    try:
-        text = raw.decode(resp.encoding or "utf-8", errors="replace")
-    except (LookupError, TypeError):
-        text = raw.decode("utf-8", errors="replace")
-    return resp.status_code, ctype, text
-
-
-def _load_robots(base_url: str) -> Optional[urllib.robotparser.RobotFileParser]:
-    parsed = urlparse(base_url)
-    robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
-    rp = urllib.robotparser.RobotFileParser()
-    rp.set_url(robots_url)
-    try:
-        rp.read()
-        return rp
-    except Exception:  # noqa: BLE001 — robots is best-effort
-        return None
-
-
-_SITEMAP_LOC_RE = re.compile(r"<loc>\s*(.*?)\s*</loc>", re.IGNORECASE | re.DOTALL)
-
-
-async def discover_sitemap_urls(
-    client, base_url: str, limit: int, extra_roots: Optional[list[str]] = None
-) -> list[str]:
-    """Discover page URLs from sitemaps.
-
-    Reads any ``Sitemap:`` directives declared in robots.txt (``extra_roots`` —
-    what Googlebot does) *and* the conventional ``/sitemap.xml`` /
-    ``/sitemap_index.xml`` locations, following one level of sitemap-index
-    nesting. Aggregates across all of them up to ``limit`` (a site may split its
-    URLs across several sitemaps, e.g. ford.com's parts/accessories sitemaps).
-    """
-    parsed = urlparse(base_url)
-    roots: list[str] = []
-    for r in list(extra_roots or []) + [
-        f"{parsed.scheme}://{parsed.netloc}/sitemap.xml",
-        f"{parsed.scheme}://{parsed.netloc}/sitemap_index.xml",
-    ]:
-        if r and r not in roots:
-            roots.append(r)
-
-    found: list[str] = []
-    seen_child: set[str] = set()
-    for root in roots:
-        if len(found) >= limit:
-            break
-        try:
-            status, ctype, text = await _fetch(client, root)
-        except Exception:  # noqa: BLE001
-            continue
-        if status != 200 or ("xml" not in ctype and "<loc>" not in text):
-            continue
-        for loc in _SITEMAP_LOC_RE.findall(text):
-            loc = loc.strip()
-            if loc.endswith(".xml"):
-                if loc in seen_child:
-                    continue
-                seen_child.add(loc)
-                try:
-                    s2, _c2, t2 = await _fetch(client, loc)
-                    if s2 == 200:
-                        found.extend(u.strip() for u in _SITEMAP_LOC_RE.findall(t2))
-                except Exception:  # noqa: BLE001
-                    continue
-            else:
-                found.append(loc)
-            if len(found) >= limit:
-                break
-    # de-dupe, preserve order
-    out: list[str] = []
-    s: set[str] = set()
-    for u in found:
-        if u not in s:
-            s.add(u)
-            out.append(u)
-    return out[:limit]
-
-
-# ────────────────────────── scope rules ──────────────────────────
-
-
-def _same_site(url: str, base: str, allowed_domains: list[str]) -> bool:
-    h = urlparse(url).hostname or ""
-    bh = urlparse(base).hostname or ""
-    if not h:
-        return False
-    if h == bh:
-        return True
-    if allowed_domains and any(h == d or h.endswith("." + d) for d in allowed_domains):
-        return True
-    # allow subdomains of the base registrable host by default
-    return h.endswith("." + bh) or bh.endswith("." + h)
-
-
-def _path_allowed(url: str, include: list[str], exclude: list[str]) -> bool:
-    path = urlparse(url).path or "/"
-    if exclude and any(path.startswith(p) for p in exclude):
-        return False
-    if include:
-        return any(path.startswith(p) for p in include)
-    return True
-
-
-_NON_PAGE_EXT = (
-    ".pdf",
-    ".zip",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".gif",
-    ".svg",
-    ".webp",
-    ".mp4",
-    ".mp3",
-    ".css",
-    ".js",
-    ".ico",
-    ".woff",
-    ".woff2",
-    ".ttf",
-    ".xml",
-    ".json",
-    ".doc",
-    ".docx",
-    ".xls",
-    ".xlsx",
-    ".ppt",
-    ".pptx",
-    ".dmg",
-    ".exe",
+from app.services.website_crawler.discovery import (
+    _auth_headers,
+    _load_robots,
+    _looks_like_page,
+    _path_allowed,
+    _same_site,
+    discover_sitemap_urls,
+)
+from app.services.website_crawler.engine import (
+    _Engine,
+    _add_log,
+    _bump,
+    _flush_counts,
+    _log,
+    _maker,
+    _next_crawl_at,
+)
+from app.services.website_crawler.safety import (
+    CLAIM_BATCH,
+    FETCH_TIMEOUT,
+    HARD_PAGE_CAP,
+    HEARTBEAT_EVERY,
+    MAX_ROBOTS_CRAWL_DELAY,
+    MAX_WORKERS,
+    STALE_LEASE_SECONDS,
+    USER_AGENT,
+    URLValidationError,
+    _fetch,
+    is_safe_render_request,
+    validate_url,
 )
 
-
-def _looks_like_page(url: str) -> bool:
-    path = urlparse(url).path.lower()
-    return not path.endswith(_NON_PAGE_EXT)
-
-
-# ────────────────────────── orchestration ──────────────────────────
-
-
-def _auth_headers(auth: dict) -> tuple[dict, Optional[tuple]]:
-    """Build (headers, basic_auth) from a website auth_config dict."""
-    headers: dict[str, str] = {"User-Agent": USER_AGENT}
-    basic = None
-    if not auth:
-        return headers, basic
-    atype = (auth.get("type") or "").lower()
-    if atype in ("bearer", "token") and auth.get("token"):
-        headers["Authorization"] = f"Bearer {auth['token']}"
-    elif atype == "basic" and auth.get("username"):
-        basic = (auth.get("username", ""), auth.get("password", ""))
-    elif atype == "cookie" and auth.get("value"):
-        headers["Cookie"] = auth["value"]
-    elif atype in ("api_key", "header") and auth.get("header"):
-        headers[auth["header"]] = auth.get("value", "")
-    return headers, basic
-
-
-async def _add_log(
-    session: AsyncSession,
-    job: CrawlJob,
-    url: Optional[str],
-    status: str,
-    level: str,
-    message: str,
-) -> None:
-    session.add(
-        CrawlLog(
-            job_id=job.id,
-            website_id=job.website_id,
-            url=(url or "")[:2048] or None,
-            status=status[:40] if status else None,
-            level=level,
-            message=(message or "")[:4000] or None,
-        )
-    )
-
-
-def _maker():
-    """Return the async sessionmaker, initialising the engine on first use."""
-    from app.database.session import AsyncSessionLocal, init_engine
-
-    if AsyncSessionLocal is None:
-        init_engine()
-    from app.database.session import AsyncSessionLocal as Maker
-
-    return Maker
-
-
-# ────────────────────────── distributed engine ──────────────────────────
-
-
-class _Engine:
-    """Shared, mutable state for one distributed crawl.
-
-    All workers + the controller live in a single asyncio event loop, so plain
-    Python attributes are safe to share without locks (mutations never span an
-    ``await``). Each worker still owns its **own** DB session/connection — the
-    frontier table is the only coordination point.
-    """
-
-    def __init__(
-        self,
-        *,
-        website,
-        job_id,
-        mode,
-        base,
-        base_path,
-        include,
-        exclude,
-        allowed,
-        max_pages,
-        max_depth,
-        robots,
-        robots_delay,
-        politeness,
-        render_js,
-        max_workers,
-    ):
-        self.website = website
-        self.job_id = job_id
-        self.website_id = website.id
-        self.org_id = website.organization_id
-        self.mode = mode
-        self.base = base
-        self.base_path = base_path
-        self.include = include
-        self.exclude = exclude
-        self.allowed = allowed
-        self.max_pages = max_pages
-        self.max_depth = max_depth
-        self.robots = robots
-        self.robots_delay = robots_delay  # seconds (robots Crawl-delay)
-        self.politeness = politeness  # seconds (user crawl_delay_ms)
-        self.render_js = render_js
-        self.max_workers = max_workers
-        # live, adaptive state
-        self.target = min(DEFAULT_TARGET, max_workers)
-        self.processed = 0  # pages fetched (counts to cap)
-        self.inflight = 0
-        self.chunks_total = 0
-        self.recent: deque = deque(maxlen=40)  # (ok: bool, latency: float)
-        self.host_last: dict[str, float] = {}
-        self.control = CrawlJobStatus.crawling  # crawling | paused | cancelled
-        self.stop = asyncio.Event()
-        self.render_warned = False
-        # Buffered counter deltas, flushed to the shared crawl_jobs row in a
-        # short, single-row transaction (see ``_bump`` / ``_flush_counts``).
-        # Holding the hot crawl_jobs row lock across a worker's whole batch —
-        # alongside frontier/page row locks — caused cross-worker deadlocks.
-        self._pending = {"completed": 0, "failed": 0, "skipped": 0, "chunks": 0}
-
-
-async def _log(session, *, job_id, website_id, url, status, level, message) -> None:
-    session.add(
-        CrawlLog(
-            job_id=job_id,
-            website_id=website_id,
-            url=(url or "")[:2048] or None,
-            status=(status or "")[:40] or None,
-            level=level,
-            message=(message or "")[:4000] or None,
-        )
-    )
-
-
-def _bump(engine: "_Engine", **deltas) -> None:
-    """Buffer job counter increments in memory (no DB I/O, no locks).
-
-    Mutations never span an ``await`` so this is safe to call from any worker
-    on the shared engine without a lock. The buffered totals are written to the
-    ``crawl_jobs`` row by :func:`_flush_counts`.
-    """
-    for key in ("completed", "failed", "skipped", "chunks"):
-        if deltas.get(key):
-            engine._pending[key] += deltas[key]
-
-
-def _is_deadlock(err: BaseException) -> bool:
-    """True if ``err`` wraps a Postgres deadlock (asyncpg DeadlockDetectedError)."""
-    orig = getattr(err, "orig", None)
-    name = type(orig).__name__ if orig is not None else type(err).__name__
-    return "DeadlockDetected" in name or "deadlock detected" in str(err).lower()
-
-
-async def _flush_counts(engine: "_Engine") -> None:
-    """Flush buffered counter deltas to the shared ``crawl_jobs`` row.
-
-    Runs in its **own** short-lived transaction that touches only the single
-    job row — it never holds frontier/page locks — so concurrent flushes (even
-    across processes) can only serialize, not deadlock. A deadlock-retry guard
-    covers the rare contention with the controller's telemetry update; on final
-    failure the deltas are returned to the buffer for the next flush.
-    """
-    pending = engine._pending
-    if not any(pending.values()):
-        return
-    # Snapshot + reset synchronously (no await in between → no lost increments).
-    snapshot = dict(pending)
-    for key in pending:
-        pending[key] = 0
-
-    values = {}
-    if snapshot["completed"]:
-        values["pages_completed"] = CrawlJob.pages_completed + snapshot["completed"]
-    if snapshot["failed"]:
-        values["pages_failed"] = CrawlJob.pages_failed + snapshot["failed"]
-    if snapshot["skipped"]:
-        values["pages_skipped"] = CrawlJob.pages_skipped + snapshot["skipped"]
-    if snapshot["chunks"]:
-        values["chunks_created"] = CrawlJob.chunks_created + snapshot["chunks"]
-
-    Maker = _maker()
-    for attempt in range(5):
-        try:
-            async with Maker() as session:
-                await session.execute(
-                    update(CrawlJob)
-                    .where(CrawlJob.id == engine.job_id)
-                    .values(**values)
-                )
-                await session.commit()
-            return
-        except DBAPIError as e:
-            if _is_deadlock(e) and attempt < 4:
-                await asyncio.sleep(0.05 * (2**attempt))
-                continue
-            # Give the increments back so the next flush retries them, then bail
-            # — counter telemetry must never abort the crawl.
-            for key, val in snapshot.items():
-                engine._pending[key] += val
-            log.warning("counter_flush_failed job=%s err=%s", engine.job_id, e)
-            return
-        except Exception as e:  # noqa: BLE001 — telemetry must not kill the crawl
-            for key, val in snapshot.items():
-                engine._pending[key] += val
-            log.warning("counter_flush_error job=%s err=%s", engine.job_id, e)
-            return
+log = logging.getLogger("app.crawler")
 
 
 async def run_crawl(job_id) -> None:
@@ -894,22 +425,6 @@ async def _render_html(engine: "_Engine", url: str) -> Optional[str]:
     except Exception as e:  # noqa: BLE001
         log.warning("js_render_failed url=%s err=%s", url, e)
         return None
-
-
-def is_safe_render_request(url: str) -> bool:
-    """Return whether a browser-rendered request is safe to allow.
-
-    This pure helper keeps the Playwright SSRF policy directly testable
-    without requiring a browser binary in the backend unit-test environment.
-    """
-    scheme = urlparse(url).scheme.lower()
-    if scheme in {"about", "data", "blob"}:
-        return True
-    try:
-        validate_url(url)
-    except URLValidationError:
-        return False
-    return True
 
 
 async def _process_one(
@@ -1295,26 +810,3 @@ async def _mark_deleted_pages(
             await session.execute(
                 delete(DocumentChunk).where(DocumentChunk.website_page_id == page.id)
             )
-
-
-def _next_crawl_at(frequency: str) -> Optional[datetime]:
-    from datetime import timedelta
-
-    now = datetime.now(timezone.utc)
-    delta = {
-        "hourly": timedelta(hours=1),
-        "daily": timedelta(days=1),
-        "weekly": timedelta(weeks=1),
-        "monthly": timedelta(days=30),
-    }.get(frequency)
-    return (now + delta) if delta else None
-
-
-__all__ = [
-    "validate_url",
-    "URLValidationError",
-    "html_to_markdown",
-    "classify_url",
-    "discover_sitemap_urls",
-    "run_crawl",
-]

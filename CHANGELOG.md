@@ -20,10 +20,14 @@ below is under **Unreleased** until the first release is tagged.
   and error-event persistence stamp reason-logged service context.
   Catalogue seeding (plans/products) and feature-flag resolution
   (cohort overrides) stamp scoped service context and restore the
-  caller's tenant pin. Remaining unstamped paths (workers,
-  widget/API-key resolution, inbound webhooks, identity bootstrap)
-  are listed in `docs/security/ROW-LEVEL-SECURITY.md`; still inert
-  until the `oraone_app` role switch.
+  caller's tenant pin. Public widget and API-key resolution stamp a
+  scoped service context for the key lookup only, then pin the
+  resolved organization (API keys only after secret/expiry verify);
+  unknown or unverified keys leave no context and a stamp failure is
+  HTTP 503. Remaining unstamped paths (workers, inbound webhooks,
+  identity bootstrap / org creation / invite acceptance) are listed
+  in `docs/security/ROW-LEVEL-SECURITY.md`; still inert until the
+  `oraone_app` role switch.
 - `backend/tests/test_rls_live_pg.py` proves the policies bite against
   real PostgreSQL in CI (`SET LOCAL ROLE oraone_app`): unstamped reads
   zero tenant rows, wrong-tenant writes fail `WITH CHECK`, user-only

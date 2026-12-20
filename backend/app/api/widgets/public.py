@@ -56,6 +56,7 @@ from app.database.models.agent import Agent, AgentStatus
 from app.database.models.widget import Widget, WidgetStatus
 from app.database.models.widget_event import WidgetEventType
 from app.database.models.widget_session import WidgetSession
+from app.database.rls import RLSContextError
 from app.database.session import get_db
 from app.middleware.rate_limit import _client_ip
 from app.schemas.widget import (
@@ -96,6 +97,22 @@ _MAX_CONTEXT_KEYS = {
 # ─────────────────── guards ───────────────────
 
 
+async def _resolve_widget(session: AsyncSession, public_key: str) -> Optional[Widget]:
+    """Resolve by public key, pinning the widget's tenant (RLS stage 3).
+
+    ``get_widget_by_key`` stamps the resolved organization on the session;
+    if that stamp cannot be applied, fail closed with 503 instead of
+    serving the request unstamped.
+    """
+    try:
+        return await widget_service.get_widget_by_key(session, public_key)
+    except RLSContextError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Widget context could not be established. Please retry.",
+        ) from None
+
+
 async def _load_live_widget(
     session: AsyncSession,
     public_key: str,
@@ -111,7 +128,7 @@ async def _load_live_widget(
     can forge them. It is kept as a browser-side guard, not as authentication.
     Visitor data is protected by the per-visitor session token instead.
     """
-    widget = await widget_service.get_widget_by_key(session, public_key)
+    widget = await _resolve_widget(session, public_key)
     if widget is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Widget not found.")
     if require_published and widget.status != WidgetStatus.published:
@@ -250,7 +267,7 @@ async def widget_config(
     # indistinguishable from unknown keys here: the dashboard preview reads
     # the authenticated widget record, so nothing legitimate needs an
     # unpublished widget's branding/settings over this unauthenticated route.
-    widget = await widget_service.get_widget_by_key(session, key)
+    widget = await _resolve_widget(session, key)
     if widget is None or widget.status != WidgetStatus.published:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Widget not found.")
     domains = await widget_service.widget_domains(session, widget.id)
