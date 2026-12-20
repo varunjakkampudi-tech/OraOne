@@ -45,8 +45,8 @@ USER = uuid.uuid4()
 CHANGED_WRITE_ROUTES = [
     ("app.api.agent_versioning.routes", "publish_version", "AGENTS_WRITE"),
     ("app.api.agent_versioning.routes", "restore_version", "AGENTS_WRITE"),
-    ("app.api.agents.routes", "create_agent", "AGENTS_WRITE"),
-    ("app.api.agents.routes", "update_agent", "AGENTS_WRITE"),
+    ("app.api.agents.collection", "create_agent", "AGENTS_WRITE"),
+    ("app.api.agents.item", "update_agent", "AGENTS_WRITE"),
     ("app.api.ai_models.routes", "clarify_agent", "AGENTS_WRITE"),
     ("app.api.assistants.routes", "run_assistant", "CHAT_USE"),
     ("app.api.channels.routes", "update_domains", "AGENTS_WRITE"),

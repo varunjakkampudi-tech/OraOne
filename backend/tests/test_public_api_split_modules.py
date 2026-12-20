@@ -22,3 +22,14 @@ def test_route_inventory_unchanged() -> None:
     }
     assert "/api/v1/ping" in paths or any(p.endswith("/ping") for p in paths)
     assert len(paths) >= 15
+
+
+def test_aggregator_paths_not_doubled() -> None:
+    """Paths through the aggregator must be single-prefixed /api/v1/..."""
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.include_router(routes.router)
+    paths = set(app.openapi()["paths"])
+    assert "/api/v1/ping" in paths
+    assert not any(p.startswith("/api/v1/api/v1") for p in paths)

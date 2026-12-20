@@ -16,7 +16,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api.workflows import definitions as wf_definitions
+from app.api.workflows import helpers as wf_helpers
 from app.api.workflows import routes as wf_routes
+from app.api.workflows import runs as wf_runs
+from app.api.workflows import versions as wf_versions
 from app.database.models.workflow import (
     RunStatus,
     RunStepStatus,
@@ -601,9 +605,11 @@ class StoreRepo:
 
 @pytest.fixture
 def api(monkeypatch):
-    monkeypatch.setattr(wf_routes, "audit", lambda *a, **k: None)
+    for module in (wf_definitions, wf_runs, wf_versions):
+        monkeypatch.setattr(module, "audit", lambda *a, **k: None)
     monkeypatch.setattr(wf_routes.usage_service, "enforce_quota", _noop_async)
-    monkeypatch.setattr(wf_routes, "WorkflowRepository", StoreRepo)
+    monkeypatch.setattr(wf_definitions, "WorkflowRepository", StoreRepo)
+    monkeypatch.setattr(wf_helpers, "WorkflowRepository", StoreRepo)
     StoreRepo.store = {"workflows": {}, "steps": {}, "runs": {}}
 
     state = SimpleNamespace(
@@ -631,7 +637,7 @@ def api(monkeypatch):
     async def recorder_resume(run_id, *, approved, note=""):
         state.resumed.append((run_id, approved))
 
-    monkeypatch.setattr(wf_routes, "resume_run", recorder_resume)
+    monkeypatch.setattr(wf_runs, "resume_run", recorder_resume)
 
     app = FastAPI()
     app.include_router(wf_routes.router)

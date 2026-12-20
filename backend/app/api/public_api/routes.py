@@ -61,7 +61,9 @@ from app.api.public_api.resources import (
     usage_v1,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["public-api"])
+# No prefix here: sub-routers carry "/api/v1" and FastAPI applies an
+# including router's prefix to included routes, which would double it.
+router = APIRouter(tags=["public-api"])
 router.include_router(chat.router)
 router.include_router(resources.router)
 
