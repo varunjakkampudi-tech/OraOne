@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
 
-from app.api.marketplace import routes
+from app.api.marketplace import installations, reviews, routes
 from app.database.models.marketplace import InstallStatus
 from app.database.models.marketplace_review import MarketplaceReview
 from app.middleware.org_context import OrgContext
@@ -102,7 +102,8 @@ def _sql(stmt) -> str:
 
 @pytest.fixture(autouse=True)
 def _no_audit(monkeypatch):
-    monkeypatch.setattr(routes, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(installations, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(reviews, "audit", lambda *a, **k: None)
 
 
 def test_unknown_listing_is_not_found():
