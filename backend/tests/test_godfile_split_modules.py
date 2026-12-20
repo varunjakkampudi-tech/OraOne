@@ -37,5 +37,8 @@ def test_split_routers_keep_original_paths() -> None:
     app.include_router(chat_router)
     paths = set(TestClient(app).get("/openapi.json").json()["paths"])
     assert {"/api/widget/config", "/api/widget/chat", "/api/widget/lead"} <= paths
-    assert {"/api/conversations", "/api/conversations/{conversation_id}/stream"} <= paths
+    assert {
+        "/api/conversations",
+        "/api/conversations/{conversation_id}/stream",
+    } <= paths
     assert not any("api/widget/api" in p for p in paths)
