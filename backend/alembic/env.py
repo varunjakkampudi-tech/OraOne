@@ -76,6 +76,10 @@ def run_migrations_online() -> None:
         # LEVEL SECURITY (migration 0081) deliberately, not by owner
         # bypass. See docs/security/ROW-LEVEL-SECURITY.md.
         connection.execute(text("SELECT set_config('app.bypass_rls', 'on', false)"))
+        # Commit the autobegun transaction: the stamp is session-level so
+        # it survives, and Alembic must own transaction state from here
+        # (autocommit_block migrations assert on it).
+        connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

@@ -108,7 +108,16 @@ $$
 """
 
 
+_HELPER_FUNCTIONS = ("app_current_org_id", "app_current_user_id")
+
+
 def upgrade() -> None:
+    # The policy predicates call these helpers; with policies widened
+    # TO PUBLIC every role subject to them needs EXECUTE (0078 granted
+    # it to oraone_app only, which made owner queries error instead of
+    # failing closed).
+    for fn in _HELPER_FUNCTIONS:
+        op.execute(f"GRANT EXECUTE ON FUNCTION public.{fn}() TO PUBLIC")
     # Audience first (owner gets the predicate), then FORCE (owner is
     # subject to it). The reverse order would default-deny the owner
     # for the duration of the migration transaction.
@@ -119,3 +128,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(_FORCE_TABLES.format(verb="NO FORCE"))
     op.execute(_RECREATE_POLICIES.format(audience=APP_ROLE))
+    for fn in _HELPER_FUNCTIONS:
+        op.execute(f"REVOKE ALL ON FUNCTION public.{fn}() FROM PUBLIC")
+        op.execute(f"GRANT EXECUTE ON FUNCTION public.{fn}() TO {APP_ROLE}")

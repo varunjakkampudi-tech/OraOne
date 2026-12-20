@@ -47,7 +47,12 @@ def test_policy_expressions_are_preserved_not_rewritten() -> None:
     # hand-write a predicate that could drift from stages 1-3.
     assert "FROM pg_policies" in source
     assert "p.qual" in source and "p.with_check" in source
-    assert "app_current_org_id" not in source.split('"""', 2)[-1]
+    # Helper names may appear only for EXECUTE grants, never as a
+    # hand-written predicate call.
+    assert "app_current_org_id()" not in source.split('"""', 2)[-1].replace(
+        "public.{fn}()", ""
+    )
+    assert "GRANT EXECUTE" in source
 
 
 def test_fails_loudly_without_stage_policies() -> None:
