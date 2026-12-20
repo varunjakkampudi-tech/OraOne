@@ -101,6 +101,11 @@ async def test_login_fails_safely_when_token_store_unreachable(monkeypatch):
 
     from app.schemas.auth import VerifyLoginOtpRequest
     from app.services import auth_service, token_service
+    from app.services.auth_service import (
+        email_code as auth_email_code,
+        sessions as auth_sessions,
+        email_change as auth_email_change,
+    )
 
     class _FakeUser:
         auth_subject = "sub-1"
@@ -135,8 +140,13 @@ async def test_login_fails_safely_when_token_store_unreachable(monkeypatch):
         def delete(self, key):
             return None
 
-    monkeypatch.setattr(auth_service, "UserRepository", lambda session: _FakeUsers())
-    monkeypatch.setattr(auth_service, "_cache", lambda: _FakeOtpCache())
+    monkeypatch.setattr(auth_email_code, "UserRepository", lambda session: _FakeUsers())
+    monkeypatch.setattr(auth_sessions, "UserRepository", lambda session: _FakeUsers())
+    monkeypatch.setattr(
+        auth_email_change, "UserRepository", lambda session: _FakeUsers()
+    )
+    monkeypatch.setattr(auth_email_code, "_cache", lambda: _FakeOtpCache())
+    monkeypatch.setattr(auth_email_change, "_cache", lambda: _FakeOtpCache())
 
     def _broken_issue(**kwargs):
         raise ConnectionError("redis unreachable")

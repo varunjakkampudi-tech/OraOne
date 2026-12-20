@@ -7,6 +7,18 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### RLS FORCE: owner subject to tenant policies (20 December 2026)
+
+- Migration `0081_rls_force` recreates every `tenant_isolation*`
+  policy `TO PUBLIC` (command/`USING`/`WITH CHECK` preserved exactly)
+  and sets `FORCE ROW LEVEL SECURITY` on every policy table, so a
+  non-superuser table-owner connection fails closed instead of
+  bypassing tenant isolation. Alembic stamps the explicit service
+  context for its own connection so data migrations keep working.
+  Static pins plus a live-PostgreSQL owner proof (zero rows
+  unstamped, pinned tenant only, wrong-tenant write rejected) run in
+  CI. RLS remains inert until the `oraone_app` role cutover.
+
 ### RLS stamps: workers, inbound webhooks, identity (20 December 2026)
 
 - Every background own-session site now opens through a reason-logged

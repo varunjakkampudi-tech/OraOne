@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.api.marketplace import routes
+from app.api.marketplace import installations, reviews, routes
 from app.database.models.workflow import StepType, WorkflowTrigger
 from app.services import marketplace as catalog
 
@@ -158,7 +158,8 @@ def _pctx():
 
 @pytest.fixture(autouse=True)
 def _no_audit(monkeypatch):
-    monkeypatch.setattr(routes, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(installations, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(reviews, "audit", lambda *a, **k: None)
 
 
 def test_install_of_unconnected_integration_is_refused_with_requires_message():

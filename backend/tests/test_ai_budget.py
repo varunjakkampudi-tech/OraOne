@@ -16,6 +16,11 @@ from fastapi import HTTPException
 
 import conftest
 from app.services import usage_service
+from app.services.usage_service import (
+    metering as usage_metering,
+    reservations as usage_reservations,
+    ai_reservations as usage_ai_reservations,
+)
 from app.services.rag_service import RetrievedChunk
 
 
@@ -30,7 +35,8 @@ async def test_reservation_larger_than_the_limit_is_refused(monkeypatch):
     async def _plan_for(_session, _org):
         return SimpleNamespace(limits={"ai_tokens_per_month": 100})
 
-    monkeypatch.setattr(usage_service, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_metering, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_reservations, "_plan_for", _plan_for)
     assert (
         await conftest.REAL_RESERVE_METERED(None, uuid.uuid4(), "ai_tokens", 500)
         is False
@@ -48,8 +54,9 @@ async def test_unlimited_plan_always_reserves(monkeypatch):
         recorded.append(amount)
         return amount
 
-    monkeypatch.setattr(usage_service, "_plan_for", _plan_for)
-    monkeypatch.setattr(usage_service, "record_usage", _record)
+    monkeypatch.setattr(usage_metering, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_reservations, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_reservations, "record_usage", _record)
     assert (
         await conftest.REAL_RESERVE_METERED(None, uuid.uuid4(), "ai_tokens", 500)
         is True
@@ -65,7 +72,7 @@ async def test_settle_refunds_an_overestimate(monkeypatch):
         recorded.append(amount)
         return 0
 
-    monkeypatch.setattr(usage_service, "record_usage", _record)
+    monkeypatch.setattr(usage_reservations, "record_usage", _record)
     await conftest.REAL_SETTLE_METERED(
         None, uuid.uuid4(), "ai_tokens", reserved=500, actual=120
     )
@@ -80,7 +87,7 @@ async def test_settle_charges_an_underestimate(monkeypatch):
         recorded.append(amount)
         return 0
 
-    monkeypatch.setattr(usage_service, "record_usage", _record)
+    monkeypatch.setattr(usage_reservations, "record_usage", _record)
     await conftest.REAL_SETTLE_METERED(
         None, uuid.uuid4(), "ai_tokens", reserved=100, actual=180
     )
@@ -104,7 +111,8 @@ async def test_failed_call_is_refunded_in_full(monkeypatch):
     async def _one(*_args, **_kwargs):
         return [_chunk("Refunds take five days.")]
 
-    monkeypatch.setattr(usage_service, "settle_metered", _settle)
+    monkeypatch.setattr(usage_reservations, "settle_metered", _settle)
+    monkeypatch.setattr(usage_ai_reservations, "settle_metered", _settle)
     monkeypatch.setattr(rag_answer, "get_provider", lambda: _Failing())
     monkeypatch.setattr(rag_answer.rag_service, "hybrid_search", _one)
 
@@ -138,7 +146,8 @@ async def test_exhausted_budget_answers_from_passages_without_a_model_call(monke
     async def _one(*_args, **_kwargs):
         return [_chunk("Refunds take five days.")]
 
-    monkeypatch.setattr(usage_service, "reserve_metered", _no_budget)
+    monkeypatch.setattr(usage_reservations, "reserve_metered", _no_budget)
+    monkeypatch.setattr(usage_ai_reservations, "reserve_metered", _no_budget)
     monkeypatch.setattr(rag_answer, "get_provider", lambda: _Provider())
     monkeypatch.setattr(rag_answer.rag_service, "hybrid_search", _one)
 
@@ -162,7 +171,8 @@ async def test_agent_runtime_refuses_with_402_when_the_budget_is_used_up(monkeyp
     async def _no_budget(*_args, **_kwargs):
         return False
 
-    monkeypatch.setattr(usage_service, "reserve_metered", _no_budget)
+    monkeypatch.setattr(usage_reservations, "reserve_metered", _no_budget)
+    monkeypatch.setattr(usage_ai_reservations, "reserve_metered", _no_budget)
     monkeypatch.setattr(
         agent_runtime, "get_provider", lambda: SimpleNamespace(chat=None)
     )
@@ -253,7 +263,8 @@ async def test_concurrent_reservations_cannot_exceed_the_limit(monkeypatch):
     async def _plan_for(_session, _org):
         return SimpleNamespace(limits={"ai_tokens_per_month": 100})
 
-    monkeypatch.setattr(usage_service, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_metering, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_reservations, "_plan_for", _plan_for)
 
     async def _attempt():
         async with maker() as session:
@@ -283,8 +294,10 @@ async def test_monthly_refusal_returns_the_daily_reservation(monkeypatch):
     async def _settle(_session, _org, metric, reserved, actual):
         calls.append(("settle", metric, actual - reserved))
 
-    monkeypatch.setattr(usage_service, "reserve_metered", _reserve)
-    monkeypatch.setattr(usage_service, "settle_metered", _settle)
+    monkeypatch.setattr(usage_reservations, "reserve_metered", _reserve)
+    monkeypatch.setattr(usage_ai_reservations, "reserve_metered", _reserve)
+    monkeypatch.setattr(usage_reservations, "settle_metered", _settle)
+    monkeypatch.setattr(usage_ai_reservations, "settle_metered", _settle)
 
     assert await usage_service.reserve_ai_tokens(None, uuid.uuid4(), 40) is False
     assert calls == [
@@ -353,7 +366,8 @@ async def test_daily_cap_refuses_the_call_that_would_exceed_it(monkeypatch):
     async def _plan_for(_session, _org):
         return SimpleNamespace(limits={"ai_tokens_per_month": -1})
 
-    monkeypatch.setattr(usage_service, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_metering, "_plan_for", _plan_for)
+    monkeypatch.setattr(usage_reservations, "_plan_for", _plan_for)
     try:
         async with maker() as session:
             # The monthly counter is not a constraint here; only the daily cap is.

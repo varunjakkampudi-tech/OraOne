@@ -8,7 +8,7 @@ from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 # Make `app.*` imports resolvable when alembic is invoked from /app/backend.
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +70,16 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        # Migrations are a trusted operator path: stamp the explicit
+        # RLS service context (session-level) so data migrations run
+        # as a non-superuser table owner keep working under FORCE ROW
+        # LEVEL SECURITY (migration 0081) deliberately, not by owner
+        # bypass. See docs/security/ROW-LEVEL-SECURITY.md.
+        connection.execute(text("SELECT set_config('app.bypass_rls', 'on', false)"))
+        # Commit the autobegun transaction: the stamp is session-level so
+        # it survives, and Alembic must own transaction state from here
+        # (autocommit_block migrations assert on it).
+        connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

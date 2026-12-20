@@ -18,6 +18,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.services import auth_service, email_service, token_service, turnstile
+from app.services.auth_service import (
+    email_code as auth_email_code,
+    email_change as auth_email_change,
+    common as auth_common,
+    sessions as auth_sessions,
+)
 from app.services.cache import InProcessCacheBackend
 
 SUBJECT = "sub-email-change"
@@ -43,8 +49,9 @@ def stores(monkeypatch):
     codes = InProcessCacheBackend()
     guard = InProcessCacheBackend()
     tokens = InProcessCacheBackend()
-    monkeypatch.setattr(auth_service, "_cache", lambda: codes)
-    monkeypatch.setattr(auth_service, "get_shared_cache", lambda namespace: guard)
+    monkeypatch.setattr(auth_email_code, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_email_change, "_cache", lambda: codes)
+    monkeypatch.setattr(auth_common, "get_shared_cache", lambda namespace: guard)
     monkeypatch.setattr(token_service, "_cache", lambda: tokens)
     return SimpleNamespace(codes=codes, guard=guard, tokens=tokens)
 
@@ -77,7 +84,9 @@ def users(monkeypatch):
         async def get_by_email(self, email):
             return by_email.get(email.strip().lower())
 
-    monkeypatch.setattr(auth_service, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_code, "UserRepository", _Users)
+    monkeypatch.setattr(auth_sessions, "UserRepository", _Users)
+    monkeypatch.setattr(auth_email_change, "UserRepository", _Users)
     return SimpleNamespace(by_subject=by_subject, by_email=by_email)
 
 

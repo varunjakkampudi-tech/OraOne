@@ -5,8 +5,8 @@ Tenant isolation is enforced today by application queries
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
 line of defence. **RLS is not yet enforcing anything in production**:
-stages 0–3 prep below are installed but inert until the cutover stage
-switches the application to the non-owner role. Do not claim otherwise
+stages 0–3 prep plus FORCE below are installed but inert until the
+cutover stage switches the application to the non-owner role. Do not claim otherwise
 in product copy.
 
 ## Audit findings (19 December 2026)
@@ -224,12 +224,30 @@ In order, each step verified before the next:
    HTTP tests against a real PostgreSQL as that role, including a
    direct proof that an unstamped session reads zero tenant rows and a
    wrong-tenant session cannot read or write another tenant's rows.
-4. Only then consider `FORCE ROW LEVEL SECURITY` (protects against a
-   future owner-role connection being used for tenant queries) and
-   update product/security copy to say RLS is enforced.
+4. ~~Only then consider `FORCE ROW LEVEL SECURITY`~~ Done 20 December
+   2026 (migration `0081_rls_force`, ahead of cutover): every
+   `tenant_isolation*` policy was recreated `TO PUBLIC` with its
+   command/`USING`/`WITH CHECK` preserved exactly, then `FORCE ROW
+   LEVEL SECURITY` was set on every policy table, so a non-superuser
+   owner connection fails closed instead of bypassing. Runtime today
+   is unchanged (the app still connects as superuser, which bypasses
+   RLS regardless); Alembic stamps the service context for its own
+   connection so data migrations as a non-superuser owner work
+   deliberately. Proof: `backend/tests/test_rls_force.py` (static
+   order/reversal pins) and the FORCE case in
+   `backend/tests/test_rls_live_pg.py` (CI, real PostgreSQL: FORCE on
+   + `TO PUBLIC` for every policy, and a scratch table owned by a
+   fresh non-superuser role returning zero rows unstamped, only the
+   pinned tenant stamped, wrong-tenant insert rejected). Still to do
+   at cutover: update product/security copy to say RLS is enforced --
+   not before the role switch actually happens.
 
 ## Rollback
 
+- FORCE migration: `alembic downgrade 0080_rls_stage3_global` removes
+  `FORCE` and recreates the policies `TO oraone_app`, expressions
+  preserved. Safe before cutover (superuser app connection unaffected
+  either way).
 - Stage 0 code: revert the commit; the old non-fatal stamp returns.
   No data impact.
 - Stage 3 prep migration: `alembic downgrade 0079_rls_stage2` drops
