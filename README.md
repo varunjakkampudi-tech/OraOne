@@ -27,11 +27,12 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (~70% deployment-ready, 19 December 2026):** an internal estimate
+> **Honest status (~73% deployment-ready, 20 December 2026):** an internal estimate
 > against the full deployment-ready definition (all phases complete, production-ready
 > wording, code cleanup done) — not a marketing claim and not 100%. The code is built
-> and tested, but OraOne is **not deployed yet**: there is currently no production
-> server, so nothing here is live for customers today. Sign-up is **closed** until the
+> and tested, and a static preview is live at
+> [oraone.in](https://oraone.in) (GitHub Pages), but there is no production backend
+> server yet, so nothing here is live for customers today. Sign-up is **closed** until the
 > legal documents are approved (the legal pages are drafts); access is by request via
 > founder@oraone.in, the only confirmed mailbox. Billing is off in the code: OraOne
 > is a **free beta** (`ORAONE_FREE_ACCESS_ONLY=true` by default), there is no paid
