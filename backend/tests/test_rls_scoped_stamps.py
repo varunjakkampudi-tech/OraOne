@@ -86,7 +86,9 @@ async def test_product_seed_runs_in_service_context_and_restores(monkeypatch):
     async def inner(session):
         seen["ctx"] = session.info[SESSION_INFO_KEY]
 
-    monkeypatch.setattr(entitlements, "_seed_missing_products_inner", inner)
+    from app.services.entitlements import catalog as ent_catalog
+
+    monkeypatch.setattr(ent_catalog, "_seed_missing_products_inner", inner)
     session = await _tenant_session()
     await entitlements._seed_missing_products(session)
     assert seen["ctx"].service_bypass is True

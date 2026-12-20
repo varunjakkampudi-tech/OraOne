@@ -14,6 +14,7 @@ import pytest
 
 from app.database.models.product import ProductStatus, ProductVisibility
 from app.services import entitlements as ent
+from app.services.entitlements import common as ent_common
 
 
 # --------------------------------------------------------------------------- #
@@ -167,7 +168,7 @@ def test_cache_expiry(monkeypatch):
     # which a real Redis TTL wouldn't honour.
     from app.services import cache as cache_module
 
-    monkeypatch.setattr(ent, "_cache", cache_module.InProcessCacheBackend())
+    monkeypatch.setattr(ent_common, "_cache", cache_module.InProcessCacheBackend())
     ent.invalidate_all()
     org = uuid.uuid4()
     clock = {"t": 1000.0}

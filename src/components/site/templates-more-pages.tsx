@@ -1,0 +1,220 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Check } from "lucide-react";
+import type { HubPage, ListPage, ProductPage, Status } from "@/content/site/types";
+import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE } from "./layout";
+import { capabilityIcon } from "./icons";
+import { IconTile } from "./IconTile";
+import { solutionImage } from "./images";
+import {
+  CtaBand,
+  Eyebrow,
+  PrimaryLink,
+  SecondaryLink,
+  Section,
+  StatusBadge,
+} from "./templates-primitives";
+import { CapabilityGrid, Faqs, ProductFamily, Steps, UseCaseGrid } from "./templates-sections";
+import { ChatDemo, Hero, Showcase } from "./templates-previews";
+
+// Product, list (roadmap) and hub page templates. Only imported by
+// templates-more.tsx, so they stay in the lazily loaded non-landing chunk.
+
+export function ProductTemplate({ page }: { page: ProductPage }) {
+  return (
+    <>
+      <Hero
+        eyebrow={page.eyebrow}
+        title={page.hero.title}
+        lead={page.hero.lead}
+        primary={page.hero.primary}
+        secondary={page.hero.secondary}
+        visual={
+          solutionImage(page.path) ? (
+            <figure className="overflow-hidden rounded-xl border border-border shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
+              <img
+                src={solutionImage(page.path)}
+                alt={`${page.hero.title} — business photo`}
+                width={960}
+                height={640}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
+                className="block aspect-[16/10] h-auto w-full object-cover"
+              />
+            </figure>
+          ) : (
+            <ChatDemo />
+          )
+        }
+      />
+      {page.showcase && <Showcase />}
+      <Section title="The problem it solves">
+        <p className={`max-w-3xl ${TYPE.lead} text-muted-foreground`}>{page.problem}</p>
+        <ul className="mt-6 grid gap-4 md:grid-cols-3">
+          {page.outcomes.map((item) => (
+            <li
+              key={item}
+              className="flex items-start gap-3 rounded-xl border border-border bg-background p-5"
+            >
+              <Check className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <span className={`${TYPE.lead}`}>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {page.capabilities.length > 0 && (
+        <Section title="Features" muted>
+          <CapabilityGrid items={page.capabilities} />
+        </Section>
+      )}
+      {page.useCases.length > 0 && (
+        <Section
+          title="Where it helps"
+          lead="Illustrative examples, not real customers or results."
+        >
+          <UseCaseGrid items={page.useCases} />
+        </Section>
+      )}
+      {page.steps.length > 0 && (
+        <Section title="Getting started">
+          <Steps steps={page.steps} />
+        </Section>
+      )}
+      {page.faqs.length > 0 && (
+        <Section title="Questions" muted>
+          <div className="max-w-3xl">
+            <Faqs items={page.faqs} />
+          </div>
+        </Section>
+      )}
+      <CtaBand title={page.cta.title} text={page.cta.text} primary={page.cta.primary} />
+    </>
+  );
+}
+
+const GROUP_NOTE: Partial<Record<Status, string>> = {
+  available: "Built and in free beta. Sign-up is closed until legal approval.",
+  active: "In free beta today. Sign-up is closed until legal approval.",
+  "in-development": "Being built now. Not live yet.",
+  planned: "On the roadmap. Needs setup and testing; no dates promised.",
+  vision: "Longer-term direction, not a commitment.",
+};
+
+export function ListTemplate({ page }: { page: ListPage }) {
+  const groups: Status[] = ["available", "active", "in-development", "planned", "vision"];
+  return (
+    <>
+      <div className={`${CONTAINER} py-10 md:py-14`}>
+        <div className="max-w-3xl">
+          <Eyebrow>{page.eyebrow}</Eyebrow>
+          <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+          <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <PrimaryLink link={PRIMARY_CTA} />
+            <SecondaryLink link={SECONDARY_CTA} />
+          </div>
+        </div>
+        <div className="mt-16 grid gap-14">
+          {groups.map((status) => {
+            const items = page.items.filter((item) => item.status === status);
+            if (items.length === 0) return null;
+            return (
+              <section key={status} aria-labelledby={`g-${status}`}>
+                <h2 id={`g-${status}`} className="flex flex-wrap items-center gap-3">
+                  <StatusBadge status={status} />
+                  <span className="text-base font-normal text-muted-foreground">
+                    {GROUP_NOTE[status]}
+                  </span>
+                </h2>
+                <ul className="mt-5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-background">
+                  {items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="grid gap-1.5 p-5 transition-colors hover:bg-muted/30 md:grid-cols-[16rem_1fr] md:gap-5 md:p-5"
+                    >
+                      <span className="flex items-start gap-3 text-base font-semibold tracking-tight">
+                        <IconTile icon={capabilityIcon(item.title)} tone="muted" />
+                        <span className="pt-2">{item.title}</span>
+                      </span>
+                      <span className={`${TYPE.small} text-muted-foreground md:pt-2`}>
+                        {item.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+      <CtaBand
+        title="Start with what works today"
+        text="Request access to the free beta, or view the sample demo first — it shows the same flow with example data."
+        primary={PRIMARY_CTA}
+      />
+    </>
+  );
+}
+
+export function HubTemplate({ page }: { page: HubPage }) {
+  return (
+    <>
+      <section className={SECTION_Y}>
+        <div className={CONTAINER}>
+          <div className="max-w-3xl">
+            <Eyebrow>{page.eyebrow}</Eyebrow>
+            <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            <p className={`mt-5 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+            {page.path.startsWith("/docs") && (
+              <p
+                role="note"
+                className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground/85"
+              >
+                Documentation status: AI Chat is in active development. These guides describe the
+                intended setup. Steps are not yet verified for production use.
+              </p>
+            )}
+          </div>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {page.cards.map((card) => (
+              <li key={card.to + card.title}>
+                <Link
+                  to={card.to}
+                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {solutionImage(card.to) && (
+                    <span className="block aspect-[16/10] overflow-hidden bg-muted">
+                      <img
+                        src={solutionImage(card.to)}
+                        alt=""
+                        aria-hidden="true"
+                        width={1024}
+                        height={768}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    </span>
+                  )}
+                  <span className="flex flex-1 flex-col gap-3 p-5">
+                    {card.status && <StatusBadge status={card.status} />}
+                    <span className={`${TYPE.cardTitle}`}>{card.title}</span>
+                    <span className={`${TYPE.small} text-muted-foreground`}>{card.text}</span>
+                    <span className="mt-auto inline-flex items-center gap-2 pt-2 text-sm font-medium text-primary">
+                      Open
+                      <ArrowRight
+                        className="size-4 transition-transform group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      {page.path === "/products" && <ProductFamily id="family" />}
+    </>
+  );
+}

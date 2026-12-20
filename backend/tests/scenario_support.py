@@ -19,6 +19,7 @@ from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.services import authorization as authz
+from app.services.authorization import engine as authz_engine
 
 # Fixed identities. Two tenants so every isolation test has a foreign org to refuse.
 ORG_A = uuid.UUID("aaaaaaaa-0000-4000-8000-00000000000a")
@@ -112,6 +113,8 @@ def record_permissions(monkeypatch, recorded: list) -> None:
         return SimpleNamespace(raise_for_denied=lambda: None)
 
     monkeypatch.setattr(authz, "authorize", authorize)
+
+    monkeypatch.setattr(authz_engine, "authorize", authorize)
 
 
 def org_app(router, *, role: str, session, org_id: uuid.UUID = ORG_A) -> TestClient:

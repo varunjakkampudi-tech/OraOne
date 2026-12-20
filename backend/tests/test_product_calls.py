@@ -25,6 +25,7 @@ from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.services import authorization as authz
+from app.services.authorization import engine as authz_engine
 from app.services.calls import campaign_service as svc
 from app.services.calls.campaign_service import (
     CallingNotConfigured,
@@ -666,6 +667,8 @@ def api(monkeypatch):
         return SimpleNamespace(raise_for_denied=lambda: None)
 
     monkeypatch.setattr(authz, "authorize", role_only_authorize)
+
+    monkeypatch.setattr(authz_engine, "authorize", role_only_authorize)
 
     state = SimpleNamespace(role="admin", session=FakeSession(), org=ORG)
 

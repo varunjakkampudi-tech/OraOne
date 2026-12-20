@@ -17,6 +17,8 @@ from app.services import cache as cachemod
 from app.services import metrics as m
 from app.services import quotas as q
 from app.services.authorization import AuthzDecision, AuthzOutcome, authorize
+from app.services.authorization import context as azm_context
+from app.services.authorization import policies as azm_policies
 from fastapi import HTTPException
 
 #: Capture the real subscription resolver before any fixture stubs it.
@@ -64,7 +66,7 @@ def _stub_stages(monkeypatch):
     async def _snap(session, org_id):
         return _snapshot()
 
-    monkeypatch.setattr(azm, "_subscription_state", _ok_sub)
+    monkeypatch.setattr(azm_context, "_subscription_state", _ok_sub)
     monkeypatch.setattr(azm.ent, "get_cached_snapshot", _snap)
     m.reset()
     yield
@@ -123,7 +125,7 @@ async def test_missing_session_fails_closed_for_quota():
 
 
 async def test_missing_session_subscription_blocked_when_enforced(monkeypatch):
-    monkeypatch.setattr(azm, "ENFORCE_SUBSCRIPTION", True)
+    monkeypatch.setattr(azm_policies, "ENFORCE_SUBSCRIPTION", True)
     d = await authorize(None, _ctx(), product="voice_platform")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.QUOTA_UNAVAILABLE
@@ -215,7 +217,7 @@ async def test_subscription_blocked_not_enforced_by_default(monkeypatch):
             "reason": "inactive",
         }
 
-    monkeypatch.setattr(azm, "_subscription_state", _blocked_sub)
+    monkeypatch.setattr(azm_context, "_subscription_state", _blocked_sub)
     # Default: enforcement OFF -> still allowed.
     d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is True
@@ -232,8 +234,8 @@ async def test_subscription_blocked_denies_when_enforced(monkeypatch):
             "reason": "inactive",
         }
 
-    monkeypatch.setattr(azm, "_subscription_state", _blocked_sub)
-    monkeypatch.setattr(azm, "ENFORCE_SUBSCRIPTION", True)
+    monkeypatch.setattr(azm_context, "_subscription_state", _blocked_sub)
+    monkeypatch.setattr(azm_policies, "ENFORCE_SUBSCRIPTION", True)
     d = await authorize(_SESSION, _ctx(), product="voice_platform")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.SUBSCRIPTION_EXPIRED
@@ -257,7 +259,7 @@ async def test_quota_exceeded_denies_when_enforced(monkeypatch):
         return q.QuotaDecision(False, key, 10, 10, 0, "exceeded")
 
     monkeypatch.setattr(azm.quotas, "check_quota", _exceeded)
-    monkeypatch.setattr(azm, "ENFORCE_QUOTAS", True)
+    monkeypatch.setattr(azm_policies, "ENFORCE_QUOTAS", True)
     d = await authorize(_SESSION, _ctx(), quota="ai_requests")
     assert d.allowed is False
     assert d.outcome == AuthzOutcome.USAGE_EXCEEDED
@@ -442,7 +444,7 @@ class _FakeSession:
 
 async def test_no_subscription_resolves_default_free_plan(monkeypatch):
     # Restore the real implementation (the autouse fixture stubs it).
-    monkeypatch.setattr(azm, "_subscription_state", _ORIG_SUB_STATE)
+    monkeypatch.setattr(azm_context, "_subscription_state", _ORIG_SUB_STATE)
     state = await azm._subscription_state(_FakeSession(None), uuid.uuid4())
     assert state["plan_code"] == q._DEFAULT_PLAN == "free"
     assert state["blocked"] is False
@@ -450,7 +452,7 @@ async def test_no_subscription_resolves_default_free_plan(monkeypatch):
 
 
 async def test_subscription_lookup_error_falls_back_to_free(monkeypatch):
-    monkeypatch.setattr(azm, "_subscription_state", _ORIG_SUB_STATE)
+    monkeypatch.setattr(azm_context, "_subscription_state", _ORIG_SUB_STATE)
 
     class _BoomSession:
         async def scalar(self, *a, **k):

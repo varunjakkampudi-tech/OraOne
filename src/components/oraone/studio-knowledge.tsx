@@ -1,20 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import {
-  Globe,
-  Loader2,
-  Pause,
-  Play,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
-  KNOWLEDGE_BASE_STATUSES,
   KNOWLEDGE_POLL_INTERVAL_MS,
   createKnowledgeBase,
   deleteDocument,
@@ -41,30 +27,17 @@ import {
   type CrawlMode,
   type WebsiteRecord,
 } from "@/lib/api/websites";
-import { Loading, Notice } from "./studio-ui";
-import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { KnowledgeDocuments, MAX_UPLOAD_MB } from "./studio-knowledge-documents";
+import { KnowledgeFolders, KnowledgeHeader } from "./studio-knowledge-overview";
+import { KnowledgeSearch } from "./studio-knowledge-search";
+import { KnowledgeWebsites } from "./studio-knowledge-websites";
 
 // Live knowledge screen under /studio. Documents are listed per knowledge base;
 // only processed documents answer search. Failures are shown as they are.
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: "Pending",
-  processing: "Processing",
-  processed: "Ready",
-  failed: "Failed",
-};
-
-const MAX_UPLOAD_MB = 25;
-
-const WEBSITE_STATUS_LABELS: Record<string, string> = {
-  pending: "Waiting to crawl",
-  crawling: "Crawling…",
-  ready: "Ready",
-  failed: "Failed",
-  paused: "Paused",
-};
+// State, loading/polling and every mutation live here; the rendered sections
+// are split into studio-knowledge-overview/-documents/-websites/-search.
 
 export function KnowledgePage() {
   const workspace = useStudioWorkspace();
@@ -368,501 +341,71 @@ export function KnowledgePage() {
 
   return (
     <StudioFrame>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your documents</h1>
-      <p className="mt-2 text-muted-foreground">
-        Upload your price lists, policies and FAQs here. Your assistant answers visitors from these
-        documents and shows where each answer came from. Next step: upload a file, then test your
-        assistant.
-      </p>
-
-      {workspace.error && (
-        <div className="mt-4">
-          <Notice kind="error">{workspace.error}</Notice>
-        </div>
-      )}
-      {workspace.loaded && !workspace.id && !workspace.error && (
-        <p className="mt-6 text-muted-foreground">
-          First create your business workspace, then add documents here.
-        </p>
-      )}
-      {!workspace.loaded && !workspace.error && (
-        <div className="mt-6">
-          <Loading label="Loading your workspace…" />
-        </div>
-      )}
-      {basesError && (
-        <div className="mt-4">
-          <Notice kind="error">{basesError}</Notice>
-        </div>
-      )}
+      <KnowledgeHeader workspace={workspace} basesError={basesError} />
 
       {workspace.id && bases && (
         <>
-          <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Knowledge totals">
-            {(
-              [
-                ["Document folders", bases.length],
-                ["Documents", selected ? docsTotal : 0],
-                ["Ready to use", processed],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="mt-1 text-2xl font-semibold">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            {bases.length > 0 && (
-              <>
-                <label htmlFor="kb-select" className="text-sm">
-                  Document folder
-                </label>
-                <select
-                  id="kb-select"
-                  className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
-                  value={kbId}
-                  onChange={(e) => selectBase(e.target.value)}
-                >
-                  {bases.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-                {selected && (
-                  <>
-                    <label htmlFor="kb-status" className="text-sm">
-                      Status
-                    </label>
-                    <select
-                      id="kb-status"
-                      className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
-                      value={selected.status}
-                      disabled={statusSaving}
-                      onChange={(e) => changeStatus(e.target.value as KnowledgeBaseStatusValue)}
-                    >
-                      {KNOWLEDGE_BASE_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s.charAt(0).toUpperCase() + s.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-              </>
-            )}
-            <Button variant="outline" size="sm" onClick={() => setShowCreate((v) => !v)}>
-              <Plus />
-              New folder
-            </Button>
-          </div>
-          {selected && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Only folders marked Active are used by your assistant.
-            </p>
-          )}
-          {statusError && (
-            <div className="mt-3">
-              <Notice kind="error">{statusError}</Notice>
-            </div>
-          )}
-
-          {(showCreate || bases.length === 0) && (
-            <form onSubmit={createBase} className="mt-4 flex flex-wrap items-end gap-3">
-              <label className="grid gap-1 text-sm">
-                Name
-                <input
-                  className="max-w-full min-w-0 rounded-md border border-input bg-background px-3 py-2"
-                  value={newName}
-                  maxLength={160}
-                  placeholder="Help center"
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                />
-              </label>
-              <Button type="submit" disabled={creating || !newName.trim()}>
-                {creating ? "Creating…" : "Create folder"}
-              </Button>
-              {createError && (
-                <div className="w-full">
-                  <Notice kind="error">{createError}</Notice>
-                </div>
-              )}
-            </form>
-          )}
+          <KnowledgeFolders
+            bases={bases}
+            selected={selected}
+            kbId={kbId}
+            docsTotal={docsTotal}
+            processed={processed}
+            statusSaving={statusSaving}
+            statusError={statusError}
+            showCreate={showCreate}
+            newName={newName}
+            creating={creating}
+            createError={createError}
+            onSelectBase={selectBase}
+            onChangeStatus={changeStatus}
+            onToggleCreate={() => setShowCreate((v) => !v)}
+            onCreateBase={createBase}
+            onNewNameChange={setNewName}
+          />
 
           {selected && (
             <section className="mt-8" aria-labelledby="kb-documents-heading">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="kb-documents-heading" className="text-xl font-semibold">
-                  Documents in {selected.name}
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDocsKey((k) => k + 1)}
-                    disabled={docs === null && !docsError}
-                  >
-                    <RefreshCw />
-                    Refresh
-                  </Button>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-accent focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-                    <Upload className="size-4" />
-                    {uploading ? "Uploading…" : "Upload document"}
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xlsm,.pptx,.json,.html,text/plain,text/markdown,text/csv,application/pdf,application/json,text/html"
-                      className="sr-only"
-                      disabled={uploading}
-                      onChange={uploadFile}
-                      aria-label="Upload a document"
-                    />
-                  </label>
-                </div>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                PDF, DOCX, TXT, Markdown, CSV, Excel, PowerPoint, JSON or HTML, up to{" "}
-                {MAX_UPLOAD_MB} MB.
-                {polling && (
-                  <span role="status" className="ml-2 inline-flex items-center gap-1">
-                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-                    Processing in progress — this list updates automatically.
-                  </span>
-                )}
-              </p>
-
-              {uploadError && (
-                <div className="mt-3">
-                  <Notice kind="error">{uploadError}</Notice>
-                </div>
-              )}
-              {deleteError && (
-                <div className="mt-3">
-                  <Notice kind="error">{deleteError}</Notice>
-                </div>
-              )}
-              {docsError && (
-                <div className="mt-3">
-                  <Notice kind="error">{docsError}</Notice>
-                </div>
-              )}
-
-              <div className="mt-4">
-                {docs === null && !docsError ? (
-                  <Loading label="Loading documents…" />
-                ) : docs && docs.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No documents yet. Upload your first file above — a price list or FAQ is a great
-                    start.
-                  </p>
-                ) : docs ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-border text-muted-foreground">
-                          <th className="py-2 pr-4 font-medium">Document</th>
-                          <th className="py-2 pr-4 font-medium">Status</th>
-                          <th className="hidden py-2 pr-4 font-medium sm:table-cell">Chunks</th>
-                          <th className="hidden py-2 pr-4 font-medium sm:table-cell">Uploaded</th>
-                          <th className="py-2 font-medium">
-                            <span className="sr-only">Actions</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {docs.map((doc) => (
-                          <tr key={doc.id} className="border-b border-border align-top">
-                            <td className="py-2 pr-4">
-                              <span className="font-medium [overflow-wrap:anywhere]">
-                                {doc.filename}
-                              </span>
-                              {doc.processing_error && (
-                                <span className="block text-sm text-destructive">
-                                  {doc.processing_error}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2 pr-4 whitespace-nowrap">
-                              {STATUS_LABELS[doc.status] ?? doc.status}
-                            </td>
-                            <td className="hidden py-2 pr-4 sm:table-cell">{doc.chunk_count}</td>
-                            <td className="hidden py-2 pr-4 whitespace-nowrap sm:table-cell">
-                              {when(doc.created_at)}
-                            </td>
-                            <td className="py-2 text-right">
-                              {confirmId === doc.id ? (
-                                <span className="inline-flex gap-2">
-                                  <Button
-                                    variant="destructive"
-                                    size="sm"
-                                    disabled={deletingId === doc.id}
-                                    onClick={() => removeDocument(doc)}
-                                  >
-                                    {deletingId === doc.id ? "Deleting…" : "Confirm delete"}
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={deletingId === doc.id}
-                                    onClick={() => setConfirmId(null)}
-                                  >
-                                    Cancel
-                                  </Button>
-                                </span>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  aria-label={`Delete ${doc.filename}`}
-                                  onClick={() => setConfirmId(doc.id)}
-                                >
-                                  <Trash2 />
-                                  Delete
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : null}
-              </div>
-
-              <section className="mt-10" aria-labelledby="kb-websites-heading">
-                <h2 id="kb-websites-heading" className="text-xl font-semibold">
-                  Websites in {selected.name}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Add your website address and OraOne reads its pages for you. Pages answer search
-                  only after the crawl finishes and shows Ready.
-                </p>
-                <form onSubmit={addWebsite} className="mt-3 flex flex-wrap items-end gap-3">
-                  <label className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-md">
-                    Website address
-                    <input
-                      type="url"
-                      className="rounded-md border border-input bg-background px-3 py-2"
-                      placeholder="https://example.com/help"
-                      value={siteUrl}
-                      maxLength={2048}
-                      onChange={(e) => setSiteUrl(e.target.value)}
-                      required
-                    />
-                  </label>
-                  <label className="grid gap-1 text-sm">
-                    Crawl
-                    <select
-                      className="rounded-md border border-input bg-background px-3 py-2"
-                      value={crawlMode}
-                      onChange={(e) => setCrawlMode(e.target.value as CrawlMode)}
-                    >
-                      <option value="single">This page only</option>
-                      <option value="entire">Whole site</option>
-                    </select>
-                  </label>
-                  <Button type="submit" disabled={addingSite || !siteUrl.trim()}>
-                    {addingSite ? <Loader2 className="animate-spin" /> : <Globe />}
-                    {addingSite ? "Adding…" : "Add website"}
-                  </Button>
-                </form>
-                {siteError && (
-                  <div className="mt-3">
-                    <Notice kind="error">{siteError}</Notice>
-                  </div>
-                )}
-                {websitesError && (
-                  <div className="mt-3">
-                    <Notice kind="error">{websitesError}</Notice>
-                  </div>
-                )}
-                <div className="mt-4">
-                  {websites === null && !websitesError ? (
-                    <Loading label="Loading websites…" />
-                  ) : websites && websites.length === 0 ? (
-                    <p className="text-muted-foreground">
-                      No websites yet. Add your website above and OraOne will read it for you.
-                    </p>
-                  ) : websites ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead>
-                          <tr className="border-b border-border text-muted-foreground">
-                            <th className="py-2 pr-4 font-medium">Website</th>
-                            <th className="py-2 pr-4 font-medium">Status</th>
-                            <th className="py-2 pr-4 font-medium">Pages</th>
-                            <th className="py-2 pr-4 font-medium">Last crawled</th>
-                            <th className="py-2 font-medium">
-                              <span className="sr-only">Actions</span>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {websites.map((site) => {
-                            const busy = siteBusyId === site.id;
-                            const crawling =
-                              site.status === "crawling" || site.status === "pending";
-                            return (
-                              <tr key={site.id} className="border-b border-border align-top">
-                                <td className="py-2 pr-4">
-                                  <span className="font-medium">{site.name}</span>
-                                  <span className="block break-all text-muted-foreground">
-                                    {site.base_url}
-                                  </span>
-                                  {site.error && (
-                                    <span className="block text-sm text-destructive">
-                                      {site.error}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2 pr-4">
-                                  {WEBSITE_STATUS_LABELS[site.status] ?? site.status}
-                                </td>
-                                <td className="py-2 pr-4">{site.pages_count}</td>
-                                <td className="py-2 pr-4">
-                                  {site.last_crawled_at ? when(site.last_crawled_at) : "Not yet"}
-                                </td>
-                                <td className="py-2 text-right">
-                                  {siteConfirmId === site.id ? (
-                                    <span className="inline-flex gap-2">
-                                      <Button
-                                        variant="destructive"
-                                        size="sm"
-                                        disabled={busy}
-                                        onClick={() => removeWebsite(site)}
-                                      >
-                                        {busy ? "Deleting…" : "Confirm delete"}
-                                      </Button>
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={busy}
-                                        onClick={() => setSiteConfirmId(null)}
-                                      >
-                                        Cancel
-                                      </Button>
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex flex-wrap justify-end gap-2">
-                                      {crawling ? (
-                                        <>
-                                          <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={busy}
-                                            onClick={() => siteAction(site, "pause")}
-                                          >
-                                            <Pause />
-                                            Pause
-                                          </Button>
-                                          <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={busy}
-                                            onClick={() => siteAction(site, "cancel")}
-                                          >
-                                            <X />
-                                            Cancel crawl
-                                          </Button>
-                                        </>
-                                      ) : site.status === "paused" ? (
-                                        <Button
-                                          variant="outline"
-                                          size="sm"
-                                          disabled={busy}
-                                          onClick={() => siteAction(site, "resume")}
-                                        >
-                                          <Play />
-                                          Resume
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          variant="outline"
-                                          size="sm"
-                                          disabled={busy}
-                                          onClick={() => siteAction(site, "crawl")}
-                                        >
-                                          <RefreshCw />
-                                          {site.status === "failed" ? "Retry crawl" : "Recrawl"}
-                                        </Button>
-                                      )}
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={busy}
-                                        aria-label={`Delete ${site.name}`}
-                                        onClick={() => setSiteConfirmId(site.id)}
-                                      >
-                                        <Trash2 />
-                                        Delete
-                                      </Button>
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : null}
-                </div>
-              </section>
-
-              <section className="mt-10" aria-labelledby="kb-search-heading">
-                <h2 id="kb-search-heading" className="text-xl font-semibold">
-                  Search knowledge
-                </h2>
-                <form onSubmit={runSearch} className="mt-3 flex flex-wrap gap-2">
-                  <label className="sr-only" htmlFor="kb-query">
-                    Search query
-                  </label>
-                  <input
-                    id="kb-query"
-                    className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2"
-                    placeholder="Ask a question your documents should answer"
-                    value={query}
-                    maxLength={500}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  <Button type="submit" variant="outline" disabled={searching || !query.trim()}>
-                    {searching ? <Loader2 className="animate-spin" /> : <Search />}
-                    Search
-                  </Button>
-                </form>
-                {searchError && (
-                  <div className="mt-3">
-                    <Notice kind="error">{searchError}</Notice>
-                  </div>
-                )}
-                {hits && (
-                  <div className="mt-4">
-                    {hits.items.length === 0 ? (
-                      <p className="text-muted-foreground">
-                        No passages matched “{hits.query}”. Only ready documents in active knowledge
-                        bases are searched.
-                      </p>
-                    ) : (
-                      <ul className="grid gap-3" aria-label="Search results">
-                        {hits.items.map((hit, i) => (
-                          <li
-                            key={`${hit.document_id ?? hit.website_page_id ?? "hit"}-${i}`}
-                            className="rounded-lg border border-border bg-card p-4 shadow-sm"
-                          >
-                            <span className="block text-sm font-medium">{hit.document}</span>
-                            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
-                              {hit.content}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </section>
+              <KnowledgeDocuments
+                selected={selected}
+                docs={docs}
+                docsError={docsError}
+                uploadError={uploadError}
+                deleteError={deleteError}
+                uploading={uploading}
+                polling={polling}
+                confirmId={confirmId}
+                deletingId={deletingId}
+                onRefresh={() => setDocsKey((k) => k + 1)}
+                onUploadFile={uploadFile}
+                onConfirmDelete={setConfirmId}
+                onRemoveDocument={removeDocument}
+              />
+              <KnowledgeWebsites
+                selected={selected}
+                websites={websites}
+                websitesError={websitesError}
+                siteUrl={siteUrl}
+                crawlMode={crawlMode}
+                addingSite={addingSite}
+                siteError={siteError}
+                siteBusyId={siteBusyId}
+                siteConfirmId={siteConfirmId}
+                onAddWebsite={addWebsite}
+                onSiteUrlChange={setSiteUrl}
+                onCrawlModeChange={setCrawlMode}
+                onSiteAction={siteAction}
+                onConfirmDelete={setSiteConfirmId}
+                onRemoveWebsite={removeWebsite}
+              />
+              <KnowledgeSearch
+                query={query}
+                searching={searching}
+                searchError={searchError}
+                hits={hits}
+                onQueryChange={setQuery}
+                onRunSearch={runSearch}
+              />
             </section>
           )}
         </>

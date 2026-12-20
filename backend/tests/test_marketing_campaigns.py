@@ -31,6 +31,10 @@ from app.services import contact_policy_service
 from app.services.channels import adapters
 from app.services.channels.config import ChannelsConfig
 from app.services.marketing import campaigns as svc
+from app.services.authorization import engine as authz_engine
+from app.services.marketing.campaigns import common as svc_common
+from app.services.marketing.campaigns import planning as svc_planning
+from app.services.marketing.campaigns import sending as svc_sending
 from app.services.marketing import unsubscribe as unsub
 from app.services.marketing.campaigns import (
     PROVIDER_REFUSED_REASON,
@@ -235,7 +239,9 @@ def no_history(monkeypatch):
     async def suppressed(session, *, organization_id, leads, channel):
         return set()
 
-    monkeypatch.setattr(svc, "attempts_last_24h", attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", attempts)
+
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", attempts)
     monkeypatch.setattr(contact_policy_service, "suppressed_lead_ids", suppressed)
 
 
@@ -250,7 +256,9 @@ def _set_attempts(monkeypatch, counts):
     async def attempts(session, *, organization_id, lead_ids, now):
         return dict(counts)
 
-    monkeypatch.setattr(svc, "attempts_last_24h", attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", attempts)
+
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", attempts)
 
 
 # ───────────────────────────── planning (consent and policy) ─────────────────────────────
@@ -342,7 +350,7 @@ async def test_reply_window_is_never_used_when_planning(monkeypatch, no_history)
         calls.append(kwargs["is_reply"])
         return real(**kwargs)
 
-    monkeypatch.setattr(svc, "check_outbound", spy)
+    monkeypatch.setattr(svc_common, "check_outbound", spy)
     await _plan([_lead(), _lead(extra={})])
     assert calls == [False, False]
 
@@ -438,7 +446,8 @@ async def _send_one(campaign, recipient, lead, sender, monkeypatch):
         execute=[[(recipient, lead)]],
     )
     monkeypatch.setattr(contact_policy_service, "suppressed_lead_ids", _none_suppressed)
-    monkeypatch.setattr(svc, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", _none_attempts)
     await svc.send_next_batch(
         session,
         organization_id=ORG,
@@ -517,7 +526,8 @@ async def test_email_is_never_sent_without_an_unsubscribe_link(monkeypatch):
     spy = SpySender()
     session = ScriptedSession(scalar=[campaign], execute=[[(recipient, lead)]])
     monkeypatch.setattr(contact_policy_service, "suppressed_lead_ids", _none_suppressed)
-    monkeypatch.setattr(svc, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", _none_attempts)
 
     await svc.send_next_batch(
         session,
@@ -640,6 +650,8 @@ def api(monkeypatch):
 
     monkeypatch.setattr(authz, "authorize", role_only_authorize)
 
+    monkeypatch.setattr(authz_engine, "authorize", role_only_authorize)
+
     state = SimpleNamespace(role="admin", session=ScriptedSession(), org=ORG)
 
     async def _org():
@@ -745,11 +757,13 @@ def test_full_send_goes_through_the_sender_and_completes(api, monkeypatch):
     spy = SpySender()
     monkeypatch.setattr(marketing_routes, "get_outbound_sender", lambda channel: spy)
     monkeypatch.setattr(contact_policy_service, "suppressed_lead_ids", _none_suppressed)
-    monkeypatch.setattr(svc, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", _none_attempts)
     # The route sends without an explicit clock, so the quiet-hours policy
     # (21:00-08:00 contact-local) would otherwise depend on the wall-clock time
     # the suite happens to run at. Pin the clock to a daytime instant.
-    monkeypatch.setattr(svc, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(svc_planning, "_utcnow", lambda: DAYTIME)
+    monkeypatch.setattr(svc_sending, "_utcnow", lambda: DAYTIME)
 
     # get_campaign (route) | begin_send claim | batch: campaign, rows | batch end: campaign, [] | complete | detail
     api.session._scalar = [campaign] * 6
@@ -948,7 +962,8 @@ async def test_an_interrupted_claim_is_failed_for_review_and_never_resent(monkey
     spy = SpySender()
     session = ScriptedSession(scalar=[campaign], scalars=[[recipient]], execute=[[]])
     monkeypatch.setattr(contact_policy_service, "suppressed_lead_ids", _none_suppressed)
-    monkeypatch.setattr(svc, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_planning, "attempts_last_24h", _none_attempts)
+    monkeypatch.setattr(svc_sending, "attempts_last_24h", _none_attempts)
 
     handled = await svc.send_next_batch(
         session,
