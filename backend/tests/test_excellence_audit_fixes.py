@@ -51,12 +51,14 @@ def test_agent_update_explicit_null_clears_knowledge_binding():
 
 
 def test_widget_messages_polling_route_is_registered():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
     from app.api.widgets.public import public_router
 
-    paths = {
-        (route.path, tuple(sorted(route.methods or [])))
-        for route in public_router.routes
-    }
-    assert ("/api/widget/messages", ("GET",)) in paths
-    assert ("/api/widget/lead", ("POST",)) in paths
-    assert ("/api/widget/escalate", ("POST",)) in paths
+    app = FastAPI()
+    app.include_router(public_router)
+    spec = TestClient(app).get("/openapi.json").json()["paths"]
+    assert "get" in spec["/api/widget/messages"]
+    assert "post" in spec["/api/widget/lead"]
+    assert "post" in spec["/api/widget/escalate"]
