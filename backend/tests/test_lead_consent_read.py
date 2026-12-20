@@ -22,6 +22,7 @@ from app.middleware.org_context import OrgContext, get_current_organization
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.schemas.leads import LeadRead
 from app.services import authorization as authz
+from app.services.authorization import engine as authz_engine
 from app.services import lead_import_service as svc
 
 ORG = uuid.uuid4()
@@ -119,6 +120,8 @@ def allow_rbac(monkeypatch):
         return SimpleNamespace(raise_for_denied=lambda: None)
 
     monkeypatch.setattr(authz, "authorize", authorize)
+
+    monkeypatch.setattr(authz_engine, "authorize", authorize)
 
 
 # ───────────────────────── read model ─────────────────────────

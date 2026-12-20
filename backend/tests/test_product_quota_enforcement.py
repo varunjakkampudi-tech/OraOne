@@ -21,6 +21,8 @@ import pytest_asyncio
 from app.core.config import settings
 from app.services import authorization as azm
 from app.services import quotas as q
+from app.services.authorization import context as azm_context
+from app.services.authorization import policies as azm_policies
 
 UNMEASURED_REASON = "We cannot check this limit yet."
 
@@ -111,8 +113,8 @@ async def test_quota_policy_denies_unmeasured_in_production(prod_env, monkeypatc
             "reason": None,
         }
 
-    monkeypatch.setattr(azm, "_subscription_state", _sub)
-    monkeypatch.setattr(azm, "ENFORCE_QUOTAS", False)
+    monkeypatch.setattr(azm_context, "_subscription_state", _sub)
+    monkeypatch.setattr(azm_policies, "ENFORCE_QUOTAS", False)
     ctx = SimpleNamespace(
         organization_id=uuid.uuid4(),
         user_id=uuid.uuid4(),
@@ -141,7 +143,7 @@ async def test_quota_policy_allows_unmeasured_in_development(dev_env, monkeypatc
             "reason": None,
         }
 
-    monkeypatch.setattr(azm, "_subscription_state", _sub)
+    monkeypatch.setattr(azm_context, "_subscription_state", _sub)
     ctx = SimpleNamespace(
         organization_id=uuid.uuid4(),
         user_id=uuid.uuid4(),

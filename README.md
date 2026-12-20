@@ -27,7 +27,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (~73% deployment-ready, 20 December 2026):** an internal estimate
+> **Honest status (~76% deployment-ready, 20 December 2026):** an internal estimate
 > against the full deployment-ready definition (all phases complete, production-ready
 > wording, code cleanup done) — not a marketing claim and not 100%. The code is built
 > and tested, and a static preview is live at

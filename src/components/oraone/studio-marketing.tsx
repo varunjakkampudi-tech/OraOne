@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
-  MARKETING_CHANNELS,
   MAX_MARKETING_RECIPIENTS,
   cancelMarketingCampaign,
   createMarketingCampaign,
@@ -12,56 +11,16 @@ import {
   type MarketingCampaign,
   type MarketingCampaignDetail,
   type MarketingChannel,
-  type MarketingRecipient,
-  type MarketingRecipientStatus,
 } from "@/lib/api/marketing";
 import { listLeads, type Lead } from "@/lib/api/leads";
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
-import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
-
-const CHANNEL_LABELS: Record<MarketingChannel, string> = {
-  email: "Email",
-  sms: "SMS",
-  whatsapp: "WhatsApp",
-};
-
-const RECIPIENT_GROUPS: ReadonlyArray<{ status: MarketingRecipientStatus; heading: string }> = [
-  { status: "queued", heading: "Will receive" },
-  { status: "sent", heading: "Sent" },
-  { status: "failed", heading: "Not sent" },
-  { status: "skipped", heading: "Skipped" },
-];
-
-type PendingAction = "send" | "cancel" | null;
-
-// Status values come from the API in lowercase; show them as plain words.
-function statusLabel(status: string): string {
-  const text = status.replace(/[_-]+/g, " ").trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Unknown";
-}
-
-// Only drafts and scheduled campaigns can be sent or cancelled.
-function isEditable(campaign: MarketingCampaign): boolean {
-  return campaign.status === "draft" || campaign.status === "scheduled";
-}
-
-function leadLabel(lead: Lead): string {
-  return lead.name || lead.email || lead.phone || "Unnamed lead";
-}
-
-// The note under the form says what the server adds to each message, so nothing surprises the sender.
-function channelNote(channel: MarketingChannel): string {
-  if (channel === "email") {
-    return "An unsubscribe link is added to the end of every email automatically. Contacts who use it are added to your do-not-contact list for email.";
-  }
-  if (channel === "sms") {
-    return "“Reply STOP to opt out.” is added to every text. Contacts who reply STOP are not messaged again.";
-  }
-  return "WhatsApp only reaches people who messaged you in the last 24 hours, or who received an approved template. WhatsApp refuses other free-text messages, and those show as not sent.";
-}
+import { CampaignDetail } from "./studio-marketing-detail";
+import { CampaignForm } from "./studio-marketing-form";
+import { CHANNEL_LABELS, statusLabel, type PendingAction } from "./studio-marketing-shared";
+import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 
 export function MarketingPage() {
   const workspace = useStudioWorkspace();
@@ -289,133 +248,28 @@ export function MarketingPage() {
       )}
 
       {creating && workspace.id && (
-        <form
+        <CampaignForm
+          name={name}
+          setName={setName}
+          channel={channel}
+          setChannel={setChannel}
+          subject={subject}
+          setSubject={setSubject}
+          body={body}
+          setBody={setBody}
+          leads={leads}
+          leadsError={leadsError}
+          chosenLeads={chosenLeads}
+          toggleLead={toggleLead}
+          createError={createError}
+          submitting={submitting}
+          formReady={formReady}
           onSubmit={submitCampaign}
-          aria-label="New campaign"
-          className="mt-6 grid gap-4 rounded-xl border border-border bg-card p-4 shadow-sm"
-        >
-          <div className="grid gap-1 text-sm">
-            <label htmlFor="marketing-name" className="font-medium">
-              Campaign name
-            </label>
-            <input
-              id="marketing-name"
-              className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-              value={name}
-              maxLength={120}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-
-          <fieldset className="grid gap-2 text-sm">
-            <legend className="font-medium">Channel</legend>
-            <div className="flex flex-wrap gap-2">
-              {MARKETING_CHANNELS.map((option) => (
-                <label
-                  key={option}
-                  className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2"
-                >
-                  <input
-                    type="radio"
-                    name="marketing-channel"
-                    value={option}
-                    checked={channel === option}
-                    onChange={() => setChannel(option)}
-                    className="size-4"
-                  />
-                  {CHANNEL_LABELS[option]}
-                </label>
-              ))}
-            </div>
-            <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground" role="note">
-              {channelNote(channel)}
-            </p>
-          </fieldset>
-
-          {channel === "email" && (
-            <div className="grid gap-1 text-sm">
-              <label htmlFor="marketing-subject" className="font-medium">
-                Subject line
-              </label>
-              <input
-                id="marketing-subject"
-                className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-                value={subject}
-                maxLength={200}
-                onChange={(e) => setSubject(e.target.value)}
-                required
-              />
-            </div>
-          )}
-
-          <div className="grid gap-1 text-sm">
-            <label htmlFor="marketing-body" className="font-medium">
-              Message
-            </label>
-            <textarea
-              id="marketing-body"
-              className="min-h-32 rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-              value={body}
-              maxLength={10000}
-              onChange={(e) => setBody(e.target.value)}
-              required
-            />
-          </div>
-
-          <fieldset className="grid gap-2 text-sm">
-            <legend className="font-medium">Choose leads</legend>
-            {leadsError && <ErrorNotice message={leadsError} />}
-            {!leadsError && leads === null && <Loading label="Loading leads…" />}
-            {leads && leads.length === 0 && (
-              <p className="text-muted-foreground">No leads yet. Add or import leads first.</p>
-            )}
-            {leads && leads.length > 0 && (
-              <ul className="grid max-h-72 gap-2 overflow-y-auto pr-1">
-                {leads.map((lead) => (
-                  <li key={lead.id}>
-                    <label className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0"
-                        checked={chosenLeads.includes(lead.id)}
-                        onChange={() => toggleLead(lead.id)}
-                      />
-                      <span className="min-w-0 truncate">
-                        {leadLabel(lead)}
-                        {(channel === "email" ? lead.email : lead.phone) && (
-                          <span className="ml-2 text-muted-foreground">
-                            {channel === "email" ? lead.email : lead.phone}
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-muted-foreground">
-              {chosenLeads.length} of {MAX_MARKETING_RECIPIENTS} selected
-            </p>
-          </fieldset>
-
-          {createError && <ErrorNotice message={createError} />}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={submitting || !formReady}>
-              {submitting ? "Saving…" : "Save as draft"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setCreating(false);
-                setCreateError("");
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
+          onCancel={() => {
+            setCreating(false);
+            setCreateError("");
+          }}
+        />
       )}
 
       <div className="mt-8 grid gap-8">
@@ -474,171 +328,20 @@ export function MarketingPage() {
         </section>
 
         {selectedId && (
-          <section aria-labelledby="campaign-detail-heading" className="grid gap-4">
-            <h2 id="campaign-detail-heading" className="text-lg font-semibold">
-              {selectedSummary?.name ?? "Campaign"}
-            </h2>
-
-            {detailError && (
-              <ErrorNotice message={detailError} onRetry={() => setDetailKey((k) => k + 1)} />
-            )}
-            {!detail && !detailError && <Loading label="Loading campaign…" />}
-
-            {detail && (
-              <>
-                <dl
-                  className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4"
-                  aria-label="Campaign counts"
-                >
-                  {(
-                    [
-                      ["Will receive", detail.queued_count],
-                      ["Sent", detail.sent_count],
-                      ["Not sent", detail.failed_count],
-                      ["Skipped", detail.skipped_count],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="rounded-lg border border-border bg-card p-3 shadow-sm"
-                    >
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 text-lg font-semibold">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="rounded-full bg-muted px-2.5 py-0.5">
-                    {CHANNEL_LABELS[detail.channel]} · {statusLabel(detail.status)}
-                  </span>
-                  {pending === null && isEditable(detail) && (
-                    <>
-                      <Button
-                        size="sm"
-                        disabled={busy || detail.queued_count === 0}
-                        onClick={() => setPending("send")}
-                      >
-                        Send campaign
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setPending("cancel")}
-                      >
-                        Cancel campaign
-                      </Button>
-                    </>
-                  )}
-                  {pending === "send" && (
-                    <div
-                      role="alertdialog"
-                      aria-label="Confirm send"
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <span className="w-full text-muted-foreground sm:w-auto">
-                        Send to {detail.queued_count}{" "}
-                        {detail.queued_count === 1 ? "person" : "people"} by{" "}
-                        {CHANNEL_LABELS[detail.channel]}? Sent messages cannot be recalled.
-                      </span>
-                      <Button size="sm" disabled={busy} onClick={() => runAction("send")}>
-                        {busy ? "Sending…" : "Confirm send"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setPending(null)}
-                      >
-                        Keep as draft
-                      </Button>
-                    </div>
-                  )}
-                  {pending === "cancel" && (
-                    <div
-                      role="alertdialog"
-                      aria-label="Confirm cancel"
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <span className="w-full text-muted-foreground sm:w-auto">
-                        Cancel this campaign? No one else will be messaged.
-                      </span>
-                      <Button size="sm" disabled={busy} onClick={() => runAction("cancel")}>
-                        {busy ? "Cancelling…" : "Confirm cancel"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setPending(null)}
-                      >
-                        Keep campaign
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {actionError && <ErrorNotice message={actionError} />}
-                {actionNotice && !actionError && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {actionNotice}
-                  </p>
-                )}
-
-                <div>
-                  <h3 className="text-base font-semibold">Recipients</h3>
-                  <div className="mt-3 grid gap-5">
-                    {detail.recipients.length === 0 ? (
-                      <EmptyState title="No recipients.">
-                        This campaign has no leads attached.
-                      </EmptyState>
-                    ) : (
-                      RECIPIENT_GROUPS.map((group) => {
-                        const rows = detail.recipients.filter((r) => r.status === group.status);
-                        if (rows.length === 0) return null;
-                        return (
-                          <RecipientGroup key={group.status} heading={group.heading} rows={rows} />
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </section>
+          <CampaignDetail
+            title={selectedSummary?.name ?? "Campaign"}
+            detail={detail}
+            detailError={detailError}
+            onRetryDetail={() => setDetailKey((k) => k + 1)}
+            pending={pending}
+            setPending={setPending}
+            busy={busy}
+            onRunAction={runAction}
+            actionError={actionError}
+            actionNotice={actionNotice}
+          />
         )}
       </div>
     </StudioFrame>
-  );
-}
-
-function RecipientGroup({ heading, rows }: { heading: string; rows: MarketingRecipient[] }) {
-  return (
-    <section aria-label={heading}>
-      <h4 className="text-sm font-medium">
-        {heading} <span className="text-muted-foreground">({rows.length})</span>
-      </h4>
-      <ul className="mt-2 grid gap-2">
-        {rows.map((recipient) => {
-          const reason = recipient.failure_reason || recipient.skip_reason;
-          return (
-            <li
-              key={recipient.id}
-              className="grid gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{recipient.lead_label}</span>
-                {recipient.sent_at ? (
-                  <time className="text-muted-foreground" dateTime={recipient.sent_at}>
-                    {when(recipient.sent_at)}
-                  </time>
-                ) : null}
-              </div>
-              {reason && <p className="text-muted-foreground">Reason: {reason}</p>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
