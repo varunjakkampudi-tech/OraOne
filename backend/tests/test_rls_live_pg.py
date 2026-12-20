@@ -202,3 +202,136 @@ async def test_rls_policies_bite_as_oraone_app():
         async with factory() as session:
             await _cleanup(session, ids)
         await engine.dispose()
+
+
+@REQUIRES_DB
+@pytest.mark.asyncio
+async def test_rls_force_subjects_non_superuser_owner():
+    """FORCE proof: the table owner itself fails closed (migration 0081).
+
+    Two halves: (1) every table carrying a tenant_isolation policy in
+    the migrated schema has relforcerowsecurity set and its policies
+    apply TO PUBLIC; (2) behaviourally, a scratch table owned by a
+    fresh non-superuser role with ENABLE+FORCE and the same predicate
+    shape returns zero rows unstamped and only the pinned tenant's
+    row when stamped -- the owner cannot bypass.
+    """
+    from app.database.rls import stamp_org_context
+
+    engine = _engine()
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    suffix = uuid.uuid4().hex[:12]
+    role = f"rls_owner_proof_{suffix}"
+    table = f"rls_force_proof_{suffix}"
+    org_a, org_b = uuid.uuid4(), uuid.uuid4()
+    try:
+        async with factory() as session:
+            is_super = (
+                await session.execute(
+                    text("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+                )
+            ).scalar()
+            if not is_super:
+                pytest.skip("FORCE proof needs a superuser to create the owner role.")
+
+            # (1) Migrated schema: FORCE on, policies TO PUBLIC.
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT c.relname, c.relforcerowsecurity, p.roles "
+                        "FROM pg_policies p "
+                        "JOIN pg_class c ON c.relname = p.tablename "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "AND n.nspname = p.schemaname "
+                        "WHERE p.schemaname = 'public' "
+                        "AND p.policyname LIKE 'tenant\\_isolation%'"
+                    )
+                )
+            ).all()
+            assert rows, "no tenant_isolation policies; run alembic upgrade head"
+            assert all(row[1] for row in rows), [row[0] for row in rows if not row[1]]
+            assert all(row[2] == ["public"] for row in rows), [
+                (row[0], row[2]) for row in rows if row[2] != ["public"]
+            ]
+            await session.rollback()
+
+            # (2) Behaviour: non-superuser owner, ENABLE+FORCE.
+            await session.execute(
+                text(f'CREATE ROLE "{role}" NOLOGIN NOSUPERUSER NOBYPASSRLS')
+            )
+            await session.execute(
+                text(
+                    f'CREATE TABLE public."{table}" '
+                    "(id uuid PRIMARY KEY, organization_id uuid NOT NULL)"
+                )
+            )
+            await session.execute(
+                text(
+                    f'INSERT INTO public."{table}" VALUES '
+                    "(:id_a, :org_a), (:id_b, :org_b)"
+                ),
+                {
+                    "id_a": uuid.uuid4(),
+                    "org_a": org_a,
+                    "id_b": uuid.uuid4(),
+                    "org_b": org_b,
+                },
+            )
+            await session.execute(
+                text(f'ALTER TABLE public."{table}" OWNER TO "{role}"')
+            )
+            await session.execute(
+                text(f'ALTER TABLE public."{table}" ENABLE ROW LEVEL SECURITY')
+            )
+            await session.execute(
+                text(f'ALTER TABLE public."{table}" FORCE ROW LEVEL SECURITY')
+            )
+            predicate = (
+                "current_setting('app.bypass_rls', true) = 'on' "
+                "OR organization_id = public.app_current_org_id()"
+            )
+            await session.execute(
+                text(
+                    f'CREATE POLICY tenant_isolation ON public."{table}" '
+                    f"FOR ALL TO PUBLIC USING ({predicate}) "
+                    f"WITH CHECK ({predicate})"
+                )
+            )
+            await session.commit()
+
+            # Owner, unstamped: zero rows despite owning the table.
+            await session.execute(text(f'SET LOCAL ROLE "{role}"'))
+            count = (
+                await session.execute(text(f'SELECT count(*) FROM public."{table}"'))
+            ).scalar()
+            assert count == 0
+            await session.rollback()
+
+            # Owner, tenant A pinned: only A's row; wrong-tenant
+            # insert rejected by WITH CHECK.
+            await session.execute(text(f'SET LOCAL ROLE "{role}"'))
+            await stamp_org_context(
+                session, organization_id=org_a, user_id=uuid.uuid4()
+            )
+            seen = (
+                (
+                    await session.execute(
+                        text(f'SELECT organization_id FROM public."{table}"')
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert seen == [org_a]
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    text(f'INSERT INTO public."{table}" VALUES (:id, :org)'),
+                    {"id": uuid.uuid4(), "org": org_b},
+                )
+            await session.rollback()
+    finally:
+        async with factory() as session:
+            await session.execute(text(f'DROP TABLE IF EXISTS public."{table}"'))
+            await session.execute(text(f'DROP ROLE IF EXISTS "{role}"'))
+            await session.commit()
+        await engine.dispose()
