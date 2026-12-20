@@ -4,7 +4,7 @@ import type { HubPage, ListPage, ProductPage, Status } from "@/content/site/type
 import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE } from "./layout";
 import { capabilityIcon } from "./icons";
 import { IconTile } from "./IconTile";
-import { solutionImage } from "./images";
+import { solutionImage, solutionPhoto } from "./images";
 import {
   CtaBand,
   Eyebrow,
@@ -33,7 +33,7 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
             <figure className="overflow-hidden rounded-xl border border-border shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
               <img
                 src={solutionImage(page.path)}
-                alt={`${page.hero.title} — business photo`}
+                alt={solutionPhoto(page.path)?.alt ?? ""}
                 width={960}
                 height={640}
                 loading="eager"
@@ -188,8 +188,8 @@ export function HubTemplate({ page }: { page: HubPage }) {
                         src={solutionImage(card.to)}
                         alt=""
                         aria-hidden="true"
-                        width={1024}
-                        height={768}
+                        width={960}
+                        height={640}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"

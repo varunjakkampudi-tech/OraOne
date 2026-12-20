@@ -6,8 +6,8 @@ pricing copy, configuration and deployment guides) must stay consistent with.
 A decision here changes only by a later dated entry that supersedes it — not by
 copy drifting in another document.
 
-OraOne is not deployed yet and there is no production server; nothing below
-claims a live service, a price, or a customer.
+A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend, no live customer accounts, and sign-up stays closed. It is not a production deployment.
+Nothing below claims a live customer service, a price, or a customer.
 
 ## 0. North star: radical simplicity for every business
 

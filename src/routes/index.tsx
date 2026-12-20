@@ -27,6 +27,7 @@ import { homePage } from "@/content/site/home";
 import { STATUS_LABEL } from "@/content/site/navigation";
 import type { Status } from "@/content/site/types";
 import { pageHead } from "@/lib/oraone";
+import { SITE_TAGLINE } from "@/lib/site";
 
 // Theme v3 homepage: white ground, ink type, indigo actions, and a built
 // product panel (inbox + cited answer + lead details) instead of a photo.
@@ -553,6 +554,6 @@ function HomePage() {
 }
 
 export const Route = createFileRoute("/")({
-  head: () => pageHead("OraOne — AI chat assistant for your website", "/"),
+  head: () => pageHead(SITE_TAGLINE, "/"),
   component: HomePage,
 });

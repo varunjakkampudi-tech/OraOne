@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Search, Plus, ArrowRight, Globe, FileText, Upload, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { demoKnowledgeSources, sampleMetrics } from "@/lib/oraone";
 import { Notice } from "./shared";
 
 export function Knowledge({ pagePath }: { pagePath: string }) {
@@ -10,54 +11,25 @@ export function Knowledge({ pagePath }: { pagePath: string }) {
   const [source, setSource] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState(false);
-  const rows = [
-    {
-      name: "Acme Help Center",
-      type: "Website",
-      url: "help.sample.invalid",
-      size: "84 pages",
-      status: "Sample source",
-    },
-    {
-      name: "Product documentation",
-      type: "Website",
-      url: "docs.sample.invalid",
-      size: "58 pages",
-      status: "Sample source",
-    },
-    {
-      name: "Customer support handbook.pdf",
-      type: "Document",
-      url: "PDF document",
-      size: "2.4 MB",
-      status: "Sample source",
-    },
-    {
-      name: "Product FAQs.pdf",
-      type: "Document",
-      url: "PDF document",
-      size: "840 KB",
-      status: "Needs review",
-    },
-  ];
+  const rows = demoKnowledgeSources;
   return (
     <>
       <Notice />
       <div className="knowledge-stats">
         <div>
           <BookOpen />
-          <strong>142</strong>
+          <strong>{sampleMetrics.knowledgeSources}</strong>
           <span>Sample sources</span>
         </div>
         <div>
           <FileText />
-          <strong>2</strong>
-          <span>Sample documents</span>
+          <strong>{sampleMetrics.knowledgeDocuments}</strong>
+          <span>Sample documents shown</span>
         </div>
         <div>
           <Globe />
-          <strong>2</strong>
-          <span>Sample websites</span>
+          <strong>{sampleMetrics.knowledgeWebsites}</strong>
+          <span>Sample websites shown</span>
         </div>
       </div>
       <div className="toolbar">

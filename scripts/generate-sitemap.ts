@@ -39,7 +39,7 @@ const robotsPath = resolve(import.meta.dirname, "../public/robots.txt");
 const robots = [
   "User-agent: *",
   "Allow: /",
-  ...PRIVATE_PREFIXES.map((prefix) => `Disallow: ${prefix}/`),
+  ...PRIVATE_PREFIXES.flatMap((prefix) => [`Disallow: ${prefix}`, `Disallow: ${prefix}/`]),
   "Disallow: /reset-password",
   "",
   `Sitemap: ${SITE_URL}/sitemap.xml`,

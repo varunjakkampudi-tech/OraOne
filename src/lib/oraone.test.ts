@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { demoConversations, sampleDailyActivity, sampleMetrics } from "./oraone";
+import {
+  demoAssistants,
+  demoConversations,
+  demoCustomers,
+  demoKnowledgeSources,
+  sampleDailyActivity,
+  sampleMetrics,
+} from "./oraone";
 
 describe("sample workspace metrics", () => {
   it("derives every total and rate from the sample daily activity", () => {
@@ -26,6 +33,25 @@ describe("sample workspace metrics", () => {
   it("derives attention counts from the loaded sample records", () => {
     expect(sampleMetrics.awaitingPerson).toBe(
       demoConversations.filter((c) => c.status !== "Resolved").length,
+    );
+    expect(sampleMetrics.unreadConversations).toBe(
+      demoConversations.filter((c) => c.unread).length,
+    );
+    expect(sampleMetrics.sampleConversations).toBe(demoConversations.length);
+    expect(sampleMetrics.sampleCustomers).toBe(demoCustomers.length);
+    expect(sampleMetrics.attentionItems).toBe(4);
+  });
+
+  it("derives assistant and knowledge counts from the central sample records", () => {
+    expect(sampleMetrics.assistantsToReview).toBe(demoAssistants.length);
+    expect(sampleMetrics.knowledgeSources).toBe(
+      demoAssistants.find((a) => a.id === "support")?.sources,
+    );
+    expect(sampleMetrics.knowledgeDocuments).toBe(
+      demoKnowledgeSources.filter((s) => s.type === "Document").length,
+    );
+    expect(sampleMetrics.knowledgeWebsites).toBe(
+      demoKnowledgeSources.filter((s) => s.type === "Website").length,
     );
   });
 });

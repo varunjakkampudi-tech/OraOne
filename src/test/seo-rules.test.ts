@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isIndexablePath, pageHead } from "@/lib/oraone";
+import { isIndexablePath, PAGE_DESCRIPTIONS, pageHead } from "@/lib/oraone";
 
 describe("OraOne indexing boundaries", () => {
   it.each([
@@ -55,5 +55,29 @@ describe("sitemap completeness", () => {
       ),
     );
     expect(indexable.filter((path) => !listed.has(path))).toEqual([]);
+  });
+
+  it("gives every sitemap page a unique, page-specific description", () => {
+    const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    const listed = [...sitemap.matchAll(/<loc>https:\/\/oraone\.in([^<]*)<\/loc>/g)].map(
+      (match) => match[1] || "/",
+    );
+    const descriptions = listed.map((path) => PAGE_DESCRIPTIONS[path]);
+    expect(descriptions.filter((d) => !d)).toEqual([]);
+    expect(new Set(descriptions).size).toBe(listed.length);
+    for (const description of descriptions) {
+      expect(description).not.toContain("workspace preview");
+      expect(description).not.toContain("sample experience");
+    }
+  });
+
+  it("never describes a public page as a workspace preview", () => {
+    for (const path of ["/integrations", "/security", "/products", "/docs/integrations"]) {
+      const head = pageHead("Anything", path);
+      const description = head.meta.find((m) => "name" in m && m.name === "description");
+      expect(description && "content" in description ? description.content : "").toBe(
+        PAGE_DESCRIPTIONS[path],
+      );
+    }
   });
 });

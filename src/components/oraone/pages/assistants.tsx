@@ -56,21 +56,18 @@ export function Assistants() {
               id: "support",
               name: "Customer Support",
               text: "Helpful answers, grounded in your business knowledge.",
-              sources: 142,
               icon: Headphones,
             },
             {
               id: "sales",
               name: "Sales Assistant",
               text: "Turn website interest into qualified conversations.",
-              sources: 28,
               icon: Users,
             },
             {
               id: "onboarding",
               name: "Onboarding Guide",
               text: "A welcoming first step for every new customer.",
-              sources: 36,
               icon: BookOpen,
             },
           ].map((a) => (
@@ -86,7 +83,8 @@ export function Assistants() {
               <div className="assistant-stats">
                 <span>
                   <BookOpen />
-                  {a.sources} sources
+                  {demoAssistants.find((assistant) => assistant.id === a.id)?.sources} sample
+                  sources
                 </span>
                 <span>
                   <Globe />
@@ -265,7 +263,9 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
               <dt>Assistant</dt>
               <dd>{name}</dd>
               <dt>Knowledge</dt>
-              <dd>{id === "sales" ? 28 : id === "onboarding" ? 12 : 142} sample sources</dd>
+              <dd>
+                {demoAssistants.find((assistant) => assistant.id === id)?.sources} sample sources
+              </dd>
               <dt>Model</dt>
               <dd>Not connected</dd>
             </dl>

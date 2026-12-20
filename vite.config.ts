@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -7,8 +8,36 @@ import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
 
 // GitHub Pages live UI preview (frontend only, demo/sample data, no backend):
-// PAGES_PREVIEW=1 bun run build  ->  static SPA shell at custom-domain root (oraone.in/).
+// PAGES_PREVIEW=1 bun run build  ->  prerendered static pages at the custom
+// domain root (oraone.in/). Every indexable public route gets its own HTML
+// file with its own title/canonical/OG tags; the workflow copies the home
+// page to 404.html only as the fallback for private/unknown paths.
 const pagesPreview = process.env["PAGES_PREVIEW"] === "1";
+
+// Indexable public routes, from the same inventory the sitemap uses
+// (scripts/generate-sitemap.ts): public family, no dynamic segment, and
+// not an unapproved legal draft.
+const LEGAL_DRAFT_PATHS = new Set([
+  "/privacy",
+  "/terms",
+  "/cookies",
+  "/acceptable-use",
+  "/refund-policy",
+]);
+const routeManifest = JSON.parse(
+  readFileSync(fileURLToPath(new URL("./src/lib/route-manifest.json", import.meta.url)), "utf-8"),
+) as Array<{ path: string; family: string }>;
+const prerenderPaths = [
+  "/",
+  ...routeManifest
+    .filter(
+      (route) =>
+        route.family === "public" &&
+        !route.path.includes("$") &&
+        !LEGAL_DRAFT_PATHS.has(route.path),
+    )
+    .map((route) => route.path),
+];
 
 /** Backend origin used by the development server and the preview server. */
 const apiTarget = process.env["API_PROXY_TARGET"] ?? "http://localhost:8000";
@@ -74,16 +103,15 @@ export default defineConfig(({ command, mode }) => {
         server: { entry: "server" },
         ...(pagesPreview
           ? {
-              spa: {
+              prerender: {
                 enabled: true,
-                maskPath: "/",
-                prerender: {
-                  enabled: true,
-                  outputPath: "/index.html",
-                  crawlLinks: false,
-                  retryCount: 2,
-                },
+                autoStaticPathsDiscovery: false,
+                failOnError: true,
               },
+              pages: prerenderPaths.map((path) => ({
+                path,
+                prerender: { enabled: true, autoSubfolderIndex: true, retryCount: 2 },
+              })),
             }
           : {}),
       }),
