@@ -7,6 +7,21 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### RLS stamps: workers, inbound webhooks, identity (20 December 2026)
+
+- Every background own-session site now opens through a reason-logged
+  `service_session` stamp (worker loops, workflow scheduler/runner,
+  webhook outbox, document processing, sync, crawler, lead
+  notification); jobs that resolve one tenant re-pin that organization
+  before tenant work. A static test fails on any new unstamped
+  own-session site.
+- Inbound omnichannel/voice webhooks resolve their binding in scoped
+  service context and stamp the binding's organization after
+  authentication; the Stripe webhook stamps service context after
+  signature verification. Identity bootstrap and invite
+  preview/acceptance stamp explicitly, failing closed (503) when the
+  stamp cannot be applied. RLS remains inert until the role cutover.
+
 ### RLS cutover prep: context stamps, live proof, workflow pins (20 December 2026)
 
 - RLS context plumbing gains a user-only shape (pre-tenant identity

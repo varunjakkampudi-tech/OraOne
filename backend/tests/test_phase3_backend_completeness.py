@@ -132,6 +132,11 @@ def test_instagram_parse_all_processes_every_entry_and_skips_echoes():
 
 
 class _FakeDb:
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
+
     def __init__(self):
         self.commits = 0
         self.rollbacks = 0
@@ -246,6 +251,11 @@ async def test_omnichannel_reply_and_stored_message_carry_sources(monkeypatch):
     added = []
 
     class Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def scalar(self, _q):
             return None  # no agent row -> persona defaults
 
@@ -315,6 +325,11 @@ async def test_widget_answer_persists_sources_for_inbox_and_restore(monkeypatch)
     added = []
 
     class Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def scalar(self, _q):
             return agent_row
 
@@ -586,6 +601,11 @@ def test_generic_email_uses_resend_then_reports_failure_honestly(monkeypatch):
 
 class _SweepSession:
     """Returns queued result lists in call order: documents, crawls, syncs."""
+
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
 
     def __init__(self, batches, objects=None):
         self._batches = list(batches)

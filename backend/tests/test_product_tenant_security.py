@@ -381,14 +381,18 @@ class _DbRow:
 
 
 class _ClaimSession:
+    info: dict = {}
+
     def __init__(self, row: _DbRow):
         self.row = row
         self.commits = 0
 
-    async def execute(self, stmt):
+    async def execute(self, stmt, *args, **kwargs):
+        sql = _sql(stmt)
+        if "set_config" in sql:  # RLS context stamp
+            return _Rows(rowcount=1)
         # Yield so that two concurrent callers both reach their claim before either commits.
         await asyncio.sleep(0)
-        sql = _sql(stmt)
         assert "UPDATE workflow_runs" in sql
         assert "status = 'awaiting_approval'" in sql
         if self.row.status == RunStatus.awaiting_approval:

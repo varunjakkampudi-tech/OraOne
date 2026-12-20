@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.repositories.billing_repository import BillingRepository
+from app.database.rls import RLSContextError, stamp_service_context
 from app.database.session import get_db
 from app.middleware.org_context import (
     OrgContext,
@@ -229,6 +230,16 @@ async def stripe_webhook(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid webhook: {e}"
         )
 
+    try:
+        # Verified Stripe events resolve their tenant inside the handler;
+        # the replay record may carry no organization, so this is a
+        # reason-logged service context, stamped only after verification.
+        await stamp_service_context(session, reason="stripe_webhook")
+    except RLSContextError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook processing is temporarily unavailable.",
+        ) from exc
     outcome = await billing_service.handle_webhook_event(session, dict(event))
     # Acknowledge only once the replay record and the subscription change are committed.
     # If the commit fails, the error propagates as a 5xx and Stripe retries the event.

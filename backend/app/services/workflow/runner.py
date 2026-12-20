@@ -63,6 +63,7 @@ from app.services.workflow.common import (
 )
 from app.services.workflow.outbound import _step_send_message, ensure_default_senders
 from app.services.workflow.webhook import _step_webhook
+from app.database.rls import service_session, stamp_org_context
 
 log = logging.getLogger("app.workflow")
 
@@ -71,7 +72,7 @@ async def execute_run(run_id: uuid.UUID) -> None:
     """Background entry point for a fresh run. Owns its own DB session."""
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_run") as session:
         try:
             await _start(session, run_id)
         except Exception as exc:  # pragma: no cover - last-resort guard
@@ -84,7 +85,7 @@ async def resume_run(run_id: uuid.UUID, *, approved: bool, note: str = "") -> No
     """Resume a run that paused on a human-approval step."""
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_resume") as session:
         try:
             await _resume(session, run_id, approved=approved, note=note)
         except Exception as exc:  # pragma: no cover - last-resort guard
@@ -97,6 +98,8 @@ async def _load(session: AsyncSession, run_id: uuid.UUID):
     run = await session.get(WorkflowRun, run_id)
     if run is None:
         return None, None, []
+    # Claim/sweep ran in service context; pin the run's tenant for the job.
+    await stamp_org_context(session, organization_id=run.organization_id)
     workflow = await session.get(Workflow, run.workflow_id)
     steps = list(
         (

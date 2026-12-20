@@ -196,10 +196,26 @@ In order, each step verified before the next:
    tenant; unknown keys and unverified secrets leave no context, and a
    stamp failure is HTTP 503, never an unstamped request
    (`widget_service.get_widget_by_key`,
-   `api_key_service.authenticate`, same test file). Still unstamped,
-   each needing a reason-logged stamp before the role switch: workers,
-   inbound webhooks, and identity bootstrap / org creation / invite
-   acceptance.
+   `api_key_service.authenticate`, same test file). Done 20 December
+   2026 (later batch): workers, inbound webhooks and identity
+   bootstrap are stamped too. Every background own-session site opens
+   through `service_session(maker, reason=...)` (worker loops,
+   workflow scheduler/runner/scheduling, webhook outbox, document
+   processing, integration sync, website crawler, lead notification,
+   identity account check) — a static test fails if a new unstamped
+   own-session site appears. Where a job resolves one tenant it
+   re-pins that organization before tenant work (workflow run load,
+   outbox delivery, lead notification, workflow channel sender).
+   Inbound omnichannel/voice webhooks resolve their binding in scoped
+   service context and stamp the binding's organization only after
+   per-binding authentication (voice: after signature verification);
+   the Stripe webhook stamps service context only after signature
+   verification. Identity bootstrap (email-code request/verify,
+   dev-login, identity provisioning) stamps reason-logged service
+   context with HTTP 503 on stamp failure; invite preview/acceptance
+   run the token lookup in scoped service context, restore the
+   caller's pin, and stamp the joined organization for audit/commit
+   (`backend/tests/test_rls_worker_webhook_identity_stamps.py`).
 2. Backfill `document_chunks.organization_id` NULLs; add a
    `NOT NULL` migration if the column can be tightened.
 3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`

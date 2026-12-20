@@ -21,6 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.agent import Agent
 from app.database.models.agent_channel import AgentChannel
+from app.database.rls import (
+    RLSContext,
+    RLSContextError,
+    scoped_rls_context,
+    stamp_org_context,
+)
 from app.database.session import get_db
 from app.services import omnichannel_service
 from app.services.channels import adapters as channel_adapters
@@ -113,7 +119,7 @@ def _call_parties(form: dict, direction: str) -> tuple[str, str]:
     return _digits(form.get("To")), _digits(form.get("From"))
 
 
-async def _resolve_binding(
+async def _resolve_binding_inner(
     db: AsyncSession, business_number: str
 ) -> Optional[AgentChannel]:
     """Find the agent that owns this business number.
@@ -138,6 +144,23 @@ async def _resolve_binding(
     return binding
 
 
+async def _resolve_binding(db: AsyncSession, business_number: str):
+    """Resolve the binding in scoped service context, then pin its tenant.
+
+    The number lookup is cross-tenant by nature; once a binding is found
+    the session is stamped with that organization so the rest of the call
+    is tenant-scoped. No binding leaves no context. Stamp failure raises
+    RLSContextError; callers answer 503, never unstamped.
+    """
+    async with scoped_rls_context(
+        db, RLSContext(service_bypass=True), reason="voice_binding_resolution"
+    ):
+        binding = await _resolve_binding_inner(db, business_number)
+    if binding is not None:
+        await stamp_org_context(db, organization_id=binding.organization_id)
+    return binding
+
+
 async def _agent_name(db: AsyncSession, agent_id) -> str:
     name = await db.scalar(select(Agent.name).where(Agent.id == agent_id))
     return (name or "our assistant")[:80]
@@ -157,7 +180,10 @@ async def inbound_call(request: Request, db: AsyncSession = Depends(get_db)):
     form = await _read_form(request)
     if not _is_signed(request, form):
         return Response(status_code=401)
-    binding = await _resolve_binding(db, _call_parties(form, "inbound")[0])
+    try:
+        binding = await _resolve_binding(db, _call_parties(form, "inbound")[0])
+    except RLSContextError:
+        return Response(status_code=503)
     if binding is None:
         log.info("inbound voice call to an unbound number")
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
@@ -179,7 +205,10 @@ async def gather_speech(request: Request, db: AsyncSession = Depends(get_db)):
     )
     retry = _retry_count(request.query_params.get("retry"))
     business_number, contact_number = _call_parties(form, direction)
-    binding = await _resolve_binding(db, business_number)
+    try:
+        binding = await _resolve_binding(db, business_number)
+    except RLSContextError:
+        return Response(status_code=503)
     if binding is None:
         log.info("voice turn for an unbound number (%s)", direction)
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
@@ -275,7 +304,10 @@ async def outbound_twiml(request: Request, db: AsyncSession = Depends(get_db)):
     log.info("outbound voice call answered (attempt=%s)", attempt or "none")
 
     business_number, _ = _call_parties(form, "outbound")
-    binding = await _resolve_binding(db, business_number)
+    try:
+        binding = await _resolve_binding(db, business_number)
+    except RLSContextError:
+        return Response(status_code=503)
     if binding is None:
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 

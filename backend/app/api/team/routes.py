@@ -16,6 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.organization_invitation import OrganizationInvitation
 from app.database.models.user import User
 from app.database.repositories.team_repository import TeamRepository
+from app.database.rls import (
+    RLSContext,
+    RLSContextError,
+    scoped_rls_context,
+    stamp_org_context,
+)
 from app.database.session import get_db
 from app.middleware.org_context import (
     OrgContext,
@@ -252,10 +258,20 @@ async def preview_invitation(
     _ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
 ) -> InvitePreviewResponse:
-    valid, invite, org, reason = await team_service.preview_invitation(
-        session, token=token
-    )
-    await session.commit()
+    try:
+        # Token lookup crosses organizations; scoped service context
+        # restores the caller's tenant pin afterwards.
+        async with scoped_rls_context(
+            session, RLSContext(service_bypass=True), reason="invite_preview"
+        ):
+            valid, invite, org, reason = await team_service.preview_invitation(
+                session, token=token
+            )
+            await session.commit()
+    except RLSContextError as exc:
+        raise HTTPException(
+            status_code=503, detail="Invitation preview is temporarily unavailable."
+        ) from exc
     if not valid or invite is None:
         return InvitePreviewResponse(
             valid=False,
@@ -282,9 +298,19 @@ async def accept_invitation(
     user = await session.get(User, ctx.user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
-    org, role = await team_service.accept_invitation(
-        session, token=body.token, user=user
-    )
+    try:
+        async with scoped_rls_context(
+            session, RLSContext(service_bypass=True), reason="invite_acceptance"
+        ):
+            org, role = await team_service.accept_invitation(
+                session, token=body.token, user=user
+            )
+        # Audit + commit below belong to the joined organization.
+        await stamp_org_context(session, organization_id=org.id, user_id=user.id)
+    except RLSContextError as exc:
+        raise HTTPException(
+            status_code=503, detail="Invitation acceptance is temporarily unavailable."
+        ) from exc
     audit(
         "team.invitation.accepted",
         resource="organization",

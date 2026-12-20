@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.webhook import OutboxStatus, WebhookOutbox
 from app.database.session import AsyncSessionLocal, init_engine
+from app.database.rls import service_session, stamp_org_context
 
 log = logging.getLogger("app.webhooks.outbox")
 
@@ -127,7 +128,7 @@ async def _loop() -> None:
 async def _tick() -> None:
 
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="webhook_outbox_claim") as session:
         # Reclaim rows stuck in PROCESSING past the stale threshold — this is
         # what happens if the worker process crashes/is killed between
         # claiming a batch and finishing delivery. Without this, such rows
@@ -194,7 +195,7 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
     from app.services import webhook_service
 
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="webhook_outbox_delivery") as session:
         row = await session.scalar(
             select(WebhookOutbox)
             .where(WebhookOutbox.id == outbox_id)
@@ -206,6 +207,8 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
         # same row lock used by the polling batch before releasing the lock.
         row.status = OutboxStatus.PROCESSING
         await session.commit()
+        # Claim ran in service context; delivery is one tenant's work.
+        await stamp_org_context(session, organization_id=row.organization_id)
         try:
             result = await webhook_service.deliver_event(
                 session,

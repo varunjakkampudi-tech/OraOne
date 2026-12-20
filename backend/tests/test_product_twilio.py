@@ -250,6 +250,11 @@ def harness(monkeypatch):
         return True
 
     class _DB:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def commit(self):
             state.commits += 1
 
@@ -350,6 +355,11 @@ def test_business_number_is_matched_with_and_without_plus_sign():
     captured = {}
 
     class _DB:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def scalar(self, stmt):
             captured["sql"] = str(
                 stmt.compile(

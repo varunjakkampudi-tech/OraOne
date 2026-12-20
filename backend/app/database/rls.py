@@ -36,7 +36,7 @@ from __future__ import annotations
 import logging
 import uuid
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -206,6 +206,29 @@ async def scoped_rls_context(
             await clear_rls_context(session)
         else:
             await stamp_rls_context(session, previous)
+
+
+@asynccontextmanager
+async def service_session(
+    maker: Callable[[], Any] | None, *, reason: str
+) -> AsyncIterator[AsyncSession]:
+    """Open a background session already stamped with service context.
+
+    Workers claim/sweep across tenants, so their sessions must never run
+    unstamped (zero rows at cutover) nor silently bypass: the reason is
+    logged and greppable. Callers that resolve a single tenant should
+    re-stamp that organization before tenant work (see notifications and
+    the webhook outbox delivery path). A stamp failure raises
+    :class:`RLSContextError` and the job must abort, not continue.
+    """
+    if maker is None:
+        raise RLSContextError(
+            "Database session factory is not initialised; refusing to run "
+            "background work without a stamped session."
+        )
+    async with maker() as session:
+        await stamp_service_context(session, reason=reason)
+        yield session
 
 
 async def clear_rls_context(session: AsyncSession) -> None:

@@ -123,6 +123,11 @@ def harness(monkeypatch):
         return _Resp(state.post_status)
 
     class _DB:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def commit(self):
             state.commits += 1
 

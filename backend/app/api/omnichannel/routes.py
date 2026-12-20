@@ -22,6 +22,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto
 from app.database.models.agent_channel import AgentChannel
+from app.database.rls import (
+    RLSContext,
+    RLSContextError,
+    scoped_rls_context,
+    stamp_org_context,
+)
 from app.database.session import get_db
 from app.services import omnichannel_service
 from app.services.channels import adapters as channel_adapters
@@ -262,13 +268,23 @@ async def _process(
     results = []
     failures = 0
     for parsed in batch:
-        binding = await _resolve_binding(db, parsed)
+        try:
+            async with scoped_rls_context(
+                db, RLSContext(service_bypass=True), reason="inbound_binding_resolution"
+            ):
+                binding = await _resolve_binding(db, parsed)
+        except RLSContextError:
+            return Response(status_code=503), [], failures + 1
         if binding is None:
             log.info("no agent bound for %s/%s", provider, parsed.channel)
             continue
         if not _binding_request_is_authentic(provider, binding, request, raw_body):
             log.warning("inbound rejected: bad or missing secret provider=%s", provider)
             return Response(status_code=401), [], failures
+        try:
+            await stamp_org_context(db, organization_id=binding.organization_id)
+        except RLSContextError:
+            return Response(status_code=503), [], failures + 1
         msg = omnichannel_service.InboundMessage(
             channel=parsed.channel,
             organization_id=binding.organization_id,

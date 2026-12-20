@@ -32,6 +32,7 @@ from app.database.models.organization_member import (
 )
 from app.database.models.user import User
 from app.services import email_service
+from app.database.rls import service_session, stamp_org_context
 
 log = logging.getLogger("app.notifications")
 
@@ -196,8 +197,12 @@ async def notify_lead_captured_by_id(lead_id: uuid.UUID) -> dict:
         log.warning("lead_notify_skipped lead=%s reason=db_not_initialised", lead_id)
         return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
     try:
-        async with db_session.AsyncSessionLocal() as session:
+        async with service_session(
+            db_session.AsyncSessionLocal, reason="lead_notify_resolution"
+        ) as session:
             lead = await session.get(Lead, lead_id)
+            if lead is not None:
+                await stamp_org_context(session, organization_id=lead.organization_id)
             if lead is None or lead.deleted_at is not None:
                 log.info("lead_notify_skipped lead=%s reason=missing", lead_id)
                 return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}

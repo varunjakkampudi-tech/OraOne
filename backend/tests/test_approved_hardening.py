@@ -86,6 +86,11 @@ def test_stripe_sink_commits_before_it_acknowledges(monkeypatch):
     events: list[str] = []
 
     class _Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def commit(self):
             events.append("commit")
 
@@ -139,6 +144,11 @@ def test_stripe_commit_failure_is_not_acknowledged(monkeypatch):
     from app.services import billing_service
 
     class _Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def commit(self):
             raise RuntimeError("database unavailable")
 
