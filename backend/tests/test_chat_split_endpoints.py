@@ -246,3 +246,178 @@ async def test_export_and_share_toggle(monkeypatch):
     assert shared.share_url and shared.share_url.startswith("/share/")
     unshared = await conv_api.disable_share(conv.id, ctx=CTX, session=FakeSession())
     assert unshared.is_shared is False
+
+
+# ── messages module ──────────────────────────────────────────────────────
+
+from datetime import datetime, timezone  # noqa: E402
+
+from app.api.chat import messages as msg_api  # noqa: E402
+from app.schemas.chat import MessageSend  # noqa: E402
+
+
+class MsgSession(FakeSession):
+    def __init__(self, scalar_results=None, rows=None):
+        super().__init__(rows=rows)
+        self.scalar_results = list(scalar_results or [])
+        self.deleted = []
+
+    async def scalar(self, _stmt):
+        return self.scalar_results.pop(0) if self.scalar_results else None
+
+    async def refresh(self, row):
+        if getattr(row, "id", None) is None:
+            row.id = uuid.uuid4()
+        if getattr(row, "created_at", None) is None:
+            row.created_at = datetime.now(timezone.utc)
+
+    async def delete(self, row):
+        self.deleted.append(row)
+
+    async def flush(self):
+        for row in self.added:
+            if getattr(row, "id", None) is None:
+                row.id = uuid.uuid4()
+            if getattr(row, "created_at", None) is None:
+                row.created_at = datetime.now(timezone.utc)
+
+
+def _msg(sender=MessageSender.customer, text="hi"):
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        conversation_id=uuid.uuid4(),
+        sender=sender,
+        message=text,
+        token_count=1,
+        metadata_={},
+        created_at=datetime.now(timezone.utc),
+    )
+
+
+class FakeRuntime:
+    provider = SimpleNamespace(name="test")
+
+    def __init__(self, *_a):
+        pass
+
+    async def load_agent(self, _agent_id):
+        return SimpleNamespace(id=uuid.uuid4())
+
+    async def build_payload(self, *_a, **_k):
+        return ([SimpleNamespace(content="hi")], [])
+
+    async def generate_reply(self, *_a, **_k):
+        return SimpleNamespace(
+            content="Answer",
+            model="m",
+            finish_reason="stop",
+            usage=SimpleNamespace(
+                total_tokens=3,
+                as_dict=lambda: {"total_tokens": 3},
+            ),
+        )
+
+    async def generate_title(self, _content):
+        return "Title"
+
+    async def stream_reply(self, *_a, **_k):
+        yield "Streamed "
+        yield "answer"
+
+
+@pytest.fixture
+def msg_patch(monkeypatch):
+    monkeypatch.setattr(msg_api, "_audit", lambda *a, **k: None)
+    monkeypatch.setattr(msg_api, "AgentRuntime", FakeRuntime)
+    conv = _conv()
+
+    async def fake_load(_s, _c, _cid):
+        return conv
+
+    monkeypatch.setattr(msg_api, "_load_thread", fake_load)
+    return conv
+
+
+@pytest.mark.asyncio
+async def test_suggested_questions_fallback_and_ai(msg_patch, monkeypatch):
+    conv = msg_patch
+    result = await msg_api.suggested_questions(
+        conv.id, ctx=CTX, session=MsgSession(scalar_results=[None])
+    )
+    assert len(result.questions) == 3
+    last = _msg(MessageSender.agent, "summary")
+    result = await msg_api.suggested_questions(
+        conv.id, ctx=CTX, session=MsgSession(scalar_results=[last])
+    )
+    assert result.questions == ["Answer"]
+
+
+@pytest.mark.asyncio
+async def test_list_and_send_message(msg_patch):
+    conv = msg_patch
+    rows = [_msg(), _msg(MessageSender.agent, "yo")]
+    listed = await msg_api.list_messages(
+        conv.id, limit=10, offset=0, ctx=CTX, session=MsgSession(rows=rows)
+    )
+    assert [m.content for m in listed] == ["hi", "yo"]
+    sent = await msg_api.send_message(
+        conv.id,
+        MessageSend(content="hello"),
+        ctx=CTX,
+        session=MsgSession(scalar_results=[0]),
+    )
+    assert sent.assistant_message.content == "Answer"
+    assert sent.title == "Title"
+
+
+@pytest.mark.asyncio
+async def test_regenerate_last(msg_patch):
+    conv = msg_patch
+    last_user = _msg()
+    session = MsgSession(scalar_results=[last_user], rows=[_msg(MessageSender.agent)])
+    result = await msg_api.regenerate_last(conv.id, ctx=CTX, session=session)
+    assert result.assistant_message.content == "Answer"
+    assert len(session.deleted) == 1
+    with pytest.raises(HTTPException):
+        await msg_api.regenerate_last(
+            conv.id, ctx=CTX, session=MsgSession(scalar_results=[None])
+        )
+
+
+@pytest.mark.asyncio
+async def test_stream_message_events(msg_patch):
+    conv = msg_patch
+    resp = await msg_api.stream_message(
+        conv.id,
+        MessageSend(content="hello"),
+        ctx=CTX,
+        session=MsgSession(scalar_results=[0]),
+    )
+    body = ""
+    async for chunk in resp.body_iterator:
+        body += chunk if isinstance(chunk, str) else chunk.decode()
+    assert "event: start" in body
+    assert "event: token" in body
+    assert "event: done" in body
+
+
+@pytest.mark.asyncio
+async def test_messages_not_found(monkeypatch):
+    async def no_load(_s, _c, _cid):
+        return None
+
+    monkeypatch.setattr(msg_api, "_load_thread", no_load)
+    for call in (
+        lambda: msg_api.list_messages(uuid.uuid4(), ctx=CTX, session=MsgSession()),
+        lambda: msg_api.send_message(
+            uuid.uuid4(), MessageSend(content="x"), ctx=CTX, session=MsgSession()
+        ),
+        lambda: msg_api.stream_message(
+            uuid.uuid4(), MessageSend(content="x"), ctx=CTX, session=MsgSession()
+        ),
+        lambda: msg_api.suggested_questions(
+            uuid.uuid4(), ctx=CTX, session=MsgSession()
+        ),
+    ):
+        with pytest.raises(HTTPException):
+            await call()
