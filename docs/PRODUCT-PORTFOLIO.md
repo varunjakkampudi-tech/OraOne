@@ -8,8 +8,12 @@ Originally checked against commit `e69494d` on branch `feat/product1-launch` (Oc
 Phase 1 security hardening, Phase 2 (truthful wedge marketing, premium Studio) and
 Theme v3 (white / ink / indigo, Inter everywhere; owner-selected 18 December 2026,
 superseding the Phase 2 Ink & Amber brand) have landed on `develop` since — see
-[CHANGELOG](../CHANGELOG.md). Internal deployment-ready estimate: ~85% (18 December
-2026); the remaining gap is the external gates below, not a live-availability claim. A commit is not a
+[CHANGELOG](../CHANGELOG.md). Internal estimate ~84% and overall estimate ~78% (20 December
+2026), matching the README: internal covers code, wording, tests and this
+repository; overall also counts the owner-paused gates below (legal approval,
+provider activation, production deployment), which are paused until all
+projects are complete and are not current blockers. Neither figure is a
+live-availability claim. A commit is not a
 live service: **OraOne is not deployed and there is no production server yet.** The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
 is the product offered today; WhatsApp, voice and Telugu are presented as roadmap even where
@@ -38,7 +42,7 @@ establish a legal corporate relationship or ownership structure.
 | 6   | AI Studio & Agent Builder                        | Assistants with instructions, knowledge, versions, playground, analytics and installation; operator helper assistants                                                                 | Built              | The wider Product 6 scope is planned: no visual builder and no customer-defined tools                                                                                                                                                                               |
 | 7   | Marketplace                                      | Built-in catalogue: eight agent templates, one workflow recipe, two integration blueprints                                                                                            | Built              | No third-party publishing. Integration blueprints need the provider's OAuth settings on the server                                                                                                                                                                  |
 | 8   | Mobile Applications                              | Not in this repository. A signed message endpoint for a mobile or desktop SDK exists in the code                                                                                      | Planned            | No mobile application code here                                                                                                                                                                                                                                     |
-| 9   | Enterprise Edition                               | Role-based access, platform roles, tenant isolation tests, audit records, the configuration console                                                                                   | Built              | Partial. No SSO, SAML, OIDC or SCIM. No enterprise deployment controls. PostgreSQL RLS policies installed on all 87 ORM tables with FORCE (migration 0081), inert until the oraone_app role cutover: tenant isolation is application code until then                                                                                                               |
+| 9   | Enterprise Edition                               | Role-based access, platform roles, tenant isolation tests, audit records, the configuration console                                                                                   | Built              | Partial. No SSO, SAML, OIDC or SCIM. No enterprise deployment controls. PostgreSQL RLS policies installed on all 87 ORM tables with FORCE (migration 0081), inert until the oraone_app role cutover: tenant isolation is application code until then                |
 | 10  | OraOne OS                                        | The name of the signed-in home page (`/studio`), which lists the product areas and their status                                                                                       | Planned            | Long-term vision. Not a product yet                                                                                                                                                                                                                                 |
 
 ## Capabilities that cut across products
@@ -87,4 +91,4 @@ billing and usage concepts, design-system components, reusable integrations, uni
 and cross-product interoperability. These are architectural direction, not proof that every product or
 capability exists today.
 
-Do not publish fictional release dates, customer numbers, or availability claims. The dated ~85% figure above and in the README is an internal deployment-ready estimate for tracking only — never use it in marketing copy or as an availability claim.
+Do not publish fictional release dates, customer numbers, or availability claims. The dated internal ~84% / overall ~78% figures above and in the README are tracking estimates only — never use them in marketing copy or as an availability claim. Keep the two figures and their definitions identical in both places whenever either is updated.

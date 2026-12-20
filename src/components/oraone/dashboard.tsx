@@ -23,19 +23,18 @@ import {
 const PerformanceChart = lazy(() => import("./performance-chart"));
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/workspace-context";
-import { products } from "@/lib/oraone";
+import {
+  demoAssistants,
+  formatSampleNumber,
+  formatSamplePercent,
+  products,
+  sampleDailyActivity,
+  sampleMetrics,
+} from "@/lib/oraone";
 import { ChartSkeleton } from "./loading";
 import { StatusBadge } from "./status-badge";
 
-const chartData = [
-  { day: "Oct 6", conversations: 1250, resolved: 900 },
-  { day: "Oct 7", conversations: 1680, resolved: 1220 },
-  { day: "Oct 8", conversations: 1390, resolved: 1090 },
-  { day: "Oct 9", conversations: 1930, resolved: 1420 },
-  { day: "Oct 10", conversations: 1740, resolved: 1360 },
-  { day: "Oct 11", conversations: 2210, resolved: 1620 },
-  { day: "Oct 12", conversations: 2286, resolved: 2188 },
-];
+const chartData = sampleDailyActivity();
 const CHART_TABS = ["Conversation volume", "Answered by AI", "Response time"] as const;
 type ChartTab = (typeof CHART_TABS)[number];
 
@@ -43,7 +42,7 @@ type ChartTab = (typeof CHART_TABS)[number];
 const metrics = [
   {
     label: "Total conversations",
-    value: "12,486",
+    value: formatSampleNumber(sampleMetrics.conversations),
     note: "Website and AI Chat conversations",
     icon: MessageSquare,
     theme: "blue",
@@ -53,7 +52,7 @@ const metrics = [
   },
   {
     label: "Answered without a person",
-    value: "78.4%",
+    value: formatSamplePercent(sampleMetrics.answeredByAiPercent),
     note: "Answered by an assistant with no handoff",
     icon: Bot,
     theme: "cyan",
@@ -63,8 +62,8 @@ const metrics = [
   },
   {
     label: "Qualified leads",
-    value: "326",
-    note: "2.6% conversion rate · 48 sent to your CRM",
+    value: formatSampleNumber(sampleMetrics.qualifiedLeads),
+    note: `${formatSamplePercent(sampleMetrics.qualifiedLeadPercent)} conversion rate · ${sampleMetrics.leadsSentToCrm} sent to your CRM`,
     icon: UserRoundCheck,
     theme: "blue",
     link: "/app/leads",
@@ -73,8 +72,8 @@ const metrics = [
   },
   {
     label: "Appointments booked",
-    value: "94",
-    note: "82% via AI Chat website assistants",
+    value: formatSampleNumber(sampleMetrics.appointments),
+    note: `${Math.round(sampleMetrics.appointmentsViaChatPercent)}% via AI Chat website assistants`,
     icon: CalendarCheck,
     theme: "violet",
     link: "/app/activity",
@@ -111,7 +110,7 @@ export const Dashboard = memo(function Dashboard() {
   );
   function exportReport() {
     const contents = sample
-      ? "OraOne sample report — illustrative data only\nMetric,Value\nConversations,12486\nAI resolution,78.4%\nQualified leads,326\nAppointments,94\n"
+      ? `OraOne sample report — illustrative data only\nMetric,Value\nConversations,${sampleMetrics.conversations}\nAI resolution,${formatSamplePercent(sampleMetrics.answeredByAiPercent)}\nQualified leads,${sampleMetrics.qualifiedLeads}\nAppointments,${sampleMetrics.appointments}\n`
       : "OraOne report\nNo connected workspace data\n";
     const url = URL.createObjectURL(new Blob([contents], { type: "text/csv" }));
     const a = document.createElement("a");
@@ -206,7 +205,9 @@ export const Dashboard = memo(function Dashboard() {
               <CheckCircle2 />
               <div>
                 <strong>Add knowledge source</strong>
-                <small>142 sample sources</small>
+                <small>
+                  {demoAssistants.find((a) => a.id === "support")?.sources} sample sources
+                </small>
               </div>
             </div>
             <div className="setup-step completed">
@@ -245,7 +246,7 @@ export const Dashboard = memo(function Dashboard() {
         <span>WORKSPACE PERFORMANCE</span>
         <span className="sample-label">
           {sample
-            ? "Illustrative totals · Not summed from loaded sample records"
+            ? "Illustrative totals, summed from the sample daily activity below"
             : "No live workspace data connected"}{" "}
           · {days}
         </span>
@@ -267,7 +268,7 @@ export const Dashboard = memo(function Dashboard() {
                 ? days === "Last 7 Days"
                   ? m.value
                   : i === 1
-                    ? "78.4%"
+                    ? formatSamplePercent(sampleMetrics.answeredByAiPercent)
                     : (
                         Number(m.value.replace(",", "")) * (days === "Last 14 Days" ? 2 : 4)
                       ).toLocaleString()
@@ -291,7 +292,7 @@ export const Dashboard = memo(function Dashboard() {
                   {i === 1 ? (
                     <>
                       <span className="resolution-ring" />
-                      9,788 answered by AI
+                      {formatSampleNumber(sampleMetrics.answeredByAi)} answered by AI
                     </>
                   ) : i === 2 ? (
                     <>
@@ -340,10 +341,10 @@ export const Dashboard = memo(function Dashboard() {
                 <span className="status-dot" />
                 Waiting for a person<small>Urgent</small>
               </div>
-              <h3>8 conversations awaiting a teammate</h3>
+              <h3>{sampleMetrics.awaitingPerson} conversations awaiting a teammate</h3>
               <p>Website conversations ready for human follow-up.</p>
               <Link to="/app/inbox">
-                Open Inbox (8)
+                Open Inbox ({sampleMetrics.awaitingPerson})
                 <ArrowRight />
               </Link>
             </article>
@@ -352,7 +353,7 @@ export const Dashboard = memo(function Dashboard() {
                 <span className="status-dot" />
                 Knowledge to review<small>Pending</small>
               </div>
-              <h3>3 sources need your review</h3>
+              <h3>{sampleMetrics.assistantsToReview} assistants need your review</h3>
               <p>Keep your assistant’s answers accurate and up to date.</p>
               <Link to="/app/products/chat/knowledge">
                 Review Sources
@@ -364,7 +365,7 @@ export const Dashboard = memo(function Dashboard() {
                 <span className="status-dot" />
                 Strong leads<small>Score 85+</small>
               </div>
-              <h3>12 leads requiring follow-up</h3>
+              <h3>{sampleMetrics.leadsNeedingFollowUp} leads requiring follow-up</h3>
               <p>Enterprise inquiries ready for your sales team.</p>
               <Link to="/app/leads">
                 Review Leads
@@ -410,11 +411,17 @@ export const Dashboard = memo(function Dashboard() {
         <div className="chart-legend">
           <span>
             <i className="legend-blue" />
-            Total conversations <strong>{sample ? "12,486" : "—"}</strong>
+            Total conversations{" "}
+            <strong>{sample ? formatSampleNumber(sampleMetrics.conversations) : "—"}</strong>
           </span>
           <span>
             <i className="legend-cyan" />
-            Answered by AI <strong>{sample ? "9,788 (78.4%)" : "—"}</strong>
+            Answered by AI{" "}
+            <strong>
+              {sample
+                ? `${formatSampleNumber(sampleMetrics.answeredByAi)} (${formatSamplePercent(sampleMetrics.answeredByAiPercent)})`
+                : "—"}
+            </strong>
           </span>
           <span className="live-caption">
             <span className="status-dot" />
@@ -463,7 +470,10 @@ export const Dashboard = memo(function Dashboard() {
                 </span>
                 <div>
                   <h3>Customer Support</h3>
-                  <p>Website assistant · 142 sample sources</p>
+                  <p>
+                    Website assistant · {demoAssistants.find((a) => a.id === "support")?.sources}{" "}
+                    sample sources
+                  </p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
                 <Button
@@ -484,7 +494,10 @@ export const Dashboard = memo(function Dashboard() {
                 </span>
                 <div>
                   <h3>Sales Assistant</h3>
-                  <p>Lead qualification · 28 sample sources</p>
+                  <p>
+                    Lead qualification · {demoAssistants.find((a) => a.id === "sales")?.sources}{" "}
+                    sample sources
+                  </p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
                 <Button

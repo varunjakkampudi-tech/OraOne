@@ -15,6 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useWorkspace } from "@/lib/workspace-context";
 import { Notice, Empty } from "./shared";
+import {
+  formatSampleNumber,
+  formatSamplePercent,
+  sampleDailyActivity,
+  sampleMetrics,
+} from "@/lib/oraone";
 
 export function AnalyticsPage() {
   return (
@@ -24,8 +30,12 @@ export function AnalyticsPage() {
       </Notice>
       <div className="analytics-metrics">
         {[
-          ["Conversations", "12,486", "Total sample volume"],
-          ["AI resolution", "78.4%", "Sample autonomous resolutions"],
+          ["Conversations", formatSampleNumber(sampleMetrics.conversations), "Total sample volume"],
+          [
+            "AI resolution",
+            formatSamplePercent(sampleMetrics.answeredByAiPercent),
+            "Sample autonomous resolutions",
+          ],
           ["Average response", "1.4s", "Illustrative response time"],
           ["Customer satisfaction", "Not connected yet", "Requires a feedback source"],
         ].map((m) => (
@@ -40,18 +50,18 @@ export function AnalyticsPage() {
         <div className="panel-heading">
           <div>
             <h2>Conversations by day</h2>
-            <p>Sample activity · October 6–12</p>
+            <p>Sample activity · last 7 days</p>
           </div>
           <span className="status-pill planned">Sample chart</span>
         </div>
         <div className="bar-chart">
-          {[42, 65, 51, 78, 67, 90, 96].map((v, i) => (
-            <div className={`bar-group bar-height-${i}`} key={i}>
+          {sampleDailyActivity().map((row, i) => (
+            <div className={`bar-group bar-height-${i}`} key={row.day}>
               <div className="bar-pair">
                 <i />
                 <i />
               </div>
-              <span>Oct {i + 6}</span>
+              <span>{row.day}</span>
             </div>
           ))}
         </div>
@@ -69,14 +79,21 @@ export function AnalyticsPage() {
       <div className="feature-grid">
         <section className="detail-section">
           <h2>Top conversation topics</h2>
-          {["Product information", "Account support", "Getting started", "Pricing inquiries"].map(
-            (t, i) => (
-              <div className="topic-row" key={t}>
-                <span>{t}</span>
-                <strong>{[38, 27, 21, 14][i]}%</strong>
-              </div>
-            ),
-          )}
+          {(
+            [
+              ["Product information", 38],
+              ["Account support", 27],
+              ["Getting started", 21],
+              ["Pricing inquiries", 14],
+            ] as const
+          ).map(([topic, count], _i, rows) => (
+            <div className="topic-row" key={topic}>
+              <span>{topic}</span>
+              <strong>
+                {Math.round((count / rows.reduce((sum, row) => sum + row[1], 0)) * 100)}%
+              </strong>
+            </div>
+          ))}
         </section>
         <section className="detail-section">
           <h2>Quality & optimization</h2>
