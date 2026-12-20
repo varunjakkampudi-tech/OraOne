@@ -45,6 +45,7 @@ from app.schemas.auth import (
 )
 from app.services import token_service
 from app.services.cache import get_shared_cache
+from app.database.rls import service_session
 
 log = logging.getLogger("app.auth.service")
 
@@ -489,7 +490,9 @@ async def _account_is_active(auth_subject: str, session: AsyncSession | None) ->
     init_engine()
     if AsyncSessionLocal is None:  # pragma: no cover - init_engine sets it
         raise RuntimeError("database session factory unavailable")
-    async with AsyncSessionLocal() as own_session:
+    async with service_session(
+        AsyncSessionLocal, reason="identity_account_check"
+    ) as own_session:
         user = await UserRepository(own_session).get_by_auth_subject(auth_subject)
         return user is not None and user.status.value == "active"
 

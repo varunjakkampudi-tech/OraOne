@@ -26,6 +26,7 @@ from app.services.document_processing import (
     chunk_pages,
     compute_checksum,
 )
+from app.database.rls import service_session
 from app.services.website_content import classify_url, html_to_markdown
 from app.services.website_crawler.discovery import (
     _auth_headers,
@@ -65,7 +66,7 @@ log = logging.getLogger("app.crawler")
 async def run_crawl(job_id) -> None:
     """Public entry point — seed + run a distributed crawl for ``job_id``."""
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="crawl_run") as session:
         await _seed_and_run(session, job_id)
 
 
@@ -230,7 +231,7 @@ async def _controller(engine: "_Engine", headers, basic) -> None:
     to the ``crawl_jobs`` row for the UI.
     """
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="crawl_worker") as session:
         while not engine.stop.is_set():
             try:
                 await asyncio.sleep(HEARTBEAT_EVERY)
@@ -291,7 +292,7 @@ async def _worker(index: int, engine: "_Engine", headers, basic) -> None:
 
     Maker = _maker()
     worker_id = f"w{index}-{os.getpid()}"
-    async with Maker() as session:
+    async with service_session(Maker, reason="crawl_fetch_worker") as session:
         async with httpx.AsyncClient(
             timeout=FETCH_TIMEOUT, headers=headers, auth=basic, max_redirects=5
         ) as client:

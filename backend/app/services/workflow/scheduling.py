@@ -31,6 +31,7 @@ from app.services.workflow.common import (
 )
 from app.services.workflow.outbound import ensure_default_senders
 from app.services.workflow.runner import _load, _run_loop
+from app.database.rls import service_session
 
 log = logging.getLogger("app.workflow")
 
@@ -40,7 +41,7 @@ async def resume_due_waits(now: Optional[datetime] = None) -> int:
     now = now or _utcnow()
     ensure_default_senders()
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_waits") as session:
         candidates = list(
             (
                 await session.scalars(
@@ -68,7 +69,7 @@ async def resume_due_waits(now: Optional[datetime] = None) -> int:
 
 async def _resume_wait(run_id: uuid.UUID, step_id: uuid.UUID, now: datetime) -> bool:
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_resume_wait") as session:
         claim = await session.execute(
             update(WorkflowRunStep)
             .where(
@@ -78,7 +79,7 @@ async def _resume_wait(run_id: uuid.UUID, step_id: uuid.UUID, now: datetime) -> 
             .values(status=RunStepStatus.completed, finished_at=now)
             .execution_options(synchronize_session=False)
         )
-        if (claim.rowcount or 0) != 1:
+        if (getattr(claim, "rowcount", 0) or 0) != 1:
             await session.rollback()
             return False
         run, workflow, steps = await _load(session, run_id)
@@ -126,7 +127,7 @@ async def reap_interrupted_runs(
     cutoff = now - INTERRUPTED_RUN_AFTER
     counts = {"requeued": 0, "completed": 0, "failed": 0, "waiting": 0}
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_reap") as session:
         runs = list(
             (
                 await session.scalars(

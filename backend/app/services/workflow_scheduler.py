@@ -34,6 +34,7 @@ from app.database.models.workflow import (
     WorkflowStep,
     WorkflowTrigger,
 )
+from app.database.rls import service_session
 from app.database.session import AsyncSessionLocal, init_engine
 from app.services.workflow_engine import (
     execute_run,
@@ -159,7 +160,7 @@ def queued_runs_query(now: datetime, limit: int = 100):
 async def _dispatch_queued_runs() -> None:
     """Start queued runs that were committed but never started."""
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_scheduler_dispatch") as session:
         run_ids = list((await session.scalars(queued_runs_query(_utcnow()))).all())
     for run_id in run_ids:
         task = asyncio.create_task(execute_run(run_id))
@@ -169,7 +170,7 @@ async def _dispatch_queued_runs() -> None:
 
 async def _tick() -> None:
     Maker = _maker()
-    async with Maker() as session:
+    async with service_session(Maker, reason="workflow_scheduler_tick") as session:
         rows = list(
             (
                 await session.scalars(

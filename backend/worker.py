@@ -22,6 +22,7 @@ from app.services import escalation_service, stuck_jobs
 from app.services.ops_service import prune_error_events
 from app.services.webhook_outbox import start_outbox_worker, stop_outbox_worker
 from app.services.workflow_scheduler import start_scheduler, stop_scheduler
+from app.database.rls import service_session
 
 
 PRUNE_INTERVAL_SECONDS = 24 * 60 * 60
@@ -34,7 +35,9 @@ async def _deliver_escalations(stop_event: asyncio.Event) -> None:
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():
         try:
-            async with db_session.AsyncSessionLocal() as session:
+            async with service_session(
+                db_session.AsyncSessionLocal, reason="worker_escalations"
+            ) as session:
                 counts = await escalation_service.deliver_due(session)
                 await session.commit()
             if any(counts.values()):
@@ -54,7 +57,9 @@ async def _sweep_stuck_jobs(stop_event: asyncio.Event) -> None:
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():
         try:
-            async with db_session.AsyncSessionLocal() as session:
+            async with service_session(
+                db_session.AsyncSessionLocal, reason="worker_stuck_sweep"
+            ) as session:
                 result = await stuck_jobs.sweep_stuck(session)
                 await session.commit()
             if result.any():
@@ -97,7 +102,9 @@ async def _prune_error_events_daily(stop_event: asyncio.Event) -> None:
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():
         try:
-            async with db_session.AsyncSessionLocal() as session:
+            async with service_session(
+                db_session.AsyncSessionLocal, reason="worker_prune_error_events"
+            ) as session:
                 removed = await prune_error_events(session)
                 await session.commit()
             log.info("error_events_pruned removed=%s", removed)

@@ -44,6 +44,7 @@ from app.database.models.document_chunk import DocumentChunk
 from app.database.session import AsyncSessionLocal, init_engine
 from app.providers.embeddings import get_embedding_provider
 from app.services import storage
+from app.database.rls import service_session
 
 log = logging.getLogger("app.doc_processing")
 
@@ -610,7 +611,7 @@ async def process_document(document_id: uuid.UUID) -> None:
         init_engine()
     from app.database.session import AsyncSessionLocal as Maker
 
-    async with Maker() as session:  # type: ignore[misc]
+    async with service_session(Maker, reason="document_processing") as session:
         await _run_pipeline(session, document_id)
 
 

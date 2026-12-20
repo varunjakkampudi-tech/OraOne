@@ -42,6 +42,7 @@ from app.services import quotas, storage
 from app.services.audit import audit
 from app.services.document_processing import process_document
 from app.services.upload_limits import assert_office_package_safe
+from app.database.rls import service_session
 
 log = logging.getLogger("app.sync")
 
@@ -57,7 +58,7 @@ async def run_sync(
         init_engine()
     from app.database.session import AsyncSessionLocal as Maker
 
-    async with Maker() as session:  # type: ignore[misc]
+    async with service_session(Maker, reason="integration_sync") as session:
         await _run(session, integration_id, trigger=trigger, job_id=job_id)
 
 

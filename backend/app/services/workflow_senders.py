@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import redact_email
 from app.database.models.agent_channel import AgentChannel, ChannelStatus
+from app.database.rls import stamp_org_context
 from app.services import email_service
 from app.services.channels.adapters import ParsedInbound, get_adapter
 from app.services.channels.config import ChannelsConfig, get_channels_config
@@ -93,6 +94,7 @@ class ChannelOutboundSender:
             return await _send_email(recipient=recipient, text=text, subject=subject)
         cfg = self._config()
         async with self._session_factory() as session:  # type: AsyncSession
+            await stamp_org_context(session, organization_id=organization_id)
             bindings = await find_bindings(session, organization_id, channel)
 
         if not bindings:

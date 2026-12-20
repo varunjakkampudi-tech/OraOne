@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cookies import REFRESH_COOKIE_NAME, clear_auth_cookies, set_auth_cookies
+from app.database.rls import RLSContextError, stamp_service_context
 from app.database.session import get_db
 from app.middleware.jwt_auth import get_current_user_claims
 from app.schemas.auth import (
@@ -62,6 +63,23 @@ from app.services import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+
+async def _stamp_identity_bootstrap(session: AsyncSession) -> None:
+    """Pre-tenant identity paths run in reason-logged service context.
+
+    Sign-in code request/verify, dev-login and identity provisioning read
+    and create users/organizations before any tenant can be pinned. A
+    stamp failure is HTTP 503, never an unstamped identity write.
+    """
+    try:
+        await stamp_service_context(session, reason="identity_bootstrap")
+    except RLSContextError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Sign-in is temporarily unavailable. Please try again shortly.",
+        ) from exc
+
+
 log = logging.getLogger("app.auth.identity")
 
 
@@ -74,6 +92,7 @@ async def email_code_request(
 ):
     """Email a one-time sign-in code. Creates the account when the address is new."""
     await turnstile.verify_turnstile(payload.turnstile_token)
+    await _stamp_identity_bootstrap(session)
     try:
         await auth_service.request_email_code(session, payload)
     except auth_service.EmailDeliveryError as exc:
@@ -121,6 +140,7 @@ async def email_code_verify(
     session: AsyncSession = Depends(get_db),
 ):
     """Exchange the emailed code for an httpOnly session cookie."""
+    await _stamp_identity_bootstrap(session)
     tokens = await auth_service.verify_email_code(
         session, payload, user_agent=request.headers.get("user-agent")
     )
@@ -138,6 +158,7 @@ async def dev_login(
     session: AsyncSession = Depends(get_db),
 ):
     """Development-only password sign-in. Returns 404 unless explicitly enabled."""
+    await _stamp_identity_bootstrap(session)
     tokens = await auth_service.dev_password_login(
         session, payload, user_agent=request.headers.get("user-agent")
     )
@@ -393,6 +414,7 @@ async def identity(
 
     log.info("identity_resolve sub=%s", sub)
 
+    await _stamp_identity_bootstrap(session)
     svc = IdentityService(session)
     try:
         result = await svc.upsert_identity(

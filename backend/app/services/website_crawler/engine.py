@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.crawl_job import CrawlJob, CrawlJobStatus, CrawlLog
 from app.services.website_crawler.safety import DEFAULT_TARGET
+from app.database.rls import service_session
 
 log = logging.getLogger("app.crawler")
 
@@ -173,7 +174,7 @@ async def _flush_counts(engine: "_Engine") -> None:
     Maker = _maker()
     for attempt in range(5):
         try:
-            async with Maker() as session:
+            async with service_session(Maker, reason="crawl_claim") as session:
                 await session.execute(
                     update(CrawlJob)
                     .where(CrawlJob.id == engine.job_id)
