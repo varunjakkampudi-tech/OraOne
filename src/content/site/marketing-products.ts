@@ -184,7 +184,7 @@ export const marketingProductPages: SitePage[] = [
     title: "Platform | OraOne",
     eyebrow: "Platform",
     lead: "How the pieces fit: an assistant answers first from your documents, and your team takes over when needed. The website chat is in free beta; other channels are planned.",
-    updated: "October 2026",
+    updated: "December 2026",
     sections: [
       {
         heading: "One inbox",
@@ -212,7 +212,7 @@ export const marketingProductPages: SitePage[] = [
     title: "Integrations | OraOne",
     eyebrow: "Integrations",
     lead: "What connects today and what is only planned. Nothing here is a live integration unless it is labelled as available.",
-    updated: "October 2026",
+    updated: "December 2026",
     sections: [
       {
         heading: "Available",

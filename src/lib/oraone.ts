@@ -183,6 +183,66 @@ export const demoAssistants = [
   { id: "sales", name: "Sales Assistant", sources: 28 },
   { id: "onboarding", name: "Onboarding Assistant", sources: 12 },
 ];
+
+/**
+ * Sample workspace figures. The daily rows below are the single seed; every
+ * total, rate and label shown in the sample workspace is derived from them
+ * (or from the loaded sample records above), so dashboard, inbox and
+ * analytics can never disagree. Labels are the last seven days relative to
+ * today, never a fixed historical week.
+ */
+const sampleDailySeed = [
+  { conversations: 1250, resolved: 900 },
+  { conversations: 1680, resolved: 1220 },
+  { conversations: 1390, resolved: 1090 },
+  { conversations: 1930, resolved: 1420 },
+  { conversations: 1740, resolved: 1360 },
+  { conversations: 2210, resolved: 1620 },
+  { conversations: 2286, resolved: 2178 },
+] as const;
+
+export function sampleDailyActivity(now = new Date()) {
+  return sampleDailySeed.map((row, index) => {
+    const date = new Date(now);
+    date.setDate(now.getDate() - (sampleDailySeed.length - 1 - index));
+    return {
+      ...row,
+      day: date.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+    };
+  });
+}
+
+const sampleQualifiedLeads = 326;
+const sampleLeadsSentToCrm = 48;
+const sampleAppointments = 94;
+const sampleAppointmentsViaChat = 77;
+
+export const sampleMetrics = (() => {
+  const conversations = sampleDailySeed.reduce((sum, row) => sum + row.conversations, 0);
+  const answeredByAi = sampleDailySeed.reduce((sum, row) => sum + row.resolved, 0);
+  return {
+    conversations,
+    answeredByAi,
+    answeredByAiPercent: (answeredByAi / conversations) * 100,
+    qualifiedLeads: sampleQualifiedLeads,
+    qualifiedLeadPercent: (sampleQualifiedLeads / conversations) * 100,
+    leadsSentToCrm: sampleLeadsSentToCrm,
+    appointments: sampleAppointments,
+    appointmentsViaChatPercent: (sampleAppointmentsViaChat / sampleAppointments) * 100,
+    awaitingPerson: demoConversations.filter((c) => c.status !== "Resolved").length,
+    leadsNeedingFollowUp: demoCustomers.filter((c) => c.status !== "Customer").length,
+    assistantsToReview: demoAssistants.length,
+  };
+})();
+
+export function formatSampleNumber(value: number) {
+  return value.toLocaleString("en-IN");
+}
+
+export function formatSamplePercent(value: number) {
+  return `${value.toFixed(1)}%`;
+}
+
 export function visibleConversationId(id: string | undefined, filter: string, query: string) {
   const rows = demoConversations.filter(
     (c) =>

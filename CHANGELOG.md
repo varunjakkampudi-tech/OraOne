@@ -7,6 +7,25 @@ below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Sample figures derived, status wording aligned (20 December 2026)
+
+- Sample workspace totals, rates and attention counts are now derived from
+  one sample daily-activity seed and the loaded sample records, so the
+  dashboard, inbox and analytics agree (the daily rows previously summed
+  to 9,798 answered while the cards said 9,788; the seed now sums to the
+  displayed 9,788, i.e. 78.4%). Chart and analytics labels show the
+  last seven days relative to today instead of a fixed October week, and
+  public pages revised in December no longer say "October 2026".
+- README and product portfolio now state the same internal ~84% / overall
+  ~78% estimates with the same definitions, and describe legal approval,
+  provider activation and production deployment as owner-paused gates, not
+  current blockers. Sign-up stays closed and those channels stay labelled
+  roadmap until each gate is done.
+- Operations evidence wording corrected: the October RBAC verification and
+  backup/migration rehearsals are labelled historical (current migration
+  head is `0081_rls_force`), and monitoring hooks are stated as unproven
+  until test-fired on a real host.
+
 ### RLS FORCE: owner subject to tenant policies (20 December 2026)
 
 - Migration `0081_rls_force` recreates every `tenant_isolation*`

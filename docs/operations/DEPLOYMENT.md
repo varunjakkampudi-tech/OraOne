@@ -340,8 +340,11 @@ succeeded, run `scripts/restore-drill.sh` against it, and only then dispatch.
 
 ## Monitoring and alert hooks
 
-No monitoring account is created by this repository; these are the hooks to wire up
-when the server exists, in order:
+No monitoring account is created by this repository and no alert has ever
+fired from a production host, because none exists yet. The hooks below are
+therefore unproven until each one is wired up and test-fired on the real
+server; record that dated evidence here when it happens. Wire them up in
+order:
 
 1. **Uptime/readiness:** point any external uptime checker (owner's choice of
    provider, or a cron on another host) at `https://oraone.in/api/health/ready`

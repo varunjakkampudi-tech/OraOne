@@ -44,7 +44,9 @@ workspace owner/admin privileges and tenant isolation are preserved.
 
 ## Deployment evidence and production gate
 
-Latest repository verification on 12 October 2026:
+Historical repository verification on 12 October 2026 (superseded since;
+current evidence is the hosted CI run on the exact commit being released,
+not the counts below):
 
 - Hosted backend suite: `135 passed, 19 skipped`.
 - Hosted API health smoke: passed, including documented safe API route probes.

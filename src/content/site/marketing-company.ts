@@ -139,7 +139,7 @@ export const marketingCompanyPages: SitePage[] = [
     title: "Status | OraOne",
     eyebrow: "Status",
     lead: "Beta status for AI Chat, and what is not published yet.",
-    updated: "October 2026",
+    updated: "December 2026",
     sections: [
       {
         heading: "Beta status: AI Chat",
@@ -161,7 +161,7 @@ export const marketingCompanyPages: SitePage[] = [
     title: "Security | OraOne",
     eyebrow: "Security",
     lead: "How OraOne protects accounts and business information today.",
-    updated: "October 2026",
+    updated: "December 2026",
     sections: [
       {
         heading: "Sign-in",
@@ -231,7 +231,7 @@ export const marketingCompanyPages: SitePage[] = [
     title: "Changelog | OraOne",
     eyebrow: "Changelog",
     lead: "What has changed in OraOne.",
-    updated: "October 2026",
+    updated: "December 2026",
     sections: [
       {
         heading: "No public releases yet",

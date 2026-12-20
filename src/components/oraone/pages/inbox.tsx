@@ -4,7 +4,13 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bot, Search, ArrowRight, ArrowUpRight, Globe, Users, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/workspace-context";
-import { visibleConversationId, demoCustomers, demoConversations } from "@/lib/oraone";
+import {
+  visibleConversationId,
+  demoCustomers,
+  demoConversations,
+  formatSampleNumber,
+  sampleMetrics,
+} from "@/lib/oraone";
 import { Notice, Empty } from "./shared";
 
 export function ConversationInbox({ pagePath }: { pagePath: string }) {
@@ -44,7 +50,9 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
               onClick={() => setFilter(f)}
             >
               {f}
-              {f === "All conversations" && <span className="small-count">5</span>}
+              {f === "All conversations" && (
+                <span className="small-count">{demoConversations.length}</span>
+              )}
             </Button>
           ))}
         </div>
@@ -56,8 +64,9 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
                 (c.name + " " + c.preview).toLowerCase().includes(query.toLowerCase()),
             ).length
           }{" "}
-          shown · {demoConversations.length} loaded samples · 12,486 illustrative aggregate, not
-          linked records
+          shown · {demoConversations.length} loaded samples ·{" "}
+          {formatSampleNumber(sampleMetrics.conversations)} illustrative total from sample daily
+          activity, not linked records
         </span>
       </div>
       <div className="inbox-layout">
@@ -354,7 +363,10 @@ export function CustomersPage({ pagePath }: { pagePath: string }) {
           }{" "}
           shown · {demoCustomers.length} loaded samples
         </span>
-        <span>326 illustrative qualified leads · Not a linked record total</span>
+        <span>
+          {formatSampleNumber(sampleMetrics.qualifiedLeads)} illustrative qualified leads · Not a
+          linked record total
+        </span>
       </div>
     </>
   );
