@@ -1,6 +1,7 @@
 import type { SitePage } from "./types";
 
-// Documentation and help. Steps match the product as it works today.
+// Documentation and help. Sign-up is closed until legal approval, so the
+// setup steps describe what to do once access opens, not a live account.
 
 export const docsPages: SitePage[] = [
   {
@@ -8,11 +9,11 @@ export const docsPages: SitePage[] = [
     path: "/docs",
     title: "Documentation | OraOne",
     eyebrow: "Documentation",
-    lead: "Set up an assistant, add it to your website and connect your systems.",
+    lead: "Set up an assistant, add it to your website and connect your systems. Sign-up is closed until legal approval, so request access first; these guides describe the setup you will follow once access opens.",
     cards: [
       {
         title: "Quick start",
-        text: "From a new account to a live chat on your site.",
+        text: "From requesting access to a live chat on your site.",
         to: "/docs/getting-started",
       },
       {
@@ -39,12 +40,12 @@ export const docsPages: SitePage[] = [
     path: "/docs/getting-started",
     title: "Quick start | OraOne docs",
     group: "Get started",
-    lead: "In about ten minutes you can test an assistant and put it on your site.",
+    lead: "Sign-up is closed until legal approval, so request access first. Once access opens, in about ten minutes you can test an assistant and put it on your site.",
     sections: [
       {
         heading: "1. Sign in",
         body: [
-          "Enter your work email. OraOne sends a six-digit code. Type the code to sign in; no password is needed.",
+          "Sign-up is closed until legal approval, so this step applies once your access opens. Enter your work email. OraOne sends a six-digit code. Type the code to sign in; no password is needed.",
         ],
       },
       {

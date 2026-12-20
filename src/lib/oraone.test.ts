@@ -21,6 +21,27 @@ describe("sample workspace metrics", () => {
     expect(sampleMetrics.qualifiedLeadPercent).toBeCloseTo(
       (sampleMetrics.qualifiedLeads / sampleMetrics.conversations) * 100,
     );
+    // Lead and appointment totals are sums of the daily records, never
+    // separate constants that could drift from them.
+    expect(sampleMetrics.qualifiedLeads).toBe(
+      daily.reduce((sum, row) => sum + row.qualifiedLeads, 0),
+    );
+    expect(sampleMetrics.qualifiedLeads).toBe(326);
+    expect(sampleMetrics.leadsSentToCrm).toBe(
+      daily.reduce((sum, row) => sum + row.leadsSentToCrm, 0),
+    );
+    expect(sampleMetrics.leadsSentToCrm).toBe(48);
+    expect(sampleMetrics.appointments).toBe(daily.reduce((sum, row) => sum + row.appointments, 0));
+    expect(sampleMetrics.appointments).toBe(94);
+    expect(sampleMetrics.appointmentsViaChat).toBe(
+      daily.reduce((sum, row) => sum + row.appointmentsViaChat, 0),
+    );
+    expect(sampleMetrics.appointmentsViaChat).toBe(77);
+    expect(sampleMetrics.appointmentsViaChatPercent).toBeCloseTo((77 / 94) * 100);
+    for (const row of daily) {
+      expect(row.appointmentsViaChat).toBeLessThanOrEqual(row.appointments);
+      expect(row.leadsSentToCrm).toBeLessThanOrEqual(row.qualifiedLeads);
+    }
   });
 
   it("labels the last seven days relative to today, not a fixed week", () => {

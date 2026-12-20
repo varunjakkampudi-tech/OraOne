@@ -23,7 +23,16 @@ everything below is under **Unreleased** until the first release is tagged.
   robots.txt now disallows the bare private roots (`/app`, `/studio`, …)
   as well as their subpaths; solution photos carry descriptive alt text
   and correct dimensions.
+
 ### Review fixes: preview caveat, derived metrics, punctuation test (21 December 2026)
+
+- The public documentation (`/docs` and the quick start) now states that
+  sign-up is closed until legal approval and access is by request, so the
+  setup steps are not read as a live account flow.
+- Sample qualified leads (326), leads sent to CRM (48), appointments (94)
+  and appointments via chat (77) are now sums of the daily sample records,
+  covered by tests, instead of separate constants.
+- The punctuation regression test also covers the `problem` copy field.
 
 - Documentation now states consistently that oraone.in is a static frontend
   preview on GitHub Pages for review only, with no production backend, no

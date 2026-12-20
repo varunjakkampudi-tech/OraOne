@@ -282,13 +282,62 @@ export const demoKnowledgeSources = [
  * today, never a fixed historical week.
  */
 const sampleDailySeed = [
-  { conversations: 1250, resolved: 900 },
-  { conversations: 1680, resolved: 1220 },
-  { conversations: 1390, resolved: 1090 },
-  { conversations: 1930, resolved: 1420 },
-  { conversations: 1740, resolved: 1360 },
-  { conversations: 2210, resolved: 1620 },
-  { conversations: 2286, resolved: 2178 },
+  {
+    conversations: 1250,
+    resolved: 900,
+    qualifiedLeads: 38,
+    leadsSentToCrm: 5,
+    appointments: 11,
+    appointmentsViaChat: 9,
+  },
+  {
+    conversations: 1680,
+    resolved: 1220,
+    qualifiedLeads: 44,
+    leadsSentToCrm: 7,
+    appointments: 13,
+    appointmentsViaChat: 11,
+  },
+  {
+    conversations: 1390,
+    resolved: 1090,
+    qualifiedLeads: 40,
+    leadsSentToCrm: 6,
+    appointments: 12,
+    appointmentsViaChat: 10,
+  },
+  {
+    conversations: 1930,
+    resolved: 1420,
+    qualifiedLeads: 50,
+    leadsSentToCrm: 8,
+    appointments: 15,
+    appointmentsViaChat: 12,
+  },
+  {
+    conversations: 1740,
+    resolved: 1360,
+    qualifiedLeads: 46,
+    leadsSentToCrm: 7,
+    appointments: 14,
+    appointmentsViaChat: 11,
+  },
+  {
+    conversations: 2210,
+    resolved: 1620,
+    qualifiedLeads: 54,
+    leadsSentToCrm: 7,
+    appointments: 14,
+    appointmentsViaChat: 12,
+  },
+  {
+    conversations: 2286,
+    resolved: 2178,
+    qualifiedLeads: 54,
+    leadsSentToCrm: 8,
+    appointments: 15,
+    appointmentsViaChat: 12,
+  },
 ] as const;
 
 export function sampleDailyActivity(now = new Date()) {
@@ -302,23 +351,26 @@ export function sampleDailyActivity(now = new Date()) {
   });
 }
 
-const sampleQualifiedLeads = 326;
-const sampleLeadsSentToCrm = 48;
-const sampleAppointments = 94;
-const sampleAppointmentsViaChat = 77;
-
 export const sampleMetrics = (() => {
   const conversations = sampleDailySeed.reduce((sum, row) => sum + row.conversations, 0);
   const answeredByAi = sampleDailySeed.reduce((sum, row) => sum + row.resolved, 0);
+  const qualifiedLeads = sampleDailySeed.reduce((sum, row) => sum + row.qualifiedLeads, 0);
+  const leadsSentToCrm = sampleDailySeed.reduce((sum, row) => sum + row.leadsSentToCrm, 0);
+  const appointments = sampleDailySeed.reduce((sum, row) => sum + row.appointments, 0);
+  const appointmentsViaChat = sampleDailySeed.reduce(
+    (sum, row) => sum + row.appointmentsViaChat,
+    0,
+  );
   return {
     conversations,
     answeredByAi,
     answeredByAiPercent: (answeredByAi / conversations) * 100,
-    qualifiedLeads: sampleQualifiedLeads,
-    qualifiedLeadPercent: (sampleQualifiedLeads / conversations) * 100,
-    leadsSentToCrm: sampleLeadsSentToCrm,
-    appointments: sampleAppointments,
-    appointmentsViaChatPercent: (sampleAppointmentsViaChat / sampleAppointments) * 100,
+    qualifiedLeads,
+    qualifiedLeadPercent: (qualifiedLeads / conversations) * 100,
+    leadsSentToCrm,
+    appointments,
+    appointmentsViaChat,
+    appointmentsViaChatPercent: (appointmentsViaChat / appointments) * 100,
     awaitingPerson: demoConversations.filter((c) => c.status !== "Resolved").length,
     unreadConversations: demoConversations.filter((c) => c.unread).length,
     sampleConversations: demoConversations.length,
