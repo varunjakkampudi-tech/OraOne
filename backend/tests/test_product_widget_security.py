@@ -16,7 +16,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.widgets import public
+from app.api.widgets import public, public_chat, public_guards
 from app.database.models.message import MessageSender
 from app.database.models.widget import WidgetStatus
 from app.database.models.widget_session import WidgetSession
@@ -152,8 +152,9 @@ def env(monkeypatch):
     monkeypatch.setattr(widget_service, "widget_domains", domains)
     monkeypatch.setattr(widget_service, "log_event", log_event)
     monkeypatch.setattr(lead_service, "upsert_conversation_lead", upsert_lead)
-    monkeypatch.setattr(public, "_persist_and_answer", persist)
+    monkeypatch.setattr(public_chat, "_persist_and_answer", persist)
     monkeypatch.setattr(public, "_find_visitor_session", find_visitor)
+    monkeypatch.setattr(public_guards, "_find_visitor_session", find_visitor)
 
     fake = FakeSession()
     app = FastAPI()

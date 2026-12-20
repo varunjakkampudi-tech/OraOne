@@ -316,7 +316,7 @@ async def test_omnichannel_reply_and_stored_message_carry_sources(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_widget_answer_persists_sources_for_inbox_and_restore(monkeypatch):
-    from app.api.widgets import public as widget_public
+    from app.api.widgets import public_chat as widget_public
     from app.database.models.agent import AgentStatus
 
     sources = [{"type": "document", "title": "Guide", "page": 3, "score": 0.7}]
