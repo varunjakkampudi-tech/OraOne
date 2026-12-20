@@ -1,0 +1,86 @@
+"""Platform-admin analytics & operations service (Super Admin Control Center).
+
+Every function here reads/writes **across all tenants** — it is only ever
+reached through the :func:`app.api.super_admin.deps.get_platform_admin`
+dependency. Functions are defensive: a missing table or unexpected row shape
+degrades to a safe empty/zero result rather than 500-ing the whole console.
+
+Where a metric can be derived from real data (counts, recent-window rates) it
+is. Host-level metrics (CPU/RAM/disk) use ``psutil`` when installed and are
+otherwise reported as ``None`` so the UI can show "—" instead of a fake value.
+
+The implementation lives in this package's modules (common, overview,
+customers, records, billing, operations, flags, secrets, resources); this
+package re-exports its names so existing imports keep working.
+"""
+
+from __future__ import annotations
+
+from app.services.platform_admin.billing import billing, usage
+from app.services.platform_admin.common import (
+    _HAS_PSUTIL,
+    _count,
+    _enum_val,
+    _host_metrics,
+    _mrr_cents,
+    _now,
+    _platform_health,
+    log,
+    psutil,
+)
+from app.services.platform_admin.customers import customer_detail, customers
+from app.services.platform_admin.flags import (
+    _DEFAULT_FLAGS,
+    list_feature_flags,
+    set_feature_flag,
+)
+from app.services.platform_admin.operations import (
+    infrastructure,
+    releases,
+    security,
+)
+from app.services.platform_admin.overview import (
+    _ACTIVITY_LABELS,
+    _label_for,
+    activity,
+    overview,
+)
+from app.services.platform_admin.records import audit_logs, conversations
+from app.services.platform_admin.resources import list_resource
+from app.services.platform_admin.secrets import (
+    _SECRET_CATALOG,
+    _mask,
+    secrets_inventory,
+)
+
+__all__ = [
+    "_ACTIVITY_LABELS",
+    "_DEFAULT_FLAGS",
+    "_HAS_PSUTIL",
+    "_SECRET_CATALOG",
+    "_count",
+    "_enum_val",
+    "_host_metrics",
+    "_label_for",
+    "_mask",
+    "_mrr_cents",
+    "_now",
+    "_platform_health",
+    "activity",
+    "audit_logs",
+    "billing",
+    "conversations",
+    "customer_detail",
+    "customers",
+    "infrastructure",
+    "list_feature_flags",
+    "list_resource",
+    "log",
+    "overview",
+    "psutil",
+    "releases",
+    "secrets_inventory",
+    "security",
+    "set_feature_flag",
+    "usage",
+]
