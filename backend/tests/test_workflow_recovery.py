@@ -42,6 +42,11 @@ def test_dispatcher_starts_each_recovered_run(monkeypatch):
     started: list[uuid.UUID] = []
 
     class _Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def __aenter__(self):
             return self
 

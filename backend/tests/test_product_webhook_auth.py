@@ -68,6 +68,11 @@ class _Resp:
 
 
 class _DB:
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
+
     async def commit(self):
         return None
 
@@ -381,6 +386,11 @@ class _Savepoint:
 
 class _FakeSession:
     """Enforces the receipt unique constraint the way Postgres would, per flush."""
+
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
 
     def __init__(self, receipts: set):
         self.receipts = receipts

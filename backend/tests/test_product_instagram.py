@@ -244,6 +244,11 @@ def harness(monkeypatch):
         return _Resp(200)
 
     class _DB:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def commit(self):
             state.commits += 1
 
@@ -334,6 +339,11 @@ def test_instagram_account_binding_matches_the_stored_account_id():
     captured = {}
 
     class _DB:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def scalar(self, stmt):
             captured["sql"] = str(
                 stmt.compile(

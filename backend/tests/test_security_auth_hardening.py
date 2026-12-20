@@ -113,6 +113,11 @@ async def test_correct_code_within_attempt_budget_is_single_use(
     # The correct code is accepted and consumed. A new address gets its account
     # now, at first verification, and the session is issued.
     class _Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         def add(self, obj):
             self.added = obj
 
@@ -357,6 +362,11 @@ async def test_identity_db_failure_returns_503_not_a_synthetic_workspace(monkeyp
             raise RuntimeError("database unreachable")
 
     class _Session:
+        info: dict = {}
+
+        async def execute(self, *args, **kwargs):
+            return None
+
         async def rollback(self):
             return None
 

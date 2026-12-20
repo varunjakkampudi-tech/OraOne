@@ -137,6 +137,11 @@ class _Result:
 class FakeBindingSession:
     """Async session stand-in: returns the given bindings and records statements."""
 
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
+
     def __init__(self, bindings=()):
         self.bindings = list(bindings)
         self.statements: list = []

@@ -101,6 +101,11 @@ def _matches(expr: Any, row: Any) -> bool:
 class FakeSession:
     """Just enough of AsyncSession for the channel routes and the inbound resolver."""
 
+    info: dict = {}
+
+    async def execute(self, *args, **kwargs):
+        return None
+
     def __init__(self) -> None:
         self.agents: list[Agent] = []
         self.channels: list[AgentChannel] = []
