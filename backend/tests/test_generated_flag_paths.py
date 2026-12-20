@@ -17,7 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.widgets import public
+from app.api.widgets import public, public_chat
 from app.database.models.agent import AgentStatus
 from app.database.models.message import MessageSender
 from app.database.session import get_db
@@ -190,11 +190,11 @@ def _widget_client(
     async def _upsert(*_args, **_kwargs):
         return SimpleNamespace()
 
-    monkeypatch.setattr(public, "_load_live_widget", _load)
-    monkeypatch.setattr(public, "_chat_visitor_session", _chat_session)
-    monkeypatch.setattr(public, "_check_ip_rate", lambda *a, **k: None)
-    monkeypatch.setattr(public, "_check_rate", lambda *a, **k: None)
-    monkeypatch.setattr(public, "answer_query", _answer)
+    monkeypatch.setattr(public_chat, "_load_live_widget", _load)
+    monkeypatch.setattr(public_chat, "_chat_visitor_session", _chat_session)
+    monkeypatch.setattr(public_chat, "_check_ip_rate", lambda *a, **k: None)
+    monkeypatch.setattr(public_chat, "_check_rate", lambda *a, **k: None)
+    monkeypatch.setattr(public_chat, "answer_query", _answer)
     monkeypatch.setattr(widget_service, "resolve_agent_id", _resolve)
     monkeypatch.setattr(widget_service, "log_event", _noop)
     monkeypatch.setattr(lead_service, "upsert_conversation_lead", _noop)
