@@ -216,7 +216,7 @@ export const marketingCompanyPages: SitePage[] = [
         heading: "Where we are",
         body: [
           "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors are built and in free-beta testing, with access by request.",
-          "WhatsApp, voice calls and Telugu-language chat are on the roadmap. Each needs third-party setup and testing, so we label them as planned and promise no dates.",
+          "WhatsApp and voice calls are on the roadmap. Telugu is experimental in the signed-in beta and needs testing with real business documents before release; we promise no dates.",
         ],
       },
       {

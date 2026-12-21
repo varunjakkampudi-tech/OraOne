@@ -63,7 +63,7 @@ export const homePage: LandingPage = {
     lead: "OraOne trains a chat assistant on your own business documents. It answers visitors on your website, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
     primary: SIGNUP,
     secondary: SAMPLE,
-    note: "Free while in beta — no payment details. Sign-up is closed until legal approval, so request access. WhatsApp, voice calls and Telugu are on the roadmap, not live today.",
+    note: "Free while in beta — no payment details. Sign-up is closed until legal approval, so request access. WhatsApp and voice calls are on the roadmap; Telugu is experimental in the beta, not released.",
   },
   statusLine: [],
   outcomes: [],
@@ -133,7 +133,7 @@ export const homePage: LandingPage = {
     },
     {
       q: "Does it work on WhatsApp, in Telugu, or by phone?",
-      a: "Not yet. WhatsApp, Telugu-language chat and voice calls are on the roadmap and each needs setup and testing first. They are labelled as planned wherever they appear on this site.",
+      a: "Not for public release yet. WhatsApp and voice calls are on the roadmap. Telugu and other Indian languages are experimental in the signed-in beta and still need testing with real business documents before release.",
     },
     {
       q: "Can my team reply from the inbox?",

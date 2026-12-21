@@ -102,7 +102,9 @@ describe("EmailChangeSection", () => {
 
     // Auto-redirect to sign-in after the message has been shown.
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1), { timeout: 4500 });
-  });
+    // The redirect waits a real 3s, so this test needs more than the 5s
+    // default under load; it timed out in a full-suite run.
+  }, 15_000);
 
   it("refuses the current address without calling the API", async () => {
     render(<EmailChangeSection currentEmail="old@example.com" onSignedOut={vi.fn()} />);

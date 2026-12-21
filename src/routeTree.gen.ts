@@ -194,6 +194,7 @@ import { Route as AppProductsChatConversationsRouteImport } from './routes/app.p
 import { Route as AppProductsChatKnowledgeRouteImport } from './routes/app.products.chat.knowledge'
 import { Route as AppProductsChatSettingsRouteImport } from './routes/app.products.chat.settings'
 import { Route as AppProductsChatTemplatesRouteImport } from './routes/app.products.chat.templates'
+import { Route as AppWorkspacesIdIndexRouteImport } from './routes/app.workspaces.$id.index'
 import { Route as AppWorkspacesIdSettingsRouteImport } from './routes/app.workspaces.$id.settings'
 import { Route as AuthenticatedStudioAssistantsIdInstallRouteImport } from './routes/_authenticated/studio.assistants.$id_.install'
 import { Route as AppProductsChatAssistantsIndexRouteImport } from './routes/app.products.chat.assistants.index'
@@ -215,6 +216,7 @@ import { Route as AppProductsChatAssistantsIdPlaygroundRouteImport } from './rou
 import { Route as AppProductsChatAssistantsIdQualityRouteImport } from './routes/app.products.chat.assistants.$id.quality'
 import { Route as AppProductsChatAssistantsIdVersionsRouteImport } from './routes/app.products.chat.assistants.$id.versions'
 import { Route as AppProductsChatAssistantsIdWidgetRouteImport } from './routes/app.products.chat.assistants.$id.widget'
+import { Route as AppProductsChatAssistantsDemoIndexRouteImport } from './routes/app.products.chat.assistants.demo.index'
 import { Route as AppProductsChatAssistantsDemoInstructionsRouteImport } from './routes/app.products.chat.assistants.demo.instructions'
 import { Route as AppProductsChatAssistantsDemoModelsRouteImport } from './routes/app.products.chat.assistants.demo.models'
 import { Route as AppProductsChatAssistantsDemoSettingsRouteImport } from './routes/app.products.chat.assistants.demo.settings'
@@ -1174,6 +1176,11 @@ const AppProductsChatTemplatesRoute =
     path: '/templates',
     getParentRoute: () => AppProductsChatRoute,
   } as any)
+const AppWorkspacesIdIndexRoute = AppWorkspacesIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppWorkspacesIdRoute,
+} as any)
 const AppWorkspacesIdSettingsRoute = AppWorkspacesIdSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -1298,6 +1305,12 @@ const AppProductsChatAssistantsIdWidgetRoute =
     id: '/widget',
     path: '/widget',
     getParentRoute: () => AppProductsChatAssistantsIdRoute,
+  } as any)
+const AppProductsChatAssistantsDemoIndexRoute =
+  AppProductsChatAssistantsDemoIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppProductsChatAssistantsDemoRoute,
   } as any)
 const AppProductsChatAssistantsDemoInstructionsRoute =
   AppProductsChatAssistantsDemoInstructionsRouteImport.update({
@@ -1504,6 +1517,7 @@ export interface FileRoutesByFullPath {
   '/studio/webhooks/': typeof AuthenticatedStudioWebhooksIndexRoute
   '/studio/workflows/': typeof AuthenticatedStudioWorkflowsIndexRoute
   '/app/products/chat/': typeof AppProductsChatIndexRoute
+  '/app/workspaces/$id/': typeof AppWorkspacesIdIndexRoute
   '/studio/assistants/$id/install': typeof AuthenticatedStudioAssistantsIdInstallRoute
   '/app/products/chat/assistants/$id': typeof AppProductsChatAssistantsIdRouteWithChildren
   '/app/products/chat/assistants/demo': typeof AppProductsChatAssistantsDemoRouteWithChildren
@@ -1527,6 +1541,7 @@ export interface FileRoutesByFullPath {
   '/app/products/chat/assistants/demo/models': typeof AppProductsChatAssistantsDemoModelsRoute
   '/app/products/chat/assistants/demo/settings': typeof AppProductsChatAssistantsDemoSettingsRoute
   '/app/products/chat/assistants/$id/': typeof AppProductsChatAssistantsIdIndexRoute
+  '/app/products/chat/assistants/demo/': typeof AppProductsChatAssistantsDemoIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1648,7 +1663,6 @@ export interface FileRoutesByTo {
   '/app/team/members': typeof AppTeamMembersRoute
   '/app/team/permissions': typeof AppTeamPermissionsRoute
   '/app/team/roles': typeof AppTeamRolesRoute
-  '/app/workspaces/$id': typeof AppWorkspacesIdRouteWithChildren
   '/app/workspaces/new': typeof AppWorkspacesNewRoute
   '/studio': typeof AuthenticatedStudioIndexRoute
   '/admin/organizations': typeof AdminOrganizationsIndexRoute
@@ -1690,8 +1704,8 @@ export interface FileRoutesByTo {
   '/studio/webhooks': typeof AuthenticatedStudioWebhooksIndexRoute
   '/studio/workflows': typeof AuthenticatedStudioWorkflowsIndexRoute
   '/app/products/chat': typeof AppProductsChatIndexRoute
+  '/app/workspaces/$id': typeof AppWorkspacesIdIndexRoute
   '/studio/assistants/$id/install': typeof AuthenticatedStudioAssistantsIdInstallRoute
-  '/app/products/chat/assistants/demo': typeof AppProductsChatAssistantsDemoRouteWithChildren
   '/app/products/chat/assistants/new': typeof AppProductsChatAssistantsNewRoute
   '/app/products/chat/knowledge/coverage': typeof AppProductsChatKnowledgeCoverageRoute
   '/app/products/chat/knowledge/documents': typeof AppProductsChatKnowledgeDocumentsRoute
@@ -1712,6 +1726,7 @@ export interface FileRoutesByTo {
   '/app/products/chat/assistants/demo/models': typeof AppProductsChatAssistantsDemoModelsRoute
   '/app/products/chat/assistants/demo/settings': typeof AppProductsChatAssistantsDemoSettingsRoute
   '/app/products/chat/assistants/$id': typeof AppProductsChatAssistantsIdIndexRoute
+  '/app/products/chat/assistants/demo': typeof AppProductsChatAssistantsDemoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1901,6 +1916,7 @@ export interface FileRoutesById {
   '/_authenticated/studio/webhooks/': typeof AuthenticatedStudioWebhooksIndexRoute
   '/_authenticated/studio/workflows/': typeof AuthenticatedStudioWorkflowsIndexRoute
   '/app/products/chat/': typeof AppProductsChatIndexRoute
+  '/app/workspaces/$id/': typeof AppWorkspacesIdIndexRoute
   '/_authenticated/studio/assistants/$id_/install': typeof AuthenticatedStudioAssistantsIdInstallRoute
   '/app/products/chat/assistants/$id': typeof AppProductsChatAssistantsIdRouteWithChildren
   '/app/products/chat/assistants/demo': typeof AppProductsChatAssistantsDemoRouteWithChildren
@@ -1924,6 +1940,7 @@ export interface FileRoutesById {
   '/app/products/chat/assistants/demo/models': typeof AppProductsChatAssistantsDemoModelsRoute
   '/app/products/chat/assistants/demo/settings': typeof AppProductsChatAssistantsDemoSettingsRoute
   '/app/products/chat/assistants/$id/': typeof AppProductsChatAssistantsIdIndexRoute
+  '/app/products/chat/assistants/demo/': typeof AppProductsChatAssistantsDemoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -2113,6 +2130,7 @@ export interface FileRouteTypes {
     | '/studio/webhooks/'
     | '/studio/workflows/'
     | '/app/products/chat/'
+    | '/app/workspaces/$id/'
     | '/studio/assistants/$id/install'
     | '/app/products/chat/assistants/$id'
     | '/app/products/chat/assistants/demo'
@@ -2136,6 +2154,7 @@ export interface FileRouteTypes {
     | '/app/products/chat/assistants/demo/models'
     | '/app/products/chat/assistants/demo/settings'
     | '/app/products/chat/assistants/$id/'
+    | '/app/products/chat/assistants/demo/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -2257,7 +2276,6 @@ export interface FileRouteTypes {
     | '/app/team/members'
     | '/app/team/permissions'
     | '/app/team/roles'
-    | '/app/workspaces/$id'
     | '/app/workspaces/new'
     | '/studio'
     | '/admin/organizations'
@@ -2299,8 +2317,8 @@ export interface FileRouteTypes {
     | '/studio/webhooks'
     | '/studio/workflows'
     | '/app/products/chat'
+    | '/app/workspaces/$id'
     | '/studio/assistants/$id/install'
-    | '/app/products/chat/assistants/demo'
     | '/app/products/chat/assistants/new'
     | '/app/products/chat/knowledge/coverage'
     | '/app/products/chat/knowledge/documents'
@@ -2321,6 +2339,7 @@ export interface FileRouteTypes {
     | '/app/products/chat/assistants/demo/models'
     | '/app/products/chat/assistants/demo/settings'
     | '/app/products/chat/assistants/$id'
+    | '/app/products/chat/assistants/demo'
   id:
     | '__root__'
     | '/'
@@ -2509,6 +2528,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio/webhooks/'
     | '/_authenticated/studio/workflows/'
     | '/app/products/chat/'
+    | '/app/workspaces/$id/'
     | '/_authenticated/studio/assistants/$id_/install'
     | '/app/products/chat/assistants/$id'
     | '/app/products/chat/assistants/demo'
@@ -2532,6 +2552,7 @@ export interface FileRouteTypes {
     | '/app/products/chat/assistants/demo/models'
     | '/app/products/chat/assistants/demo/settings'
     | '/app/products/chat/assistants/$id/'
+    | '/app/products/chat/assistants/demo/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -3861,6 +3882,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProductsChatTemplatesRouteImport
       parentRoute: typeof AppProductsChatRoute
     }
+    '/app/workspaces/$id/': {
+      id: '/app/workspaces/$id/'
+      path: '/'
+      fullPath: '/app/workspaces/$id/'
+      preLoaderRoute: typeof AppWorkspacesIdIndexRouteImport
+      parentRoute: typeof AppWorkspacesIdRoute
+    }
     '/app/workspaces/$id/settings': {
       id: '/app/workspaces/$id/settings'
       path: '/settings'
@@ -4007,6 +4035,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/products/chat/assistants/$id/widget'
       preLoaderRoute: typeof AppProductsChatAssistantsIdWidgetRouteImport
       parentRoute: typeof AppProductsChatAssistantsIdRoute
+    }
+    '/app/products/chat/assistants/demo/': {
+      id: '/app/products/chat/assistants/demo/'
+      path: '/'
+      fullPath: '/app/products/chat/assistants/demo/'
+      preLoaderRoute: typeof AppProductsChatAssistantsDemoIndexRouteImport
+      parentRoute: typeof AppProductsChatAssistantsDemoRoute
     }
     '/app/products/chat/assistants/demo/instructions': {
       id: '/app/products/chat/assistants/demo/instructions'
@@ -4344,6 +4379,7 @@ interface AppProductsChatAssistantsDemoRouteChildren {
   AppProductsChatAssistantsDemoInstructionsRoute: typeof AppProductsChatAssistantsDemoInstructionsRoute
   AppProductsChatAssistantsDemoModelsRoute: typeof AppProductsChatAssistantsDemoModelsRoute
   AppProductsChatAssistantsDemoSettingsRoute: typeof AppProductsChatAssistantsDemoSettingsRoute
+  AppProductsChatAssistantsDemoIndexRoute: typeof AppProductsChatAssistantsDemoIndexRoute
 }
 
 const AppProductsChatAssistantsDemoRouteChildren: AppProductsChatAssistantsDemoRouteChildren =
@@ -4354,6 +4390,8 @@ const AppProductsChatAssistantsDemoRouteChildren: AppProductsChatAssistantsDemoR
       AppProductsChatAssistantsDemoModelsRoute,
     AppProductsChatAssistantsDemoSettingsRoute:
       AppProductsChatAssistantsDemoSettingsRoute,
+    AppProductsChatAssistantsDemoIndexRoute:
+      AppProductsChatAssistantsDemoIndexRoute,
   }
 
 const AppProductsChatAssistantsDemoRouteWithChildren =
@@ -4513,10 +4551,12 @@ const AppTeamRouteWithChildren =
 
 interface AppWorkspacesIdRouteChildren {
   AppWorkspacesIdSettingsRoute: typeof AppWorkspacesIdSettingsRoute
+  AppWorkspacesIdIndexRoute: typeof AppWorkspacesIdIndexRoute
 }
 
 const AppWorkspacesIdRouteChildren: AppWorkspacesIdRouteChildren = {
   AppWorkspacesIdSettingsRoute: AppWorkspacesIdSettingsRoute,
+  AppWorkspacesIdIndexRoute: AppWorkspacesIdIndexRoute,
 }
 
 const AppWorkspacesIdRouteWithChildren = AppWorkspacesIdRoute._addFileChildren(

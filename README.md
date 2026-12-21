@@ -40,8 +40,8 @@ the team instead of inventing an answer.
 > organization, tunable via `AI_DAILY_USD_CAP` / `AI_MONTHLY_USD_CAP`); see
 > [decisions](docs/DECISIONS.md). Cloudflare Turnstile CAPTCHA is optional and
 > only active when its keys are configured; without them the existing rate
-> limits and email-code sign-in apply. WhatsApp, voice calls and
-> Telugu-language chat are **roadmap**, not live features. The sample workspace
+> limits and email-code sign-in apply. WhatsApp and voice calls are **roadmap**;
+> Telugu is experimental in the signed-in beta, not a released feature. The sample workspace
 > (`/app`) uses example data only and is labelled as a demo.
 >
 > **Design:** Theme v3 (white/ink/indigo) — Inter everywhere, owner-selected
@@ -79,7 +79,7 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                                                                                                   |
 | Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support inbox lists public contact/demo/sales submissions; AI-provider and settings panels point to the configuration console |
 | WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                                                                                         |
-| Telugu-language chat                                               | **Roadmap** — needs setup and testing with real business documents                                                                                                                                                                               |
+| Telugu-language chat                                               | **Experimental in beta** — needs testing with real business documents before release                                                                                                                                                             |
 | Workflows, marketing campaigns, marketplace, integrations          | Built (partial) — see blockers in the [portfolio](docs/PRODUCT-PORTFOLIO.md)                                                                                                                                                                     |
 | Mobile applications                                                | Planned — not in this repository                                                                                                                                                                                                                 |
 | OraOne OS                                                          | Long-term vision, not a product yet                                                                                                                                                                                                              |

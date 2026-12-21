@@ -9,33 +9,24 @@ import viteReact from "@vitejs/plugin-react";
 
 // GitHub Pages live UI preview (frontend only, demo/sample data, no backend):
 // PAGES_PREVIEW=1 bun run build  ->  prerendered static pages at the custom
-// domain root (oraone.in/). Every indexable public route gets its own HTML
-// file with its own title/canonical/OG tags; the workflow copies the home
-// page to 404.html only as the fallback for private/unknown paths.
+// domain root (oraone.in/). Every known non-dynamic route gets its own
+// HTML file with its own title/robots/canonical tags; 404.html is only
+// the fallback for truly unknown paths.
 const pagesPreview = process.env["PAGES_PREVIEW"] === "1";
 
-// Indexable public routes, from the same inventory the sitemap uses
-// (scripts/generate-sitemap.ts): public family, no dynamic segment, and
-// not an unapproved legal draft.
-const LEGAL_DRAFT_PATHS = new Set([
-  "/privacy",
-  "/terms",
-  "/cookies",
-  "/acceptable-use",
-  "/refund-policy",
-]);
+// Every known non-dynamic route gets its own prerendered HTML so deep
+// links return 200 with that route's own title/robots instead of the
+// homepage shell with a 404. Legal drafts and private/sample/auth routes
+// already emit noindex (and no canonical) from pageHead; only truly
+// unknown paths fall back to 404.html. Admin routes stay out: they are
+// never linked publicly and must not be baked into the static preview.
 const routeManifest = JSON.parse(
   readFileSync(fileURLToPath(new URL("./src/lib/route-manifest.json", import.meta.url)), "utf-8"),
 ) as Array<{ path: string; family: string }>;
 const prerenderPaths = [
   "/",
   ...routeManifest
-    .filter(
-      (route) =>
-        route.family === "public" &&
-        !route.path.includes("$") &&
-        !LEGAL_DRAFT_PATHS.has(route.path),
-    )
+    .filter((route) => route.family !== "admin" && !route.path.includes("$"))
     .map((route) => route.path),
 ];
 

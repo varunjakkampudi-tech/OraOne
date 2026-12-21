@@ -156,14 +156,23 @@ async function mockApi(page: Page, signedIn = true): Promise<void> {
 }
 
 test.describe("route health", () => {
+  // Tablet width covers the sample workspace, where layout differs most;
+  // public pages are covered at 390 and 1280.
   test.beforeEach(({ browserName: _browserName }, testInfo) => {
-    test.skip(testInfo.project.name === "768", "Covered at 390 and 1280 only.");
+    test.skip(
+      testInfo.project.name === "768" && !testInfo.title.startsWith("/app"),
+      "Tablet width covers /app routes; public pages run at 390 and 1280.",
+    );
   });
 
   for (const path of ROUTES) {
     test(`${path} loads a real screen`, async ({ page }, testInfo) => {
       await mockApi(page);
       const errors = trackPageErrors(page);
+      const consoleErrors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") consoleErrors.push(message.text());
+      });
 
       const response = await page.goto(path, { waitUntil: "load", timeout: 90_000 });
       expect(response?.status(), `HTTP status for ${path}`).toBe(200);
@@ -182,10 +191,18 @@ test.describe("route health", () => {
         expect(text, `error boundary text on ${path}`).not.toMatch(pattern);
       }
       expect(errors, `uncaught page errors on ${path}`).toEqual([]);
+      expect(consoleErrors, `console errors on ${path}`).toEqual([]);
+      // A declared route must render a real screen in main, not a blank
+      // shell or a not-found body (sidebar text alone used to pass).
+      const main = page.locator("main");
+      await expect(main.locator("h1"), `one h1 in main on ${path}`).toHaveCount(1);
+      const mainText = await main.innerText();
+      expect(mainText.trim().length, `main content on ${path}`).toBeGreaterThan(20);
+      expect(mainText, `not-found body on declared route ${path}`).not.toMatch(
+        /Assistant not found|Page not found/i,
+      );
 
-      if (testInfo.project.name === "390") {
-        await expectNoHorizontalScroll(page);
-      }
+      await expectNoHorizontalScroll(page);
     });
   }
 });

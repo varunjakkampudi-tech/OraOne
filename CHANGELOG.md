@@ -9,6 +9,22 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Sample workspace and preview honesty (21 December 2026)
+
+- The demo assistant and workspace parent routes now open a real screen
+  instead of a blank shell, and the demo assistant pages show the sample
+  support assistant instead of "Assistant not found".
+- The empty preview workspace keeps its preview banner and identity; it no
+  longer looks like a signed-in account. Settings, account and workspace
+  pages each show their own honest preview section instead of one generic
+  form, and third-party integrations are labelled planned, not available.
+- Telugu wording is consistent everywhere: experimental in the signed-in
+  beta, not released. The public mobile menu has one close button, and
+  workspace menus use disclosure semantics.
+- The static preview prerenders every known non-dynamic route, so deep
+  links to legal, sign-in and sample pages return their own page instead
+  of the homepage with a 404.
+
 ### Wording, search metadata and documentation fixes (21 December 2026)
 
 - Private pages (signed-in, admin, auth and onboarding areas) now carry one

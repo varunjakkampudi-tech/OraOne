@@ -114,7 +114,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
     },
     {
       title: "Roadmap — not live yet",
-      note: "Planned, in no promised order and with no dates. WhatsApp, voice and Telugu each need setup and testing first.",
+      note: "Planned, in no promised order and with no dates. WhatsApp and voice need setup and testing first; Telugu is experimental in the beta.",
       items: PORTFOLIO.filter((p) => p.status === "planned"),
     },
     {

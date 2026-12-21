@@ -174,7 +174,7 @@ export function Integrations({ pagePath }: { pagePath: string }) {
       {pagePath.endsWith("/connected") ? (
         <Empty
           title="No integrations connected"
-          text="Explore the catalog to see supported integration designs."
+          text="Explore the catalog to see planned integrations. Webhooks are the only developer connection available today."
         />
       ) : (
         <div className="integration-grid">
@@ -184,7 +184,11 @@ export function Integrations({ pagePath }: { pagePath: string }) {
               <article className="integration-card" key={i.name}>
                 <div className="product-card-top">
                   <span className={`integration-logo integration-${n}`}>{i.initial}</span>
-                  <span className="status-pill planned">Not connected</span>
+                  <span className="status-pill planned">
+                    {i.name === "Webhooks"
+                      ? "Available — not connected"
+                      : "Planned — not available"}
+                  </span>
                 </div>
                 <h2>{i.name}</h2>
                 <span className="eyebrow">{i.type}</span>
@@ -376,6 +380,84 @@ export function Billing({ pagePath }: { pagePath: string }) {
   );
 }
 
+const SETTINGS_SECTIONS: Record<string, { title: string; text: string; status: string }> = {
+  "/app/settings/audit": {
+    title: "Audit log",
+    text: "Workspace activity history appears here once a live workspace is connected. No sample events are invented.",
+    status: "Not connected",
+  },
+  "/app/settings/branding": {
+    title: "Branding",
+    text: "Logo, colours and widget appearance are configured per assistant in your account. This preview cannot save branding.",
+    status: "Preview only",
+  },
+  "/app/settings/data": {
+    title: "Data controls",
+    text: "Export and deletion controls live in your signed-in account settings. No data is stored in this preview.",
+    status: "Preview only",
+  },
+  "/app/settings/developers": {
+    title: "Developers",
+    text: "API keys and webhooks are managed from your signed-in workspace. No credentials exist in this preview.",
+    status: "Not connected",
+  },
+  "/app/settings/members": {
+    title: "Members",
+    text: "Invite and manage workspace members from Team & Access in your signed-in workspace.",
+    status: "Preview only",
+  },
+  "/app/settings/models": {
+    title: "Models",
+    text: "Assistant model choice is set per assistant in your account. No model is connected in this preview.",
+    status: "Not connected",
+  },
+  "/app/settings/notifications": {
+    title: "Workspace notifications",
+    text: "Choose which workspace events notify your team once notifications are connected.",
+    status: "Not connected",
+  },
+  "/app/settings/operations": {
+    title: "Operations",
+    text: "Service health and background jobs appear here for a live deployment. Nothing is running in this preview.",
+    status: "Not connected",
+  },
+  "/app/settings/projects": {
+    title: "Projects",
+    text: "Projects group assistants and knowledge in a live workspace. This preview has no saved projects.",
+    status: "Preview only",
+  },
+  "/app/settings/tasks": {
+    title: "Tasks",
+    text: "Follow-up tasks from conversations appear here in a live workspace. No tasks exist in this preview.",
+    status: "Preview only",
+  },
+  "/app/settings/teams": {
+    title: "Teams",
+    text: "Teams and permissions are managed from Team & Access in your signed-in workspace.",
+    status: "Preview only",
+  },
+  "/app/settings/webhooks": {
+    title: "Webhooks",
+    text: "Webhook endpoints are configured in your signed-in workspace. No endpoint receives events from this preview.",
+    status: "Not connected",
+  },
+  "/app/account/sessions": {
+    title: "Sessions",
+    text: "Signed-in devices and session revocation live in your account. This sample identity has no sessions.",
+    status: "Preview only",
+  },
+  "/app/account/notifications": {
+    title: "Your notifications",
+    text: "Personal notification choices apply to your signed-in account. Nothing is sent from this preview.",
+    status: "Not connected",
+  },
+  "/app/workspaces": {
+    title: "Your workspaces",
+    text: "This preview shows one sample workspace and one empty preview workspace. Real workspaces are created in your account.",
+    status: "Preview only",
+  },
+};
+
 export function SettingsPage({ pagePath }: { pagePath: string }) {
   const { workspace } = useWorkspace();
   const [saved, setSaved] = useState(false);
@@ -388,6 +470,18 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
         <h2>Workspace API keys</h2>
         <p>Credentials require authorized issuance, workspace scopes and revocation.</p>
         <Button disabled>Generate key unavailable</Button>
+      </>
+    );
+  const section = SETTINGS_SECTIONS[pagePath];
+  if (section)
+    return (
+      <>
+        <Notice>This is a sample preview. Nothing here is connected, saved or sent.</Notice>
+        <section className="detail-section">
+          <h2>{section.title}</h2>
+          <p className="muted-copy">{section.text}</p>
+          <span className="status-pill planned">{section.status}</span>
+        </section>
       </>
     );
   if (pagePath === "/app/account/security")
