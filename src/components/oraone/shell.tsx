@@ -314,8 +314,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <Button
               variant="topbar"
               onClick={() => setWorkspaceMenu(!workspaceMenu)}
-              aria-haspopup="menu"
               aria-expanded={workspaceMenu}
+              aria-controls="workspace-menu"
             >
               <span className="workspace-letter">{sample ? "A" : "S"}</span>
               <span>{workspace}</span>
@@ -323,9 +323,14 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <ChevronDown />
             </Button>
             {workspaceMenu && (
-              <div className="floating-menu workspace-menu">
-                <p className="menu-caption">YOUR WORKSPACES</p>
-                {[sampleWorkspaceName, "Studio Workspace"].map((name) => (
+              <div
+                className="floating-menu workspace-menu"
+                id="workspace-menu"
+                role="region"
+                aria-label="Preview workspaces"
+              >
+                <p className="menu-caption">PREVIEW WORKSPACES</p>
+                {[sampleWorkspaceName, "Empty preview workspace"].map((name) => (
                   <Button
                     key={name}
                     variant="ghost"
@@ -366,8 +371,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <div className="menu-anchor">
               <Button
                 size="sm"
-                aria-haspopup="menu"
                 aria-expanded={createMenu}
+                aria-controls="create-menu"
                 onClick={() => setCreateMenu(!createMenu)}
               >
                 <Plus />
@@ -375,7 +380,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <ChevronDown />
               </Button>
               {createMenu && (
-                <div className="floating-menu create-menu">
+                <div
+                  className="floating-menu create-menu"
+                  id="create-menu"
+                  role="region"
+                  aria-label="Create"
+                >
                   <Button asChild variant="ghost" className="menu-item">
                     <Link
                       to="/app/products/chat/assistants/new"
@@ -438,21 +448,26 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <Button
                 variant="topbar"
                 className="profile-control"
-                aria-haspopup="menu"
                 aria-expanded={profileMenu}
+                aria-controls="profile-menu"
                 onClick={() => setProfileMenu(!profileMenu)}
               >
                 <span className="avatar avatar-primary">{sample ? "AM" : "YA"}</span>
                 <span className="profile-label">
-                  <strong>{sample ? "Sample admin" : "Your account"}</strong>
-                  <small>{sample ? "WORKSPACE DEMO" : "WORKSPACE"}</small>
+                  <strong>{sample ? "Sample admin" : "Preview account"}</strong>
+                  <small>{sample ? "WORKSPACE DEMO" : "EMPTY PREVIEW"}</small>
                 </span>
                 <ChevronDown />
               </Button>
               {profileMenu && (
-                <div className="floating-menu profile-menu">
+                <div
+                  className="floating-menu profile-menu"
+                  id="profile-menu"
+                  role="region"
+                  aria-label="Preview account"
+                >
                   <p className="menu-caption">
-                    {sample ? "ALEX MERCER · SAMPLE ACCOUNT" : "YOUR ACCOUNT"}
+                    {sample ? "ALEX MERCER · SAMPLE ACCOUNT" : "PREVIEW ACCOUNT"}
                   </p>
                   <Button asChild variant="ghost" className="menu-item">
                     <Link to="/app/account/profile">
@@ -488,12 +503,14 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </Dialog>
         <div className="hidden lg:contents">{sidebar}</div>
         <main id="workspace-content" tabIndex={-1} className="workspace-main pb-24 lg:pb-0">
-          {sample && (
+          {
             <p
               role="note"
               className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
             >
-              Sample demo workspace — example data only, nothing here is live.{" "}
+              {sample
+                ? "Sample demo workspace — example data only, nothing here is live."
+                : "Empty preview workspace — nothing here is live or saved."}{" "}
               <Link
                 to="/auth/sign-in"
                 className="font-semibold text-primary underline-offset-4 hover:underline"
@@ -502,7 +519,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               </Link>{" "}
               to use your real workspace. New sign-ups open once our legal documents are approved.
             </p>
-          )}
+          }
           {children}
         </main>
         <Dialog open={searchOpen} onOpenChange={setSearchOpen}>

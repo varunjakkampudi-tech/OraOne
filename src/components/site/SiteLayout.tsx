@@ -154,7 +154,8 @@ export function SiteFooter() {
           <Brand />
           <p className={`mt-4 max-w-sm ${TYPE.small} text-muted-foreground`}>
             A website AI chat assistant trained on your business documents, with lead capture and a
-            team inbox. Free while in beta. WhatsApp, voice and Telugu are on the roadmap.
+            team inbox. Free while in beta. WhatsApp and voice are on the roadmap; Telugu is
+            experimental in the beta.
           </p>
           <p className={`mt-4 ${TYPE.small}`}>
             <a

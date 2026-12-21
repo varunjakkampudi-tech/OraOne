@@ -31,7 +31,10 @@ export function MobileMenu({ initialOpen = false }: { initialOpen?: boolean }) {
           <Menu className="size-6" aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-0 left-0 bg-background text-foreground h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none p-6">
+      <DialogContent
+        hideClose
+        className="top-0 left-0 bg-background text-foreground h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none p-6"
+      >
         <div className="flex items-center justify-between">
           <DialogTitle asChild>
             <span>

@@ -159,21 +159,21 @@ export function EscalationsPage() {
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Escalation counts">
           <div className="rounded-xl border border-border p-4">
             <dt className="text-sm text-muted-foreground">Waiting for an owner</dt>
-            <dd className="text-2xl font-semibold">{summary.open}</dd>
+            <dd className="text-2xl font-semibold">{summary.open ?? 0}</dd>
           </div>
           <div className="rounded-xl border border-border p-4">
             <dt className="text-sm text-muted-foreground">Overdue</dt>
-            <dd className="text-2xl font-semibold">{summary.overdue}</dd>
+            <dd className="text-2xl font-semibold">{summary.overdue ?? 0}</dd>
           </div>
           <div className="rounded-xl border border-border p-4">
             <dt className="text-sm text-muted-foreground">Team email failed</dt>
             <dd className="text-2xl font-semibold">
-              {summary.notify_failed + summary.dead_letter}
+              {(summary.notify_failed ?? 0) + (summary.dead_letter ?? 0)}
             </dd>
           </div>
           <div className="rounded-xl border border-border p-4">
             <dt className="text-sm text-muted-foreground">Resolved</dt>
-            <dd className="text-2xl font-semibold">{summary.resolved}</dd>
+            <dd className="text-2xl font-semibold">{summary.resolved ?? 0}</dd>
           </div>
         </dl>
       )}

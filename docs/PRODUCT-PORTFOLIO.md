@@ -11,8 +11,8 @@ superseding the Phase 2 Ink & Amber brand) have landed on `develop` since — se
 [CHANGELOG](../CHANGELOG.md). A commit is not a
 live service: **OraOne has no production deployment and no production server yet.** A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend, no live customer accounts, and sign-up stays closed. It is not a production deployment. The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
-is the product offered today; WhatsApp, voice and Telugu are presented as roadmap even where
-code exists, until provider setup and live testing are done.
+is the product offered today; WhatsApp and voice are presented as roadmap, and Telugu as
+experimental in the beta, until setup and live testing are done.
 
 ## Status labels
 

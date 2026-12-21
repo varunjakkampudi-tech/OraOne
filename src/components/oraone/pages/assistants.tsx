@@ -221,7 +221,8 @@ export function AssistantCreate() {
 
 export function AssistantDetail({ pagePath }: { pagePath: string }) {
   const actual = useRouterState({ select: (s) => s.location.pathname });
-  const id = actual.split("/")[5] || "support";
+  const rawId = actual.split("/")[5] || "support";
+  const id = rawId === "demo" ? "support" : rawId;
   const assistant = demoAssistants.find((a) => a.id === id);
   const name = assistant?.name ?? "Assistant not found";
   const defaultInstructions =

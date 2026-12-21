@@ -24,6 +24,10 @@ export function StudioChannelPage({ channel }: { channel: string }) {
   if (!isChannelPageKey(channel)) {
     return (
       <StudioFrame>
+        <PageHeader
+          title="Channel setup"
+          description="Choose a channel to set up for your assistant."
+        />
         <Notice kind="error">This setup page doesn't exist.</Notice>
         <Button asChild variant="outline" className="mt-4">
           <Link to="/studio">
