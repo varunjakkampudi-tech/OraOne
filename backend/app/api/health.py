@@ -77,7 +77,7 @@ async def readiness() -> dict:
         try:
             import redis as _redis
 
-            _redis.Redis.from_url(redis_url, socket_connect_timeout=2).ping()
+            _redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2).ping()
             checks["redis"] = "connected"
         except Exception as e:
             checks["redis"] = f"unreachable: {type(e).__name__}"

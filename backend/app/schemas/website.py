@@ -80,7 +80,6 @@ class WebsiteRead(BaseModel):
     include_paths: list[str] = Field(default_factory=list)
     exclude_paths: list[str] = Field(default_factory=list)
     allowed_domains: list[str] = Field(default_factory=list)
-    auth_config: dict[str, Any] = Field(default_factory=dict)
     pages_count: int = 0
     last_crawled_at: Optional[datetime] = None
     next_crawl_at: Optional[datetime] = None

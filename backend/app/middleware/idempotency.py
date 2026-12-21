@@ -63,6 +63,9 @@ def _principal(request: Request) -> str:
         if auth.lower().startswith("bearer ")
         else request.cookies.get(ACCESS_COOKIE_NAME, "")
     )
+    api_key = request.headers.get("x-api-key", "").strip()
+    if api_key:
+        return "cred:" + hashlib.sha256(api_key.encode()).hexdigest()
     if token:
         try:
             from app.core.security import decode_access_token

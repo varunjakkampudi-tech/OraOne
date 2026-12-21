@@ -604,6 +604,8 @@
             (state.config.settings || {}).suggested_questions || DEFAULT_SUGGESTIONS,
           );
         }
+        state.refs.input.disabled = false;
+        state.refs.send.disabled = false;
         return data;
       },
       function (error) {
@@ -665,6 +667,7 @@
       .catch(function (error) {
         thinking.className = "msg notice";
         thinking.textContent = offlineText(error);
+        if (!state.refs.input.value) state.refs.input.value = text;
       })
       .then(function () {
         state.busy = false;

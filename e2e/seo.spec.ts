@@ -29,7 +29,7 @@ test.describe("@regression SEO metadata for every sitemap page", () => {
       expect(meta.description.length, "description").toBeGreaterThan(50);
       expect(meta.canonical, "canonical").toBe(url);
       expect(meta.h1, "h1 count").toBe(1);
-      expect(meta.lang, "lang").toBe("en");
+      expect(meta.lang, "lang").toBe("en-IN");
     });
   }
 });
