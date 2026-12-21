@@ -15,9 +15,12 @@ everything below is under **Unreleased** until the first release is tagged.
   (390) and desktop (1280) for the home, sign-in and sample dashboard
   layouts. All baselines were recaptured, so the per-test pixel
   tolerances that covered stale wording are removed and the comparison
-  is exact again. A screenshot-only stylesheet suppresses the heading
-  focus outline, whose timing made captures flaky; focus visibility
-  remains covered by the accessibility and controls suites.
+  is exact again. A screenshot-only stylesheet suppresses only the
+  route heading's focus outline, whose timing made captures flaky;
+  interactive elements keep their outlines so a missing focus indicator
+  cannot pass unseen, and a keyboard Tab test in the accessibility
+  suite proves a visible indicator on header navigation and on the
+  sign-in form's email field and submit button.
 
 ### Backend isolation and egress hardening (21 December 2026)
 

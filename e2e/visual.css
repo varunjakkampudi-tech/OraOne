@@ -3,10 +3,14 @@
  *
  * Route focus management moves focus to the page heading on navigation,
  * which draws a focus outline around it. Whether that has happened by
- * screenshot time is timing-dependent, so the visual gate suppresses
- * outlines to compare layout, not focus timing. Focus visibility itself
- * is covered by the accessibility and controls suites.
+ * screenshot time is timing-dependent, so the visual gate suppresses the
+ * outline on that heading only (the `tabindex="-1"` heading the router
+ * focuses) to compare layout, not focus timing. Interactive elements
+ * keep their outlines: a blanket suppression would let a missing focus
+ * indicator on a link, button or field pass the screenshot gate unseen.
+ * Focus visibility itself is covered by the keyboard Tab tests in the
+ * accessibility suite.
  */
-* {
+h1[tabindex="-1"]:focus {
   outline: none !important;
 }
