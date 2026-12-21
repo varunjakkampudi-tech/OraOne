@@ -1,0 +1,12 @@
+/*
+ * Screenshot-only stylesheet (Playwright `stylePath`).
+ *
+ * Route focus management moves focus to the page heading on navigation,
+ * which draws a focus outline around it. Whether that has happened by
+ * screenshot time is timing-dependent, so the visual gate suppresses
+ * outlines to compare layout, not focus timing. Focus visibility itself
+ * is covered by the accessibility and controls suites.
+ */
+* {
+  outline: none !important;
+}

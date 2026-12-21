@@ -2,23 +2,25 @@ import { expect, test } from "./fixtures";
 import { waitForAppReady } from "./helpers";
 
 /**
- * Screenshot comparisons for key layouts. The first run creates the baselines
- * in e2e/visual.spec.ts-snapshots/. Review them, then commit them. A later
- * change that moves the logo, hero or navigation fails the comparison.
+ * Screenshot comparisons for key layouts at phone (390), tablet (768) and
+ * desktop (1280) widths. Baselines live in e2e/visual.spec.ts-snapshots/;
+ * recapture them on Linux with
+ * `bunx playwright test e2e/visual.spec.ts --update-snapshots` and review
+ * every changed image before committing. A later change that moves the
+ * logo, hero or navigation fails the comparison.
+ *
+ * Baselines are current, so no per-test pixel tolerance is allowed: the
+ * default exact comparison is the gate. If wording changes, recapture the
+ * baseline in the same change instead of widening a tolerance.
  */
 test.describe("@visual key layouts", () => {
-  test("home page layout @visual", async ({ page, isMobile }, testInfo) => {
+  test("home page layout @visual", async ({ page, isMobile }) => {
     test.skip(isMobile, "Mobile layouts are compared in their own project.");
-    // No 768 baselines exist yet; tablet layout is covered by the
-    // route-health and responsive suites instead of screenshot diffs.
-    test.skip(testInfo.project.name === "768", "No tablet visual baseline yet.");
     await page.goto("/");
     await waitForAppReady(page);
-    // Footer language wording changed; allow that text-sized difference
-    // until the baseline is recaptured.
     await expect(page).toHaveScreenshot("home.png", {
       fullPage: false,
-      maxDiffPixelRatio: 0.02,
+      stylePath: "e2e/visual.css",
     });
   });
 
@@ -26,34 +28,29 @@ test.describe("@visual key layouts", () => {
     test.skip(!isMobile, "Phone layout is compared on mobile projects only.");
     await page.goto("/");
     await waitForAppReady(page);
-    await expect(page).toHaveScreenshot("home-mobile.png", { fullPage: false });
-  });
-
-  test("sign-in layout @visual", async ({ page, isMobile }, testInfo) => {
-    test.skip(isMobile, "Compared on desktop only.");
-    test.skip(testInfo.project.name === "768", "No tablet visual baseline yet.");
-    await page.goto("/auth/sign-in");
-    await waitForAppReady(page);
-    // The footer now states sign-ups are closed and links to request
-    // access; allow that text-sized difference until the baseline is
-    // recaptured.
-    await expect(page).toHaveScreenshot("sign-in.png", {
+    await expect(page).toHaveScreenshot("home-mobile.png", {
       fullPage: false,
-      maxDiffPixelRatio: 0.04,
+      stylePath: "e2e/visual.css",
     });
   });
 
-  test("sample dashboard layout @visual", async ({ page, isMobile }, testInfo) => {
+  test("sign-in layout @visual", async ({ page, isMobile }) => {
     test.skip(isMobile, "Compared on desktop only.");
-    test.skip(testInfo.project.name === "768", "No tablet visual baseline yet.");
+    await page.goto("/auth/sign-in");
+    await waitForAppReady(page);
+    await expect(page).toHaveScreenshot("sign-in.png", {
+      fullPage: false,
+      stylePath: "e2e/visual.css",
+    });
+  });
+
+  test("sample dashboard layout @visual", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Compared on desktop only.");
     await page.goto("/app");
     await waitForAppReady(page);
-    // The sample-label wording changed when the figures became derived;
-    // allow that text-sized difference (measured ratio 0.03) until the
-    // baseline is recaptured through the web UI.
     await expect(page).toHaveScreenshot("app-overview.png", {
       fullPage: false,
-      maxDiffPixelRatio: 0.04,
+      stylePath: "e2e/visual.css",
     });
   });
 });
