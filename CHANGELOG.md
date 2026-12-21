@@ -9,6 +9,27 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Backend isolation and egress hardening (21 December 2026)
+
+- Idempotency keys are scoped to the project, transient failures and
+  one-time credential responses are never cached, and the in-progress
+  lock is owner-held with heartbeat for slow mutations.
+- Unverified widget contact details can no longer claim or merge another
+  visitor's profile or memory; only provider-asserted identity can.
+- Webhook endpoints can only be managed from their own project.
+- Crawler robots.txt uses the pinned SSRF-safe fetch, site credentials
+  are stripped on cross-origin redirects, sitemap discovery stays in
+  scope, and CGNAT addresses are not treated as public.
+- Validation errors no longer echo submitted input, and AI provider
+  errors no longer leak vendor text to clients.
+
+### Accessibility (21 December 2026)
+
+- Client-side navigation now moves keyboard and screen-reader focus to
+  the new page heading and announces the new page title.
+- The dashboard conversation chart includes a screen-reader data table
+  with the same daily values the chart draws.
+
 ### Sample workspace and preview honesty (21 December 2026)
 
 - The demo assistant and workspace parent routes now open a real screen

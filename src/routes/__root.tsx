@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
 import { SITE_TAGLINE } from "@/lib/site";
 
@@ -201,9 +201,49 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const workspace = pathname === "/app" || pathname.startsWith("/app/");
+  const firstRender = useRef(true);
+  const [announcement, setAnnouncement] = useState("");
+
+  // Client-side navigation otherwise leaves keyboard and screen-reader
+  // focus on the link that was activated, on a page that no longer exists.
+  // Move focus to the new page heading and announce the new title.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    // The new route may still be lazy-loading when the pathname changes,
+    // so retry briefly until its heading exists instead of focusing once
+    // and giving up (focus then stayed on <body>).
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    // The previous page heading is still in the DOM when the pathname
+    // changes; focusing it loses focus to <body> once the new route
+    // renders. Wait for a different heading element (or give up after
+    // a short grace period for routes that reuse the element).
+    const staleHeading = document.querySelector<HTMLElement>("main h1, h1");
+    const tryFocus = () => {
+      const heading = document.querySelector<HTMLElement>("main h1, h1");
+      if (heading && (heading !== staleHeading || attempts > 10)) {
+        if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+        setAnnouncement(document.title);
+        return;
+      }
+      if (attempts++ < 40) timer = setTimeout(tryFocus, 50);
+    };
+    const frame = requestAnimationFrame(tryFocus);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [pathname]);
 
   return (
     <>
+      <div className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </div>
       <NavigationProgress />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (

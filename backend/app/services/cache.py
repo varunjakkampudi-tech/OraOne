@@ -90,6 +90,20 @@ class CacheBackend(ABC):
         self.set(key, value, ttl_seconds=ttl_seconds)
         return True
 
+    def delete_if_value(self, key: str, value: Any) -> bool:
+        """Delete only if the stored value equals ``value`` (lock release)."""
+        if self.get(key) != value:
+            return False
+        self.delete(key)
+        return True
+
+    def extend_if_value(self, key: str, value: Any, ttl_seconds: float) -> bool:
+        """Refresh TTL only if the stored value equals ``value``."""
+        if self.get(key) != value:
+            return False
+        self.set(key, value, ttl_seconds=ttl_seconds)
+        return True
+
     def increment(self, key: str, ttl_seconds: Optional[float] = None) -> int:
         """Increment a counter, using an atomic implementation when available."""
         value = int(self.get(key) or 0) + 1
@@ -179,6 +193,20 @@ class InProcessCacheBackend(CacheBackend):
             self._store[key] = (value, expires_at)
             return value
 
+    def delete_if_value(self, key: str, value: Any) -> bool:
+        with self._lock:
+            if self._get_locked(key) != value:
+                return False
+            self._store.pop(key, None)
+            return True
+
+    def extend_if_value(self, key: str, value: Any, ttl_seconds: float) -> bool:
+        with self._lock:
+            if self._get_locked(key) != value:
+                return False
+            self._store[key] = (value, self._expiry(ttl_seconds))
+            return True
+
     def delete(self, key: str) -> None:
         with self._lock:
             self._store.pop(key, None)
@@ -266,6 +294,32 @@ class RedisCacheBackend(CacheBackend):
         if value == 1 and ttl_seconds:
             self._redis.expire(self._k(key), int(ttl_seconds))
         return value
+
+    def delete_if_value(self, key: str, value: Any) -> bool:  # pragma: no cover
+        script = (
+            "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            "return redis.call('del', KEYS[1]) else return 0 end"
+        )
+        return bool(
+            self._redis.eval(script, 1, self._k(key), json.dumps(value, default=str))
+        )
+
+    def extend_if_value(  # pragma: no cover
+        self, key: str, value: Any, ttl_seconds: float
+    ) -> bool:
+        script = (
+            "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            "return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end"
+        )
+        return bool(
+            self._redis.eval(
+                script,
+                1,
+                self._k(key),
+                json.dumps(value, default=str),
+                str(int(ttl_seconds)),
+            )
+        )
 
     def publish_invalidation(self, key: str) -> None:  # pragma: no cover — needs redis
         """Broadcast an invalidation so peer nodes drop their local copy."""

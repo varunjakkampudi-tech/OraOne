@@ -29,6 +29,17 @@ async function auditPage(page: import("@playwright/test").Page, label: string) {
 }
 
 test.describe("@regression accessibility (WCAG 2.1 AA)", () => {
+  test("client navigation moves focus to the new page heading @regression", async ({ page }) => {
+    await page.goto("/");
+    await waitForAppReady(page);
+    await page
+      .getByRole("link", { name: /pricing/i })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/pricing/);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
+  });
+
   const publicRoutes = [
     "/",
     "/pricing",

@@ -185,15 +185,18 @@ async def upsert_profile(
     email: Optional[str] = None,
     phone: Optional[str] = None,
     context: Optional[dict] = None,
+    identity_verified: bool = False,
 ) -> VisitorProfile:
     """Find-or-create the ONE profile for this person and fold in any new
     identity / context we just learned.
 
-    Resolution is cross-channel: we match on ``visitor_key`` (or an alias) AND
-    on any supplied email/phone identity. When both a channel-local profile and
-    a durable identity profile exist they are merged into a single record, so
-    the agent shares memory whether the visitor arrives by chat, phone or form.
-    Returns the (flushed) profile.
+    Resolution is cross-channel: we match on ``visitor_key`` (or an alias) AND,
+    only when ``identity_verified`` (provider-asserted phone/email, e.g. a
+    WhatsApp sender), on supplied email/phone identity. Unverified claims
+    (widget ``user_context``) never look up, alias or merge another profile
+    and are not stored as durable identity — a visitor who merely knows
+    someone's email must not inherit their memory. Contact details still
+    live on the conversation/lead. Returns the (flushed) profile.
     """
     visitor_key = (visitor_key or "").strip()[:160]
     if not visitor_key:
@@ -205,9 +208,21 @@ async def upsert_profile(
     new_ctx = _clean_context(context)
 
     by_key = await _lookup_by_key(session, organization_id, project_id, visitor_key)
-    by_identity = await find_by_identity(
-        session, organization_id, project_id, email=email, phone=phone
+    by_identity = (
+        await find_by_identity(
+            session, organization_id, project_id, email=email, phone=phone
+        )
+        if identity_verified
+        else None
     )
+    if not identity_verified:
+        email = None
+        phone = None
+        new_ctx = {
+            k: v
+            for k, v in new_ctx.items()
+            if k.lower() not in {"email", "phone", "userid", "user_id"}
+        }
 
     profile: Optional[VisitorProfile]
     if by_key is not None and by_identity is not None and by_key.id != by_identity.id:

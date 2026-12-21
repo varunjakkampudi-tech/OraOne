@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends
+from fastapi.exceptions import RequestValidationError
 from starlette.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -496,6 +497,32 @@ _STATUS_CODE_NAMES = {
     502: "BAD_GATEWAY",
     503: "SERVICE_UNAVAILABLE",
 }
+
+
+@app.exception_handler(RequestValidationError)
+async def structured_validation_handler(request: Request, exc: RequestValidationError):
+    # FastAPI's default body echoes submitted ``input``/``ctx`` — never
+    # reflect codes, tokens or other secrets back to the caller or logs.
+    errors = [
+        {
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Invalid value"),
+            "type": error.get("type", "value_error"),
+        }
+        for error in exc.errors()
+    ]
+    return _ErrJSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Request validation failed.",
+                "errors": errors,
+            },
+            "requestId": getattr(request.state, "request_id", None),
+        },
+    )
 
 
 @app.exception_handler(HTTPException)

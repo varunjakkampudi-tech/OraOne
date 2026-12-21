@@ -158,6 +158,7 @@ async def test_visitor_memory_does_not_cross_projects(db_session):
         visitor_key="browser-visitor-1",
         email="pat@example.test",
         channel="chat",
+        identity_verified=True,
     )
     in_beta = await visitor_service.upsert_profile(
         db_session,
@@ -166,6 +167,7 @@ async def test_visitor_memory_does_not_cross_projects(db_session):
         visitor_key="browser-visitor-1",
         email="pat@example.test",
         channel="chat",
+        identity_verified=True,
     )
     assert in_alpha.id != in_beta.id
     assert in_alpha.project_id == alpha

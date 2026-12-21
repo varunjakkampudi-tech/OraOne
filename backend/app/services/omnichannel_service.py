@@ -236,6 +236,8 @@ async def handle_inbound(session: AsyncSession, msg: InboundMessage) -> Outbound
         email=msg.email,
         phone=msg.phone,
         context={k: v for k, v in (msg.meta or {}).items() if v is not None},
+        # Provider channels assert the sender identity (WhatsApp/SMS number).
+        identity_verified=True,
     )
 
     # 2) Thread into one conversation per visitor per channel.

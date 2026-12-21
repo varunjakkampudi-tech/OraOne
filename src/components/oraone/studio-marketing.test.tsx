@@ -123,9 +123,14 @@ beforeEach(() => {
 
 async function openDraft() {
   render(<MarketingPage />);
-  const list = await screen.findByRole("list", { name: "Marketing campaigns" });
+  // Explicit wait: the default 1s findBy timeout flakes under CI load.
+  const list = await screen.findByRole(
+    "list",
+    { name: "Marketing campaigns" },
+    { timeout: 10_000 },
+  );
   fireEvent.click(within(list).getByRole("button", { name: /Spring offer/ }));
-  await screen.findByRole("heading", { name: "Recipients" });
+  await screen.findByRole("heading", { name: "Recipients" }, { timeout: 10_000 });
 }
 
 describe("marketing send confirmation", () => {

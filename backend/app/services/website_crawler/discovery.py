@@ -46,19 +46,39 @@ _NON_PAGE_EXT = (
 
 
 def _load_robots(base_url: str) -> Optional[urllib.robotparser.RobotFileParser]:
+    """Legacy sync entry point kept for compatibility.
+
+    It deliberately performs no network I/O: RobotFileParser.read() would
+    follow redirects with unpinned DNS and no size/time bound (SSRF).
+    Callers must use :func:`load_robots` with the pinned fetch path.
+    """
+    return None
+
+
+async def load_robots(
+    client, base_url: str
+) -> Optional[urllib.robotparser.RobotFileParser]:
+    """Fetch robots.txt through the pinned, redirect-validating fetch."""
     parsed = urlparse(base_url)
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
-    rp = urllib.robotparser.RobotFileParser()
-    rp.set_url(robots_url)
     try:
-        rp.read()
-        return rp
+        status, _ctype, text = await _fetch(client, robots_url)
     except Exception:  # noqa: BLE001 — robots is best-effort
         return None
+    if status != 200:
+        return None
+    rp = urllib.robotparser.RobotFileParser()
+    rp.set_url(robots_url)
+    rp.parse(text.splitlines())
+    return rp
 
 
 async def discover_sitemap_urls(
-    client, base_url: str, limit: int, extra_roots: Optional[list[str]] = None
+    client,
+    base_url: str,
+    limit: int,
+    extra_roots: Optional[list[str]] = None,
+    allowed_domains: Optional[list[str]] = None,
 ) -> list[str]:
     """Discover page URLs from sitemaps.
 
@@ -82,6 +102,10 @@ async def discover_sitemap_urls(
     for root in roots:
         if len(found) >= limit:
             break
+        # Sitemap roots/children are site-supplied URLs: never fetch (with
+        # site credentials) a host outside the crawl scope.
+        if not _same_site(root, base_url, allowed_domains or []):
+            continue
         try:
             status, ctype, text = await _fetch(client, root)
         except Exception:  # noqa: BLE001
@@ -91,7 +115,9 @@ async def discover_sitemap_urls(
         for loc in _SITEMAP_LOC_RE.findall(text):
             loc = loc.strip()
             if loc.endswith(".xml"):
-                if loc in seen_child:
+                if loc in seen_child or not _same_site(
+                    loc, base_url, allowed_domains or []
+                ):
                     continue
                 seen_child.add(loc)
                 try:
