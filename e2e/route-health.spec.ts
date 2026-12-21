@@ -171,7 +171,12 @@ test.describe("route health", () => {
       const errors = trackPageErrors(page);
       const consoleErrors: string[] = [];
       page.on("console", (message) => {
-        if (message.type() === "error") consoleErrors.push(message.text());
+        if (message.type() !== "error") return;
+        const text = message.text();
+        // TanStack lazyRouteComponent triggers this React dev-only warning
+        // in the dev server; it is library noise, not an app error.
+        if (text.includes("called use() to suspend")) return;
+        consoleErrors.push(text);
       });
 
       const response = await page.goto(path, { waitUntil: "load", timeout: 90_000 });
