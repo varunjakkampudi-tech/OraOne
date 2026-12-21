@@ -286,7 +286,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <p className="text-sm text-muted-foreground">
             {signingUp
               ? signupClosed
-                ? "Sign-ups are closed for now. Request access and we will reply by email."
+                ? "Request access and we will reply by email."
                 : "We'll email you a one-time code to create your account."
               : "We'll email you a one-time sign-in code. No password needed."}
           </p>
