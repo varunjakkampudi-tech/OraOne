@@ -110,37 +110,27 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
     elif _is_placeholder(_value(source, "OPENROUTER_API_KEY")):
         add("OPENROUTER_API_KEY (placeholder value; set a real key)")
 
-    # Passwordless sign-in is impossible without a mail provider: either a
-    # complete SMTP configuration or a Resend API key.
-    if _value(source, "RESEND_API_KEY") and _is_placeholder(
-        _value(source, "RESEND_API_KEY")
-    ):
+    # Sign-up and sign-in codes are delivered through Resend in production.
+    # SMTP remains a development/CI fallback only, so a production deploy
+    # without Resend must fail closed instead of silently losing codes.
+    if not _value(source, "RESEND_API_KEY"):
+        add("RESEND_API_KEY (required in production for sign-up/sign-in codes)")
+    elif _is_placeholder(_value(source, "RESEND_API_KEY")):
         add("RESEND_API_KEY (placeholder value; set a real key)")
-    elif not _value(source, "RESEND_API_KEY"):
-        smtp_missing = [
-            name
-            for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD")
-            if not _value(source, name)
-        ]
-        if smtp_missing:
-            add(
-                "mail provider (set RESEND_API_KEY or complete SMTP_HOST/"
-                "SMTP_USER/SMTP_PASSWORD; missing: " + ", ".join(smtp_missing) + ")"
-            )
-        if _value(source, "SMTP_PASSWORD") and _is_placeholder(
-            _value(source, "SMTP_PASSWORD")
-        ):
-            add("SMTP_PASSWORD (placeholder value; set a real password)")
-        if _value(source, "SMTP_HOST") and _is_placeholder(_value(source, "SMTP_HOST")):
-            add("SMTP_HOST (placeholder value; set a real mail host)")
-        smtp_port = _value(source, "SMTP_PORT")
-        if smtp_port:
-            try:
-                port = int(smtp_port)
-            except ValueError:
-                port = 0
-            if not 1 <= port <= 65535:
-                add("SMTP_PORT (must be a valid TCP port)")
+    resend_from = _value(source, "RESEND_FROM") or "OraOne <auth@oraone.in>"
+    if "@oraone.in" not in resend_from.lower():
+        add("RESEND_FROM (must send from the verified oraone.in domain)")
+
+    # Published legal versions gate account creation; production must not
+    # boot with draft versions while the site invites sign-ups.
+    for name in (
+        "LEGAL_TERMS_VERSION",
+        "LEGAL_PRIVACY_VERSION",
+        "LEGAL_MARKETING_VERSION",
+    ):
+        value = _value(source, name)
+        if not value or value.lower().startswith("draft"):
+            add(f"{name} (must be a published, non-draft version)")
 
     # Integration secrets must use a dedicated encryption key in production.
     # Deriving one from the JWT/secret key (the local-development fallback in

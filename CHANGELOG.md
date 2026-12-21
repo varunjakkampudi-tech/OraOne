@@ -9,6 +9,21 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Sign-up open with Resend email codes (21 December 2026)
+
+- Legal pages are published (version 2026-12-21): privacy, terms, cookie
+  notice, acceptable use and refund policy state retention, processors
+  (Resend for email, OpenRouter for AI answers), grievance contact and
+  governing law in plain language, and are indexable.
+- Sign-up is open in the application: name, email, Terms/Privacy
+  acceptance and an optional marketing consent, then a one-time code
+  emailed through Resend creates the account and records consent
+  versions. Public calls to action now offer free sign-up.
+- Production startup fails closed without a Resend key sending from the
+  verified oraone.in domain and without published legal versions; SMTP
+  is a development/CI fallback only. Customer accounts go live when the
+  backend is deployed; the static preview has no backend.
+
 ### Visual regression gate (21 December 2026)
 
 - The screenshot gate now covers the tablet width (768) as well as phone

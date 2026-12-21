@@ -25,7 +25,7 @@ import { EmailCodeForm } from "./email-code";
 import { DevSignIn } from "./dev-sign-in";
 
 // Auth screens. Sign-in and sign-up are passwordless (emailed one-time code);
-// sign-up stays closed until the legal documents are approved, which the
+// sign-up creates a free-beta account after Terms/Privacy acceptance; the
 // email-code form reads from the server and states plainly. The invitation
 // screen talks to the real team-invite endpoints. Every other mode is an
 // honest explanation with a way back — no fake forms, no simulated success.
@@ -38,7 +38,7 @@ const descriptions: Record<string, { title: string; text: string; action: string
   },
   "sign-up": {
     title: "Create your OraOne account",
-    text: "Sign-ups are closed until our legal documents are approved. Existing accounts can sign in with a one-time email code.",
+    text: "Create your free account with a one-time email code. No password and no payment details needed.",
     action: "Create account",
   },
   "verify-email": {
@@ -365,12 +365,12 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
             <div className="text-sm text-muted-foreground">
               {mode === "sign-in" ? (
                 <>
-                  New to OraOne? Sign-ups are closed —{" "}
+                  New to OraOne?{" "}
                   <Link
-                    to="/contact"
+                    to="/auth/sign-up"
                     className="font-medium text-primary underline-offset-4 hover:underline"
                   >
-                    request access
+                    Create a free account
                   </Link>
                 </>
               ) : (

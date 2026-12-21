@@ -105,9 +105,8 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
               <div>
                 <p className={`${TYPE.cardTitle} text-foreground`}>See what works today</p>
                 <p className={`mt-2 ${TYPE.body} text-foreground/85`}>
-                  The website chat assistant is in free beta. Sign-up is closed until legal
-                  approval, so request access — or view the sample demo first, which uses example
-                  data only.
+                  The website chat assistant is in free beta. Sign up free to use your own documents
+                  — or view the sample demo first, which uses example data only.
                 </p>
                 <div className="mt-4 flex flex-col gap-3">
                   <PrimaryLink link={PRIMARY_CTA} />

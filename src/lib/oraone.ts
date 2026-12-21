@@ -26,11 +26,8 @@ export function isPrivatePath(path: string) {
   return /^\/(app|admin|auth|onboarding|studio)(\/|$)/.test(path) || path === "/reset-password";
 }
 
-/** Draft legal pages: readable, but not indexed until approved. */
-const DRAFT_LEGAL_PATHS = ["/privacy", "/terms", "/cookies", "/acceptable-use", "/refund-policy"];
-
 export function isIndexablePath(path: string) {
-  return !isPrivatePath(path) && !DRAFT_LEGAL_PATHS.includes(path);
+  return !isPrivatePath(path);
 }
 
 /**
@@ -67,7 +64,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/docs/api":
     "Send a message to an OraOne assistant from your own server and receive the answer as JSON.",
   "/docs/getting-started":
-    "Request access first while sign-up is closed. Once access opens, create an assistant, add your documents, test its answers and add it to your website.",
+    "Sign up free, create an assistant, add your documents, test its answers and add it to your website.",
   "/docs/integrations":
     "Three ways to add OraOne chat to a site: a script tag for any site, the browser SDK, or a React component.",
   "/docs/webhooks":
@@ -102,6 +99,14 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
     "The OraOne assistant answers product questions from your material and records what each prospect needs.",
   "/solutions/small-business":
     "Set OraOne up with your own information in one sitting, and keep answering customers while you work.",
+  "/privacy":
+    "What information OraOne collects, why it is used, how long it is kept and how to export or delete it.",
+  "/terms":
+    "The rules for using OraOne during the free beta, including acceptable use, liability and governing law.",
+  "/cookies": "The essential session and preference cookies OraOne uses, and why.",
+  "/acceptable-use": "What you may and may not do with OraOne and assistants built with it.",
+  "/refund-policy":
+    "OraOne charges nothing during free beta; refund terms will be published before any paid plan.",
   "/status":
     "Beta status for OraOne AI Chat: what is in free-beta testing today, what is not published yet, and why no uptime or incident history is claimed.",
 };
@@ -121,9 +126,7 @@ export function pageHead(title: string, routePath?: string) {
   const description = publicPage
     ? ((path ? PAGE_DESCRIPTIONS[path] : undefined) ??
       `${alignedTitle.split(" · ")[0]} with OraOne — a website AI chat assistant that answers from your own documents and captures leads.`)
-    : path && DRAFT_LEGAL_PATHS.includes(path)
-      ? `${alignedTitle.split(" · ")[0]} for OraOne — a draft pending approval, not final until it has been reviewed and approved.`
-      : "Sign in to OraOne.";
+    : "Sign in to OraOne.";
   const pageTitle = alignedTitle.startsWith("OraOne —") ? alignedTitle : `${alignedTitle} · OraOne`;
   const url = publicPage && path && !path.includes("$") ? `${SITE_URL}${path}` : undefined;
   return {

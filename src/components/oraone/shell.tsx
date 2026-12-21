@@ -517,7 +517,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               >
                 Sign in
               </Link>{" "}
-              to use your real workspace. New sign-ups open once our legal documents are approved.
+              to use your real workspace, or create a free account.
             </p>
           }
           {children}

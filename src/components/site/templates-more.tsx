@@ -58,7 +58,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                   No card, no payment details, nothing charged during the beta, and no paid
-                  checkout. Access is by request — we reply by email.
+                  checkout. Sign up free with an email code.
                 </p>
               </article>
             ))}
@@ -74,16 +74,15 @@ function PricingTemplate({ page }: { page: PricingPage }) {
             </ul>
           </div>
           <aside className="rounded-xl border border-border bg-background p-5 md:p-8 lg:col-span-5">
-            <h2 className={`${TYPE.subTitle}`}>Request access</h2>
+            <h2 className={`${TYPE.subTitle}`}>Start free</h2>
             <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>
-              Paid plans are not yet available, so there is no price list to hide behind. Request
-              free beta access and tell us about your business — you will get a straight answer on
-              what is free today and what is still planned.
+              Paid plans are not yet available, so there is no price list to hide behind. Create
+              your free beta account with an email code — no password and no payment details.
             </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <PrimaryLink link={PRIMARY_CTA} />
               <a
-                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne beta access request")}`}
+                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne question")}`}
                 className={`inline-flex min-h-11 items-center gap-2 break-all rounded-lg border border-border px-5 py-2.5 ${TYPE.small} font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
               >
                 Email {CONTACT_EMAIL}

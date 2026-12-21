@@ -115,13 +115,13 @@ class Settings:
     # "draft" is not approved: production refuses to create accounts until
     # approved versions are set.
     legal_terms_version: str = os.environ.get(
-        "LEGAL_TERMS_VERSION", "draft-2026-10-20"
+        "LEGAL_TERMS_VERSION", "2026-12-21"
     ).strip()
     legal_privacy_version: str = os.environ.get(
-        "LEGAL_PRIVACY_VERSION", "draft-2026-10-20"
+        "LEGAL_PRIVACY_VERSION", "2026-12-21"
     ).strip()
     legal_marketing_version: str = os.environ.get(
-        "LEGAL_MARKETING_VERSION", "draft-2026-10-20"
+        "LEGAL_MARKETING_VERSION", "2026-12-21"
     ).strip()
 
     @property

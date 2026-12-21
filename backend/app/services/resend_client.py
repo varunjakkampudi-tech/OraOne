@@ -67,6 +67,7 @@ def send(
         "Authorization": f"Bearer {api_key}",
         "Idempotency-Key": idempotency_key,
         "Content-Type": "application/json",
+        "User-Agent": "OraOne/1.0 (+https://oraone.in)",
     }
     payload = {
         "from": from_address,

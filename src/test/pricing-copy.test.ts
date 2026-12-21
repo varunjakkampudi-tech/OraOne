@@ -21,14 +21,14 @@ describe("pricing page copy", () => {
     expect(page?.lead.toLowerCase()).toContain("no payment details are collected");
   });
 
-  it("offers only the free beta, requested through contact or email", () => {
+  it("offers only the free beta, with free sign-up", () => {
     expect(page?.plans).toHaveLength(1);
     expect(page?.plans[0]?.name.toLowerCase()).toContain("free beta");
     expect(page?.plans[0]?.price).toBe("Free");
-    expect(page?.plans[0]?.cta).toEqual({ label: "Request access", to: "/contact" });
+    expect(page?.plans[0]?.cta).toEqual({ label: "Sign up free", to: "/auth/sign-up" });
     const copy = JSON.stringify(page);
     expect(copy).toContain("founder@oraone.in");
-    expect(copy.toLowerCase()).toContain("request beta access through the contact page");
+    expect(copy.toLowerCase()).toContain("sign up free");
   });
 
   it("invents no prices and promises no checkout", () => {
@@ -54,7 +54,7 @@ describe("pricing page copy", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const template = source.slice(start, end);
-    expect(template).toContain("Request access");
+    expect(template).toContain("Start free");
     expect(template).toContain("CONTACT_EMAIL");
     expect(template.toLowerCase()).toContain("paid plans are not yet available");
     expect(template).not.toMatch(/[₹$€£]\s?\d/);

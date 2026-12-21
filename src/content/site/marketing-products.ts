@@ -87,7 +87,7 @@ export const marketingProductPages: SitePage[] = [
     showcase: true,
     cta: {
       title: "Try it with your own documents",
-      text: "Request access during the beta, or look at the sample demo first — it uses example data only.",
+      text: "Sign up free during the beta, or look at the sample demo first — it uses example data only.",
       primary: SIGNUP,
     },
   },

@@ -81,7 +81,7 @@ export const marketingSolutionPages: SitePage[] = [
     ],
     cta: {
       title: "Try it with your own help content",
-      text: "Request access during the beta, or view the sample demo first.",
+      text: "Sign up free during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -129,7 +129,7 @@ export const marketingSolutionPages: SitePage[] = [
     ],
     cta: {
       title: "Start capturing leads",
-      text: "Request access during the beta, or view the sample demo first.",
+      text: "Sign up free during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -178,7 +178,7 @@ export const marketingSolutionPages: SitePage[] = [
     ],
     cta: {
       title: "Explore with your own material",
-      text: "Request access during the beta, or view the sample demo first.",
+      text: "Sign up free during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },
@@ -226,7 +226,7 @@ export const marketingSolutionPages: SitePage[] = [
     ],
     cta: {
       title: "Set up your front desk",
-      text: "Request access during the beta, or view the sample demo first.",
+      text: "Sign up free during the beta, or view the sample demo first.",
       primary: SIGNUP,
     },
   },

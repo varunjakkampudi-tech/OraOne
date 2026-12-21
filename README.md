@@ -30,12 +30,13 @@ the team instead of inventing an answer.
 > **Current status:** The code is built
 > and tested, and a static preview is live at
 > [oraone.in](https://oraone.in) (GitHub Pages), but there is no production backend
-> server yet, so nothing here is live for customers today. Sign-up is **closed** until the
-> legal documents are approved (the legal pages are drafts); access is by request via
-> founder@oraone.in, the only confirmed mailbox. Billing is off in the code: OraOne
+> server yet, so customer accounts are not live on the preview today. Sign-up is
+> **open in the application** (published legal pages, version 2026-12-21; one-time
+> email codes delivered through Resend) and becomes usable for customers as soon as
+> the backend is deployed. Billing is off in the code: OraOne
 > is a **free beta** (`ORAONE_FREE_ACCESS_ONLY=true` by default), there is no paid
 > checkout, and no paid pricing has been announced — pricing copy says free beta /
-> request access only. Free-plan AI use is capped (100 AI messages/day, 250,000
+> free sign-up only. Free-plan AI use is capped (100 AI messages/day, 250,000
 > tokens/month, and estimated-spend caps of US$1/day and US$5/month per
 > organization, tunable via `AI_DAILY_USD_CAP` / `AI_MONTHLY_USD_CAP`); see
 > [decisions](docs/DECISIONS.md). Cloudflare Turnstile CAPTCHA is optional and
@@ -76,7 +77,7 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                                                                                            |
 | Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                                                                                            |
 | Billing                                                            | Built but **off** (free beta, `ORAONE_FREE_ACCESS_ONLY=true` default). No paid checkout, no prices published; AI caps in [decisions](docs/DECISIONS.md)                                                                                          |
-| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; legal pages are drafts for review)                                                                                                                                                                                   |
+| Public marketing site, documentation and legal pages               | Built (truthful wedge copy; published legal pages, version 2026-12-21)                                                                                                                                                                           |
 | Platform admin console (staff)                                     | Built: verified platform-role access, live overview/users/organizations/audit/usage panels, configuration console. Support inbox lists public contact/demo/sales submissions; AI-provider and settings panels point to the configuration console |
 | WhatsApp, voice calls, Instagram, omnichannel inbox                | Code exists; **roadmap for customers** — needs provider accounts, business verification and live testing                                                                                                                                         |
 | Telugu-language chat                                               | **Experimental in beta** — needs testing with real business documents before release                                                                                                                                                             |

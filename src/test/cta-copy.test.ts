@@ -2,23 +2,21 @@ import { describe, expect, it } from "vitest";
 import { PRIMARY_CTA, SECONDARY_CTA, SIGN_IN_CTA } from "@/components/site/layout";
 import { marketingPages } from "@/content/site/marketing";
 
-// Sign-ups stay closed until the legal documents are approved and billing is
-// off, so public calls to action must not promise an account or a trial.
+// Sign-up is open for the free beta (email code, no payment details);
+// billing stays off, so CTAs must not promise paid plans or a trial.
 describe("public CTA copy", () => {
-  it("asks for access instead of promising sign-up", () => {
-    expect(PRIMARY_CTA).toEqual({ label: "Request access", to: "/contact" });
+  it("offers free sign-up", () => {
+    expect(PRIMARY_CTA).toEqual({ label: "Sign up free", to: "/auth/sign-up" });
     expect(SECONDARY_CTA.label.toLowerCase()).toContain("sample");
     expect(SIGN_IN_CTA).toEqual({ label: "Sign in", to: "/auth/sign-in" });
   });
 
-  it("keeps every page CTA consistent with the request-access action", () => {
+  it("keeps every page CTA consistent with the sign-up action", () => {
     for (const page of marketingPages) {
       const cta = "cta" in page ? page.cta : undefined;
       if (!cta) continue;
       expect(cta.primary, page.path).toEqual(PRIMARY_CTA);
-      expect(cta.text.toLowerCase(), page.path).not.toMatch(
-        /sign in|sign up|free trial|start free|no credit card/,
-      );
+      expect(cta.text.toLowerCase(), page.path).not.toMatch(/free trial|start free|no credit card/);
     }
   });
 });

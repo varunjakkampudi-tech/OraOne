@@ -93,8 +93,8 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
 }
 
 const GROUP_NOTE: Partial<Record<Status, string>> = {
-  available: "Built and in free beta. Sign-up is closed until legal approval.",
-  active: "In free beta today. Sign-up is closed until legal approval.",
+  available: "Built and in free beta. Sign up free to use it.",
+  active: "In free beta today. Sign up free to use it.",
   "in-development": "Being built now. Not live yet.",
   planned: "On the roadmap. Needs setup and testing; no dates promised.",
   vision: "Longer-term direction, not a commitment.",
@@ -149,7 +149,7 @@ export function ListTemplate({ page }: { page: ListPage }) {
       </div>
       <CtaBand
         title="Start with what works today"
-        text="Request access to the free beta, or view the sample demo first — it shows the same flow with example data."
+        text="Sign up free, or view the sample demo first — it shows the same flow with example data."
         primary={PRIMARY_CTA}
       />
     </>
