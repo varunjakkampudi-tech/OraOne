@@ -9,6 +9,11 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Home page punctuation (21 December 2026)
+
+- Use-case cards on the home page no longer show a doubled full stop
+  after the problem sentence, and a rendered-page test guards the copy.
+
 ### Studio loading states and effect cleanup (21 December 2026)
 
 - The assistant install screen now shows its load error (or asks for a

@@ -337,7 +337,7 @@ function ProductPanel() {
   );
 }
 
-function HomePage() {
+export function HomePage() {
   const home = homePage;
   const { hero } = home;
 
@@ -471,7 +471,7 @@ function HomePage() {
                   />
                   <div className="p-5">
                     <h3 className={TYPE.cardTitle}>{item.industry}</h3>
-                    <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}.</p>
+                    <p className="mt-2.5 leading-relaxed text-muted-foreground">{item.problem}</p>
                     <dl className="mt-5 grid gap-3.5 border-t border-border pt-5">
                       <div>
                         <dt className="text-sm font-semibold text-brand-strong">Assistant</dt>
