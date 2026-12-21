@@ -317,7 +317,7 @@ class RedisCacheBackend(CacheBackend):
                 1,
                 self._k(key),
                 json.dumps(value, default=str),
-                int(ttl_seconds),
+                str(int(ttl_seconds)),
             )
         )
 
