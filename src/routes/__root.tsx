@@ -217,9 +217,14 @@ function RootComponent() {
     // and giving up (focus then stayed on <body>).
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout>;
+    // The previous page heading is still in the DOM when the pathname
+    // changes; focusing it loses focus to <body> once the new route
+    // renders. Wait for a different heading element (or give up after
+    // a short grace period for routes that reuse the element).
+    const staleHeading = document.querySelector<HTMLElement>("main h1, h1");
     const tryFocus = () => {
       const heading = document.querySelector<HTMLElement>("main h1, h1");
-      if (heading) {
+      if (heading && (heading !== staleHeading || attempts > 10)) {
         if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
         heading.focus({ preventScroll: true });
         setAnnouncement(document.title);
