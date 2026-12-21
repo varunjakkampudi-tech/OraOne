@@ -134,7 +134,7 @@ test.describe("@regression accessibility (WCAG 2.1 AA)", () => {
       (stop) => stop.tag === "INPUT" && stop.type === "email",
       20,
     );
-    const emailStop = formStops[formStops.length - 1];
+    const emailStop = formStops[formStops.length - 1]!; // tabUntil always presses Tab at least once
     expect(
       emailStop?.type,
       `Tab reaches the email field (stops: ${JSON.stringify(formStops)})`,
@@ -150,9 +150,9 @@ test.describe("@regression accessibility (WCAG 2.1 AA)", () => {
       (stop) => stop.tag === "BUTTON" && /email me a code/i.test(stop.label),
       6,
     );
-    const submitStop = submitStops[submitStops.length - 1];
+    const submitStop = submitStops[submitStops.length - 1]!;
     expect(
-      submitStop?.label,
+      submitStop.label,
       `Tab reaches the submit button (stops: ${JSON.stringify(submitStops)})`,
     ).toMatch(/email me a code/i);
     expect(
