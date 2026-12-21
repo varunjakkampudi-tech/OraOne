@@ -82,7 +82,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/pricing":
     "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected.",
   "/products":
-    "One OraOne product is built so far: the website AI chat assistant, in free beta with access by request. Everything else is labelled with its real status.",
+    "One OraOne product is built so far: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its real status.",
   "/products/ai-chat":
     "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
   "/roadmap":

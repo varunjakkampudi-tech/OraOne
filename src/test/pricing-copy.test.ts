@@ -5,7 +5,7 @@ import { marketingPages } from "@/content/site/marketing";
 import type { PricingPage } from "@/content/site/types";
 
 // Billing is off and paid plans do not exist yet, so the pricing page must
-// stay an honest free-beta / request-access page: no invented prices, no
+// stay an honest free-beta / free-sign-up page: no invented prices, no
 // paid checkout claims, and a real way to ask for access.
 describe("pricing page copy", () => {
   const page = marketingPages.find(

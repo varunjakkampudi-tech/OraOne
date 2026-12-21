@@ -39,7 +39,9 @@ export const legalPages: SitePage[] = [
       {
         heading: "Retention and deletion",
         body: [
-          "You can delete documents, assistants and conversations from the studio. Retention periods, including backups, are being confirmed and will be listed here before this notice is final.",
+          "We keep your account, business content and conversations while your account is active, so your assistants can use them. You can delete documents, assistants and conversations from the studio at any time.",
+          "If you delete your account, your sign-in identity is removed, your sessions are revoked, and workspaces only you belonged to are deleted and become inaccessible. Signup-consent and audit records are retained without your name or email, so we can show what was accepted and keep the service secure.",
+          "Sign-in codes expire after five minutes. Error and security records are deleted after 30 days. Backups are encrypted and rotated: the newest 14 daily backups and 5 pre-deploy backups are kept, and older backups are deleted, so deleted information leaves backups as they rotate.",
         ],
       },
       {
