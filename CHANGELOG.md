@@ -9,6 +9,13 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Accessibility (21 December 2026)
+
+- Client-side navigation now moves keyboard and screen-reader focus to
+  the new page heading and announces the new page title.
+- The dashboard conversation chart includes a screen-reader data table
+  with the same daily values the chart draws.
+
 ### Sample workspace and preview honesty (21 December 2026)
 
 - The demo assistant and workspace parent routes now open a real screen
