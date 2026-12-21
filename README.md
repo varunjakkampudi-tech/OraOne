@@ -55,9 +55,10 @@ the team instead of inventing an answer.
 > server and DNS; live sign-in mail sending proof and an OpenRouter key with
 > production limits; provider accounts, business verification and live
 > testing for WhatsApp, Instagram and voice (Twilio/ElevenLabs);
-> owner-approved legal text to open sign-up; backup/restore and deployment
+> backup/restore and deployment
 > drills on the real host; and Telugu-language setup and testing with real
-> business documents. Sign-up stays closed and those channels stay labelled
+> business documents. Sign-up is open in the application and becomes usable
+> for customers once the backend is deployed; those channels stay labelled
 > roadmap until each gate is actually done.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.
 

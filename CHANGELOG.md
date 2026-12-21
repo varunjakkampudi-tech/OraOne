@@ -9,6 +9,21 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Wording consistency: free sign-up and retention (21 December 2026)
+
+- Public wording no longer describes access as "by request" anywhere:
+  the status label, home FAQ, product and company pages and page
+  descriptions now offer free sign-up with an email code, matching the
+  open sign-up. README, decisions record and portfolio say the same, with
+  a dated superseding entry in `docs/DECISIONS.md`.
+- The privacy notice now states the retention periods the code enforces
+  instead of leaving them unconfirmed: account content while the account
+  is active, sign-in codes expire after five minutes, error and security
+  records are deleted after 30 days, encrypted backups rotate at the
+  newest 14 daily and 5 pre-deploy copies, and signup-consent and audit
+  records are retained without name or email after account deletion.
+- A regression test (`src/test/signup-wording.test.ts`) guards both.
+
 ### Sign-up open with Resend email codes (21 December 2026)
 
 - Legal pages are published (version 2026-12-21): privacy, terms, cookie

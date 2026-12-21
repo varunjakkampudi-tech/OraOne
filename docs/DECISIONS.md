@@ -6,8 +6,17 @@ pricing copy, configuration and deployment guides) must stay consistent with.
 A decision here changes only by a later dated entry that supersedes it — not by
 copy drifting in another document.
 
-A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend, no live customer accounts, and sign-up stays closed. It is not a production deployment.
+A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend and no live customer accounts. Sign-up is open in the application (21 December 2026 update below) and becomes usable for customers once the backend is deployed. The preview is not a production deployment.
 Nothing below claims a live customer service, a price, or a customer.
+
+## Update — 21 December 2026: sign-up open, legal pages published
+
+Superseding the earlier sign-up-closed / access-by-request wording wherever it
+appears below: the legal pages are published (version 2026-12-21) and sign-up
+is open in the application — name, email, Terms/Privacy acceptance, then a
+one-time code emailed through Resend. Public wording offers free sign-up, not
+access by request. Customer accounts become usable when the production
+backend is deployed; the static preview has no backend. Billing stays off.
 
 ## 0. North star: radical simplicity for every business
 
@@ -43,9 +52,9 @@ without help?** Consequences, recorded 18 December 2026:
   billing portal refuse paid upgrades with an honest message, every workspace
   runs on the Free plan, and no mock checkout grants paid entitlements or
   creates paid invoices.
-- Pricing copy is honest free-beta / request-access wording only. No paid
-  prices are published or promised, and sign-up stays closed until the legal
-  documents are approved; access is by request via founder@oraone.in.
+- Pricing copy is honest free-beta / free-sign-up wording only. No paid
+  prices are published or promised. Sign-up is open in the application
+  (21 December 2026 update below).
 - Paid billing is revisited only when **all** of these are ready: counsel-
   approved legal text, a provisioned production server, and a configured
   payment provider. Turning `ORAONE_FREE_ACCESS_ONLY` off before then is not
@@ -143,8 +152,8 @@ for the signed-in user only:
   in again. Revoking the current session signs this device out. Revocation
   does not delete the account or its data.
 - These controls sit alongside the existing account export and account
-  deletion controls. They do not change sign-up policy: sign-up remains
-  closed until the legal documents are approved.
+  deletion controls. They do not change sign-up policy (open in the
+  application since the 21 December 2026 update below).
 
 ## Related documents
 

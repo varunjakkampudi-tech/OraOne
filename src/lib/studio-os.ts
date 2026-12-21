@@ -57,7 +57,7 @@ export function channelStatus(item: Pick<ChannelRead, "enabled" | "status"> | un
 /**
  * A roadmap status from the site vocabulary. Inside the signed-in Studio an
  * "available" area is a working screen the account can open, so it reads
- * "Available today" — the marketing label ("In free beta — by request")
+ * "Available today" — the marketing label ("In free beta — sign up free")
  * describes how a visitor gets access and would be wrong here.
  */
 export function constantStatus(status: Status): OsStatus {

@@ -36,7 +36,7 @@ export const marketingCompanyPages: SitePage[] = [
     faqs: [
       {
         q: "Are paid plans available?",
-        a: "No. Paid plans are not yet available and pricing is not final. The free beta is the only way to use OraOne today, and access is by request.",
+        a: "No. Paid plans are not yet available and pricing is not final. The free beta is the only way to use OraOne today — sign up free with an email code.",
       },
       {
         q: "How do I get access?",
@@ -215,13 +215,13 @@ export const marketingCompanyPages: SitePage[] = [
       {
         heading: "Where we are",
         body: [
-          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors are built and in free-beta testing, with access by request.",
+          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors are built and in free-beta testing — sign up free with an email code.",
           "WhatsApp and voice calls are on the roadmap. Telugu is experimental in the signed-in beta and needs testing with real business documents before release; we promise no dates.",
         ],
       },
       {
         heading: "Talk to us",
-        body: ["Questions, beta access, pricing or support: email founder@oraone.in."],
+        body: ["Questions, pricing or support: email founder@oraone.in."],
       },
     ],
   },

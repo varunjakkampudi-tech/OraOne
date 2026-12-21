@@ -117,7 +117,7 @@ export const homePage: LandingPage = {
   faqs: [
     {
       q: "What is built so far?",
-      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta with access by request, so expect rough edges.",
+      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta — sign up free with an email code, and expect rough edges.",
     },
     {
       q: "Where do the answers come from?",
