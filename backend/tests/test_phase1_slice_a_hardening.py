@@ -103,25 +103,36 @@ def test_startup_requires_mail_and_dedicated_encryption_key():
         "OPENROUTER_API_KEY": "unit-test-openrouter-value",
     }
     problems = find_configuration_problems(env)
-    assert any(p.startswith("mail provider") for p in problems)
+    assert any(p.startswith("RESEND_API_KEY") for p in problems)
     assert any(p.startswith("INTEGRATIONS_ENCRYPTION_KEY") for p in problems)
 
     # A Resend key satisfies mail; a malformed encryption key does not pass.
     env["RESEND_API_KEY"] = "unit-test-resend-value"
     env["INTEGRATIONS_ENCRYPTION_KEY"] = "not-a-fernet-key"
     problems = find_configuration_problems(env)
-    assert not any(p.startswith("mail provider") for p in problems)
+    assert not any(p.startswith("RESEND_API_KEY") for p in problems)
     assert any("Fernet" in p for p in problems)
 
-    # Complete SMTP + a Fernet-shaped (all-zero, clearly fake) key passes.
-    del env["RESEND_API_KEY"]
+    # Resend + published legal versions + a Fernet-shaped key passes.
+    # SMTP alone no longer satisfies production sign-up delivery.
     env.update(
-        SMTP_HOST="smtp.unit-test.invalid",
-        SMTP_USER="mailer@unit-test.invalid",
-        SMTP_PASSWORD="unit-test-smtp-value",
+        RESEND_FROM="OraOne <auth@oraone.in>",
+        LEGAL_TERMS_VERSION="2026-12-21",
+        LEGAL_PRIVACY_VERSION="2026-12-21",
+        LEGAL_MARKETING_VERSION="2026-12-21",
         INTEGRATIONS_ENCRYPTION_KEY="AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
     )
     assert find_configuration_problems(env) == []
+    smtp_only = dict(env)
+    del smtp_only["RESEND_API_KEY"]
+    smtp_only.update(
+        SMTP_HOST="smtp.unit-test.invalid",
+        SMTP_USER="mailer@unit-test.invalid",
+        SMTP_PASSWORD="unit-test-smtp-value",
+    )
+    assert any(
+        p.startswith("RESEND_API_KEY") for p in find_configuration_problems(smtp_only)
+    )
 
     # Placeholder/dummy values are refused in production (public repo:
     # example values must never boot a real deployment), while the same
@@ -132,13 +143,13 @@ def test_startup_requires_mail_and_dedicated_encryption_key():
         env,
         JWT_SECRET_KEY="change-me-change-me-change-me-change-me",
         OPENROUTER_API_KEY="test-only-not-a-secret",
-        SMTP_PASSWORD="placeholder",
+        RESEND_API_KEY="change-me",
         INTEGRATIONS_ENCRYPTION_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     )
     problems = find_configuration_problems(placeholder_env)
     assert any("JWT_SECRET_KEY" in p and "placeholder" in p for p in problems)
     assert any("OPENROUTER_API_KEY" in p and "placeholder" in p for p in problems)
-    assert any("SMTP_PASSWORD" in p and "placeholder" in p for p in problems)
+    assert any("RESEND_API_KEY" in p and "placeholder" in p for p in problems)
     assert any("INTEGRATIONS_ENCRYPTION_KEY" in p for p in problems)
     validate_startup_configuration(
         dict(placeholder_env, ENVIRONMENT="development")

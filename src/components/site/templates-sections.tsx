@@ -109,7 +109,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
   const groups: { title: string; note: string; items: typeof PORTFOLIO }[] = [
     {
       title: "Available today",
-      note: "The website chat assistant, in free beta. Sign-up is closed until legal approval — request access to join the beta.",
+      note: "The website chat assistant, in free beta. Sign up free and create your first assistant.",
       items: PORTFOLIO.filter((p) => p.status === "active"),
     },
     {

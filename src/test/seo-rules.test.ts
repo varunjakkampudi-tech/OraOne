@@ -15,9 +15,9 @@ describe("OraOne indexing boundaries", () => {
     expect(isIndexablePath(path)).toBe(false);
   });
   it.each(["/privacy", "/terms", "/cookies", "/acceptable-use", "/refund-policy"])(
-    "excludes unapproved policy %s",
+    "includes published policy %s",
     (path) => {
-      expect(isIndexablePath(path)).toBe(false);
+      expect(isIndexablePath(path)).toBe(true);
     },
   );
   it.each(["/", "/platform", "/products/ai-chat", "/contact"])(

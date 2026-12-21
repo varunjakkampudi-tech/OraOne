@@ -20,9 +20,11 @@ def base_env(environment: str = "production", **extra: str) -> dict[str, str]:
         "ENVIRONMENT": environment,
         "JWT_SECRET_KEY": JWT,
         "OPENROUTER_API_KEY": "unit-test-openrouter-value",
-        "SMTP_HOST": "smtp.unit-test.invalid",
-        "SMTP_USER": "mailer@unit-test.invalid",
-        "SMTP_PASSWORD": "unit-test-smtp-value",
+        "RESEND_API_KEY": "re_unit_test_value",
+        "RESEND_FROM": "OraOne <auth@oraone.in>",
+        "LEGAL_TERMS_VERSION": "2026-12-21",
+        "LEGAL_PRIVACY_VERSION": "2026-12-21",
+        "LEGAL_MARKETING_VERSION": "2026-12-21",
         # urlsafe-base64 of 32 zero bytes: a clearly fake Fernet-shaped key.
         "INTEGRATIONS_ENCRYPTION_KEY": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
     }

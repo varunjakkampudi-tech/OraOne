@@ -1,7 +1,7 @@
 import type { SitePage } from "./types";
 
-// Legal pages are drafts in plain language. They must be reviewed by counsel before
-// they are published as final terms. Each page says so at the top.
+// Published legal pages in plain language. Version 2026-12-21.
+// Contact for legal, privacy and grievance matters: founder@oraone.in.
 
 const UPDATED = "December 2026";
 
@@ -13,7 +13,6 @@ export const legalPages: SitePage[] = [
     eyebrow: "Legal",
     lead: "What information OraOne collects, why, and what you can do about it.",
     updated: UPDATED,
-    draft: true,
     sections: [
       {
         heading: "Information we collect",
@@ -46,20 +45,18 @@ export const legalPages: SitePage[] = [
       {
         heading: "Your choices",
         body: [
-          "You can ask to see, correct or delete personal information we hold about you by emailing founder@oraone.in.",
+          "You can export or delete your account from the studio. You can also ask to see, correct or delete personal information we hold about you, or raise a privacy grievance, by emailing founder@oraone.in. We verify requests through your account email and respond within 30 days.",
         ],
       },
       {
         heading: "Cookies, hosting and transfers",
         body: [
-          "The cookies used, where data is hosted, the processors involved and any international transfers are being confirmed. They will be listed here before this notice is final.",
+          "OraOne uses essential session cookies and a small preference value; see the Cookie notice. Email codes and transactional email are sent through Resend. AI answers are generated through OpenRouter and the model provider selected for an assistant, which may process conversation text outside India. We share personal information only with providers needed to run the service, or where the law requires it.",
         ],
       },
       {
         heading: "Contact",
-        body: [
-          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
-        ],
+        body: ["Questions about this page: email founder@oraone.in."],
       },
     ],
   },
@@ -70,12 +67,11 @@ export const legalPages: SitePage[] = [
     eyebrow: "Legal",
     lead: "The rules for using OraOne.",
     updated: UPDATED,
-    draft: true,
     sections: [
       {
         heading: "Using OraOne",
         body: [
-          "You must be authorised to act for the business you create. You are responsible for the content you upload and for what your assistants say on your behalf.",
+          "You must be at least 18 years old and authorised to act for the business you create. You are responsible for the content you upload and for what your assistants say on your behalf. OraOne support and legal contact: founder@oraone.in.",
         ],
       },
       {
@@ -97,14 +93,12 @@ export const legalPages: SitePage[] = [
       {
         heading: "Liability and changes",
         body: [
-          "The final liability and warranty terms will be published with the final version. We will announce material changes in advance.",
+          "OraOne is provided during free beta on an as-is and as-available basis, without warranties. To the extent permitted by law, OraOne is not liable for indirect or consequential loss, and total liability is limited to the amount you paid for OraOne in the previous 12 months. These terms are governed by the laws of India. We will announce material changes in advance by email or in the product.",
         ],
       },
       {
         heading: "Contact",
-        body: [
-          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
-        ],
+        body: ["Questions about this page: email founder@oraone.in."],
       },
     ],
   },
@@ -115,7 +109,6 @@ export const legalPages: SitePage[] = [
     eyebrow: "Legal",
     lead: "The cookies OraOne uses and why.",
     updated: UPDATED,
-    draft: true,
     sections: [
       {
         heading: "Essential cookies",
@@ -135,9 +128,7 @@ export const legalPages: SitePage[] = [
       },
       {
         heading: "Contact",
-        body: [
-          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
-        ],
+        body: ["Questions about this page: email founder@oraone.in."],
       },
     ],
   },
@@ -148,12 +139,11 @@ export const legalPages: SitePage[] = [
     eyebrow: "Legal",
     lead: "What you may and may not do with OraOne.",
     updated: UPDATED,
-    draft: true,
     sections: [
       {
         heading: "Scope",
         body: [
-          "These rules apply to everyone who uses OraOne, including assistants built with it and the conversations they hold. The final scope is confirmed before this page is published.",
+          "These rules apply to everyone who uses OraOne, including assistants built with it and the conversations they hold.",
         ],
       },
       {
@@ -174,9 +164,7 @@ export const legalPages: SitePage[] = [
       },
       {
         heading: "Contact",
-        body: [
-          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
-        ],
+        body: ["Questions about this page: email founder@oraone.in."],
       },
     ],
   },
@@ -187,7 +175,6 @@ export const legalPages: SitePage[] = [
     eyebrow: "Legal",
     lead: "How refunds will work once paid plans are available. Nothing is charged today.",
     updated: UPDATED,
-    draft: true,
     sections: [
       {
         heading: "Current position",
@@ -201,9 +188,7 @@ export const legalPages: SitePage[] = [
       },
       {
         heading: "Contact",
-        body: [
-          "Questions about this draft: email founder@oraone.in. This page is a draft pending approval and is not final until it has been reviewed and approved.",
-        ],
+        body: ["Questions about this page: email founder@oraone.in."],
       },
     ],
   },

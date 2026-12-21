@@ -11,13 +11,13 @@ export const marketingCompanyPages: SitePage[] = [
     path: "/pricing",
     title: "Pricing | OraOne",
     eyebrow: "Pricing",
-    lead: "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected. Request access and we will reply by email.",
+    lead: "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected. Sign up free with an email code.",
     plans: [
       {
         name: "Free beta",
         price: "Free",
         summary:
-          "Access is by request while the website chat assistant is in beta. Everything built so far is included at no charge.",
+          "Sign up free while the website chat assistant is in beta. Everything built so far is included at no charge.",
         items: [
           "Assistants and knowledge uploads",
           "Website widget and browser SDK",
@@ -40,7 +40,7 @@ export const marketingCompanyPages: SitePage[] = [
       },
       {
         q: "How do I get access?",
-        a: "Request access through the contact page or email founder@oraone.in. Tell us about your business and we will reply by email.",
+        a: "Sign up free with your email address. Questions first? Email founder@oraone.in.",
       },
       {
         q: "Will I be charged later?",

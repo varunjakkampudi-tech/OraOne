@@ -63,7 +63,7 @@ export const homePage: LandingPage = {
     lead: "OraOne trains a chat assistant on your own business documents. It answers visitors on your website, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
     primary: SIGNUP,
     secondary: SAMPLE,
-    note: "Free while in beta — no payment details. Sign-up is closed until legal approval, so request access. WhatsApp and voice calls are on the roadmap; Telugu is experimental in the beta, not released.",
+    note: "Free while in beta — no payment details. Sign up with an email code. WhatsApp and voice calls are on the roadmap; Telugu is experimental in the beta, not released.",
   },
   statusLine: [],
   outcomes: [],
@@ -143,7 +143,7 @@ export const homePage: LandingPage = {
   showcase: true,
   cta: {
     title: "Put an assistant on your website",
-    text: "Request access to add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
+    text: "Sign up free to add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
     primary: SIGNUP,
   },
 };

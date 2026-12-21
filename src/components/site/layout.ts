@@ -42,13 +42,11 @@ export const TYPE = {
 } as const;
 
 /**
- * Sign-up is closed until the legal documents are approved, so the primary
- * action is requesting access by email — never a sign-up promise we cannot
- * honour yet. The demo is secondary and always labelled as sample data, so
- * nobody mistakes the sample workspace for a live account. Sign-in stays
- * available for people who already have access.
+ * Sign-up is open: a one-time email code creates the free-beta account.
+ * The demo stays secondary and labelled as sample data, so nobody mistakes
+ * the sample workspace for a live account.
  */
-export const PRIMARY_CTA = { label: "Request access", to: "/contact" } as const;
+export const PRIMARY_CTA = { label: "Sign up free", to: "/auth/sign-up" } as const;
 export const SECONDARY_CTA = { label: "View sample demo", to: "/demo" } as const;
 export const SIGN_IN_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
 
