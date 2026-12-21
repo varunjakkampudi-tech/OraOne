@@ -15,10 +15,10 @@ Apply in this order, in one web-UI edit of `ci.yml`:
    against the pull-request base):
 
    ```yaml
-       steps:
-         - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-           with:
-             fetch-depth: 0
+   steps:
+     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+       with:
+         fetch-depth: 0
    ```
 
    (Only the backend job's checkout; the other jobs keep the default
@@ -27,16 +27,16 @@ Apply in this order, in one web-UI edit of `ci.yml`:
 2. Backend job gains a type-check step after `Ruff format check`:
 
    ```yaml
-         - name: Type check (mypy)
-           run: python -m mypy app
+   - name: Type check (mypy)
+     run: python -m mypy app
    ```
 
 3. Backend `Tests` step becomes the coverage gate. `fail_under` in
    `backend/pyproject.toml` is the ratchet: it only ever moves up.
 
    ```yaml
-         - name: Tests with coverage gate
-           run: python -m pytest -q -p no:cacheprovider --cov=app --cov-report=xml --cov-report=term
+   - name: Tests with coverage gate
+     run: python -m pytest -q -p no:cacheprovider --cov=app --cov-report=xml --cov-report=term
    ```
 
 4. Backend job gains a changed-code coverage gate on pull requests,
@@ -44,11 +44,11 @@ Apply in this order, in one web-UI edit of `ci.yml`:
    80% covered even while the whole-package floor is lower:
 
    ```yaml
-         - name: Changed-code coverage (diff-cover, pull requests)
-           if: github.event_name == 'pull_request'
-           run: |
-             git fetch origin "${{ github.base_ref }}"
-             diff-cover coverage.xml --compare-branch="origin/${{ github.base_ref }}" --fail-under=80
+   - name: Changed-code coverage (diff-cover, pull requests)
+     if: github.event_name == 'pull_request'
+     run: |
+       git fetch origin "${{ github.base_ref }}"
+       diff-cover coverage.xml --compare-branch="origin/${{ github.base_ref }}" --fail-under=80
    ```
 
 5. Add the `journey:` job from `docs/operations/CI-JOURNEY-PACK.md`

@@ -16,7 +16,7 @@ in product copy.
    it), which Compose also creates as the PostgreSQL superuser
    (`POSTGRES_USER`) and which owns every table. A superuser bypasses
    RLS unconditionally; a table owner bypasses it unless `FORCE ROW
-   LEVEL SECURITY` is set. Policies without a role split would have
+LEVEL SECURITY` is set. Policies without a role split would have
    been theatre.
 2. **Non-fatal session stamp.** `apply_rls_on_session` caught every
    exception, logged `rls_session_stamp_failed`, and continued — a
@@ -59,7 +59,7 @@ in product copy.
 Migration `0078_rls_stage01`:
 
 - Creates role `oraone_app`: `NOLOGIN NOSUPERUSER NOCREATEDB
-  NOCREATEROLE NOREPLICATION NOBYPASSRLS`, not a table owner. No
+NOCREATEROLE NOREPLICATION NOBYPASSRLS`, not a table owner. No
   password is committed or generated; operations sets one out-of-band
   at cutover. Ordinary DML grants on tables/sequences (plus default
   privileges for future objects), revoked on `alembic_version`.
@@ -71,14 +71,14 @@ Migration `0078_rls_stage01`:
   `api_keys`, `integrations`, `webhook_endpoints`, `org_branding`,
   `visitor_profiles`. Predicate (both `USING` and `WITH CHECK`):
   explicit service bypass, or `organization_id =
-  app_current_org_id()`. Unstamped sessions match nothing.
+app_current_org_id()`. Unstamped sessions match nothing.
 - Because the app still connects as owner/superuser, deploying this
   migration changes **no runtime behaviour**. That is deliberate: it
   separates "policies exist and are reviewed" from "policies bite".
 - Tables not covered by stage 1 (identity tables, org-less child
   tables, nullable-org tables) are covered by stage 2 below, except
-  ``document_chunks.organization_id`` NULL legacy rows: invisible to
-  ``oraone_app`` until backfilled — backfill before cutover.
+  `document_chunks.organization_id` NULL legacy rows: invisible to
+  `oraone_app` until backfilled — backfill before cutover.
 
 ## Stage 2 — remaining tenant tables (done, inert until cutover)
 
@@ -101,7 +101,7 @@ policy):
   platform/system rows are visible only to the service context.
   `feature_flags` is the exception: NULL org means a global flag
   tenant code reads, so it has per-command policies — SELECT admits
-  global rows to a *stamped* session, INSERT/UPDATE/DELETE stay
+  global rows to a _stamped_ session, INSERT/UPDATE/DELETE stay
   strict (a looser `FOR ALL` `USING` would have let a tenant DELETE
   global flags, since DELETE is governed by `USING` alone).
 - **Org-less child tables** get join-based policies through their
@@ -228,7 +228,7 @@ In order, each step verified before the next:
    2026 (migration `0081_rls_force`, ahead of cutover): every
    `tenant_isolation*` policy was recreated `TO PUBLIC` with its
    command/`USING`/`WITH CHECK` preserved exactly, then `FORCE ROW
-   LEVEL SECURITY` was set on every policy table, so a non-superuser
+LEVEL SECURITY` was set on every policy table, so a non-superuser
    owner connection fails closed instead of bypassing. Runtime today
    is unchanged (the app still connects as superuser, which bypasses
    RLS regardless); Alembic stamps the service context for its own
@@ -236,11 +236,11 @@ In order, each step verified before the next:
    deliberately. Proof: `backend/tests/test_rls_force.py` (static
    order/reversal pins) and the FORCE case in
    `backend/tests/test_rls_live_pg.py` (CI, real PostgreSQL: FORCE on
-   + `TO PUBLIC` for every policy, and a scratch table owned by a
-   fresh non-superuser role returning zero rows unstamped, only the
-   pinned tenant stamped, wrong-tenant insert rejected). Still to do
-   at cutover: update product/security copy to say RLS is enforced --
-   not before the role switch actually happens.
+   - `TO PUBLIC` for every policy, and a scratch table owned by a
+     fresh non-superuser role returning zero rows unstamped, only the
+     pinned tenant stamped, wrong-tenant insert rejected). Still to do
+     at cutover: update product/security copy to say RLS is enforced --
+     not before the role switch actually happens.
 
 ## Rollback
 

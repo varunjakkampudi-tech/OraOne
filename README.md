@@ -27,13 +27,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (latest review: internal 86 / overall 80, 21 December 2026):**
-> these are review scores, not completion percentages. The internal score
-> covers the code, wording, tests and repository in this checkout, with the
-> owner-paused gates below (legal approval, provider activation and
-> production deployment) excluded from it; the overall score also counts
-> those paused gates. Neither score is a marketing claim, and neither is
-> 100%. The code is built
+> **Current status:** The code is built
 > and tested, and a static preview is live at
 > [oraone.in](https://oraone.in) (GitHub Pages), but there is no production backend
 > server yet, so nothing here is live for customers today. Sign-up is **closed** until the
