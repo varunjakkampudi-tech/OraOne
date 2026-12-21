@@ -30,7 +30,7 @@ from app.database.rls import service_session
 from app.services.website_content import classify_url, html_to_markdown
 from app.services.website_crawler.discovery import (
     _auth_headers,
-    _load_robots,
+    load_robots,
     _looks_like_page,
     _path_allowed,
     _same_site,
@@ -96,10 +96,12 @@ async def _seed_and_run(session: AsyncSession, job_id) -> None:
     max_workers = max(1, min(max_workers, MAX_WORKERS))
 
     headers, basic = _auth_headers(website.auth_config or {})
-    # robots.txt is blocking network I/O — load it off the event loop.
-    robots = (
-        await asyncio.to_thread(_load_robots, base) if website.respect_robots else None
-    )
+    # robots.txt goes through the pinned SSRF-safe fetch, without site
+    # credentials (they are only for the configured origin's pages).
+    robots = None
+    if website.respect_robots:
+        async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as robots_client:
+            robots = await load_robots(robots_client, base)
     robots_delay = 0.0
     if robots is not None:
         try:
@@ -159,14 +161,22 @@ async def _seed_and_run(session: AsyncSession, job_id) -> None:
                         robots_sitemaps = []
                 if mode == CrawlMode.sitemap:
                     urls = await discover_sitemap_urls(
-                        client, base, max_pages, extra_roots=robots_sitemaps
+                        client,
+                        base,
+                        max_pages,
+                        extra_roots=robots_sitemaps,
+                        allowed_domains=allowed,
                     )
                     seeds = [(u, 0) for u in (urls or [base])]
                 elif mode == CrawlMode.single:
                     seeds = [(base, 0)]
                 else:
                     sm = await discover_sitemap_urls(
-                        client, base, max_pages, extra_roots=robots_sitemaps
+                        client,
+                        base,
+                        max_pages,
+                        extra_roots=robots_sitemaps,
+                        allowed_domains=allowed,
                     )
                     seeds = [(base, 0)] + [(u, 1) for u in sm]
                 await crawler_queue.enqueue(

@@ -27,9 +27,11 @@ send the header — this is strictly opt-in per the API contract.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
+import secrets
 
 from app.core.log_redaction import route_label
 
@@ -83,9 +85,30 @@ def _principal(request: Request) -> str:
 
 
 def _scope_key(request: Request, idem_key: str) -> str:
-    # Namespaced by method + path + verified principal so the same key from
-    # two different users (or for two different operations) can never collide.
-    return f"{request.method}:{request.url.path}:{_principal(request)}:{idem_key}"
+    # Namespaced by method + path + verified principal + project context so
+    # the same key from two users, operations or projects can never collide
+    # (project-scoped creates select their tenant via X-Project-Id).
+    project = request.headers.get("x-project-id", "").strip()
+    return (
+        f"{request.method}:{request.url.path}:{_principal(request)}"
+        f":project:{project}:{idem_key}"
+    )
+
+
+_SECRET_FIELD_MARKERS = ("api_key", "secret", "token", "password", "private_key")
+
+
+def _contains_secret(value: object) -> bool:
+    """True if a response body carries a one-time credential field."""
+    if isinstance(value, dict):
+        return any(
+            any(marker in str(key).lower() for marker in _SECRET_FIELD_MARKERS)
+            or _contains_secret(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(_contains_secret(item) for item in value)
+    return False
 
 
 async def _request_fingerprint(request: Request) -> str:
@@ -174,8 +197,9 @@ async def idempotency_middleware(request: Request, call_next):
         )
 
     try:
+        lock_owner = secrets.token_hex(16)
         acquired = cache.set_if_not_exists(
-            f"lock:{scoped_key}", True, ttl_seconds=_LOCK_TTL_SECONDS
+            f"lock:{scoped_key}", lock_owner, ttl_seconds=_LOCK_TTL_SECONDS
         )
     except Exception as e:  # noqa: BLE001
         log.error(
@@ -207,19 +231,33 @@ async def idempotency_middleware(request: Request, call_next):
         )
     lock_key = f"lock:{scoped_key}"
 
+    async def _heartbeat() -> None:
+        # Keep the lock alive for slow mutations (AI/upload/crawl) so a
+        # duplicate cannot start after the initial TTL; only the owner
+        # token can extend or release it.
+        while True:
+            await asyncio.sleep(_LOCK_TTL_SECONDS / 3)
+            try:
+                if not cache.extend_if_value(lock_key, lock_owner, _LOCK_TTL_SECONDS):
+                    return
+            except Exception:  # noqa: BLE001 — best effort; lock still expires
+                return
+
+    heartbeat = asyncio.create_task(_heartbeat())
     try:
         response = await call_next(request)
         body = b"".join([chunk async for chunk in response.body_iterator])
 
-        # Only cache successful/deterministic outcomes — retry-able errors
-        # (5xx) should be allowed to actually retry, not get stuck replaying
-        # a transient failure.
-        if response.status_code < 500:
+        # Only cache successful outcomes. Auth/quota/rate-limit/conflict
+        # failures are transient: replaying them for 24h would block the
+        # very retry the key exists for. Credential-bearing bodies (one-time
+        # API-key/webhook secrets) are never persisted in the cache.
+        if 200 <= response.status_code < 300:
             try:
                 parsed = json.loads(body) if body else None
             except ValueError:
                 parsed = None
-            if parsed is not None:
+            if parsed is not None and not _contains_secret(parsed):
                 try:
                     cache.set(
                         f"resp:{scoped_key}",
@@ -244,8 +282,9 @@ async def idempotency_middleware(request: Request, call_next):
             media_type=response.media_type,
         )
     finally:
+        heartbeat.cancel()
         try:
-            cache.delete(lock_key)
+            cache.delete_if_value(lock_key, lock_owner)
         except Exception as e:  # noqa: BLE001 — lock will still expire via its own TTL
             log.warning(
                 "idempotency_lock_release_failed path=%s err=%s",

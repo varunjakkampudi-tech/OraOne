@@ -127,3 +127,71 @@ async def test_sequential_requests_with_same_key_replay_cached_response(monkeypa
 
     assert json.loads(bytes(first.body)) == json.loads(bytes(second.body))
     assert second.headers.get("Idempotency-Replayed") == "true"
+
+
+def _project_request(project_id, idem_key="scoped-key"):
+    from starlette.requests import Request
+
+    return Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/api-keys",
+            "headers": [
+                (b"authorization", b"Bearer faketoken"),
+                (b"idempotency-key", idem_key.encode()),
+                (b"x-project-id", project_id.encode()),
+            ],
+            "query_string": b"",
+            "client": ("127.0.0.1", 0),
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_same_key_in_different_projects_executes_in_both(monkeypatch):
+    from app.middleware import idempotency as idem_module
+
+    shared = InProcessCacheBackend()
+    monkeypatch.setattr(idem_module, "_cache", lambda: shared)
+    executions = []
+
+    async def _call_next(request):
+        project = request.headers.get("x-project-id")
+        executions.append(project)
+        return _StreamedResponse(201, {"project": project})
+
+    first = await idempotency_middleware(_project_request("project-a"), _call_next)
+    second = await idempotency_middleware(_project_request("project-b"), _call_next)
+
+    assert executions == ["project-a", "project-b"]
+    import json
+
+    assert json.loads(bytes(first.body))["project"] == "project-a"
+    assert json.loads(bytes(second.body))["project"] == "project-b"
+
+
+@pytest.mark.asyncio
+async def test_transient_failure_and_secret_response_are_not_cached(monkeypatch):
+    from app.middleware import idempotency as idem_module
+
+    shared = InProcessCacheBackend()
+    monkeypatch.setattr(idem_module, "_cache", lambda: shared)
+    calls = 0
+
+    async def _flaky(request):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return _StreamedResponse(429, {"error": "slow down"})
+        return _StreamedResponse(201, {"api_key": "one-time-secret", "n": calls})
+
+    first = await idempotency_middleware(_project_request("p", "retry-key"), _flaky)
+    second = await idempotency_middleware(_project_request("p", "retry-key"), _flaky)
+    third = await idempotency_middleware(_project_request("p", "retry-key"), _flaky)
+
+    assert first.status_code == 429
+    assert second.status_code == 201 and third.status_code == 201
+    # 429 was not replayed, and the secret-bearing 201 was not cached either.
+    assert calls == 3
+    assert shared.get("resp:POST:/api/api-keys:cred:unused") is None

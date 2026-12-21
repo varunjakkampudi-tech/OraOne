@@ -47,7 +47,7 @@ def _is_public_ip(ip_str: str) -> bool:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return False
-    return not (
+    return ip.is_global and not (
         ip.is_private
         or ip.is_loopback
         or ip.is_link_local
@@ -121,13 +121,30 @@ async def _fetch(client, url: str) -> tuple[int, str, str]:
     resolved and checked before the next request.
     """
     current = validate_url(url, require_safe_host=False)
+    initial = urlparse(current)
+    initial_origin = (initial.scheme, initial.hostname, initial.port)
     resp = None
     for _ in range(5):
         # Resolve once, validate every address, and connect to that address.
         # The connection cannot be rebound to a private IP between the check
         # and the request because the request never resolves the hostname.
         target = await _pin_public_target(current)
-        resp = await pinned_request(client, "GET", target, follow_redirects=False)
+        hop = urlparse(current)
+        kwargs: dict = {}
+        if (hop.scheme, hop.hostname, hop.port) != initial_origin:
+            # Never leak site credentials to a redirect target: blank every
+            # client-default header except harmless negotiation headers and
+            # disable client Basic auth for this hop.
+            safe = {"user-agent", "accept", "accept-language", "accept-encoding"}
+            kwargs["headers"] = {
+                name: ""
+                for name in getattr(client, "headers", {})
+                if name.lower() not in safe
+            }
+            kwargs["auth"] = None
+        resp = await pinned_request(
+            client, "GET", target, follow_redirects=False, **kwargs
+        )
         if resp.status_code not in {301, 302, 303, 307, 308}:
             break
         location = resp.headers.get("location")

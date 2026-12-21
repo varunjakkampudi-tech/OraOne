@@ -161,7 +161,8 @@ class OpenRouterProvider(AIProvider):
                 "The conversation exceeded the model context window.",
                 code="context_overflow",
             )
-        return AIProviderError(f"AI provider error: {msg}", code="provider")
+        # Vendor text can carry account/request details; keep it in logs only.
+        return AIProviderError("The AI provider returned an error.", code="provider")
 
     async def chat(
         self,

@@ -89,11 +89,18 @@ async def create_webhook(
 
 
 async def _require_endpoint(
-    session: AsyncSession, ctx: OrgContext, endpoint_id: uuid.UUID
+    session: AsyncSession,
+    ctx: OrgContext,
+    pctx: ProjectContext,
+    endpoint_id: uuid.UUID,
 ):
     endpoint = await webhook_service.get_endpoint(
         session, ctx.organization_id, endpoint_id
     )
+    # Project is the management boundary, same as list/create: an endpoint
+    # from another project is indistinguishable from a missing one.
+    if endpoint is not None and endpoint.project_id != pctx.project_id:
+        endpoint = None
     if endpoint is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found."
@@ -106,9 +113,10 @@ async def update_webhook(
     endpoint_id: uuid.UUID,
     payload: WebhookUpdateRequest,
     ctx: OrgContext = Depends(require_permission(Permission.APIKEYS_MANAGE)),
+    pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
 ) -> WebhookOut:
-    endpoint = await _require_endpoint(session, ctx, endpoint_id)
+    endpoint = await _require_endpoint(session, ctx, pctx, endpoint_id)
     await webhook_service.update_endpoint(
         session,
         endpoint,
@@ -125,9 +133,10 @@ async def update_webhook(
 async def delete_webhook(
     endpoint_id: uuid.UUID,
     ctx: OrgContext = Depends(require_permission(Permission.APIKEYS_MANAGE)),
+    pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
 ) -> dict:
-    endpoint = await _require_endpoint(session, ctx, endpoint_id)
+    endpoint = await _require_endpoint(session, ctx, pctx, endpoint_id)
     await webhook_service.delete_endpoint(session, endpoint)
     await session.commit()
     audit(
@@ -144,9 +153,10 @@ async def delete_webhook(
 async def rotate_webhook_secret(
     endpoint_id: uuid.UUID,
     ctx: OrgContext = Depends(require_permission(Permission.APIKEYS_MANAGE)),
+    pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
 ) -> WebhookCreateResponse:
-    endpoint = await _require_endpoint(session, ctx, endpoint_id)
+    endpoint = await _require_endpoint(session, ctx, pctx, endpoint_id)
     await webhook_service.rotate_secret(session, endpoint)
     await session.commit()
     return WebhookCreateResponse(
@@ -159,9 +169,10 @@ async def rotate_webhook_secret(
 async def test_webhook(
     endpoint_id: uuid.UUID,
     ctx: OrgContext = Depends(require_permission(Permission.APIKEYS_MANAGE)),
+    pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
 ) -> WebhookDeliveryOut:
-    endpoint = await _require_endpoint(session, ctx, endpoint_id)
+    endpoint = await _require_endpoint(session, ctx, pctx, endpoint_id)
     delivery = await webhook_service.send_test(session, endpoint)
     await session.commit()
     return WebhookDeliveryOut.model_validate(delivery)
@@ -174,9 +185,10 @@ async def webhook_deliveries(
     endpoint_id: uuid.UUID,
     limit: int = Query(50, ge=1, le=200),
     ctx: OrgContext = Depends(require_permission(Permission.APIKEYS_READ)),
+    pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
 ) -> list[WebhookDeliveryOut]:
-    await _require_endpoint(session, ctx, endpoint_id)
+    await _require_endpoint(session, ctx, pctx, endpoint_id)
     deliveries = await webhook_service.list_deliveries(
         session, ctx.organization_id, endpoint_id=endpoint_id, limit=limit
     )
