@@ -19,7 +19,7 @@ export function Knowledge({ pagePath }: { pagePath: string }) {
         <div>
           <BookOpen />
           <strong>{sampleMetrics.knowledgeSources}</strong>
-          <span>Sample sources</span>
+          <span>Sample pages</span>
         </div>
         <div>
           <FileText />

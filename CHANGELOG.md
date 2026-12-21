@@ -9,6 +9,42 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Studio loading states and effect cleanup (21 December 2026)
+
+- The assistant install screen now shows its load error (or asks for a
+  workspace first) instead of staying on the loading screen when loading
+  fails or no workspace is selected.
+- Switching assistants, campaigns, workflows or runs no longer keeps the
+  previous item's details, test conversation or notices on screen while
+  the next one loads, and refreshing the same item no longer blanks it.
+- Knowledge polling drops late responses for a folder that is no longer
+  on screen, so a slow poll cannot overwrite the current folder.
+- All 29 React Hooks compiler warnings (synchronous state updates in
+  effects and a ref written during render) are fixed at the source and
+  both rules are back to errors, so the patterns cannot return silently.
+
+### Sign-in redirect hardening and library test coverage (21 December 2026)
+
+- The post-sign-in redirect check now resolves the requested destination
+  the way a browser would and accepts same-site paths only. Backslash and
+  control-character forms that browsers treat as links to another site
+  (for example `/\host`) previously passed the prefix check and now fall
+  back to the Studio home.
+- Added unit tests for the workflow status labels, platform analytics
+  helpers, session device labelling and the server error capture/page
+  helpers, which previously had no direct coverage.
+- Studio product areas with a working screen read "Available today"
+  again: the public-site "In free beta — by request" label describes how
+  a visitor gets access and does not belong inside a signed-in account.
+  This also repairs the Studio OS unit test the label change had broken.
+
+### Status figures reconciled (21 December 2026)
+
+- README honest-status figures updated to internal ~90% / overall ~75%
+  to match the current tracking estimate after the row-level-security and
+  module-split work; paused gates (legal approval, provider activation,
+  production deployment) remain outside the internal figure.
+
 ### Public pages prerendered with page-specific metadata (21 December 2026)
 
 - The GitHub Pages preview now prerenders every static route to its own
@@ -23,7 +59,16 @@ everything below is under **Unreleased** until the first release is tagged.
   robots.txt now disallows the bare private roots (`/app`, `/studio`, …)
   as well as their subpaths; solution photos carry descriptive alt text
   and correct dimensions.
+
 ### Review fixes: preview caveat, derived metrics, punctuation test (21 December 2026)
+
+- The public documentation (`/docs` and the quick start) now states that
+  sign-up is closed until legal approval and access is by request, so the
+  setup steps are not read as a live account flow.
+- Sample qualified leads (326), leads sent to CRM (48), appointments (94)
+  and appointments via chat (77) are now sums of the daily sample records,
+  covered by tests, instead of separate constants.
+- The punctuation regression test also covers the `problem` copy field.
 
 - Documentation now states consistently that oraone.in is a static frontend
   preview on GitHub Pages for review only, with no production backend, no

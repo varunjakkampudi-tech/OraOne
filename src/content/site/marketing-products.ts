@@ -12,7 +12,7 @@ export const marketingProductPages: SitePage[] = [
     path: "/products",
     title: "Capabilities | OraOne",
     eyebrow: "Platform",
-    lead: "One product works today: the website AI chat assistant, in free beta. Everything else is labelled with its real status.",
+    lead: "One product is built so far: the website AI chat assistant, in free beta with access by request. Everything else is labelled with its real status.",
     cards: [],
   },
   {

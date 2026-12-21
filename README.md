@@ -27,7 +27,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (internal ~84% / overall ~78%, 20 December 2026):** internal
+> **Honest status (internal ~90% / overall ~75%, 21 December 2026):** internal
 > covers the code, wording, tests and repository in this checkout; overall also
 > counts the paused gates below (legal approval, provider activation and
 > production deployment). Both are tracking estimates against the full
@@ -64,7 +64,7 @@ the team instead of inventing an answer.
 > roadmap until each gate is actually done.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.
 
-## What works today vs. what is roadmap
+## What is built vs. what is roadmap
 
 Status labels are defined in the [product portfolio](docs/PRODUCT-PORTFOLIO.md):
 **Built** = code and automated tests exist here; **Live-needs-account** = built, but a
@@ -242,13 +242,14 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 
 ## Continuous integration and deployment
 
-| Workflow             | Purpose                                                                                                                                                                                                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On pull requests and pushes to `main`, `develop` and `dev`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
-| `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                                |
-| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                        |
+| Workflow             | Purpose                                                                                                                                                                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On pull requests and pushes to `main` and `develop`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
+| `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                         |
+| `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                 |
+| `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages (oraone.in). Preview only — no backend, no customer data.                                                                                                                                |
 
-Nothing deploys on a push or a pull request, and image build/boot checks on a CI runner
+Nothing deploys to production on a push or a pull request; pushes to `develop` deploy only the static Pages preview, and image build/boot checks on a CI runner
 do not prove production readiness. **There is no production server yet**: the Compose
 production stack, Caddy edge and deploy workflow are ready in the repository, but no host
 is currently provisioned or serving traffic. When a server is provisioned, follow

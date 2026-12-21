@@ -50,7 +50,8 @@ export const CHANNEL_SETTINGS: Record<ChannelPageKey, ChannelSettingsSpec> = {
       },
     ],
     enableLabel: "Turn on WhatsApp for this assistant",
-    enableHelp: "Messages sent to this WhatsApp number are answered by your assistant.",
+    enableHelp:
+      "Turning this on saves the setting only. WhatsApp answers live messages only after Meta approval, server configuration and a live test.",
     hasSecret: false,
   },
   instagram: {
@@ -65,7 +66,8 @@ export const CHANNEL_SETTINGS: Record<ChannelPageKey, ChannelSettingsSpec> = {
       },
     ],
     enableLabel: "Turn on Instagram for this assistant",
-    enableHelp: "Direct messages to this Instagram account are answered by your assistant.",
+    enableHelp:
+      "Turning this on saves the setting only. Instagram answers live messages only after Meta approval, server configuration and a live test.",
     hasSecret: false,
   },
   voice: {
@@ -80,7 +82,8 @@ export const CHANNEL_SETTINGS: Record<ChannelPageKey, ChannelSettingsSpec> = {
       },
     ],
     enableLabel: "Turn on AI Voice for this assistant",
-    enableHelp: "Calls to this number are answered by your assistant.",
+    enableHelp:
+      "Turning this on saves the setting only. Voice answers live calls only after provider setup, server configuration and a live test.",
     hasSecret: false,
   },
 };

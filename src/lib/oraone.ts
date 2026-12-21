@@ -43,7 +43,7 @@ export function isIndexablePath(path: string) {
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/": "OraOne adds an AI chat assistant to your website that answers visitor questions from your own business documents, cites its sources and captures leads into one inbox.",
   "/about":
-    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the product today — everything else is roadmap.",
+    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
   "/changelog": "What has changed in OraOne, release by release, in plain language.",
   "/contact":
     "Request free-beta access, ask about pricing, or ask anything else. Send the form or email founder@oraone.in directly.",
@@ -71,13 +71,14 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/pricing":
     "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected.",
   "/products":
-    "One OraOne product works today: the website AI chat assistant, in free beta. Everything else is labelled with its real status.",
+    "One OraOne product is built so far: the website AI chat assistant, in free beta with access by request. Everything else is labelled with its real status.",
   "/products/ai-chat":
     "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
   "/roadmap":
     "What is in development, what is planned and what is a long-term vision for OraOne. No dates are promised.",
   "/security": "How OraOne protects accounts and business information today.",
-  "/solutions": "How businesses use an OraOne assistant day to day.",
+  "/solutions":
+    "How businesses use an OraOne assistant day to day: support, lead generation, sales and small-business enquiries.",
   "/solutions/customer-support":
     "Your OraOne assistant answers from your help content and gives your team the conversations that need a person.",
   "/solutions/lead-generation":
@@ -85,7 +86,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/solutions/sales":
     "The OraOne assistant answers product questions from your material and records what each prospect needs.",
   "/solutions/small-business":
-    "Set OraOne up in an afternoon with your own information, and keep answering customers while you work.",
+    "Set OraOne up with your own information in one sitting, and keep answering customers while you work.",
   "/status": "Beta status for OraOne AI Chat, and what is not published yet.",
 };
 
@@ -282,13 +283,62 @@ export const demoKnowledgeSources = [
  * today, never a fixed historical week.
  */
 const sampleDailySeed = [
-  { conversations: 1250, resolved: 900 },
-  { conversations: 1680, resolved: 1220 },
-  { conversations: 1390, resolved: 1090 },
-  { conversations: 1930, resolved: 1420 },
-  { conversations: 1740, resolved: 1360 },
-  { conversations: 2210, resolved: 1620 },
-  { conversations: 2286, resolved: 2178 },
+  {
+    conversations: 1250,
+    resolved: 900,
+    qualifiedLeads: 38,
+    leadsSentToCrm: 5,
+    appointments: 11,
+    appointmentsViaChat: 9,
+  },
+  {
+    conversations: 1680,
+    resolved: 1220,
+    qualifiedLeads: 44,
+    leadsSentToCrm: 7,
+    appointments: 13,
+    appointmentsViaChat: 11,
+  },
+  {
+    conversations: 1390,
+    resolved: 1090,
+    qualifiedLeads: 40,
+    leadsSentToCrm: 6,
+    appointments: 12,
+    appointmentsViaChat: 10,
+  },
+  {
+    conversations: 1930,
+    resolved: 1420,
+    qualifiedLeads: 50,
+    leadsSentToCrm: 8,
+    appointments: 15,
+    appointmentsViaChat: 12,
+  },
+  {
+    conversations: 1740,
+    resolved: 1360,
+    qualifiedLeads: 46,
+    leadsSentToCrm: 7,
+    appointments: 14,
+    appointmentsViaChat: 11,
+  },
+  {
+    conversations: 2210,
+    resolved: 1620,
+    qualifiedLeads: 54,
+    leadsSentToCrm: 7,
+    appointments: 14,
+    appointmentsViaChat: 12,
+  },
+  {
+    conversations: 2286,
+    resolved: 2178,
+    qualifiedLeads: 54,
+    leadsSentToCrm: 8,
+    appointments: 15,
+    appointmentsViaChat: 12,
+  },
 ] as const;
 
 export function sampleDailyActivity(now = new Date()) {
@@ -302,23 +352,26 @@ export function sampleDailyActivity(now = new Date()) {
   });
 }
 
-const sampleQualifiedLeads = 326;
-const sampleLeadsSentToCrm = 48;
-const sampleAppointments = 94;
-const sampleAppointmentsViaChat = 77;
-
 export const sampleMetrics = (() => {
   const conversations = sampleDailySeed.reduce((sum, row) => sum + row.conversations, 0);
   const answeredByAi = sampleDailySeed.reduce((sum, row) => sum + row.resolved, 0);
+  const qualifiedLeads = sampleDailySeed.reduce((sum, row) => sum + row.qualifiedLeads, 0);
+  const leadsSentToCrm = sampleDailySeed.reduce((sum, row) => sum + row.leadsSentToCrm, 0);
+  const appointments = sampleDailySeed.reduce((sum, row) => sum + row.appointments, 0);
+  const appointmentsViaChat = sampleDailySeed.reduce(
+    (sum, row) => sum + row.appointmentsViaChat,
+    0,
+  );
   return {
     conversations,
     answeredByAi,
     answeredByAiPercent: (answeredByAi / conversations) * 100,
-    qualifiedLeads: sampleQualifiedLeads,
-    qualifiedLeadPercent: (sampleQualifiedLeads / conversations) * 100,
-    leadsSentToCrm: sampleLeadsSentToCrm,
-    appointments: sampleAppointments,
-    appointmentsViaChatPercent: (sampleAppointmentsViaChat / sampleAppointments) * 100,
+    qualifiedLeads,
+    qualifiedLeadPercent: (qualifiedLeads / conversations) * 100,
+    leadsSentToCrm,
+    appointments,
+    appointmentsViaChat,
+    appointmentsViaChatPercent: (appointmentsViaChat / appointments) * 100,
     awaitingPerson: demoConversations.filter((c) => c.status !== "Resolved").length,
     unreadConversations: demoConversations.filter((c) => c.unread).length,
     sampleConversations: demoConversations.length,

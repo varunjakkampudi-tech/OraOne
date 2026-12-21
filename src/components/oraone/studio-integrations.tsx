@@ -34,19 +34,47 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 
 const OAUTH_ERROR_DEFAULT = "The connection could not be completed. Nothing was connected.";
 
+// The OAuth callback returns here with ?connected=… or ?error=… (see the API).
+// Studio routes render on the client only, so the return message is read once
+// as initial state; an effect then clears the query so a reload doesn't
+// repeat it. Nothing is shown as connected unless the API list says so.
+function readOAuthReturn(): { notice: string; error: string } {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("connected")) {
+      return {
+        notice: "The connection was approved. The status below reflects the saved connection.",
+        error: "",
+      };
+    }
+    const failure = params.get("error");
+    if (failure) {
+      return {
+        notice: "",
+        error: Object.prototype.hasOwnProperty.call(OAUTH_ERROR_MESSAGES, failure)
+          ? (OAUTH_ERROR_MESSAGES[failure] ?? OAUTH_ERROR_DEFAULT)
+          : OAUTH_ERROR_DEFAULT,
+      };
+    }
+  } catch {
+    // No readable URL (non-browser render): no return message to show.
+  }
+  return { notice: "", error: "" };
+}
+
 export function IntegrationsPage() {
   const workspace = useStudioWorkspace();
   const [entries, setEntries] = useState<IntegrationCatalogEntry[] | null>(null);
-  const [error, setError] = useState("");
+  const [oauthReturn] = useState(readOAuthReturn);
+  const [error, setError] = useState(oauthReturn.error);
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmProvider, setConfirmProvider] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(oauthReturn.notice);
 
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     listIntegrations(workspace.id)
       .then((res) => {
         if (!cancelled) setEntries(res.items);
@@ -59,22 +87,10 @@ export function IntegrationsPage() {
     };
   }, [workspace.id, reloadKey]);
 
-  // The OAuth callback returns here with ?connected=… or ?error=… (see the API).
-  // Show what actually happened, then clear the query so a reload doesn't repeat it.
+  // Clear the OAuth return query so a reload doesn't repeat the message.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const connectedProvider = params.get("connected");
-    const failure = params.get("error");
-    if (!connectedProvider && !failure) return;
-    if (connectedProvider) {
-      setNotice("The connection was approved. The status below reflects the saved connection.");
-    } else if (failure) {
-      setError(
-        Object.prototype.hasOwnProperty.call(OAUTH_ERROR_MESSAGES, failure)
-          ? (OAUTH_ERROR_MESSAGES[failure] ?? OAUTH_ERROR_DEFAULT)
-          : OAUTH_ERROR_DEFAULT,
-      );
-    }
+    if (!params.get("connected") && !params.get("error")) return;
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 

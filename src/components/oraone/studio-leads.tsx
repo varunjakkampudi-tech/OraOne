@@ -218,12 +218,12 @@ export function LeadsPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     Promise.all([getLeadStats(workspace.id), listLeads(workspace.id, statusFilter || undefined)])
       .then(([s, rows]) => {
         if (cancelled) return;
         setStats(s);
         setLeads(rows as LeadFull[]);
+        setError("");
       })
       .catch((err) => {
         if (!cancelled) setError(messageOf(err, "Couldn't load leads."));

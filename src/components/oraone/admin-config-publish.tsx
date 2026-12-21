@@ -67,8 +67,22 @@ export function DraftsPanel({
   }, [environment]);
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let cancelled = false;
+    listAdminDrafts(environment)
+      .then((data) => {
+        if (!cancelled) setState({ kind: "ready", data });
+      })
+      .catch((caught) => {
+        if (!cancelled)
+          setState({
+            kind: "error",
+            message: messageOf(caught, "Drafts could not be loaded."),
+          });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [environment, refreshKey]);
 
   async function discard(name: string) {
     setDiscarding(name);

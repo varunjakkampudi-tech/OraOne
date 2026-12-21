@@ -53,10 +53,11 @@ export function MarketingPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setListError("");
     listMarketingCampaigns(workspace.id)
       .then((rows) => {
-        if (!cancelled) setCampaigns(Array.isArray(rows) ? rows : []);
+        if (cancelled) return;
+        setCampaigns(Array.isArray(rows) ? rows : []);
+        setListError("");
       })
       .catch((err) => {
         if (!cancelled) setListError(messageOf(err, "Couldn't load marketing campaigns."));
@@ -66,18 +67,27 @@ export function MarketingPage() {
     };
   }, [workspace.id, reloadKey]);
 
-  // Selected campaign with its recipient breakdown.
-  useEffect(() => {
-    if (!workspace.id || !selectedId) return;
-    let cancelled = false;
+  // A different selection must not show the previous campaign while loading.
+  // Adjust during render; a detailKey refresh keeps the current detail on screen.
+  const [detailFor, setDetailFor] = useState(selectedId);
+  if (detailFor !== selectedId) {
+    setDetailFor(selectedId);
     setDetail(null);
     setDetailError("");
     setPending(null);
     setActionError("");
     setActionNotice("");
+  }
+
+  // Selected campaign with its recipient breakdown.
+  useEffect(() => {
+    if (!workspace.id || !selectedId) return;
+    let cancelled = false;
     getMarketingCampaign(workspace.id, selectedId)
       .then((campaign) => {
-        if (!cancelled) setDetail(campaign);
+        if (cancelled) return;
+        setDetail(campaign);
+        setDetailError("");
       })
       .catch((err) => {
         if (!cancelled) setDetailError(messageOf(err, "Couldn't load this campaign."));

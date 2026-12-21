@@ -228,10 +228,11 @@ export function MarketplacePage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     listMarketplaceListings(workspace.id)
       .then((items) => {
-        if (!cancelled) setListings(items);
+        if (cancelled) return;
+        setListings(items);
+        setError("");
       })
       .catch((err) => {
         if (!cancelled) setError(messageOf(err, "Couldn't load the marketplace."));

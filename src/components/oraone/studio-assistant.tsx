@@ -62,10 +62,24 @@ export function StudioAssistant({ id }: { id: string }) {
   const [chatError, setChatError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Navigating to a different assistant must not keep the previous one's
+  // settings, test conversation or notices on screen. Adjust during render.
+  const [agentFor, setAgentFor] = useState(id);
+  if (agentFor !== id) {
+    setAgentFor(id);
     setAgent(undefined);
     setLoadError("");
+    setSaved("");
+    setSaveError("");
+    setConfirmDelete(false);
+    setConversationId(null);
+    setMessages([]);
+    setInput("");
+    setChatError("");
+  }
+
+  useEffect(() => {
+    let cancelled = false;
     getAgent(id)
       .then((found) => {
         if (cancelled) return;

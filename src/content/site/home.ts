@@ -11,40 +11,40 @@ import type { LandingPage, UseCase } from "./types";
 export const USE_CASES: UseCase[] = [
   {
     industry: "Dental clinic",
-    problem: "Patients message at night about hours and treatments",
+    problem: "Patients message at night about hours and treatments.",
     assistant:
       "answers from the clinic's own FAQ, then collects a name, phone number and preferred time.",
     team: "gets a request to confirm the next morning. The assistant never confirms appointments.",
   },
   {
     industry: "Plumbing and heating",
-    problem: "Callers ask about service areas and call-out fees mid-job",
+    problem: "Callers ask about service areas and call-out fees mid-job.",
     assistant:
       "explains the areas and fees you have published, then takes the address and a job summary.",
     team: "gets a lead with the job details, ready to dispatch.",
   },
   {
     industry: "Fitness studio",
-    problem: "The same questions about classes, trials and memberships",
+    problem: "The same questions about classes, trials and memberships.",
     assistant: "answers from your timetable and price list, and offers a trial booking request.",
     team: "gets interested prospects in one inbox, and fewer repeat questions at the front desk.",
   },
   {
     industry: "Online shop",
-    problem: "Shoppers ask about delivery times, returns and sizing",
+    problem: "Shoppers ask about delivery times, returns and sizing.",
     assistant: "answers from your policy pages and passes order-specific problems to a person.",
     team: "gets a short list of questions that need a human, and sees which questions come up most.",
   },
   {
     industry: "Accountancy or law practice",
-    problem: "Prospects want to know if you can take on their matter",
+    problem: "Prospects want to know if you can take on their matter.",
     assistant:
       "describes your practice areas and what to prepare. It gives no legal or tax advice.",
     team: "gets a structured intake summary to review.",
   },
   {
     industry: "Letting agency",
-    problem: "Tenants ask about deposits, pets and the application steps",
+    problem: "Tenants ask about deposits, pets and the application steps.",
     assistant: "answers from your written policies and takes viewing requests.",
     team: "gets viewing requests in the inbox, and a record of common questions for your listings.",
   },
@@ -116,8 +116,8 @@ export const homePage: LandingPage = {
   useCases: USE_CASES.slice(0, 6),
   faqs: [
     {
-      q: "What works today?",
-      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta, so expect rough edges.",
+      q: "What is built so far?",
+      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta with access by request, so expect rough edges.",
     },
     {
       q: "Where do the answers come from?",

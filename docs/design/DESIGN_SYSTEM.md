@@ -29,7 +29,7 @@ Do not add a customer-facing Owner Console, Super Admin, OraOne OS, preview cont
 
 ## Truthful product representation
 
-Product 1 is the active implementation. Products 2–9 are planned; Product 10 is a long-term vision. A navigation item or reference shell is not proof of an implemented capability. Use clearly labelled illustrative sample data in design-only screens; never present it as live. Avoid fabricated uptime, SLA, delivery, or production claims.
+Product 1 is the active implementation. Products 2–7 and 9 have code at their portfolio statuses, none live for customers; Product 10 is a long-term vision. A navigation item or reference shell is not proof of an implemented capability. Use clearly labelled illustrative sample data in design-only screens; never present it as live. Avoid fabricated uptime, SLA, delivery, or production claims.
 
 ## Shared interaction rules
 

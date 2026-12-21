@@ -22,9 +22,11 @@ export function SessionsSection({ onSignedOut }: { onSignedOut: () => void }) {
   const [signingOut, setSigningOut] = useState(false);
 
   const load = useCallback(() => {
-    setLoadError("");
     listSessions()
-      .then(setSessions)
+      .then((rows) => {
+        setSessions(rows);
+        setLoadError("");
+      })
       .catch((err) =>
         setLoadError(messageOf(err, "Couldn't load your sessions. Please try again.")),
       );

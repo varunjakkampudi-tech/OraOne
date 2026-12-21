@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,15 @@ import { updateProfileName } from "@/lib/api/account";
 import { createAgent, createProject, listProjects, updateProjectSettings } from "@/lib/api/studio";
 import { refreshStudioWorkspaces } from "@/lib/studio-workspace";
 import { onboardingSteps } from "@/lib/phase2";
-import { DRAFT_KEY, EMPTY_DRAFT, loadDraft, type Draft } from "./onboarding-shared";
+import {
+  draftServerSnapshot,
+  draftSnapshot,
+  loadDraft,
+  parseDraft,
+  subscribeDraft,
+  writeDraft,
+  type Draft,
+} from "./onboarding-shared";
 import { OnboardingHeader, OnboardingSidebar } from "./onboarding-shell";
 import { OnboardingStepPanel } from "./onboarding-steps";
 
@@ -58,7 +66,24 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
     title: "Welcome to OraOne",
     text: "Explore your setup journey.",
   };
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // The draft is read from sessionStorage as an external store. When storage
+  // is blocked, writes fall back to memory so typing still works this visit.
+  const rawDraft = useSyncExternalStore(subscribeDraft, draftSnapshot, draftServerSnapshot);
+  const storedDraft = useMemo(() => parseDraft(rawDraft), [rawDraft]);
+  const [memoryDraft, setMemoryDraft] = useState<Draft | null>(null);
+  const memoryDraftRef = useRef<Draft | null>(null);
+  const draft = memoryDraft ?? storedDraft;
+
+  function applyDraft(next: Draft) {
+    if (writeDraft(next)) {
+      memoryDraftRef.current = null;
+      setMemoryDraft(null);
+    } else {
+      memoryDraftRef.current = next;
+      setMemoryDraft(next);
+    }
+  }
+
   const [auth, setAuth] = useState<"checking" | "signed-in" | "signed-out">("checking");
   const [existing, setExisting] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,13 +91,13 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    setDraft(loadDraft());
     let cancelled = false;
     getMe()
       .then((me) => {
         if (cancelled) return;
         setAuth("signed-in");
-        setDraft((d) => (d.name ? d : { ...d, name: me.name ?? "" }));
+        const current = memoryDraftRef.current ?? loadDraft();
+        if (!current.name && me.name) applyDraft({ ...current, name: me.name });
         listProjects()
           .then(({ items }) => {
             if (!cancelled) setExisting(items.map((p) => ({ id: p.id, name: p.name })));
@@ -89,15 +114,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
   }, []);
 
   function update(patch: Partial<Draft>) {
-    setDraft((d) => {
-      const next = { ...d, ...patch };
-      try {
-        window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(next));
-      } catch {
-        // Draft simply will not survive navigation in this browser.
-      }
-      return next;
-    });
+    applyDraft({ ...draft, ...patch });
     setError("");
     setNotice("");
   }

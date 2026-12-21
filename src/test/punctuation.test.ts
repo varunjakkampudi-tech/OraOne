@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Public prose must read cleanly: complete sentences end with punctuation,
 // and no doubled punctuation or stray space before punctuation slips in.
-const proseFields = ["lead", "body", "text", "description", "intro", "summary", "note"];
+const proseFields = ["lead", "body", "text", "description", "intro", "summary", "note", "problem"];
 
 function contentFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -6,15 +6,7 @@ import { useTurnstile } from "@/components/oraone/use-turnstile";
 import { submitContact } from "@/lib/api/contact";
 import { messageOf } from "@/lib/api/client";
 import type { FormPage } from "@/content/site/types";
-import {
-  CONTAINER,
-  CONTACT_EMAIL,
-  PRIMARY_CTA,
-  PRIVACY_EMAIL,
-  SECURITY_EMAIL,
-  SUPPORT_EMAIL,
-  TYPE,
-} from "./layout";
+import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, TYPE } from "./layout";
 import { Eyebrow, PrimaryLink, Section } from "./templates-primitives";
 import { ChatDemo, InboxPreview } from "./templates-previews";
 
@@ -32,12 +24,6 @@ export function FormTemplate({ page }: { page: FormPage }) {
     company: "Company (optional)",
     message: page.messageLabel,
   };
-  const mailboxes = [
-    { label: "General and pricing", email: CONTACT_EMAIL },
-    { label: "Support", email: SUPPORT_EMAIL },
-    { label: "Privacy", email: PRIVACY_EMAIL },
-    { label: "Security", email: SECURITY_EMAIL },
-  ];
   return (
     <>
       <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12`}>
@@ -71,19 +57,17 @@ export function FormTemplate({ page }: { page: FormPage }) {
           ) : (
             <div className="mt-8">
               <h2 className={`${TYPE.cardTitle}`}>Email us directly</h2>
-              <ul className="mt-3 grid gap-2">
-                {mailboxes.map((box) => (
-                  <li key={box.label} className={`flex flex-wrap gap-x-3 ${TYPE.lead}`}>
-                    <span className="text-muted-foreground">{box.label}:</span>
-                    <a
-                      href={`mailto:${box.email}`}
-                      className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {box.email}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <p className={`mt-3 ${TYPE.lead}`}>
+                Email{" "}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {CONTACT_EMAIL}
+                </a>{" "}
+                for general, pricing, support, privacy or security questions — put the topic in the
+                subject.
+              </p>
             </div>
           )}
         </div>

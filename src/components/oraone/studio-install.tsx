@@ -25,12 +25,7 @@ export function StudioInstall({ assistantId }: { assistantId: string }) {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    if (!workspace.loaded) return;
-    if (!workspace.id) {
-      setError(workspace.error || "Create a workspace first.");
-      setAgent(null);
-      return;
-    }
+    if (!workspace.loaded || !workspace.id) return;
     let cancelled = false;
     Promise.all([getAgent(assistantId), listWidgets(workspace.id)])
       .then(([found, list]) => {
@@ -46,7 +41,7 @@ export function StudioInstall({ assistantId }: { assistantId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [assistantId, workspace.loaded, workspace.id, workspace.error]);
+  }, [assistantId, workspace.loaded, workspace.id]);
 
   async function create() {
     if (!workspace.id || !agent) return;
@@ -78,19 +73,26 @@ export function StudioInstall({ assistantId }: { assistantId: string }) {
     </Link>
   );
 
+  // No workspace is derived from the workspace state, not copied into local
+  // state by an effect. A failed load sets agent to null while widget is
+  // still undefined, so the error case is checked before the loading case;
+  // otherwise a failure would show the loading screen forever.
+  const missingWorkspace = workspace.loaded && !workspace.id;
+  if (missingWorkspace || agent === null) {
+    return (
+      <StudioFrame>
+        <Notice kind="error">
+          {missingWorkspace
+            ? workspace.error || "Create a workspace first."
+            : error || "This assistant doesn't exist or you don't have access to it."}
+        </Notice>
+      </StudioFrame>
+    );
+  }
   if (agent === undefined || widget === undefined) {
     return (
       <StudioFrame>
         <Loading label="Loading install options…" />
-      </StudioFrame>
-    );
-  }
-  if (agent === null) {
-    return (
-      <StudioFrame>
-        <Notice kind="error">
-          {error || "This assistant doesn't exist or you don't have access to it."}
-        </Notice>
       </StudioFrame>
     );
   }

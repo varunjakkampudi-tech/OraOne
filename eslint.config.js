@@ -45,12 +45,13 @@ export default tseslint.config(
       // so the rules live directly on it. (v6 wrapped it in an array; the
       // wrong shape either throws or silently enables no hooks rules.)
       ...reactHooks.configs["recommended-latest"].rules,
-      // v7 promotes these React Compiler rules to error; the signed-in
-      // screens load data in effects (29 sites) and one reads a ref during
-      // render. Keep them visible as warnings until those screens move to
-      // loader/query-driven data, then restore error.
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/refs": "warn",
+      // The React Compiler rules stay at error: data loads clear errors on
+      // success, selection changes adjust state during render, and browser
+      // state (URL, storage) is read through initializers or
+      // useSyncExternalStore, so no site needs a synchronous setState in an
+      // effect or a ref write during render.
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/refs": "error",
       "no-restricted-imports": [
         "error",
         {

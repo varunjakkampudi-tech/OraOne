@@ -25,6 +25,10 @@ export default defineConfig({
     "auth.spec.ts",
     "route-health.spec.ts",
     "visual.spec.ts",
+    "accessibility.spec.ts",
+    "seo.spec.ts",
+    "links.spec.ts",
+    "responsive.spec.ts",
   ],
   fullyParallel: true,
   // The dev server compiles each route on first visit, so allow generous time.

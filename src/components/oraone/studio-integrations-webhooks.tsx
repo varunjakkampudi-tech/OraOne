@@ -57,12 +57,12 @@ export function WebhooksPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     listWebhooks(workspace.id)
       .then((res) => {
         if (cancelled) return;
         setHooks(res.webhooks);
         setEvents(res.events);
+        setError("");
       })
       .catch((err) => {
         if (!cancelled) setError(messageOf(err, "Couldn't load webhooks."));

@@ -43,9 +43,15 @@ export function ApiKeysPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    load(workspace.id).catch((err) => {
-      if (!cancelled) setError(messageOf(err, "Couldn't load API keys."));
-    });
+    listApiKeys(workspace.id)
+      .then((list) => {
+        if (cancelled) return;
+        setKeys(list.keys);
+        setScopes(list.scopes);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(messageOf(err, "Couldn't load API keys."));
+      });
     return () => {
       cancelled = true;
     };

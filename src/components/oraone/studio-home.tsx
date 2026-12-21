@@ -52,14 +52,23 @@ export function StudioHome() {
     }
   }, []);
   useEffect(() => {
-    load();
-  }, [load, reloadKey]);
+    let cancelled = false;
+    listProjects()
+      .then(({ items }) => {
+        if (!cancelled) setWorkspaces(items.map(toWorkspace));
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setError(messageOf(e, "Couldn't load your workspaces."));
+        setWorkspaces([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
-    if (!selected) {
-      setAssistants([]);
-      return;
-    }
+    if (!selected) return;
     let cancelled = false;
     listAgents(selected)
       .then(({ items }) => {
@@ -123,6 +132,9 @@ export function StudioHome() {
     }
   }
 
+  // With no workspace selected there are no assistants to show, whatever a
+  // previous selection loaded.
+  const visibleAssistants = selected ? assistants : [];
   const current = workspaces?.find((w) => w.id === selected);
   const live = workspaces !== null && workspaces.length > 0 && error === "";
   return (
@@ -197,7 +209,7 @@ export function StudioHome() {
               <EmptyState title="No workspace yet.">
                 Open Workspaces below and add one. It holds your assistants and their leads.
               </EmptyState>
-            ) : assistants.length === 0 ? (
+            ) : visibleAssistants.length === 0 ? (
               <EmptyState
                 title="No assistants yet."
                 action={
@@ -214,7 +226,7 @@ export function StudioHome() {
               </EmptyState>
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">
-                {assistants.map((a) => (
+                {visibleAssistants.map((a) => (
                   <li key={a.id}>
                     <Link
                       to="/studio/assistants/$id"

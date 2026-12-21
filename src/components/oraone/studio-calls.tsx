@@ -71,10 +71,11 @@ export function CallsPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setError("");
     listCallCampaigns(workspace.id)
       .then((rows) => {
-        if (!cancelled) setCampaigns(Array.isArray(rows) ? rows : []);
+        if (cancelled) return;
+        setCampaigns(Array.isArray(rows) ? rows : []);
+        setError("");
       })
       .catch((err) => {
         if (!cancelled) setError(messageOf(err, "Couldn't load call campaigns."));
@@ -84,15 +85,23 @@ export function CallsPage() {
     };
   }, [workspace.id, reloadKey]);
 
-  // Selected campaign and its attempts.
-  useEffect(() => {
-    if (!workspace.id || !selectedId) return;
-    let cancelled = false;
+  // A different selection must not show the previous campaign while loading.
+  // Adjust during render (React's recommended alternative to an effect reset);
+  // a detailKey refresh of the same campaign keeps the current detail on screen.
+  const [detailFor, setDetailFor] = useState(selectedId);
+  if (detailFor !== selectedId) {
+    setDetailFor(selectedId);
     setDetail(null);
     setAttempts(null);
     setDetailError("");
     setPending(null);
     setActionError("");
+  }
+
+  // Selected campaign and its attempts.
+  useEffect(() => {
+    if (!workspace.id || !selectedId) return;
+    let cancelled = false;
     Promise.all([
       getCallCampaign(workspace.id, selectedId),
       listCallAttempts(workspace.id, selectedId),
@@ -101,6 +110,7 @@ export function CallsPage() {
         if (cancelled) return;
         setDetail(campaign);
         setAttempts(Array.isArray(rows) ? rows : []);
+        setDetailError("");
       })
       .catch((err) => {
         if (!cancelled) setDetailError(messageOf(err, "Couldn't load this campaign."));

@@ -173,14 +173,13 @@ function StepLink({ step }: { step: GettingStartedStep }) {
 }
 
 export function GettingStartedPage() {
-  const [useCaseId, setUseCaseId] = useState<UseCaseId>("small_business");
+  // Studio routes render on the client only, so the stored choice can be
+  // read in the state initializer instead of copied in by an effect.
+  const [useCaseId, setUseCaseId] = useState<UseCaseId>(
+    () => readStoredUseCase() ?? "small_business",
+  );
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    const stored = readStoredUseCase();
-    if (stored) setUseCaseId(stored);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
