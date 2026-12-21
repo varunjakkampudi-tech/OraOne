@@ -45,7 +45,7 @@ export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
     title: "Resources",
     links: [
       { label: "Documentation", to: "/docs" },
-      { label: "Help center", to: "/help" },
+      { label: "Help centre", to: "/help" },
       { label: "Changelog", to: "/changelog" },
       { label: "Status", to: "/status" },
     ],
@@ -95,7 +95,7 @@ export const DOCS_TREE: { group: string; links: Link[] }[] = [
   {
     group: "Help",
     links: [
-      { label: "Help center", to: "/help" },
+      { label: "Help centre", to: "/help" },
       { label: "Contact support", to: "/help/contact" },
     ],
   },

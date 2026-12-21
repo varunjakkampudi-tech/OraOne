@@ -51,6 +51,43 @@ class OrgScopedRepository(BaseRepository[ModelT]):
         self.ctx = ctx
         self.organization_id: uuid.UUID = ctx.organization_id
 
+    # ---- unscoped BaseRepository entry points, pinned to this org ----
+    # Inheriting BaseRepository.get/list/delete/add unchanged would let a
+    # caller bypass tenant scope by using the shorter name. Override them
+    # all so every path through this class is org-scoped.
+    async def get(self, id_: uuid.UUID) -> Optional[ModelT]:
+        return await self.get_in_org(id_)
+
+    async def list(self, *, limit: int = 100, offset: int = 0) -> Sequence[ModelT]:
+        return await self.list_in_org(limit=limit, offset=offset)
+
+    async def add(self, obj: ModelT, *, flush: bool = True) -> ModelT:
+        return await self.add_for_org(obj, flush=flush)
+
+    def _require_own_org(self, obj: ModelT) -> None:
+        owner = getattr(obj, "organization_id", None)
+        if owner != self.organization_id:
+            raise PermissionError(
+                f"Refusing to mutate {self.model.__name__} belonging to "
+                f"organization {owner!r} through a repository scoped to "
+                f"organization {self.organization_id!r}."
+            )
+
+    async def delete(self, obj: ModelT) -> None:
+        """Soft-delete (or hard-delete) only this org's row."""
+        self._require_own_org(obj)
+        if hasattr(obj, "deleted_at"):
+            obj.deleted_at = datetime.now(timezone.utc)
+            await self.session.flush()
+            return
+        await self.session.delete(obj)
+        await self.session.flush()
+
+    async def hard_delete(self, obj: ModelT) -> None:
+        self._require_own_org(obj)
+        await self.session.delete(obj)
+        await self.session.flush()
+
     # ---- read ----
     async def get_in_org(self, id_: uuid.UUID) -> Optional[ModelT]:
         """`session.get`-style fetch, but 404-able for cross-tenant ids.

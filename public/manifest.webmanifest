@@ -1,1 +1,26 @@
-{"background_color":"#ffffff","description":"AI chat for your website. Leads in your inbox.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/favicon.svg","type":"image/svg+xml"},{"purpose":"any","sizes":"64x64","src":"/favicon.png","type":"image/png"}],"name":"OraOne","scope":"/","short_name":"OraOne","start_url":"/","theme_color":"#4f46e5"}
+{
+  "name": "OraOne",
+  "short_name": "OraOne",
+  "description": "AI chat for your website. Leads in your inbox.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "en-IN",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/favicon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "64x64",
+      "src": "/favicon.png",
+      "type": "image/png"
+    }
+  ]
+}

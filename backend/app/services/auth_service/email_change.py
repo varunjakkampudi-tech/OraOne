@@ -23,6 +23,7 @@ from app.services.auth_service.common import (
     _LIMIT_WINDOW_SECONDS,
     _cache,
     _hash_email_change_code,
+    _consumed_digest_matches,
     _window_bucket,
     _guard_cache,
     _guard_store,
@@ -169,12 +170,17 @@ async def verify_email_change(
             )
         pending = _cache().get(_email_change_key(auth_subject))
         new_email = pending.get("new_email") if isinstance(pending, dict) else None
+        expected_digest = (
+            _hash_email_change_code(auth_subject, str(new_email), str(code))
+            if new_email
+            else ""
+        )
         matched = (
             isinstance(pending, dict)
             and bool(new_email)
             and hmac.compare_digest(
                 str(pending.get("digest", "")),
-                _hash_email_change_code(auth_subject, str(new_email), str(code)),
+                expected_digest,
             )
         )
         if not matched:
@@ -196,8 +202,14 @@ async def verify_email_change(
         )
 
     with _guard_store() as guard:
-        # Atomic spend: only one request can take the pending code.
-        if _cache().consume(_email_change_key(auth_subject)) is None:
+        # Atomic spend: only one request can take the pending code. The
+        # consumed record must be the one whose digest matched above — a
+        # code requested since then (possibly for another address)
+        # supersedes the verified one.
+        consumed = _cache().consume(_email_change_key(auth_subject))
+        if not _consumed_digest_matches(consumed, expected_digest) or (
+            str(consumed.get("new_email", "")).lower() != str(new_email).lower()
+        ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Incorrect or expired code.",

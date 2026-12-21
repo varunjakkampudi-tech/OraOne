@@ -210,7 +210,9 @@ class RedisCacheBackend(CacheBackend):
                 "RedisCacheBackend requires the 'redis' package. "
                 "Install it and set REDIS_URL to enable the distributed cache."
             ) from e
-        self._redis = redis.Redis.from_url(url, decode_responses=True)
+        self._redis = redis.Redis.from_url(
+            url, decode_responses=True, socket_connect_timeout=2, socket_timeout=5
+        )
         # ``Redis.from_url`` is lazy. Verify reachability here so production
         # cannot boot with a cache object that will fail only on first use.
         self._redis.ping()

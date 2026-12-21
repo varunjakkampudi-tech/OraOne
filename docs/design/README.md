@@ -1,7 +1,7 @@
 # OraOne product interface
 
-> **Design system: Theme v3 — white / ink / indigo** (owner-selected 18 December
-> 2026, the "Muse 1" Stripe-like direction; applied across marketing and Studio).
+> **Design system: Theme v3 (white/ink/indigo)** (owner-selected 18 December
+> 2026; applied across marketing and Studio).
 > White ground (`#fff` / `#FAFAFC`), near-black ink text (`#0A0E1A`), indigo
 > (`#4F46E5`) as the single brand/action colour, hairline borders, subtle shadow
 > only on product panels/cards, 8–12px radius. No amber, no dark hero, no

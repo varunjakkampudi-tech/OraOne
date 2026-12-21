@@ -13,7 +13,6 @@ import {
   Settings,
   BookOpen,
   Copy,
-  Filter,
   Send,
   Headphones,
   X,
@@ -26,8 +25,33 @@ import { Knowledge } from "./knowledge";
 import { Notice, Empty } from "./shared";
 import { AnalyticsPage } from "./workspace-admin";
 
+const ASSISTANT_CARDS = [
+  {
+    id: "support",
+    name: "Customer Support",
+    text: "Helpful answers, grounded in your business knowledge.",
+    icon: Headphones,
+  },
+  {
+    id: "sales",
+    name: "Sales Assistant",
+    text: "Turn website interest into qualified conversations.",
+    icon: Users,
+  },
+  {
+    id: "onboarding",
+    name: "Onboarding Guide",
+    text: "A welcoming first step for every new customer.",
+    icon: BookOpen,
+  },
+] as const;
+
 export function Assistants() {
   const { sample } = useWorkspace();
+  const [query, setQuery] = useState("");
+  const visible = ASSISTANT_CARDS.filter((a) =>
+    (a.name + " " + a.text).toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
     <>
       <Notice />
@@ -37,76 +61,75 @@ export function Assistants() {
           <input
             aria-label="Search assistants"
             placeholder="Search assistants"
-            onChange={(e) =>
-              document.querySelectorAll<HTMLElement>(".assistant-card").forEach((el) => {
-                el.hidden = !el.innerText.toLowerCase().includes(e.target.value.toLowerCase());
-              })
-            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <Button variant="outline">
-          <Filter />
-          All assistants
-        </Button>
       </div>
+      {sample && (
+        <p aria-live="polite" className="sr-only">
+          {visible.length} of {ASSISTANT_CARDS.length} sample assistants shown
+        </p>
+      )}
       {sample ? (
-        <div className="assistant-grid">
-          {[
-            {
-              id: "support",
-              name: "Customer Support",
-              text: "Helpful answers, grounded in your business knowledge.",
-              icon: Headphones,
-            },
-            {
-              id: "sales",
-              name: "Sales Assistant",
-              text: "Turn website interest into qualified conversations.",
-              icon: Users,
-            },
-            {
-              id: "onboarding",
-              name: "Onboarding Guide",
-              text: "A welcoming first step for every new customer.",
-              icon: BookOpen,
-            },
-          ].map((a) => (
-            <article className="assistant-card" key={a.id}>
-              <div className="product-card-top">
-                <span className="assistant-icon">
-                  <a.icon />
-                </span>
-                <span className="status-pill">Sample assistant</span>
-              </div>
-              <h2>{a.name}</h2>
-              <p>{a.text}</p>
-              <div className="assistant-stats">
-                <span>
-                  <BookOpen />
-                  {demoAssistants.find((assistant) => assistant.id === a.id)?.sources} sample
-                  sources
-                </span>
-                <span>
-                  <Globe />
-                  Website
-                </span>
-              </div>
-              <div className="assistant-card-actions">
-                <Button asChild variant="outline">
-                  <Link to="/app/products/chat/assistants/$id" params={{ id: a.id }}>
-                    Manage assistant
-                    <ArrowRight />
-                  </Link>
-                </Button>
-                <Button asChild variant="ghost" size="icon" title="Configure assistant">
-                  <Link to="/app/products/chat/assistants/$id/editor" params={{ id: a.id }}>
-                    <Settings />
-                  </Link>
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
+        visible.length > 0 ? (
+          <div className="assistant-grid">
+            {visible.map((a) => {
+              const sources = demoAssistants.find((assistant) => assistant.id === a.id)?.sources;
+              return (
+                <article className="assistant-card" key={a.id}>
+                  <div className="product-card-top">
+                    <span className="assistant-icon">
+                      <a.icon />
+                    </span>
+                    <span className="status-pill">Sample assistant</span>
+                  </div>
+                  <h2>{a.name}</h2>
+                  <p>{a.text}</p>
+                  <div className="assistant-stats">
+                    {sources !== undefined && (
+                      <span>
+                        <BookOpen />
+                        {sources} sample sources
+                      </span>
+                    )}
+                    <span>
+                      <Globe />
+                      Website
+                    </span>
+                  </div>
+                  <div className="assistant-card-actions">
+                    <Button asChild variant="outline">
+                      <Link
+                        to="/app/products/chat/assistants/$id"
+                        params={{ id: a.id }}
+                        aria-label={`Manage ${a.name}`}
+                      >
+                        Manage assistant
+                        <ArrowRight />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="ghost" size="icon">
+                      <Link
+                        to="/app/products/chat/assistants/$id/editor"
+                        params={{ id: a.id }}
+                        title={`Configure ${a.name}`}
+                        aria-label={`Configure ${a.name}`}
+                      >
+                        <Settings />
+                      </Link>
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <Empty
+            title="No assistants match your search"
+            text="Try a different search. All sample assistants are still here."
+          />
+        )
       ) : (
         <Empty title="Create your first assistant" />
       )}
@@ -199,7 +222,8 @@ export function AssistantCreate() {
 export function AssistantDetail({ pagePath }: { pagePath: string }) {
   const actual = useRouterState({ select: (s) => s.location.pathname });
   const id = actual.split("/")[5] || "support";
-  const name = demoAssistants.find((a) => a.id === id)?.name ?? "Assistant not found";
+  const assistant = demoAssistants.find((a) => a.id === id);
+  const name = assistant?.name ?? "Assistant not found";
   const defaultInstructions =
     id === "sales"
       ? "Qualify sales inquiries, understand customer needs and offer a sales teammate. Never invent prices."
@@ -220,6 +244,13 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
   const [widgetColor, setWidgetColor] = useState("blue");
   const [draft, setDraft] = useState("Hi! How can we help you today?");
   const last = pagePath.split("/").at(-1);
+  if (!assistant)
+    return (
+      <Empty
+        title="Assistant not found"
+        text="This sample assistant does not exist. Check the link or choose an assistant from the list."
+      />
+    );
   if (last === "playground")
     return (
       <>
@@ -263,9 +294,7 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
               <dt>Assistant</dt>
               <dd>{name}</dd>
               <dt>Knowledge</dt>
-              <dd>
-                {demoAssistants.find((assistant) => assistant.id === id)?.sources} sample sources
-              </dd>
+              <dd>{assistant.sources} sample sources</dd>
               <dt>Model</dt>
               <dd>Not connected</dd>
             </dl>

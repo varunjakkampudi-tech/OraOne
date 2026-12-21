@@ -8,12 +8,7 @@ Originally checked against commit `e69494d` on branch `feat/product1-launch` (Oc
 Phase 1 security hardening, Phase 2 (truthful wedge marketing, premium Studio) and
 Theme v3 (white / ink / indigo, Inter everywhere; owner-selected 18 December 2026,
 superseding the Phase 2 Ink & Amber brand) have landed on `develop` since — see
-[CHANGELOG](../CHANGELOG.md). Internal estimate ~90% and overall estimate ~75% (21 December
-2026), matching the README: internal covers code, wording, tests and this
-repository; overall also counts the owner-paused gates below (legal approval,
-provider activation, production deployment), which are paused until all
-projects are complete and are not current blockers. Neither figure is a
-live-availability claim. A commit is not a
+[CHANGELOG](../CHANGELOG.md). A commit is not a
 live service: **OraOne has no production deployment and no production server yet.** A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend, no live customer accounts, and sign-up stays closed. It is not a production deployment. The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
 is the product offered today; WhatsApp, voice and Telugu are presented as roadmap even where
@@ -91,4 +86,4 @@ billing and usage concepts, design-system components, reusable integrations, uni
 and cross-product interoperability. These are architectural direction, not proof that every product or
 capability exists today.
 
-Do not publish fictional release dates, customer numbers, or availability claims. The dated internal ~90% / overall ~75% figures above and in the README are tracking estimates only — never use them in marketing copy or as an availability claim. Keep the two figures and their definitions identical in both places whenever either is updated.
+Do not publish fictional release dates, customer numbers, or availability claims.

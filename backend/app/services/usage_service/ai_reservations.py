@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.usage_service.common import METERED_METRICS, _now, period_key
 from app.services.usage_service.reservations import (
     reserve_metered,
     settle_metered,
@@ -26,6 +27,10 @@ class AIReservation:
     token_estimate: int
     cost_micro_reserved: int
     counted_message: bool = True
+    #: Bucket key per metric, captured at reserve time. Settlement and
+    #: refunds land in these buckets even after a day/month rollover, so
+    #: they never debit or credit the new period for the old period's call.
+    periods: dict[str, str] = field(default_factory=dict)
 
 
 def estimate_prompt_tokens(messages) -> int:
@@ -65,25 +70,64 @@ async def reserve_ai_call(
     """
     token_estimate = max(1, int(prompt_tokens) + int(max_output_tokens))
     cost_micro = estimate_cost_micro(model, prompt_tokens, max_output_tokens)
+    # Capture every bucket at one instant, before reserving, and pin each
+    # reservation to it: a call starting just before midnight/month-end
+    # must settle into the period it reserved from.
+    reserved_at = _now()
+    periods = {
+        metric: period_key(METERED_METRICS[metric]["granularity"], at=reserved_at)
+        for metric in (
+            "ai_messages",
+            "ai_tokens_daily",
+            "ai_tokens",
+            "ai_cost_micro_usd_daily",
+            "ai_cost_micro_usd",
+        )
+    }
 
     if count_message and not await reserve_metered(
-        session, organization_id, "ai_messages", 1
+        session, organization_id, "ai_messages", 1, period=periods["ai_messages"]
     ):
         return None
-    if not await reserve_ai_tokens(session, organization_id, token_estimate):
+    if not await reserve_ai_tokens(
+        session, organization_id, token_estimate, periods=periods
+    ):
         if count_message:
-            await settle_metered(session, organization_id, "ai_messages", 1, 0)
+            await settle_metered(
+                session,
+                organization_id,
+                "ai_messages",
+                1,
+                0,
+                period=periods["ai_messages"],
+            )
         return None
     for metric in ("ai_cost_micro_usd_daily", "ai_cost_micro_usd"):
-        if not await reserve_metered(session, organization_id, metric, cost_micro):
+        if not await reserve_metered(
+            session, organization_id, metric, cost_micro, period=periods[metric]
+        ):
             # Refund everything reserved so far; a refused call costs nothing.
-            await settle_ai_tokens(session, organization_id, token_estimate, 0)
+            await settle_ai_tokens(
+                session, organization_id, token_estimate, 0, periods=periods
+            )
             if metric == "ai_cost_micro_usd":
                 await settle_metered(
-                    session, organization_id, "ai_cost_micro_usd_daily", cost_micro, 0
+                    session,
+                    organization_id,
+                    "ai_cost_micro_usd_daily",
+                    cost_micro,
+                    0,
+                    period=periods["ai_cost_micro_usd_daily"],
                 )
             if count_message:
-                await settle_metered(session, organization_id, "ai_messages", 1, 0)
+                await settle_metered(
+                    session,
+                    organization_id,
+                    "ai_messages",
+                    1,
+                    0,
+                    period=periods["ai_messages"],
+                )
             return None
     return AIReservation(
         organization_id=organization_id,
@@ -91,6 +135,7 @@ async def reserve_ai_call(
         token_estimate=token_estimate,
         cost_micro_reserved=cost_micro,
         counted_message=count_message,
+        periods=periods,
     )
 
 
@@ -109,7 +154,11 @@ async def settle_ai_call(
     otherwise keep the (conservative) reserved estimate.
     """
     await settle_ai_tokens(
-        session, reservation.organization_id, reservation.token_estimate, actual_tokens
+        session,
+        reservation.organization_id,
+        reservation.token_estimate,
+        actual_tokens,
+        periods=reservation.periods,
     )
     if actual_prompt_tokens is not None and actual_completion_tokens is not None:
         from app.core.model_catalogue import cost_for
@@ -132,13 +181,18 @@ async def settle_ai_call(
                 metric,
                 reservation.cost_micro_reserved,
                 actual_micro,
+                period=reservation.periods.get(metric),
             )
 
 
 async def refund_ai_call(session: AsyncSession, reservation: AIReservation) -> None:
     """Refund a reservation in full (the provider call never succeeded)."""
     await settle_ai_tokens(
-        session, reservation.organization_id, reservation.token_estimate, 0
+        session,
+        reservation.organization_id,
+        reservation.token_estimate,
+        0,
+        periods=reservation.periods,
     )
     for metric in ("ai_cost_micro_usd_daily", "ai_cost_micro_usd"):
         await settle_metered(
@@ -147,9 +201,17 @@ async def refund_ai_call(session: AsyncSession, reservation: AIReservation) -> N
             metric,
             reservation.cost_micro_reserved,
             0,
+            period=reservation.periods.get(metric),
         )
     if reservation.counted_message:
-        await settle_metered(session, reservation.organization_id, "ai_messages", 1, 0)
+        await settle_metered(
+            session,
+            reservation.organization_id,
+            "ai_messages",
+            1,
+            0,
+            period=reservation.periods.get("ai_messages"),
+        )
 
 
 def settle_from_response(reservation: AIReservation, resp) -> dict:

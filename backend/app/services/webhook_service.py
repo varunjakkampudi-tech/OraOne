@@ -7,9 +7,7 @@ receivers can verify authenticity (Stripe-style ``t=<ts>,v1=<sig>`` header).
 
 Delivery is durable: business events are written to ``WebhookOutbox`` in the
 same transaction as the triggering change, then the outbox worker performs
-delivery and records every result in ``WebhookDelivery``. The compatibility
-``dispatch`` entry point remains synchronous and never launches an untracked
-background task.
+delivery and records every result in ``WebhookDelivery``.
 """
 
 from __future__ import annotations
@@ -38,7 +36,6 @@ from app.database.models.webhook import (
     WebhookEventType,
     WebhookStatus,
 )
-from app.database.session import session_scope
 from app.services.egress_guard import (
     UnsafeDestinationError,
     pinned_request,
@@ -434,27 +431,6 @@ async def deliver_event(
             if isolated_delivery:
                 await session.commit()
     return DeliveryResult(attempted=attempted, succeeded=succeeded, failed=failed)
-
-
-async def dispatch(
-    organization_id: uuid.UUID,
-    event: str,
-    data: dict[str, Any],
-    *,
-    event_id: str | None = None,
-) -> int:
-    """Compatibility wrapper that delivers without an untracked task."""
-    try:
-        async with session_scope() as session:
-            result = await deliver_event(
-                session, organization_id, event, data, event_id=event_id
-            )
-            return result.succeeded
-    except Exception:  # noqa: BLE001
-        logger.exception(
-            "webhook dispatch failed org=%s event=%s", organization_id, event
-        )
-        return 0
 
 
 async def send_test(

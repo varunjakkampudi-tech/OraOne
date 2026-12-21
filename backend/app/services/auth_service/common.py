@@ -84,6 +84,22 @@ def _hash_email_change_code(auth_subject: str, new_email: str, code: str) -> str
     )
 
 
+def _consumed_digest_matches(consumed, expected_digest: str) -> bool:
+    """True only if the atomically consumed record is the one that matched.
+
+    The pending record is read and compared, then spent later with an
+    atomic consume. A newer code requested in between replaces the record,
+    so the consume can return a different digest than the one verified.
+    Authenticating then would accept a superseded code (and burn the new
+    one); the consumed digest must be re-checked before proceeding.
+    """
+    return (
+        isinstance(consumed, dict)
+        and bool(expected_digest)
+        and hmac.compare_digest(str(consumed.get("digest", "")), expected_digest)
+    )
+
+
 def _window_bucket() -> int:
     return int(time.time() // _LIMIT_WINDOW_SECONDS)
 

@@ -782,7 +782,7 @@ async def test_project_quota_enforced_at_free_limit(monkeypatch):
     async def fake_plan(_session, _org):
         return SimpleNamespace(limits={"projects": 1})
 
-    async def fake_count(_session, _org, _metric):
+    async def fake_count(_session, _org, _metric, **_kwargs):
         return 1
 
     monkeypatch.setattr(usage_metering, "_plan_for", fake_plan)
@@ -792,7 +792,7 @@ async def test_project_quota_enforced_at_free_limit(monkeypatch):
         await usage_service.enforce_quota(None, uuid.uuid4(), "projects")
     assert excinfo.value.status_code == 402
 
-    async def fake_count_below(_session, _org, _metric):
+    async def fake_count_below(_session, _org, _metric, **_kwargs):
         return 0
 
     monkeypatch.setattr(usage_metering, "_resource_count", fake_count_below)

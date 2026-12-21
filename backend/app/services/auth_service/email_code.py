@@ -43,6 +43,7 @@ from app.services.auth_service.common import (
     _cache,
     _code_key,
     _hash_code,
+    _consumed_digest_matches,
     _attempt_key,
     _send_key,
     _cooldown_key,
@@ -179,8 +180,9 @@ async def verify_email_code(
             )
 
         pending = _cache().get(_code_key(email))
+        expected_digest = _hash_code(email, str(data.code))
         matched = isinstance(pending, dict) and hmac.compare_digest(
-            str(pending.get("digest", "")), _hash_code(email, str(data.code))
+            str(pending.get("digest", "")), expected_digest
         )
         if not matched:
             if attempt >= MAX_CODE_ATTEMPTS:
@@ -198,13 +200,18 @@ async def verify_email_code(
         _require_signup_acceptance(data)
 
     with _guard_store() as guard:
-        # Atomic spend: only one request can take the pending code.
-        if _cache().consume(_code_key(email)) is None:
+        # Atomic spend: only one request can take the pending code. The
+        # consumed record must be the one whose digest matched above — a
+        # code requested since then supersedes the verified one.
+        consumed = _cache().consume(_code_key(email))
+        if not _consumed_digest_matches(consumed, expected_digest):
             log.info("email_code_already_used")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Incorrect or expired code.",
             )
+        # The consumed record is authoritative for the signup name.
+        name = consumed.get("name")
         guard.delete(_attempt_key(email))
 
     now = datetime.now(timezone.utc)

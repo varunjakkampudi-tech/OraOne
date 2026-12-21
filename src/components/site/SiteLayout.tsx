@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,13 +73,48 @@ function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) 
 }
 
 export function SiteHeader() {
+  const navRef = useRef<HTMLElement>(null);
+  // Native <details> menus: keep only one open, and close on Escape or an
+  // outside pointer press (details alone does neither).
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const menus = () => Array.from(nav.querySelectorAll("details"));
+    const onToggle = (event: Event) => {
+      const opened = event.target;
+      if (!(opened instanceof HTMLDetailsElement) || !opened.open) return;
+      menus().forEach((menu) => {
+        if (menu !== opened) menu.removeAttribute("open");
+      });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const open = menus().find((menu) => menu.open);
+      if (!open) return;
+      const focusInside = open.contains(document.activeElement);
+      open.removeAttribute("open");
+      if (focusInside) open.querySelector("summary")?.focus();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("details")) return;
+      menus().forEach((menu) => menu.removeAttribute("open"));
+    };
+    nav.addEventListener("toggle", onToggle, true);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      nav.removeEventListener("toggle", onToggle, true);
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, []);
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}>
         <Link to="/" aria-label="OraOne home" className="shrink-0">
           <Brand />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav ref={navRef} aria-label="Main" className="hidden items-center gap-1 lg:flex">
           <MenuDisclosure label="Products" items={PRODUCT_LINKS} />
           <MenuDisclosure label="Solutions" items={SOLUTION_LINKS} />
           {TOP_LINKS.map((item) => (

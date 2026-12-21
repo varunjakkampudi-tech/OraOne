@@ -36,13 +36,16 @@ export async function waitForAppReady(page: Page): Promise<void> {
   await page.waitForLoadState("load");
   // Interactions must wait for hydration: before it, a form submits natively.
   // React attaches a props object to interactive elements only once hydrated.
+  // 45s matches waitForHydration in product-support.ts: on a cold CI runner the
+  // dev server compiles routes on first visit while two workers run in
+  // parallel, and hydration of the first pages can exceed 20s.
   await page.waitForFunction(
     () =>
       Array.from(document.querySelectorAll("button, a, input")).some((el) =>
         Object.keys(el).some((key) => key.startsWith("__reactProps")),
       ),
     undefined,
-    { timeout: 20_000 },
+    { timeout: 45_000 },
   );
 }
 

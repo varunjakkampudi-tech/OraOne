@@ -137,7 +137,7 @@ export function AdminPage({
       <a href="#admin-content" className="skip-content">
         Skip to administration content
       </a>
-      {sidebar}
+      <div className="hidden md:contents">{sidebar}</div>
       <Dialog open={mobile} onOpenChange={setMobile}>
         <DialogContent className="translate-x-0 translate-y-0 mobile-navigation-dialog admin-navigation-dialog">
           <DialogTitle>Platform administration</DialogTitle>

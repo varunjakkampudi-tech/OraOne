@@ -22,7 +22,6 @@ Routes stay thin: the rules live in :mod:`app.services.auth_service`.
 """
 
 import logging
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -53,6 +52,7 @@ from app.schemas.auth import (
     UserProfile,
     VerifyLoginOtpRequest,
 )
+from app.services.identity_service import IdentityAccountDisabledError
 from app.services import (
     IdentityService,
     account_service,
@@ -340,24 +340,12 @@ async def me(
     profile = await user_service.get_user_profile(session, user_id)
     if profile:
         return profile
-    # The token is valid but the row is momentarily unreadable: build the profile
-    # from the claims rather than failing the whole request.
-    email = claims.get("email")
-    if not email:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User profile not found. Please sign in again.",
-        )
-    return UserProfile(
-        userId=user_id,
-        email=email,
-        name=claims.get("name") or "",
-        role="user",
-        platform_role="user",
-        plan="free",
-        status="active",
-        createdAt=datetime.now(timezone.utc),
-        lastLogin=datetime.now(timezone.utc),
+    # No stored profile: say so. Never fabricate one from token claims —
+    # an invented "active" status/plan/role could mask a deleted or
+    # disabled account and mislead every client reading this endpoint.
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="User profile not found. Please sign in again.",
     )
 
 
@@ -458,10 +446,20 @@ async def identity(
             ),
             is_new_user=result.is_new_user,
         )
-    except ValueError as exc:
+    except IdentityAccountDisabledError as exc:
         await session.rollback()
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled.",
+        ) from exc
+    except ValueError as exc:
+        # Never echo the exception: identity errors can carry database
+        # detail (constraint names, addresses) that is not the caller's.
+        await session.rollback()
+        log.warning("identity_conflict sub=%s reason=%s", sub, type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your workspace could not be prepared. Please try again shortly.",
         ) from exc
     except Exception as exc:  # noqa: BLE001 - never invent a workspace on failure
         await session.rollback()

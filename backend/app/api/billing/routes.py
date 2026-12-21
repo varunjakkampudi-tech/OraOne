@@ -226,9 +226,12 @@ async def stripe_webhook(
     try:
         event = stripe.Webhook.construct_event(payload, sig, secret)
     except Exception as e:
+        # Generic detail only: Stripe's error text describes the signature
+        # check internals and helps a forger tune a payload. Log the type.
+        log.warning("stripe webhook verification failed: %s", type(e).__name__)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid webhook: {e}"
-        )
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid webhook."
+        ) from e
 
     try:
         # Verified Stripe events resolve their tenant inside the handler;

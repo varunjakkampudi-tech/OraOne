@@ -29,7 +29,7 @@ export const docsPages: SitePage[] = [
       { title: "REST API", text: "Send chat from your own servers.", to: "/docs/api" },
       { title: "Webhooks", text: "Receive events at your endpoint.", to: "/docs/webhooks" },
       {
-        title: "Help center",
+        title: "Help centre",
         text: "Answers to common questions and how to get support.",
         to: "/help",
       },
@@ -57,7 +57,7 @@ export const docsPages: SitePage[] = [
       {
         heading: "3. Add knowledge",
         body: [
-          "Upload PDF, Word, text or Markdown files that contain the answers your customers need. Uploads are processed before they can be searched.",
+          "Upload the files that contain the answers your customers need: PDF, Word (DOCX), Excel (XLSX/XLSM), PowerPoint (PPTX), CSV, JSON, HTML/HTM, Markdown (MD) and text (TXT). Uploads are processed before they can be searched.",
         ],
       },
       {
@@ -93,7 +93,7 @@ export const docsPages: SitePage[] = [
       {
         heading: "Knowledge",
         body: [
-          "Upload PDF, DOCX, TXT and Markdown files. OraOne reads them, splits them into sections and searches them when a visitor asks a question.",
+          "Upload PDF, Word (DOCX), Excel (XLSX/XLSM), PowerPoint (PPTX), CSV, JSON, HTML/HTM, Markdown (MD) and text (TXT) files. OraOne reads them, splits them into sections and searches them when a visitor asks a question.",
         ],
       },
       {
@@ -104,7 +104,9 @@ export const docsPages: SitePage[] = [
       },
       {
         heading: "Models",
-        body: ["Choose a model for each assistant. The models available depend on your plan."],
+        body: [
+          "Each assistant answers with the model configured for it. OraOne is in free beta with billing off, so there are no paid plans to choose between; free-beta usage caps apply instead.",
+        ],
       },
     ],
     next: { label: "Add to your website", to: "/docs/integrations" },
@@ -130,7 +132,10 @@ export const docsPages: SitePage[] = [
         body: [
           "After the script loads, window.OraOne is available. Use open(), close(), toggle(), send(text), identify(context) and destroy().",
         ],
-        list: ["window.OraOne.open();", "window.OraOne.identify({ plan: 'pro' }); // no secrets"],
+        list: [
+          "window.OraOne.open();",
+          "window.OraOne.identify({ segment: 'retail' }); // no secrets",
+        ],
       },
       {
         heading: "Option 3: React or Next.js",
@@ -219,7 +224,7 @@ export const docsPages: SitePage[] = [
   {
     kind: "hub",
     path: "/help",
-    title: "Help center | OraOne",
+    title: "Help centre | OraOne",
     eyebrow: "Help",
     lead: "Find answers, or contact the team if you are stuck.",
     cards: [

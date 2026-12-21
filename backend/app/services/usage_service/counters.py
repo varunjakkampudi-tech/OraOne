@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.usage import UsageCounter
@@ -68,7 +69,7 @@ async def record_counter(
     amount: int,
     granularity: str = "day",
 ) -> int:
-    """Unconditionally add ``amount`` to an arbitrary counter bucket."""
+    """Add ``amount`` to an arbitrary counter bucket, clamped at zero."""
     if amount == 0:
         return 0
     period = period_key(granularity)
@@ -79,11 +80,14 @@ async def record_counter(
             organization_id=organization_id,
             metric=metric[:60],
             period=period,
-            value=amount,
+            value=max(0, amount),
         )
         .on_conflict_do_update(
             constraint="uq_usage_counters_org_metric_period",
-            set_={"value": UsageCounter.value + amount, "updated_at": _now()},
+            set_={
+                "value": func.greatest(UsageCounter.value + amount, 0),
+                "updated_at": _now(),
+            },
         )
         .returning(UsageCounter.value)
     )

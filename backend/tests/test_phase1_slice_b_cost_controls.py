@@ -224,11 +224,11 @@ def _recording_meters(monkeypatch, *, refuse: str | None = None):
     reserved: list[tuple[str, int]] = []
     settled: list[tuple[str, int, int]] = []
 
-    async def _reserve(_session, _org, metric, amount):
+    async def _reserve(_session, _org, metric, amount, **_kwargs):
         reserved.append((metric, amount))
         return metric != refuse
 
-    async def _settle(_session, _org, metric, reserved_amount, actual):
+    async def _settle(_session, _org, metric, reserved_amount, actual, **_kwargs):
         settled.append((metric, reserved_amount, actual))
 
     monkeypatch.setattr(usage_reservations, "reserve_metered", _reserve)

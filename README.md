@@ -27,11 +27,7 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Honest status (internal ~90% / overall ~75%, 21 December 2026):** internal
-> covers the code, wording, tests and repository in this checkout; overall also
-> counts the paused gates below (legal approval, provider activation and
-> production deployment). Both are tracking estimates against the full
-> deployment-ready definition — not marketing claims and not 100%. The code is built
+> **Current status:** The code is built
 > and tested, and a static preview is live at
 > [oraone.in](https://oraone.in) (GitHub Pages), but there is no production backend
 > server yet, so nothing here is live for customers today. Sign-up is **closed** until the
@@ -48,8 +44,8 @@ the team instead of inventing an answer.
 > Telugu-language chat are **roadmap**, not live features. The sample workspace
 > (`/app`) uses example data only and is labelled as a demo.
 >
-> **Design:** Theme v3 (white / ink / indigo, Inter everywhere — the owner-selected
-> "Muse 1" Stripe-like direction, selected 18 December 2026) is applied across the
+> **Design:** Theme v3 (white/ink/indigo) — Inter everywhere, owner-selected
+> 18 December 2026 — is applied across the
 > marketing site and Studio; it supersedes the earlier Ink & Amber theme. Tokens live
 > in `src/styles.css` and `src/styles/design-system.css`.
 >

@@ -29,6 +29,7 @@ export default defineConfig({
     "seo.spec.ts",
     "links.spec.ts",
     "responsive.spec.ts",
+    "controls.spec.ts",
   ],
   fullyParallel: true,
   // The dev server compiles each route on first visit, so allow generous time.

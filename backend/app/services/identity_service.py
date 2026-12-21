@@ -29,6 +29,10 @@ from app.database.repositories.organization_repository import (
 from app.database.repositories.user_repository import UserRepository
 
 
+class IdentityAccountDisabledError(ValueError):
+    """The account exists but is disabled; safe to report as-is to its owner."""
+
+
 class IdentityResult(NamedTuple):
     user: User
     organization: Organization
@@ -112,7 +116,7 @@ class IdentityService:
         is_new_user = existing is None
         if existing is not None and existing.status.value != "active":
             # A disabled account must not provision or re-enter a workspace.
-            raise ValueError("This account has been disabled.")
+            raise IdentityAccountDisabledError("This account has been disabled.")
 
         user = await self.users.upsert_identity(
             auth_subject=auth_subject,

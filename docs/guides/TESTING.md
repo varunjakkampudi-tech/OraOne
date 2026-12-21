@@ -89,7 +89,7 @@ skips them cleanly when none is reachable. CI runs them against a pgvector servi
 CI's backend job enforces three gates, all configured in `backend/pyproject.toml`:
 
 - **Types (mypy).** `mypy app/core app/providers app/database app/schemas
-  app/middleware app/connectors app/emails` must stay error-free, with
+app/middleware app/connectors app/emails` must stay error-free, with
   `warn_unused_ignores` on so stale `# type: ignore` comments fail the build.
   `mypy app` currently reports only the known errors in
   `app/services/authorization.py`, where an optional session/organization can

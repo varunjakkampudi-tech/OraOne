@@ -16,9 +16,9 @@ secret store or environment file.
 This is the single source of truth for environment variables. [docs/CONFIGURATION.md](../CONFIGURATION.md)
 and [guides/ENVIRONMENT.md](../guides/ENVIRONMENT.md) only point here.
 
-Checked against commit `e6f8237` on branch `feat/product1-launch` (clean working tree when written).
-All 93 keys in `backend/app/core/config_registry.py` appear in this page, and no name here is
-missing from the code. Section 13 lists names the code reads without a registry entry.
+Checked against the source when written; re-verify names and defaults against
+`backend/app/core/config_registry.py` and the code before relying on a value here.
+Section 13 lists names the code reads without a registry entry.
 
 ## How to read the tables
 
@@ -251,8 +251,8 @@ That file must exist on the server.
 
 ## 16. Operator scripts and migrations
 
-Script paths are relative to `backend/`.
-which is at the repository root.
+Script paths are relative to `backend/`, except `scripts/backup.sh`, which is
+at the repository root.
 
 | Variable                                                            | Used by                                                                                   | Notes                                                                                                                                                                                                                                          |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -285,7 +285,8 @@ Set these deliberately on every production server:
 - `REDIS_URL`. Without it, rate limits, sign-in codes and OAuth state fail closed.
 - `FRONTEND_URL` and `APP_URL`. Without them, links point to `localhost`.
 - `UPLOAD_DIR`. Without it, uploads go to `/tmp`.
-- `SMTP_HOST` and the SMTP credentials. Without them, nobody can sign in.
+- Sign-in mail: `RESEND_API_KEY` (primary) or `SMTP_HOST` and the SMTP
+  credentials (fallback). Without either, nobody can sign in.
 - Each OAuth `*_REDIRECT_URI` you use. Without them, callbacks point to `localhost`.
 - `INTEGRATIONS_ENCRYPTION_KEY`. Without it, the key is derived from the JWT or
   `SECRET_KEY` value. Rotating that value then makes stored integration tokens and

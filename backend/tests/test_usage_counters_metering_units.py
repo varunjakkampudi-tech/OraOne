@@ -229,17 +229,26 @@ async def test_metered_value_defaults_to_zero() -> None:
     )
 
 
-async def test_resource_count_members_only_active_seats() -> None:
-    session = FakeSession(scalars=[4])
-    assert await metering._resource_count(session, ORG, "users") == 4
-    sql = str(
+async def test_resource_count_users_counts_active_plus_pending_invites() -> None:
+    # 3 active members + 2 pending unexpired invitations = 5 seats in use.
+    session = FakeSession(scalars=[3, 2])
+    assert await metering._resource_count(session, ORG, "users") == 5
+    active_sql = str(
         session.scalar_statements[0].compile(
             dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
         )
     )
-    assert "organization_members" in sql
-    assert "status" in sql  # active-seat filter
-    assert "deleted_at IS NULL" in sql
+    assert "organization_members" in active_sql
+    assert "status" in active_sql  # active-seat filter
+    assert "deleted_at IS NULL" in active_sql
+    pending_sql = str(
+        session.scalar_statements[1].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "organization_invitations" in pending_sql
+    assert "pending" in pending_sql
+    assert "expires_at" in pending_sql  # only unexpired invites hold a seat
 
 
 async def test_resource_count_agents_and_none() -> None:

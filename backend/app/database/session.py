@@ -47,6 +47,47 @@ def _build_url() -> str:
     return f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{name}"
 
 
+def _pool_setting(env_key: str, default: int, *, minimum: int) -> int:
+    """Parse a pool sizing env var; invalid/too-small values use the default.
+
+    A mistyped value must never silently become an unbounded (or zero)
+    pool. Defaults are deliberately small: every gunicorn worker and the
+    background worker process owns its own pool, so per-process
+    ``pool_size + max_overflow`` multiplies across processes and must stay
+    well under Postgres ``max_connections`` (60 in docker-compose.prod.yml:
+    up to 8 API workers + 1 background worker + migrations, at the
+    2 + 3 default, peak at 45 connections).
+    """
+    raw = os.environ.get(env_key, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        log.warning("ignoring invalid %s=%r; using %d", env_key, raw, default)
+        return default
+    if value < minimum:
+        log.warning(
+            "ignoring %s=%d below minimum %d; using %d",
+            env_key,
+            value,
+            minimum,
+            default,
+        )
+        return default
+    return value
+
+
+def pool_settings() -> dict[str, int]:
+    """Effective per-process pool sizing (env-driven, small defaults)."""
+    return {
+        "pool_size": _pool_setting("DB_POOL_SIZE", 2, minimum=1),
+        "max_overflow": _pool_setting("DB_MAX_OVERFLOW", 3, minimum=0),
+        "pool_timeout": _pool_setting("DB_POOL_TIMEOUT_SECONDS", 10, minimum=1),
+        "pool_recycle": _pool_setting("DB_POOL_RECYCLE_SECONDS", 1800, minimum=60),
+    }
+
+
 engine: Optional[AsyncEngine] = None
 AsyncSessionLocal: Optional[async_sessionmaker[AsyncSession]] = None
 
@@ -57,13 +98,15 @@ def init_engine(echo: bool = False) -> AsyncEngine:
     if engine is not None:
         return engine
     url = _build_url()
+    sizing = pool_settings()
     engine = create_async_engine(
         url,
         echo=echo,
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=10,
-        pool_recycle=1800,
+        pool_size=sizing["pool_size"],
+        max_overflow=sizing["max_overflow"],
+        pool_timeout=sizing["pool_timeout"],
+        pool_recycle=sizing["pool_recycle"],
         # Fail fast (5 s) instead of waiting on a private-VPC IP for 60+ s.
         connect_args={"timeout": 5},
     )
@@ -72,7 +115,7 @@ def init_engine(echo: bool = False) -> AsyncEngine:
         expire_on_commit=False,
         class_=AsyncSession,
     )
-    log.info("Postgres engine initialised (url=%s)", _redact(url))
+    log.info("Postgres engine initialised (url=%s pool=%s)", _redact(url), sizing)
     return engine
 
 

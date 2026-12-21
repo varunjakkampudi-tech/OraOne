@@ -10,10 +10,29 @@
 ## Pages
 
 - [Home](https://oraone.in/): what OraOne does today
+- [About](https://oraone.in/about): the current product, and what is roadmap
+- [Changelog](https://oraone.in/changelog): what has changed, release by release; no public release yet
+- [Contact](https://oraone.in/contact): request free-beta access or ask a question
+- [Sample demo](https://oraone.in/demo): how the assistant, inbox and lead capture fit together, with example data
+- [Documentation](https://oraone.in/docs): setup, website install, API and webhooks
+- [Assistants and knowledge](https://oraone.in/docs/ai-chat): how instructions and uploaded documents are used to answer
+- [REST API](https://oraone.in/docs/api): send a message from your own server and receive the answer as JSON
+- [Quick start](https://oraone.in/docs/getting-started): from requesting access to a chat on your website
+- [Add to your website](https://oraone.in/docs/integrations): script tag, browser SDK or React component
+- [Webhooks](https://oraone.in/docs/webhooks): receive OraOne events at your own HTTPS endpoint
 - [Features](https://oraone.in/features): built, building and roadmap, each labelled
-- [Pricing](https://oraone.in/pricing): free beta, no paid checkout
-- [AI Chat product](https://oraone.in/products/ai-chat): the current product
-- [Docs](https://oraone.in/docs): setup, website install, API and webhooks
-- [Security](https://oraone.in/security): how accounts and business data are protected
-- [Roadmap](https://oraone.in/roadmap): development, planned and long-term vision
-- [Contact](https://oraone.in/contact): request access or ask a question
+- [Help centre](https://oraone.in/help): answers to common questions and how to get support
+- [Contact support](https://oraone.in/help/contact): tell the team what went wrong
+- [Integrations](https://oraone.in/integrations): what connects today and what is only planned
+- [Platform](https://oraone.in/platform): how the assistant, inbox and team handover fit together
+- [Pricing](https://oraone.in/pricing): free beta, no paid checkout, no payment details collected
+- [Products](https://oraone.in/products): the one product built so far, with everything else labelled by status
+- [AI Chat](https://oraone.in/products/ai-chat): the current product — answers from your documents, lead capture, team inbox
+- [Roadmap](https://oraone.in/roadmap): in development, planned and long-term vision; no dates promised
+- [Security](https://oraone.in/security): how accounts and business information are protected today
+- [Solutions](https://oraone.in/solutions): how businesses use an assistant day to day
+- [Customer support](https://oraone.in/solutions/customer-support): answer common questions, pass the rest to your team
+- [Lead generation](https://oraone.in/solutions/lead-generation): capture and score enquiries in the chat
+- [Sales](https://oraone.in/solutions/sales): answer product questions and record what each prospect needs
+- [Small business](https://oraone.in/solutions/small-business): a front desk that is open outside working hours
+- [Status](https://oraone.in/status): beta status, and what is not published yet
