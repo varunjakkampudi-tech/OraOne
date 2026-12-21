@@ -50,7 +50,7 @@ export const USE_CASE_PHOTOS: Record<string, UseCasePhoto> = {
     src: `${PHOTOS}/dental-clinic.webp`,
     alt: "Patient with toothache speaking to the receptionist at a dental clinic front desk",
   },
-  "Plumbing and heating": {
+  "Plumbing services": {
     src: `${PHOTOS}/plumbing-repair.webp`,
     alt: "Plumber's hands fitting steel pipework under a sink",
   },
@@ -62,13 +62,13 @@ export const USE_CASE_PHOTOS: Record<string, UseCasePhoto> = {
     src: `${PHOTOS}/online-shop-packing.webp`,
     alt: "Online shop owner packing orders into boxes beside a laptop",
   },
-  "Accountancy or law practice": {
+  "CA or law practice": {
     src: `${PHOTOS}/professional-practice.webp`,
     alt: "Professional adviser reviewing documents with clients at an office table",
   },
-  "Letting agency": {
+  "Real estate agency": {
     src: `${PHOTOS}/letting-agency.webp`,
-    alt: "Letting agent holding up house keys at the front door of a home",
+    alt: "Real estate agent holding up house keys at the front door of a home",
   },
 };
 

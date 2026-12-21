@@ -9,55 +9,84 @@ import { Eyebrow, PrimaryLink, SecondaryLink, Section } from "./templates-primit
 
 /** A visitor conversation on a website, with example data. Shows the cited answer and the saved lead. */
 export function ChatDemo() {
+  const stats = [
+    ["Conversations", "128", "Sample"],
+    ["Leads captured", "46", "Sample"],
+    ["Requests", "23", "Sample"],
+    ["Missed", "0", "Handled"],
+  ];
   return (
-    <figure
-      className="overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
-      aria-label="Example visitor conversation on a clinic website, using sample data"
-    >
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-3.5">
-        <span className="flex items-center gap-2.5 font-semibold">
-          <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
-            <MessageSquare className="size-4" aria-hidden="true" />
+    <div className="relative">
+      <figure
+        className="selected-panel"
+        aria-label="Example OraOne front desk dashboard using sample data"
+      >
+        <figcaption className="selected-panel-top">
+          <span>OraOne · Live today</span>
+          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold">
+            Sample data
           </span>
-          Clinic website chat
-        </span>
-        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-foreground/80">
-          Sample data
-        </span>
-      </figcaption>
-      <div className={`flex flex-col gap-4 p-5 ${TYPE.body} sm:p-5`}>
-        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
-          What are your opening hours on Saturday?
-        </p>
-        <div className="max-w-[90%]">
-          <p className="rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5">
-            We are open from 9am to 1pm on Saturdays.
-          </p>
-          <p className="mt-1.5 flex items-center gap-1.5 pl-1 text-sm text-muted-foreground">
-            <BookOpen className="size-3.5" aria-hidden="true" />
-            Source: clinic FAQ
-          </p>
+        </figcaption>
+        <div className="selected-panel-body">
+          <div className="selected-side" aria-hidden="true">
+            <span className="active">Overview</span>
+            <span>Conversations</span>
+            <span>Leads</span>
+            <span>Requests</span>
+            <span>Website chat</span>
+            <span>Knowledge</span>
+            <span>Automations</span>
+            <span>Settings</span>
+          </div>
+          <div className="selected-main">
+            <div className="selected-stats">
+              {stats.map(([a, b, c]) => (
+                <div className="selected-stat" key={a}>
+                  {a}
+                  <b>{b}</b>
+                  <small>{c}</small>
+                </div>
+              ))}
+            </div>
+            <div className="selected-columns">
+              <div className="selected-card">
+                <b>Conversations</b>
+                {[
+                  ["Visitor A", "Saturday hours?", "Lead"],
+                  ["Visitor B", "Price list please", "Answered"],
+                  ["Visitor C", "Book a visit", "Request"],
+                ].map((r) => (
+                  <div className="selected-row" key={r[0]}>
+                    <span>
+                      <b>{r[0]}</b>
+                      <br />
+                      {r[1]}
+                    </span>
+                    <span>{r[2]}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="selected-card">
+                <b>Website chat</b>
+                <p className="bubble">Do you open on Saturdays?</p>
+                <p className="bubble me">Yes, 9am to 1pm. Source: clinic FAQ.</p>
+                <p className="bubble">Please take my details.</p>
+                <p className="bubble me">Done — lead saved to your inbox.</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
-          Can I book a clean and check-up?
+      </figure>
+      <aside className="selected-float" aria-hidden="true">
+        <b>New lead captured</b>
+        <p>
+          Website chat enquiry
+          <br />
+          Preferred time: Saturday
         </p>
-        <p className="max-w-[90%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5">
-          I can take your name, phone number and a preferred time. The team confirms the booking.
-        </p>
-        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground">
-          This is Visitor A. Call me on 555 0100 on Saturday morning.
-        </p>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
-          <span className="flex items-center gap-2 font-medium">
-            <CircleCheck className="size-5 text-primary" aria-hidden="true" />
-            Lead saved to the team inbox
-          </span>
-          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
-            New
-          </span>
-        </div>
-      </div>
-    </figure>
+        <span className="rounded-full bg-primary px-3 py-1 text-white">View lead</span>
+      </aside>
+    </div>
   );
 }
 
@@ -79,14 +108,20 @@ export function Hero({
   visual?: ReactNode;
 }) {
   return (
-    <section className="border-b border-border bg-background text-foreground">
-      <div
-        className={`${CONTAINER} grid items-center gap-8 py-12 md:py-16 lg:grid-cols-12 lg:py-16`}
-      >
-        <div className="min-w-0 lg:col-span-6">
+    <section className="selected-hero text-foreground">
+      <div className={`${CONTAINER} selected-hero-grid`}>
+        <div className="min-w-0">
           {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h1 className={`mt-5 ${TYPE.display}`}>{title}</h1>
-          <p className={`mt-6 max-w-xl ${TYPE.lead} text-muted-foreground`}>{lead}</p>
+          <h1 className="mt-5">
+            {title.includes("AI front desk") ? (
+              <>
+                Your <span className="accent">AI front desk</span> for Indian small businesses.
+              </>
+            ) : (
+              title
+            )}
+          </h1>
+          <p className="lead mt-6">{lead}</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
@@ -95,7 +130,7 @@ export function Hero({
             <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground">{note}</p>
           )}
         </div>
-        <div className="min-w-0 lg:col-span-6">{visual ?? <ChatDemo />}</div>
+        <div className="min-w-0">{visual ?? <ChatDemo />}</div>
       </div>
     </section>
   );

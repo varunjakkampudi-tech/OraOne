@@ -1,23 +1,25 @@
 # OraOne
 
-> OraOne is a website AI chat assistant that answers visitor questions from a
-> business's own documents, cites its sources, captures leads and puts every
-> conversation in one team inbox. It is in free beta; sign-up is closed until
-> legal approval, so access is by request. WhatsApp, voice calls and Telugu
-> chat are roadmap, not live features. Billing is off — no paid pricing has
-> been announced.
+> OraOne is an AI front desk for Indian small businesses and startups. Today
+> it works as website chat: it answers visitor questions from a business's
+> own documents, cites its sources, captures leads and puts every conversation
+> in one team inbox. It is in free beta — sign up free with a one-time email
+> code, no payment details. WhatsApp, voice calls and Telugu chat are
+> roadmap, not live features. Billing is off — no paid pricing has been
+> announced.
 
 ## Pages
 
 - [Home](https://oraone.in/): what OraOne does today
 - [About](https://oraone.in/about): the current product, and what is roadmap
 - [Changelog](https://oraone.in/changelog): what has changed, release by release; no public release yet
-- [Contact](https://oraone.in/contact): request free-beta access or ask a question
+- [Compare](https://oraone.in/compare): OraOne compared with AI helpdesk, live chat, agent builder and WhatsApp tools, with honest fit and switching checklist
+- [Contact](https://oraone.in/contact): ask a question, or sign up free with an email code
 - [Sample demo](https://oraone.in/demo): how the assistant, inbox and lead capture fit together, with example data
 - [Documentation](https://oraone.in/docs): setup, website install, API and webhooks
 - [Assistants and knowledge](https://oraone.in/docs/ai-chat): how instructions and uploaded documents are used to answer
 - [REST API](https://oraone.in/docs/api): send a message from your own server and receive the answer as JSON
-- [Quick start](https://oraone.in/docs/getting-started): from requesting access to a chat on your website
+- [Quick start](https://oraone.in/docs/getting-started): from free sign-up to a chat on your website
 - [Add to your website](https://oraone.in/docs/integrations): script tag, browser SDK or React component
 - [Webhooks](https://oraone.in/docs/webhooks): receive OraOne events at your own HTTPS endpoint
 - [Features](https://oraone.in/features): built, building and roadmap, each labelled
@@ -34,5 +36,5 @@
 - [Customer support](https://oraone.in/solutions/customer-support): answer common questions, pass the rest to your team
 - [Lead generation](https://oraone.in/solutions/lead-generation): capture and score enquiries in the chat
 - [Sales](https://oraone.in/solutions/sales): answer product questions and record what each prospect needs
-- [Small business](https://oraone.in/solutions/small-business): a front desk that is open outside working hours
+- [Small business](https://oraone.in/solutions/small-business): an AI front desk for Indian small businesses, open outside working hours
 - [Status](https://oraone.in/status): beta status, and what is not published yet

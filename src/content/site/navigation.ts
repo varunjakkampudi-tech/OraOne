@@ -29,6 +29,7 @@ export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
       { label: "Capabilities", to: "/products" },
       { label: "Integrations", to: "/integrations" },
       { label: "Pricing", to: "/pricing" },
+      { label: "Compare", to: "/compare" },
       { label: "Roadmap", to: "/roadmap" },
     ],
   },

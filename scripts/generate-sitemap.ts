@@ -12,7 +12,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isIndexablePath } from "../src/lib/oraone";
-import { SITE_URL } from "../src/lib/site";
+import { SITE_CONTENT_UPDATED, SITE_URL } from "../src/lib/site";
 import routeManifest from "../src/lib/route-manifest.json";
 
 /** Private areas: never in the sitemap, always disallowed in robots.txt. */
@@ -25,7 +25,9 @@ const paths = [...new Set(["/", ...routeManifest.map((route) => route.path)])]
   .filter((path) => !path.includes("$") && !isPrivatePath(path) && isIndexablePath(path))
   .sort((a, b) => a.localeCompare(b));
 
-const urls = paths.map((path) => `  <url><loc>${SITE_URL}${path}</loc></url>`);
+const urls = paths.map(
+  (path) => `  <url><loc>${SITE_URL}${path}</loc><lastmod>${SITE_CONTENT_UPDATED}</lastmod></url>`,
+);
 const xml = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

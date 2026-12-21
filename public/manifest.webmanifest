@@ -1,7 +1,7 @@
 {
   "name": "OraOne",
   "short_name": "OraOne",
-  "description": "AI chat for your website. Leads in your inbox.",
+  "description": "AI front desk for Indian small businesses. Answers from your documents, leads in your inbox.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

@@ -36,11 +36,16 @@ export function isIndexablePath(path: string) {
  * reconciles them, including Indian-English spelling for the help centre.
  */
 const TITLE_BY_PATH: Record<string, string> = {
-  "/about": "About",
+  "/about": "About — AI front desk for Indian businesses",
+  "/compare": "Compare OraOne with AI chat and WhatsApp tools",
   "/demo": "Sample demo",
+  "/features": "Features — website AI chat and lead capture",
   "/help": "Help centre",
-  "/platform": "Platform",
-  "/solutions": "Solutions",
+  "/platform": "Platform — assistant, inbox and human handover",
+  "/pricing": "Pricing — free beta, no payment details",
+  "/products/ai-chat": "AI Chat — answers from your documents, leads in your inbox",
+  "/solutions": "Solutions for Indian small businesses",
+  "/solutions/small-business": "AI front desk for small businesses",
 };
 
 /**
@@ -49,13 +54,15 @@ const TITLE_BY_PATH: Record<string, string> = {
  * AI chat + lead capture today, other channels roadmap, billing off.
  */
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
-  "/": "OraOne adds an AI chat assistant to your website that answers visitor questions from your own business documents, cites its sources and captures leads into one inbox.",
+  "/": "OraOne is an AI front desk for Indian small businesses and startups: website chat that answers from your documents, cites sources and captures leads.",
   "/about":
-    "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
+    "OraOne is an AI front desk for Indian small businesses, trained on your business documents, with lead capture and a team inbox. Everything else is roadmap.",
+  "/compare":
+    "Compare OraOne with Intercom, Zendesk, Freshdesk, Crisp, Tidio, Chatbase, Wati, AiSensy and other AI chat tools for Indian businesses.",
   "/changelog":
     "What has changed in OraOne, release by release, in plain language. No public release has been published yet, so this page says what to expect.",
   "/contact":
-    "Request free-beta access, ask about pricing, or ask anything else. Send the form or email founder@oraone.in directly.",
+    "Ask about OraOne or the free beta. Send the form, email founder@oraone.in, or sign up free with a one-time email code.",
   "/demo":
     "See how the OraOne assistant, team inbox and lead capture fit together, with clearly labelled example data.",
   "/docs":
@@ -84,7 +91,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/products":
     "One OraOne product is built so far: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its real status.",
   "/products/ai-chat":
-    "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
+    "The OraOne AI front desk: answers website visitors from your documents, shares the conversation with your team and captures every lead.",
   "/roadmap":
     "What is in development, what is planned and what is a long-term vision for OraOne. No dates are promised.",
   "/security":
@@ -98,7 +105,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/solutions/sales":
     "The OraOne assistant answers product questions from your material and records what each prospect needs.",
   "/solutions/small-business":
-    "Set OraOne up with your own information in one sitting, and keep answering customers while you work.",
+    "An AI front desk for Indian small businesses: set OraOne up with your own information and keep answering enquiries while you work.",
   "/privacy":
     "What information OraOne collects, why it is used, how long it is kept and how to export or delete it.",
   "/terms":
@@ -143,6 +150,27 @@ export function pageHead(title: string, routePath?: string) {
       ...(url ? [{ property: "og:url", content: url }] : []),
     ],
     links: url ? [{ rel: "canonical", href: url }] : [],
+    scripts:
+      publicPage && path && path !== "/"
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "OraOne", item: `${SITE_URL}/` },
+                  {
+                    "@type": "ListItem",
+                    position: 2,
+                    name: alignedTitle.split(" · ")[0],
+                    item: url,
+                  },
+                ],
+              }),
+            },
+          ]
+        : [],
   };
 }
 

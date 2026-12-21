@@ -4,7 +4,7 @@
 
 # OraOne
 
-**A website AI chat assistant that answers from your own documents — and captures the lead when it can't.**
+**An AI front desk for Indian small businesses and startups — answers website visitors from your own documents, and captures the lead when it can't.**
 
 [![CI](https://github.com/varunjakkampudi-tech/OraOne/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/varunjakkampudi-tech/OraOne/actions/workflows/ci.yml)
 [![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-4f46e5)](LICENSE)
@@ -13,13 +13,14 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.12-4f46e5)](https://fastapi.tiangolo.com)
 [![PostgreSQL + pgvector](https://img.shields.io/badge/PostgreSQL-pgvector-4f46e5)](https://github.com/pgvector/pgvector)
 
-<img src="public/og-image.png" alt="OraOne — website AI chat and lead capture" width="720" />
+<img src="public/og-image.png" alt="OraOne — AI front desk for Indian small businesses" width="720" />
 
 </div>
 
 OraOne is **Product 1: the OraOne AI Chat Platform**, and this repository is that product.
-North star: the simplest way for any business — especially a small, non-technical
-owner — to answer customers and capture leads in minutes, without help (see
+Wedge: Indian local businesses and startups first. North star: the simplest
+way for a small, non-technical owner to answer customers and capture leads in
+minutes, without help (see
 [decisions](docs/DECISIONS.md)).
 A business creates an assistant, teaches it from its own documents, tests it in a
 playground, embeds it on its website with one script tag, and then reviews conversations

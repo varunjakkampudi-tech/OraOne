@@ -39,11 +39,11 @@ type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
 const USE_CASE_ICON: Record<string, Icon> = {
   "Dental clinic": Stethoscope,
-  "Plumbing and heating": Wrench,
+  "Plumbing services": Wrench,
   "Fitness studio": Dumbbell,
   "Online shop": ShoppingBag,
-  "Accountancy or law practice": Scale,
-  "Letting agency": Home,
+  "CA or law practice": Scale,
+  "Real estate agency": Home,
 };
 
 const PRODUCT_ICON: Record<number, Icon> = {
