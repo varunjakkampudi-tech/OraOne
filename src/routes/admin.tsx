@@ -158,7 +158,7 @@ function AdminGate() {
   if (state.kind === "checking")
     return (
       <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true">
-        <p>Verifying your platform access…</p>
+        <p role="status">Verifying your platform access…</p>
       </main>
     );
 

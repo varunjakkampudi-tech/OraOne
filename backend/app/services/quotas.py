@@ -12,7 +12,8 @@ the next question: *"how much of X may they use?"*.
 Usage is measured from data the product already records (no new billing
 metrics):
 
-    * ``users``      — active organization members.
+    * ``users``      — active members plus pending unexpired invitations
+      (the same seat definition metering enforces).
     * ``projects``   — live (not soft-deleted) projects.
     * ``kb_size_mb`` — summed ``documents.file_size`` of live documents.
     * ``ai_requests``— ``ai_messages`` counter, summed over the current month.
@@ -39,7 +40,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.database.models.document import Document
-from app.database.models.organization_member import MemberStatus, OrganizationMember
 from app.database.models.project import Project
 from app.database.models.usage import UsageCounter
 
@@ -111,7 +111,7 @@ QUOTA_SPECS: dict[str, QuotaSpec] = {
         "Users",
         "seats",
         "total",
-        "Active member seats in the organization.",
+        "Seats in use: active members plus pending unexpired invitations.",
     ),
     QuotaKey.API_CALLS: QuotaSpec(
         QuotaKey.API_CALLS,
@@ -228,16 +228,11 @@ async def _current_usage(
         return await _counter_month_total(session, organization_id, "api_calls")
 
     if key == QuotaKey.USERS:
-        val = await session.scalar(
-            select(func.count())
-            .select_from(OrganizationMember)
-            .where(
-                OrganizationMember.organization_id == organization_id,
-                OrganizationMember.status == MemberStatus.active,
-                OrganizationMember.deleted_at.is_(None),
-            )
-        )
-        return int(val or 0)
+        # Same seat definition as metering: active members plus pending
+        # unexpired invitations, so the two quota paths cannot disagree.
+        from app.services.usage_service.metering import seat_usage
+
+        return await seat_usage(session, organization_id)
 
     if key == QuotaKey.PROJECTS:
         val = await session.scalar(

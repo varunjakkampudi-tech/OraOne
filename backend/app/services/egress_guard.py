@@ -123,6 +123,20 @@ def resolve_public_target(url: str, *, allow_plain_local: bool = False) -> Pinne
     )
 
 
+def pinned_stream(client: Any, method: str, target: PinnedTarget, **kwargs: Any) -> Any:
+    """Open a streaming request to a pinned target through an httpx client.
+
+    Same Host/SNI pinning as :func:`pinned_request`, for callers that must
+    bound the response body while reading it instead of buffering it whole.
+    Returns the client's stream context manager.
+    """
+    headers = {**(kwargs.pop("headers", None) or {}), **target.headers()}
+    extensions = {**(kwargs.pop("extensions", None) or {}), **target.extensions()}
+    return client.stream(
+        method, target.url, headers=headers, extensions=extensions, **kwargs
+    )
+
+
 async def pinned_request(
     client: Any, method: str, target: PinnedTarget, **kwargs: Any
 ) -> Any:

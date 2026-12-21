@@ -11,11 +11,13 @@ Both reuse the *exact* same downstream pipeline as file upload: we persist a
 :func:`process_document`, which chunks + embeds it. No new RAG logic.
 
 Security: the website fetcher is SSRF-guarded — only ``http``/``https`` public
-hosts are allowed; loopback, private, link-local and reserved IPs are rejected.
+hosts are allowed, each hop is pinned to the validated address (no DNS
+rebinding window), and loopback/private/link-local/reserved IPs are rejected.
 """
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Optional
 from urllib.parse import urljoin, urlparse
@@ -37,6 +39,11 @@ from app.schemas.knowledge import DocumentRead
 from app.services import quotas, storage
 from app.services.audit import audit
 from app.services.document_processing import compute_checksum, process_document
+from app.services.egress_guard import (
+    UnsafeDestinationError,
+    pinned_stream,
+    resolve_public_target,
+)
 from app.services.website_crawler import URLValidationError, validate_url
 
 router = APIRouter(tags=["knowledge-sources"])
@@ -91,22 +98,42 @@ def _guard_public_url(raw: str) -> str:
 
 
 async def _fetch_public_page(raw_url: str) -> tuple[str, str, bytes]:
-    """Fetch a bounded public page while validating every redirect hop.
+    """Fetch a bounded public page, pinned to a validated address per hop.
 
-    Following redirects in ``httpx`` without inspecting each target allows a
-    public URL to redirect the backend into loopback, private, or cloud
-    metadata networks. The URL validator is therefore applied before every
-    request. Streaming also prevents a hostile response from allocating an
-    unbounded body before the size cap is enforced.
+    Validating a hostname and then letting ``httpx`` resolve it again
+    leaves a DNS-rebinding window: the second answer can be loopback,
+    private, or cloud-metadata space. Each hop (including every redirect
+    target) is therefore resolved once through
+    :func:`resolve_public_target`, rejected unless every address is
+    public, and connected to by IP literal with the original Host header
+    and TLS SNI — the request itself never resolves the hostname.
+    Streaming keeps a hostile response from allocating an unbounded body
+    before the size cap is enforced.
     """
-    current = _guard_public_url(raw_url)
+    try:
+        current = validate_url(raw_url, require_safe_host=False)
+    except URLValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     async with httpx.AsyncClient(
         follow_redirects=False, timeout=_FETCH_TIMEOUT
     ) as client:
         for _ in range(5):
             try:
-                async with client.stream(
-                    "GET", current, headers={"User-Agent": "OraOneBot/1.0"}
+                target = await asyncio.to_thread(resolve_public_target, current)
+            except (UnsafeDestinationError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "URL host is not reachable on the public internet "
+                        "(or is a private address)."
+                    ),
+                ) from exc
+            try:
+                async with pinned_stream(
+                    client,
+                    "GET",
+                    target,
+                    headers={"User-Agent": "OraOneBot/1.0"},
                 ) as resp:
                     if resp.status_code in {301, 302, 303, 307, 308}:
                         location = resp.headers.get("location")
@@ -116,7 +143,10 @@ async def _fetch_public_page(raw_url: str) -> tuple[str, str, bytes]:
                                 detail="Redirect response has no location.",
                             )
                         try:
-                            current = validate_url(urljoin(current, location))
+                            current = validate_url(
+                                urljoin(current, location),
+                                require_safe_host=False,
+                            )
                         except URLValidationError as exc:
                             raise HTTPException(
                                 status_code=422, detail=str(exc)

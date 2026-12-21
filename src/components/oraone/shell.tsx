@@ -319,7 +319,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             >
               <span className="workspace-letter">{sample ? "A" : "S"}</span>
               <span>{workspace}</span>
-              <span className="production-tag">DEMO</span>
+              {sample && <span className="production-tag">DEMO</span>}
               <ChevronDown />
             </Button>
             {workspaceMenu && (
@@ -359,7 +359,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             }}
           >
             <Search />
-            <span>Search conversations, assistants, leads, workflows…</span>
+            <span>Search pages…</span>
             <kbd>⌘ K</kbd>
           </Button>
           <div className="top-actions">
@@ -420,12 +420,18 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               variant="topbar"
               size="icon"
               title="Notifications"
-              aria-label={`Notifications, ${sampleMetrics.unreadConversations} unread sample conversations`}
+              aria-label={
+                sample
+                  ? `Notifications, ${sampleMetrics.unreadConversations} unread sample conversations`
+                  : "Notifications"
+              }
               className="notification-control"
             >
               <Link to="/app/notifications">
                 <Bell />
-                <span className="notification-dot">{sampleMetrics.unreadConversations}</span>
+                {sample && (
+                  <span className="notification-dot">{sampleMetrics.unreadConversations}</span>
+                )}
               </Link>
             </Button>
             <div className="menu-anchor">
@@ -436,16 +442,18 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 aria-expanded={profileMenu}
                 onClick={() => setProfileMenu(!profileMenu)}
               >
-                <span className="avatar avatar-primary">AM</span>
+                <span className="avatar avatar-primary">{sample ? "AM" : "YA"}</span>
                 <span className="profile-label">
-                  <strong>Sample admin</strong>
-                  <small>WORKSPACE DEMO</small>
+                  <strong>{sample ? "Sample admin" : "Your account"}</strong>
+                  <small>{sample ? "WORKSPACE DEMO" : "WORKSPACE"}</small>
                 </span>
                 <ChevronDown />
               </Button>
               {profileMenu && (
                 <div className="floating-menu profile-menu">
-                  <p className="menu-caption">ALEX MERCER · SAMPLE ACCOUNT</p>
+                  <p className="menu-caption">
+                    {sample ? "ALEX MERCER · SAMPLE ACCOUNT" : "YOUR ACCOUNT"}
+                  </p>
                   <Button asChild variant="ghost" className="menu-item">
                     <Link to="/app/account/profile">
                       <Users />
@@ -478,21 +486,23 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             {sidebar}
           </DialogContent>
         </Dialog>
-        {sidebar}
+        <div className="hidden lg:contents">{sidebar}</div>
         <main id="workspace-content" tabIndex={-1} className="workspace-main pb-24 lg:pb-0">
-          <p
-            role="note"
-            className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
-          >
-            Sample demo workspace — example data only, nothing here is live.{" "}
-            <Link
-              to="/auth/sign-in"
-              className="font-semibold text-primary underline-offset-4 hover:underline"
+          {sample && (
+            <p
+              role="note"
+              className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
             >
-              Sign in
-            </Link>{" "}
-            to use your real workspace. New sign-ups open once our legal documents are approved.
-          </p>
+              Sample demo workspace — example data only, nothing here is live.{" "}
+              <Link
+                to="/auth/sign-in"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Sign in
+              </Link>{" "}
+              to use your real workspace. New sign-ups open once our legal documents are approved.
+            </p>
+          )}
           {children}
         </main>
         <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
@@ -543,6 +553,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         <BottomNav
           label="Workspace quick navigation"
           onMore={() => setMobileOpen(true)}
+          moreExpanded={mobileOpen}
           items={[
             { label: "Home", to: "/app", icon: LayoutDashboard, exact: true },
             { label: "Assistants", to: "/app/products/chat/assistants", icon: Bot },

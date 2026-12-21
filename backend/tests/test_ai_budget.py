@@ -50,7 +50,7 @@ async def test_unlimited_plan_always_reserves(monkeypatch):
     async def _plan_for(_session, _org):
         return SimpleNamespace(limits={"ai_tokens_per_month": -1})
 
-    async def _record(_session, _org, _metric, amount=1):
+    async def _record(_session, _org, _metric, amount=1, **_kwargs):
         recorded.append(amount)
         return amount
 
@@ -68,7 +68,7 @@ async def test_unlimited_plan_always_reserves(monkeypatch):
 async def test_settle_refunds_an_overestimate(monkeypatch):
     recorded: list[int] = []
 
-    async def _record(_session, _org, _metric, amount=1):
+    async def _record(_session, _org, _metric, amount=1, **_kwargs):
         recorded.append(amount)
         return 0
 
@@ -83,7 +83,7 @@ async def test_settle_refunds_an_overestimate(monkeypatch):
 async def test_settle_charges_an_underestimate(monkeypatch):
     recorded: list[int] = []
 
-    async def _record(_session, _org, _metric, amount=1):
+    async def _record(_session, _org, _metric, amount=1, **_kwargs):
         recorded.append(amount)
         return 0
 
@@ -101,7 +101,7 @@ async def test_failed_call_is_refunded_in_full(monkeypatch):
 
     settled: list[tuple[int, int]] = []
 
-    async def _settle(_session, _org, _metric, reserved, actual):
+    async def _settle(_session, _org, _metric, reserved, actual, **_kwargs):
         settled.append((reserved, actual))
 
     class _Failing:
@@ -287,11 +287,11 @@ async def test_monthly_refusal_returns_the_daily_reservation(monkeypatch):
     """If the monthly allowance refuses, the daily reservation is refunded."""
     calls: list[tuple[str, int]] = []
 
-    async def _reserve(_session, _org, metric, amount):
+    async def _reserve(_session, _org, metric, amount, **_kwargs):
         calls.append(("reserve", metric, amount))
         return metric == "ai_tokens_daily"
 
-    async def _settle(_session, _org, metric, reserved, actual):
+    async def _settle(_session, _org, metric, reserved, actual, **_kwargs):
         calls.append(("settle", metric, actual - reserved))
 
     monkeypatch.setattr(usage_reservations, "reserve_metered", _reserve)

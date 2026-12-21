@@ -21,19 +21,30 @@ export const products = [
   },
 ] as const;
 
-export function isIndexablePath(path: string) {
-  return (
-    !/^\/(app|admin|auth|onboarding|studio)(\/|$)/.test(path) &&
-    ![
-      "/reset-password",
-      "/privacy",
-      "/terms",
-      "/cookies",
-      "/acceptable-use",
-      "/refund-policy",
-    ].includes(path)
-  );
+/** Signed-in and account areas: never indexed, never given public social metadata. */
+export function isPrivatePath(path: string) {
+  return /^\/(app|admin|auth|onboarding|studio)(\/|$)/.test(path) || path === "/reset-password";
 }
+
+/** Draft legal pages: readable, but not indexed until approved. */
+const DRAFT_LEGAL_PATHS = ["/privacy", "/terms", "/cookies", "/acceptable-use", "/refund-policy"];
+
+export function isIndexablePath(path: string) {
+  return !isPrivatePath(path) && !DRAFT_LEGAL_PATHS.includes(path);
+}
+
+/**
+ * Head titles aligned with each page's H1 (the content title in src/content).
+ * Route files pass their older labels; this map is the single place that
+ * reconciles them, including Indian-English spelling for the help centre.
+ */
+const TITLE_BY_PATH: Record<string, string> = {
+  "/about": "About",
+  "/demo": "Sample demo",
+  "/help": "Help centre",
+  "/platform": "Platform",
+  "/solutions": "Solutions",
+};
 
 /**
  * One honest, page-specific search/social description per indexable route.
@@ -44,7 +55,8 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/": "OraOne adds an AI chat assistant to your website that answers visitor questions from your own business documents, cites its sources and captures leads into one inbox.",
   "/about":
     "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
-  "/changelog": "What has changed in OraOne, release by release, in plain language.",
+  "/changelog":
+    "What has changed in OraOne, release by release, in plain language. No public release has been published yet, so this page says what to expect.",
   "/contact":
     "Request free-beta access, ask about pricing, or ask anything else. Send the form or email founder@oraone.in directly.",
   "/demo":
@@ -55,13 +67,15 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/docs/api":
     "Send a message to an OraOne assistant from your own server and receive the answer as JSON.",
   "/docs/getting-started":
-    "In about ten minutes you can test an OraOne assistant and put it on your website.",
+    "Request access first while sign-up is closed. Once access opens, create an assistant, add your documents, test its answers and add it to your website.",
   "/docs/integrations":
     "Three ways to add OraOne chat to a site: a script tag for any site, the browser SDK, or a React component.",
-  "/docs/webhooks": "Receive OraOne events at your own endpoint when something happens.",
+  "/docs/webhooks":
+    "Receive OraOne events at your own HTTPS endpoint when something happens, with the available event names, delivery behaviour and retry limit explained.",
   "/features":
     "What the OraOne website chat assistant does today, what is still being built, and what is only on the roadmap — every feature with its real status.",
-  "/help": "Find answers about OraOne, or contact the team if you are stuck.",
+  "/help":
+    "Find answers about OraOne in the help centre, from getting started and adding chat to your website to sign-in codes and contacting support.",
   "/help/contact":
     "Tell the OraOne team what went wrong and what you expected. Please do not include passwords or API keys.",
   "/integrations":
@@ -76,7 +90,8 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
     "An OraOne assistant that answers from your documents, shares the conversation with your team and captures leads.",
   "/roadmap":
     "What is in development, what is planned and what is a long-term vision for OraOne. No dates are promised.",
-  "/security": "How OraOne protects accounts and business information today.",
+  "/security":
+    "How OraOne protects accounts and business information: passwordless sign-in, separation of business data, rate limits, and no certifications claimed yet.",
   "/solutions":
     "How businesses use an OraOne assistant day to day: support, lead generation, sales and small-business enquiries.",
   "/solutions/customer-support":
@@ -87,7 +102,8 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
     "The OraOne assistant answers product questions from your material and records what each prospect needs.",
   "/solutions/small-business":
     "Set OraOne up with your own information in one sitting, and keep answering customers while you work.",
-  "/status": "Beta status for OraOne AI Chat, and what is not published yet.",
+  "/status":
+    "Beta status for OraOne AI Chat: what is in free-beta testing today, what is not published yet, and why no uptime or incident history is claimed.",
 };
 
 export function pageHead(title: string, routePath?: string) {
@@ -98,13 +114,18 @@ export function pageHead(title: string, routePath?: string) {
       ? "/"
       : routeManifest.find((r) => r.title === normalizedTitle)?.path);
   const publicPage = path ? isIndexablePath(path) : false;
-  const description =
-    (path ? PAGE_DESCRIPTIONS[path] : undefined) ??
-    (publicPage
-      ? `${normalizedTitle} with OraOne — a website AI chat assistant that answers from your own documents and captures leads.`
-      : "Review the OraOne workspace preview. Live operations require verified access and connected services.");
-  const pageTitle = title.startsWith("OraOne —") ? title : `${title} · OraOne`;
-  const url = path && !path.includes("$") ? `${SITE_URL}${path}` : undefined;
+  const alignedTitle = (path ? TITLE_BY_PATH[path] : undefined) ?? title;
+  // Private pages get one neutral description and no canonical or og:url:
+  // nothing about the signed-in area is described for search or sharing,
+  // and the root head no longer supplies an og:url for them to inherit.
+  const description = publicPage
+    ? ((path ? PAGE_DESCRIPTIONS[path] : undefined) ??
+      `${alignedTitle.split(" · ")[0]} with OraOne — a website AI chat assistant that answers from your own documents and captures leads.`)
+    : path && DRAFT_LEGAL_PATHS.includes(path)
+      ? `${alignedTitle.split(" · ")[0]} for OraOne — a draft pending approval, not final until it has been reviewed and approved.`
+      : "Sign in to OraOne.";
+  const pageTitle = alignedTitle.startsWith("OraOne —") ? alignedTitle : `${alignedTitle} · OraOne`;
+  const url = publicPage && path && !path.includes("$") ? `${SITE_URL}${path}` : undefined;
   return {
     meta: [
       { title: pageTitle },
@@ -246,7 +267,7 @@ export const demoAssistants = [
 
 export const demoKnowledgeSources = [
   {
-    name: "Acme Help Center",
+    name: "Acme Help Centre",
     type: "Website",
     url: "help.sample.invalid",
     size: "84 pages",

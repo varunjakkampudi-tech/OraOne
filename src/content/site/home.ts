@@ -70,7 +70,7 @@ export const homePage: LandingPage = {
   steps: [
     {
       title: "Add your documents",
-      text: "Upload the PDF, Word, text or Markdown files your answers already live in — price lists, FAQs, policies, service details.",
+      text: "Upload the documents your answers already live in — price lists, FAQs, policies, service details — as PDF, Word, Excel, PowerPoint, CSV, JSON, HTML, Markdown or text files.",
     },
     {
       title: "Test the answers",

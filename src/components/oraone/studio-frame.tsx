@@ -384,6 +384,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       <BottomNav
         label="Studio quick navigation"
         onMore={() => setMenuOpen(true)}
+        moreExpanded={menuOpen}
         items={[
           { label: "Home", to: "/studio", icon: LayoutGrid, exact: true },
           { label: "Assistants", to: "/studio/assistants", icon: Bot },

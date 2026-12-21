@@ -24,8 +24,10 @@ rule that matters.
   formats exists in `security_service.redact_output`, but this review found it reached from
   the operations endpoints only, not from the chat reply path.
 - **Controls and accepted risks:** the controls with their source files, and the open items,
-  are listed in [SECURITY](../operations/SECURITY.md).
+  are listed in [operations/SECURITY.md](../operations/SECURITY.md). The threat
+  model is in [THREAT_MODEL](THREAT_MODEL.md), and row-level security in
+  [ROW-LEVEL-SECURITY](ROW-LEVEL-SECURITY.md).
 
 ## Reporting
 
-Report vulnerabilities privately using the process in [SECURITY.md](../../SECURITY.md).
+Report vulnerabilities privately using the process in the repository-root [SECURITY.md](../../SECURITY.md).

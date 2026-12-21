@@ -81,90 +81,104 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: SITE_TAGLINE },
-      {
-        name: "description",
-        content:
-          "OraOne adds an AI chat assistant to your website, answers visitor questions from your business knowledge, and captures leads into one inbox.",
-      },
-      { name: "author", content: "OraOne" },
-      { name: "theme-color", content: "#ffffff" },
-      { property: "og:site_name", content: "OraOne" },
-      { property: "og:locale", content: "en_IN" },
-      { property: "og:title", content: SITE_TAGLINE },
-      {
-        property: "og:description",
-        content:
-          "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://oraone.in/" },
-      { property: "og:image", content: "https://oraone.in/og-image.png" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      {
-        property: "og:image:alt",
-        content: SITE_TAGLINE,
-      },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: SITE_TAGLINE },
-      {
-        name: "twitter:description",
-        content:
-          "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
-      },
-      { name: "twitter:image", content: "https://oraone.in/og-image.png" },
-      { name: "twitter:image:alt", content: SITE_TAGLINE },
-    ],
-    links: [
-      // Self-hosted variable fonts (public/fonts); no Google Fonts request.
-      {
-        rel: "preload",
-        href: "/fonts/inter-var.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
-      },
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-    ],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "Organization",
-              "@id": "https://oraone.in/#organization",
-              name: "OraOne",
-              url: "https://oraone.in/",
-              logo: "https://oraone.in/favicon.svg",
-              email: "founder@oraone.in",
-              contactPoint: {
-                "@type": "ContactPoint",
+  head: ({ matches }) => {
+    // A not-found match renders NotFoundComponent under this root head, so
+    // the 404 page gets its own title and noindex here instead of inheriting
+    // the homepage title and description. Leaf routes override title and
+    // description for themselves; private leaves also drop canonical/og:url
+    // (see pageHead), and this root head deliberately sets no og:url for
+    // them to inherit — public leaves supply their own.
+    const notFound = matches.some((match) => match.status === "notFound" || match._notFound);
+    const title = notFound ? "Page not found · OraOne" : SITE_TAGLINE;
+    const description = notFound
+      ? "The page you are looking for does not exist or has been moved."
+      : "OraOne adds an AI chat assistant to your website, answers visitor questions from your business knowledge, and captures leads into one inbox.";
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title },
+        ...(notFound ? [{ name: "robots", content: "noindex, follow" }] : []),
+        {
+          name: "description",
+          content: description,
+        },
+        { name: "author", content: "OraOne" },
+        { name: "theme-color", content: "#ffffff" },
+        { property: "og:site_name", content: "OraOne" },
+        { property: "og:locale", content: "en_IN" },
+        { property: "og:title", content: title },
+        {
+          property: "og:description",
+          content: notFound
+            ? description
+            : "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
+        },
+        { property: "og:type", content: "website" },
+        { property: "og:image", content: "https://oraone.in/og-image.png" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content: SITE_TAGLINE,
+        },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        {
+          name: "twitter:description",
+          content: notFound
+            ? description
+            : "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
+        },
+        { name: "twitter:image", content: "https://oraone.in/og-image.png" },
+        { name: "twitter:image:alt", content: SITE_TAGLINE },
+      ],
+      links: [
+        // Self-hosted variable fonts (public/fonts); no Google Fonts request.
+        {
+          rel: "preload",
+          href: "/fonts/inter-var.woff2",
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous",
+        },
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+        { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                "@id": "https://oraone.in/#organization",
+                name: "OraOne",
+                url: "https://oraone.in/",
+                logo: "https://oraone.in/favicon.svg",
                 email: "founder@oraone.in",
-                contactType: "customer support",
+                contactPoint: {
+                  "@type": "ContactPoint",
+                  email: "founder@oraone.in",
+                  contactType: "customer support",
+                },
               },
-            },
-            {
-              "@type": "WebSite",
-              "@id": "https://oraone.in/#website",
-              name: "OraOne",
-              url: "https://oraone.in/",
-              publisher: { "@id": "https://oraone.in/#organization" },
-            },
-          ],
-        }),
-      },
-    ],
-  }),
+              {
+                "@type": "WebSite",
+                "@id": "https://oraone.in/#website",
+                name: "OraOne",
+                url: "https://oraone.in/",
+                publisher: { "@id": "https://oraone.in/#organization" },
+              },
+            ],
+          }),
+        },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -173,7 +187,7 @@ export const Route = createRootRoute({
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-IN">
       <head>
         <HeadContent />
       </head>

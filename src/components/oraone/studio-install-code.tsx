@@ -110,13 +110,12 @@ export function InstallPanel({ widget }: { widget: Widget }) {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Install options" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Install options" className="flex flex-wrap gap-2">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={tab === item.id}
+            aria-pressed={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`rounded-full border px-4 py-2 text-sm font-medium ${
               tab === item.id

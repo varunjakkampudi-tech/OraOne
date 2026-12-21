@@ -42,7 +42,6 @@ from app.schemas.team import (
 )
 from app.services import email_service
 from app.services import team_service
-from app.services import usage_service
 from app.services.audit import audit
 from app.database.models.organization import Organization
 
@@ -185,8 +184,9 @@ async def create_invitation(
     ctx: OrgContext = Depends(require_permission("team.manage")),
     session: AsyncSession = Depends(get_db),
 ) -> InviteCreateResponse:
-    # Phase 12 Module 2: enforce the plan's seat (users) quota before inviting.
-    await usage_service.enforce_quota(session, ctx.organization_id, "users")
+    # Seat quota (active members + pending unexpired invites) is enforced
+    # inside create_invitation, which knows whether this is a new invite
+    # or a refresh of one that already holds a seat.
     invite, raw_invite_token = await team_service.create_invitation(
         session,
         organization_id=ctx.organization_id,

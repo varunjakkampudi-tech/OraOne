@@ -32,14 +32,14 @@ test.describe("@regression website widget", () => {
     await expect(page.getByRole("heading", { name: `Add ${name} to your website` })).toBeVisible();
 
     await page.getByRole("button", { name: "Create chat widget" }).click();
-    const scriptTab = page.getByRole("tab", { name: "Script tag" });
-    await expect(scriptTab).toHaveAttribute("aria-selected", "true");
+    const scriptTab = page.getByRole("button", { name: "Script tag" });
+    await expect(scriptTab).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("pre code").first()).toContainText("data-widget-id=");
 
-    await page.getByRole("tab", { name: "Browser SDK" }).click();
+    await page.getByRole("button", { name: "Browser SDK" }).click();
     await expect(page.locator("pre code").first()).toContainText("window.OraOne");
 
-    await page.getByRole("tab", { name: "React / Next.js" }).click();
+    await page.getByRole("button", { name: "React / Next.js" }).click();
     await expect(page.locator("pre code").first()).toContainText("useEffect");
   });
 });

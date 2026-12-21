@@ -9,6 +9,28 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Wording, search metadata and documentation fixes (21 December 2026)
+
+- Private pages (signed-in, admin, auth and onboarding areas) now carry one
+  neutral description, "Sign in to OraOne.", with no canonical or `og:url`;
+  the root head no longer supplies a homepage `og:url` for them to inherit.
+  The 404 page has its own "Page not found" title and `noindex`. Head titles
+  for About, Sample demo, Platform, Solutions and Help centre now match each
+  page's heading, the document language is `en-IN`, and the short search
+  descriptions for Security, Status, Help centre, Changelog and Webhooks are
+  fuller. The route manifest keeps only path, title and family per route.
+- `llms.txt` lists all 27 sitemap pages; `security.txt` expires within a
+  year with `en-IN` and a policy link; the web app manifest uses the white
+  theme colour, an `id` and `en-IN`.
+- Documentation: the feature matrix is bannered as superseded for status and
+  linked from the documentation map with the other previously unlinked
+  documents; troubleshooting and configuration now state Resend-primary
+  sign-in mail with SMTP fallback; a broken sentence in the configuration
+  reference is fixed; stale security/threat-model/decisions paths are
+  corrected; the ten-minute setup claim is removed; model and plan wording
+  states that billing is off and no paid plans are offered in the free beta;
+  and the full document upload file types are listed.
+
 ### Home page punctuation (21 December 2026)
 
 - Use-case cards on the home page no longer show a doubled full stop
@@ -45,10 +67,10 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ### Status figures reconciled (21 December 2026)
 
-- README honest-status figures updated to internal ~90% / overall ~75%
-  to match the current tracking estimate after the row-level-security and
-  module-split work; paused gates (legal approval, provider activation,
-  production deployment) remain outside the internal figure.
+- README and product-portfolio status now quote the latest review scores
+  (internal 86 / overall 80) as review scores, not completion percentages;
+  paused gates (legal approval, provider activation, production deployment)
+  are excluded from the internal score and counted in the overall score.
 
 ### Public pages prerendered with page-specific metadata (21 December 2026)
 
@@ -310,7 +332,7 @@ everything below is under **Unreleased** until the first release is tagged.
   flagged by the CI security job. Production build, typecheck and the
   338-test unit suite pass on the upgraded toolchain.
 
-### Theme-match polish against the selected Muse 1 design (19 December 2026)
+### Theme-match polish against the selected Theme v3 (white/ink/indigo) design (19 December 2026)
 
 - Landing hero now matches the selected theme proportions: tighter headline,
   wider product panel with the lead-details column visible at desktop width,

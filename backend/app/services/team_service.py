@@ -33,6 +33,7 @@ from app.database.repositories.organization_member_repository import (
 )
 from app.database.repositories.team_repository import TeamRepository
 from app.services.token_service import hash_token
+from app.services.usage_service import metering as usage_metering
 
 INVITE_TTL_DAYS = 7
 
@@ -93,6 +94,17 @@ async def create_invitation(
 
     # Re-use / refresh an existing pending invite for the same email.
     invite = await repo.find_pending_invitation_by_email(email)
+    if invite is None or invite.expires_at <= _now():
+        # A new (or expired-and-refreshed) invite consumes a seat: active
+        # members plus other pending unexpired invites count against the
+        # plan limit. Refreshing a still-valid invite already holds its
+        # seat, so it is not charged again. The org row lock taken by
+        # enforce_seat_quota is held until the caller commits.
+        await usage_metering.enforce_seat_quota(
+            session,
+            organization_id,
+            exclude_invitation_id=invite.id if invite is not None else None,
+        )
     if invite is None:
         invite = OrganizationInvitation(organization_id=organization_id, email=email)
         session.add(invite)
@@ -172,15 +184,42 @@ async def accept_invitation(
         )
 
     members = OrganizationMemberRepository(session)
+    existing = await members.find(
+        organization_id=invite.organization_id, user_id=user.id
+    )
+    if (
+        existing is not None
+        and existing.status == MemberStatus.active
+        and existing.deleted_at is None
+    ):
+        # Already an active member: accepting must never overwrite their
+        # existing role (an invite minted for a lower/higher role is not
+        # a role-change path). Role changes go through update_member_role.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You are already a member of this organisation.",
+        )
+
+    # Re-check the seat quota at acceptance: the plan may have shrunk, or
+    # other seats may have been taken, since the invite was created. This
+    # invite already holds a seat, so it is excluded and charged as the
+    # one additional active member it becomes.
+    await usage_metering.enforce_seat_quota(
+        session,
+        invite.organization_id,
+        exclude_invitation_id=invite.id,
+    )
+
     member = await members.ensure_membership(
         organization_id=invite.organization_id,
         user_id=user.id,
         role=invite.role,
         invited_by_user_id=invite.invited_by_user_id,
     )
-    # If they already existed with a different role/status, normalise.
+    # A previously removed/invited member rejoins with the invited role.
     member.role = invite.role
     member.status = MemberStatus.active
+    member.deleted_at = None
     if member.joined_at is None:
         member.joined_at = _now()
 

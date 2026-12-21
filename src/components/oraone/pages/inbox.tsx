@@ -16,7 +16,11 @@ import { Notice, Empty } from "./shared";
 export function ConversationInbox({ pagePath }: { pagePath: string }) {
   const { sample } = useWorkspace();
   const route = useRouterState({ select: (s) => s.location.pathname });
-  const initial = demoConversations.find((c) => route.endsWith("/" + c.id)) || demoConversations[0];
+  const detailId = pagePath.includes("$conversationId")
+    ? route.split("/").filter(Boolean).at(-1)
+    : undefined;
+  const requested = detailId ? demoConversations.find((c) => c.id === detailId) : undefined;
+  const initial = requested ?? demoConversations[0];
   const [selected, setCurrent] = useState(initial);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All conversations");
@@ -38,6 +42,13 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
     setReply("");
   }
   if (!sample) return <Empty title="Your inbox is ready" />;
+  if (detailId && !requested)
+    return (
+      <Empty
+        title="Conversation not found"
+        text="This sample conversation does not exist. Check the link or choose a conversation from the inbox."
+      />
+    );
   return (
     <>
       <div className="inbox-toolbar">
@@ -47,6 +58,7 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
               variant="ghost"
               className={filter === f ? "segment-active" : ""}
               key={f}
+              aria-pressed={filter === f}
               onClick={() => setFilter(f)}
             >
               {f}
@@ -236,9 +248,21 @@ export function CustomersPage({ pagePath }: { pagePath: string }) {
     ? demoCustomers.filter((c) => c.status !== "Customer")
     : demoCustomers;
   const detail = pagePath.includes("$");
-  const customer = demoCustomers.find((c) => actual.endsWith("/" + c.id)) || demoCustomers[0];
-  if (!sample || !customer) return <Empty title="No customers yet" />;
-  if (detail)
+  const detailId = detail ? actual.split("/").filter(Boolean).at(-1) : undefined;
+  const customer = detailId ? records.find((c) => c.id === detailId) : undefined;
+  if (!sample) return <Empty title="No customers yet" />;
+  if (detail && !customer)
+    return (
+      <Empty
+        title={pagePath.startsWith("/app/leads") ? "Lead not found" : "Customer not found"}
+        text={
+          pagePath.startsWith("/app/leads")
+            ? "This sample lead does not exist. Check the link or choose a lead from the list."
+            : "This sample customer does not exist. Check the link or choose a customer from the list."
+        }
+      />
+    );
+  if (detail && customer)
     return (
       <>
         <Notice />

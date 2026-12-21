@@ -107,7 +107,7 @@ export const marketingProductPages: SitePage[] = [
       {
         id: "f2",
         title: "Knowledge uploads",
-        text: "PDF, Word, text and Markdown files.",
+        text: "PDF, Word (DOCX), Excel (XLSX/XLSM), PowerPoint (PPTX), CSV, JSON, HTML/HTM, Markdown (MD) and text (TXT) files.",
         status: "available",
       },
       {

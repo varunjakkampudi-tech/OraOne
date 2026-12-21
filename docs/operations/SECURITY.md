@@ -2,13 +2,13 @@
 
 This page lists the security controls that exist in the code, with the file that implements
 each one, and the risks that are accepted or still open. It is a summary for engineers and the
-owner. It is not a penetration test or a certification. The threat model and the rules for
-reporting a vulnerability are in [SECURITY-MODEL](../security/SECURITY-MODEL.md) and
-[SECURITY.md](../../SECURITY.md).
+owner. It is not a penetration test or a certification. The threat model is in
+[THREAT_MODEL](../security/THREAT_MODEL.md), the security model in
+[SECURITY-MODEL](../security/SECURITY-MODEL.md), and the rules for reporting a
+vulnerability are in the repository-root [SECURITY.md](../../SECURITY.md).
 
-First checked against commit `e6f8237` on branch `feat/product1-launch` by reading the code;
-Phase 1 hardening has landed since (see [CHANGELOG](../../CHANGELOG.md)), so re-verify controls
-against current code. Nothing on this page was tested against a production stack — there is no
+First checked by reading the code; hardening has landed since (see
+[CHANGELOG](../../CHANGELOG.md)), so re-verify controls against current code. Nothing on this page was tested against a production stack — there is no
 production server yet. Items marked **unverified** need a check once one is provisioned.
 
 ## 1. Controls in the code

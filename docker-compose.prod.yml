@@ -63,6 +63,14 @@ services:
         limits:
           cpus: "${POSTGRES_CPU_LIMIT:-1.0}"
           memory: ${POSTGRES_MEMORY_LIMIT:-1G}
+    # Explicit connection ceiling, sized for the app pools: up to 8 API
+    # workers + 1 background worker + the one-shot migrate job, each with
+    # DB_POOL_SIZE + DB_MAX_OVERFLOW connections (backend defaults 2 + 3),
+    # peak at 45. Raise this together with those values / GUNICORN_WORKERS.
+    command:
+      - postgres
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:-60}
     environment:
       POSTGRES_USER: oraone_admin
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}

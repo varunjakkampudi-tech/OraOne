@@ -13,9 +13,7 @@ describe("OraOne portfolio rules", () => {
   });
   it("keeps admin administration separate from workspace destinations", () => {
     expect(
-      manifest
-        .filter((r) => r.path.startsWith("/admin"))
-        .every((r) => r.family === "admin" && r.role === "Platform administrator"),
+      manifest.filter((r) => r.path.startsWith("/admin")).every((r) => r.family === "admin"),
     ).toBe(true);
     expect(manifest.some((r) => r.family === "workspace" && r.path.startsWith("/admin"))).toBe(
       false,

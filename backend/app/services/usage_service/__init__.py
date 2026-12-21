@@ -44,6 +44,8 @@ from app.services.usage_service.metering import (
     usage_snapshot,
     check_quota,
     enforce_quota,
+    enforce_seat_quota,
+    seat_usage,
 )
 from app.services.usage_service.reservations import (
     reserve_metered,
@@ -85,6 +87,8 @@ __all__ = [
     "usage_snapshot",
     "check_quota",
     "enforce_quota",
+    "enforce_seat_quota",
+    "seat_usage",
     "_metered_limit",
     "reserve_metered",
     "settle_metered",
