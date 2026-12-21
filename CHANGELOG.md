@@ -9,6 +9,16 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Visual regression gate (21 December 2026)
+
+- The screenshot gate now covers the tablet width (768) as well as phone
+  (390) and desktop (1280) for the home, sign-in and sample dashboard
+  layouts. All baselines were recaptured, so the per-test pixel
+  tolerances that covered stale wording are removed and the comparison
+  is exact again. A screenshot-only stylesheet suppresses the heading
+  focus outline, whose timing made captures flaky; focus visibility
+  remains covered by the accessibility and controls suites.
+
 ### Backend isolation and egress hardening (21 December 2026)
 
 - Idempotency keys are scoped to the project, transient failures and
