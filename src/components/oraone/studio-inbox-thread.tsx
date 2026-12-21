@@ -57,12 +57,12 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
 
   useEffect(() => {
     let cancelled = false;
-    setError("");
     Promise.all([getConversation(conversationId), listMessages(conversationId)])
       .then(([found, rows]) => {
         if (cancelled) return;
         setConversation(found);
         setMessages(rows);
+        setError("");
       })
       .catch((err) => {
         if (cancelled) return;

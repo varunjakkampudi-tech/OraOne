@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { messageOf } from "@/lib/api/client";
 import {
   KNOWLEDGE_POLL_INTERVAL_MS,
@@ -83,11 +83,11 @@ export function KnowledgePage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setBasesError("");
     listKnowledgeBases(workspace.id)
       .then(({ items }) => {
         if (cancelled) return;
         setBases(items);
+        setBasesError("");
         setKbId((current) =>
           items.some((b) => b.id === current) ? current : (items[0]?.id ?? ""),
         );
@@ -104,12 +104,12 @@ export function KnowledgePage() {
   useEffect(() => {
     if (!kbId) return;
     let cancelled = false;
-    setDocsError("");
     listDocuments(kbId)
       .then((res) => {
         if (cancelled) return;
         setDocs(res.items);
         setDocsTotal(res.total);
+        setDocsError("");
       })
       .catch((err) => {
         if (!cancelled) setDocsError(messageOf(err, "Couldn't load documents."));
@@ -123,10 +123,11 @@ export function KnowledgePage() {
   useEffect(() => {
     if (!kbId || !workspace.id) return;
     let cancelled = false;
-    setWebsitesError("");
     listWebsites(workspace.id, kbId)
       .then((res) => {
-        if (!cancelled) setWebsites(res.items);
+        if (cancelled) return;
+        setWebsites(res.items);
+        setWebsitesError("");
       })
       .catch((err) => {
         if (!cancelled) setWebsitesError(messageOf(err, "Couldn't load websites."));
@@ -143,28 +144,35 @@ export function KnowledgePage() {
   const polling =
     (docs !== null && hasProcessingDocuments(docs)) ||
     (websites !== null && hasCrawlingWebsites(websites));
-  const pollTarget = useRef({ kbId, workspaceId: workspace.id });
-  pollTarget.current = { kbId, workspaceId: workspace.id };
   useEffect(() => {
-    if (!polling) return;
+    if (!polling || !kbId) return;
+    // The interval is recreated when the folder or workspace changes, and
+    // in-flight polls are dropped, so a late response for the previous
+    // folder can never overwrite the folder now on screen.
+    let cancelled = false;
+    const workspaceId = workspace.id;
     const timer = setInterval(() => {
       if (document.hidden) return;
-      const { kbId: kb, workspaceId } = pollTarget.current;
-      if (!kb) return;
-      listDocuments(kb)
+      listDocuments(kbId)
         .then((res) => {
+          if (cancelled) return;
           setDocs(res.items);
           setDocsTotal(res.total);
         })
         .catch(() => undefined);
       if (workspaceId) {
-        listWebsites(workspaceId, kb)
-          .then((res) => setWebsites(res.items))
+        listWebsites(workspaceId, kbId)
+          .then((res) => {
+            if (!cancelled) setWebsites(res.items);
+          })
           .catch(() => undefined);
       }
     }, KNOWLEDGE_POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [polling]);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [polling, kbId, workspace.id]);
 
   function selectBase(id: string) {
     setKbId(id);

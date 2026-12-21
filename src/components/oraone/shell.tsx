@@ -434,7 +434,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 className="profile-control"
                 aria-haspopup="menu"
                 aria-expanded={profileMenu}
-                aria-label="Sample admin, workspace demo account menu"
                 onClick={() => setProfileMenu(!profileMenu)}
               >
                 <span className="avatar avatar-primary">AM</span>

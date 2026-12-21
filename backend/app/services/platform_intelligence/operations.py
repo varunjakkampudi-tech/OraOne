@@ -24,12 +24,9 @@ from app.services.platform_intelligence.common import (
 )
 
 
-INDUSTRY_BASELINE = {
-    "conversion_rate": 18.0,  # % conversations → lead
-    "avg_duration_seconds": 210,
-    "quality": 78.0,
-    "lead_score": 55.0,
-}
+# No external benchmark figures are shown: there is no sourced industry
+# baseline, so metrics report only measured values and the last-month
+# comparison from this platform's own data.
 
 
 async def benchmarking(session: AsyncSession) -> dict[str, Any]:
@@ -109,29 +106,21 @@ async def benchmarking(session: AsyncSession) -> dict[str, Any]:
             "metric": "Conversion rate",
             "unit": "%",
             "value": conversion,
-            "industry": INDUSTRY_BASELINE["conversion_rate"],
             "last_month": prev_conversion,
-            "vs_industry": _delta(conversion, INDUSTRY_BASELINE["conversion_rate"]),
             "vs_last_month": _delta(conversion, prev_conversion),
         },
         {
             "metric": "Avg call duration",
             "unit": "s",
             "value": _round(avg_duration, 0),
-            "industry": INDUSTRY_BASELINE["avg_duration_seconds"],
             "last_month": None,
-            "vs_industry": _delta(
-                avg_duration, INDUSTRY_BASELINE["avg_duration_seconds"]
-            ),
             "vs_last_month": None,
         },
         {
             "metric": "Avg lead score",
             "unit": "",
             "value": _round(avg_lead_score, 0),
-            "industry": INDUSTRY_BASELINE["lead_score"],
             "last_month": None,
-            "vs_industry": _delta(avg_lead_score, INDUSTRY_BASELINE["lead_score"]),
             "vs_last_month": None,
         },
     ]

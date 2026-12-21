@@ -40,7 +40,7 @@ export const docsPages: SitePage[] = [
     path: "/docs/getting-started",
     title: "Quick start | OraOne docs",
     group: "Get started",
-    lead: "Sign-up is closed until legal approval, so request access first. Once access opens, in about ten minutes you can test an assistant and put it on your site.",
+    lead: "Sign-up is closed until legal approval, so request access first. Once access opens, in one short sitting you can test an assistant and put it on your site.",
     sections: [
       {
         heading: "1. Sign in",
@@ -141,7 +141,7 @@ export const docsPages: SitePage[] = [
       {
         heading: "Allowed websites",
         body: [
-          "List the domains that may show the chat, one per line. Leave the list empty to allow any site.",
+          "List each website that may show the chat, one per line. In production, an empty list blocks the chat everywhere.",
         ],
       },
     ],
@@ -211,7 +211,7 @@ export const docsPages: SitePage[] = [
       {
         heading: "Delivery and retries",
         body: [
-          "Each event is sent as a JSON request. If your endpoint does not respond successfully, OraOne retries a failed delivery up to five times before it stops and records the failure.",
+          "Each event is sent as a JSON request. If your endpoint does not respond successfully, OraOne tries up to five times in total, then stops and records the failure.",
         ],
       },
     ],
@@ -225,7 +225,7 @@ export const docsPages: SitePage[] = [
     cards: [
       {
         title: "Quick start",
-        text: "Set up an assistant in about ten minutes.",
+        text: "Set up an assistant in one short sitting.",
         to: "/docs/getting-started",
       },
       {

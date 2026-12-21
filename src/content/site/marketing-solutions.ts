@@ -124,7 +124,7 @@ export const marketingSolutionPages: SitePage[] = [
     faqs: [
       {
         q: "Can leads go to my CRM?",
-        a: "Yes, through webhooks that send a lead event to your endpoint.",
+        a: "Yes — OraOne can automatically send each new lead to your CRM or another system your developer connects.",
       },
     ],
     cta: {
@@ -189,7 +189,7 @@ export const marketingSolutionPages: SitePage[] = [
     eyebrow: "Solution",
     hero: {
       title: "A front desk that is open outside hours",
-      lead: "Set it up in an afternoon with your own information, and keep answering customers while you work.",
+      lead: "Set it up with your own information — most owners finish the basics in one sitting — and keep answering customers while you work.",
       primary: SIGNUP,
       secondary: SAMPLE,
     },
@@ -197,7 +197,7 @@ export const marketingSolutionPages: SitePage[] = [
       "A small team cannot be online all day, and every missed message can be a lost customer.",
     outcomes: [
       "Customers answered outside working hours",
-      "No technical setup needed",
+      "No coding skills needed — paste one line of code, or ask whoever manages your website",
       "Your information stays in your control",
     ],
     capabilities: [

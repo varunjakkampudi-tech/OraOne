@@ -1241,7 +1241,8 @@ label.auth-consent a {
   color: var(--primary-foreground) !important;
 }
 :is(.workspace-shell, .phase-admin) .production-tag {
-  color: var(--success) !important;
+  /* Darker green so the 12px tag meets WCAG AA contrast on its tint. */
+  color: #166534 !important;
 }
 .phase-auth-main {
   min-width: 0;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -73,19 +73,24 @@ const descriptions: Record<string, { title: string; text: string; action: string
   },
 };
 
+// The invitation token may arrive in the URL. It is read as an external
+// store (empty on the server, so hydration matches) instead of being copied
+// into state by an effect; typing in the field overrides it.
+const subscribeNever = () => () => {};
+const tokenFromUrl = () => new URLSearchParams(window.location.search).get("token") ?? "";
+const tokenOnServer = () => "";
+
 function InvitationPanel() {
   const navigate = useNavigate();
-  const [token, setToken] = useState("");
+  const urlToken = useSyncExternalStore(subscribeNever, tokenFromUrl, tokenOnServer);
+  const [editedToken, setEditedToken] = useState<string | null>(null);
+  const token = editedToken ?? urlToken;
+  const setToken = setEditedToken;
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [accepted, setAccepted] = useState<InviteAcceptResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
-
-  useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get("token");
-    if (fromUrl) setToken(fromUrl);
-  }, []);
 
   async function review(e: React.FormEvent) {
     e.preventDefault();
@@ -360,12 +365,12 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
             <div className="text-sm text-muted-foreground">
               {mode === "sign-in" ? (
                 <>
-                  New to OraOne?{" "}
+                  New to OraOne? Sign-ups are closed —{" "}
                   <Link
-                    to="/auth/sign-up"
+                    to="/contact"
                     className="font-medium text-primary underline-offset-4 hover:underline"
                   >
-                    Create an account
+                    request access
                   </Link>
                 </>
               ) : (

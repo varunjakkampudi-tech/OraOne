@@ -54,10 +54,15 @@ export function channelStatus(item: Pick<ChannelRead, "enabled" | "status"> | un
   return { label: NOT_CONNECTED, tone: "not-connected" };
 }
 
-/** A roadmap status from the site vocabulary, with the same label the marketing pages use. */
+/**
+ * A roadmap status from the site vocabulary. Inside the signed-in Studio an
+ * "available" area is a working screen the account can open, so it reads
+ * "Available today" — the marketing label ("In free beta — by request")
+ * describes how a visitor gets access and would be wrong here.
+ */
 export function constantStatus(status: Status): OsStatus {
   return {
-    label: STATUS_LABEL[status],
+    label: status === "available" ? "Available today" : STATUS_LABEL[status],
     tone: status === "available" ? "available" : "planned",
   };
 }

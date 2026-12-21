@@ -77,7 +77,8 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/roadmap":
     "What is in development, what is planned and what is a long-term vision for OraOne. No dates are promised.",
   "/security": "How OraOne protects accounts and business information today.",
-  "/solutions": "How businesses use an OraOne assistant day to day.",
+  "/solutions":
+    "How businesses use an OraOne assistant day to day: support, lead generation, sales and small-business enquiries.",
   "/solutions/customer-support":
     "Your OraOne assistant answers from your help content and gives your team the conversations that need a person.",
   "/solutions/lead-generation":
@@ -85,7 +86,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/solutions/sales":
     "The OraOne assistant answers product questions from your material and records what each prospect needs.",
   "/solutions/small-business":
-    "Set OraOne up in an afternoon with your own information, and keep answering customers while you work.",
+    "Set OraOne up with your own information in one sitting, and keep answering customers while you work.",
   "/status": "Beta status for OraOne AI Chat, and what is not published yet.",
 };
 

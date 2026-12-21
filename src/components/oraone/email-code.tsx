@@ -233,6 +233,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={termsOk}
                   onChange={(e) => setTermsOk(e.target.checked)}
+                  disabled={signupClosed}
                   required
                 />
                 <span>
@@ -254,6 +255,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={privacyOk}
                   onChange={(e) => setPrivacyOk(e.target.checked)}
+                  disabled={signupClosed}
                   required
                 />
                 <span>
@@ -275,6 +277,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   className="mt-0.5 size-4 shrink-0 accent-(--primary)"
                   checked={marketingOk}
                   onChange={(e) => setMarketingOk(e.target.checked)}
+                  disabled={signupClosed}
                 />
                 <span>Send me product news and offers (optional)</span>
               </label>
@@ -282,7 +285,9 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           )}
           <p className="text-sm text-muted-foreground">
             {signingUp
-              ? "We'll email you a one-time code to create your account."
+              ? signupClosed
+                ? "Sign-ups are closed for now. Request access and we will reply by email."
+                : "We'll email you a one-time code to create your account."
               : "We'll email you a one-time sign-in code. No password needed."}
           </p>
         </>

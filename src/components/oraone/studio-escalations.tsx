@@ -87,12 +87,12 @@ export function EscalationsPage() {
   useEffect(() => {
     if (!projectId) return;
     let cancelled = false;
-    setError("");
     Promise.all([listEscalations(projectId, filter), getEscalationSummary(projectId)])
       .then(([rows, counts]) => {
         if (cancelled) return;
         setItems(Array.isArray(rows) ? rows : []);
         setSummary(counts && typeof counts === "object" ? counts : null);
+        setError("");
       })
       .catch((err) => {
         if (!cancelled) setError(messageOf(err, "Couldn't load escalations."));

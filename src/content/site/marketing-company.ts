@@ -209,13 +209,13 @@ export const marketingCompanyPages: SitePage[] = [
       {
         heading: "How we approach it",
         body: [
-          "Each capability is labelled with its real status, so you always know what you can use today. Knowledge, conversations and leads are meant to stay connected, whatever the channel.",
+          "Each capability is labelled with its real status, so you always know what is built, what is in free-beta testing, and what is planned. Knowledge, conversations and leads are meant to stay connected, whatever the channel.",
         ],
       },
       {
         heading: "Where we are",
         body: [
-          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors work today.",
+          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors are built and in free-beta testing, with access by request.",
           "WhatsApp, voice calls and Telugu-language chat are on the roadmap. Each needs third-party setup and testing, so we label them as planned and promise no dates.",
         ],
       },

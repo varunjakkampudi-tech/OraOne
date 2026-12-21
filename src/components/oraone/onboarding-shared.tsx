@@ -26,14 +26,53 @@ export const EMPTY_DRAFT: Draft = {
   assistantId: "",
 };
 
-export function loadDraft(): Draft {
+export function parseDraft(raw: string | null): Draft {
+  if (!raw) return EMPTY_DRAFT;
   try {
-    const raw = window.sessionStorage.getItem(DRAFT_KEY);
-    if (!raw) return EMPTY_DRAFT;
     return { ...EMPTY_DRAFT, ...(JSON.parse(raw) as Partial<Draft>) };
   } catch {
     return EMPTY_DRAFT;
   }
+}
+
+// The draft lives in sessionStorage, an external store: components read it
+// with useSyncExternalStore (null on the server, so hydration matches) and
+// write through writeDraft, which notifies subscribers. Same-tab writes do
+// not fire storage events, so the listener set is notified directly.
+const draftListeners = new Set<() => void>();
+
+export function subscribeDraft(listener: () => void): () => void {
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}
+
+export function draftSnapshot(): string | null {
+  try {
+    return window.sessionStorage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function draftServerSnapshot(): string | null {
+  return null;
+}
+
+export function loadDraft(): Draft {
+  return parseDraft(draftSnapshot());
+}
+
+/** Persist the draft. Returns false when storage is blocked. */
+export function writeDraft(draft: Draft): boolean {
+  try {
+    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    return false;
+  }
+  draftListeners.forEach((listener) => listener());
+  return true;
 }
 
 export const FIELD_CLASS =

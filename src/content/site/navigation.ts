@@ -102,7 +102,7 @@ export const DOCS_TREE: { group: string; links: Link[] }[] = [
 ];
 
 export const STATUS_LABEL: Record<Status, string> = {
-  available: "Available today",
+  available: "In free beta — by request",
   active: "Free beta",
   beta: "Beta",
   "in-development": "In development",

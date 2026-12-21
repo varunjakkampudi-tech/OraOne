@@ -88,12 +88,12 @@ export function WorkflowsPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    setListError("");
     listWorkflows(workspace.id)
       .then((res) => {
         if (cancelled) return;
         setWorkflows(Array.isArray(res.items) ? res.items : []);
         setTotal(typeof res.total === "number" ? res.total : 0);
+        setListError("");
       })
       .catch((err) => {
         if (!cancelled) setListError(messageOf(err, "Couldn't load your workflows."));
@@ -103,10 +103,12 @@ export function WorkflowsPage() {
     };
   }, [workspace.id, listKey]);
 
-  // Selected workflow and its run history.
-  useEffect(() => {
-    if (!workspace.id || !selectedId) return;
-    let cancelled = false;
+  // A different selection must not show the previous workflow while loading.
+  // Adjust during render; a detailKey refresh keeps the current detail and
+  // any open run on screen instead of blanking them.
+  const [detailFor, setDetailFor] = useState(selectedId);
+  if (detailFor !== selectedId) {
+    setDetailFor(selectedId);
     setDetail(null);
     setDetailError("");
     setRuns(null);
@@ -114,16 +116,26 @@ export function WorkflowsPage() {
     setPending(null);
     setActionError("");
     setOpenRunId(null);
+  }
+
+  // Selected workflow and its run history.
+  useEffect(() => {
+    if (!workspace.id || !selectedId) return;
+    let cancelled = false;
     getWorkflow(workspace.id, selectedId)
       .then((row) => {
-        if (!cancelled) setDetail(row);
+        if (cancelled) return;
+        setDetail(row);
+        setDetailError("");
       })
       .catch((err) => {
         if (!cancelled) setDetailError(messageOf(err, "Couldn't load this workflow."));
       });
     listWorkflowRuns(workspace.id, selectedId)
       .then((res) => {
-        if (!cancelled) setRuns(Array.isArray(res.items) ? res.items : []);
+        if (cancelled) return;
+        setRuns(Array.isArray(res.items) ? res.items : []);
+        setRunsError("");
       })
       .catch((err) => {
         if (!cancelled) setRunsError(messageOf(err, "Couldn't load this workflow's runs."));
@@ -133,15 +145,23 @@ export function WorkflowsPage() {
     };
   }, [workspace.id, selectedId, detailKey]);
 
+  // A different open run must not show the previous run's steps.
+  const [runDetailFor, setRunDetailFor] = useState(openRunId);
+  if (runDetailFor !== openRunId) {
+    setRunDetailFor(openRunId);
+    setRunDetail(null);
+    setRunDetailError("");
+  }
+
   // Steps of one open run.
   useEffect(() => {
     if (!workspace.id || !openRunId) return;
     let cancelled = false;
-    setRunDetail(null);
-    setRunDetailError("");
     getWorkflowRun(workspace.id, openRunId)
       .then((row) => {
-        if (!cancelled) setRunDetail(row);
+        if (cancelled) return;
+        setRunDetail(row);
+        setRunDetailError("");
       })
       .catch((err) => {
         if (!cancelled) setRunDetailError(messageOf(err, "Couldn't load this run's steps."));

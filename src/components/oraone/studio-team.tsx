@@ -81,12 +81,12 @@ export function TeamPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoadError("");
     Promise.all([listMembers(), listInvitations()])
       .then(([m, i]) => {
         if (cancelled) return;
         setMembers(m.items);
         setInvites(i.items);
+        setLoadError("");
       })
       .catch((err) => {
         if (!cancelled) setLoadError(messageOf(err, "Couldn't load your team."));
