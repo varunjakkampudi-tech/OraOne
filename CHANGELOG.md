@@ -9,6 +9,29 @@ everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
 
+### Selected UI (22 December 2026)
+
+- Applied the selected white / ink / indigo homepage, dashboard, mobile and pricing design across public, auth, sample workspace and studio surfaces: spacing, type, cards, sidebar, bottom navigation, fade/rise motion and floating lead card. Honest free-beta and roadmap wording is unchanged.
+
+### Wedge positioning and SEO (21 December 2026)
+
+- Positioning sharpened to the wedge — AI front desk for Indian small
+  businesses and startups — across the home hero, use cases (clinic,
+  plumbing services, fitness studio, shop, CA/law practice, real estate),
+  page titles/descriptions, README, manifest and `llms.txt`. The honest
+  status is unchanged: website chat today, WhatsApp/voice/Telugu roadmap,
+  free beta with no paid pricing announced.
+- `llms.txt` no longer says sign-up is closed or access is by request; it
+  offers free sign-up with an email code, matching the site.
+- Structured data now includes a `SoftwareApplication` entry (free-beta
+  offer, no ratings claimed), organisation area/language, and breadcrumb
+  data on public pages. The sitemap carries a content-updated `lastmod`
+  from a single constant instead of build time.
+- New `/compare` page: honest comparison with AI helpdesk, live-chat,
+  agent-builder, WhatsApp-first and enterprise conversational tools,
+  including where competitors are the better fit today, a switching
+  checklist, comparison FAQs and FAQ structured data.
+
 ### Wording consistency: free sign-up and retention (21 December 2026)
 
 - Public wording no longer describes access as "by request" anywhere:

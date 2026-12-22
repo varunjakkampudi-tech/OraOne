@@ -344,7 +344,7 @@ export function HomePage() {
   return (
     <SiteLayout>
       {/* Hero */}
-      <section className="border-b border-border">
+      <section className="selected-hero">
         <div
           className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,356px)_minmax(0,1fr)] lg:gap-8 lg:py-12`}
         >
@@ -353,7 +353,9 @@ export function HomePage() {
               <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               {home.eyebrow}
             </p>
-            <h1 className={`mt-4 ${TYPE.display}`}>{hero.title}</h1>
+            <h1 className={`mt-4 ${TYPE.display}`}>
+              Your <span className="accent">AI front desk</span> for Indian small businesses.
+            </h1>
             <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{hero.lead}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button asChild size="lg" className="h-12 rounded-lg px-6 text-base font-semibold">

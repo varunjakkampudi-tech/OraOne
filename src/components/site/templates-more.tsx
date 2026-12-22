@@ -20,9 +20,9 @@ import { FormTemplate } from "./templates-more-form";
 function PricingTemplate({ page }: { page: PricingPage }) {
   return (
     <>
-      <section className="border-b border-border bg-background">
+      <section className="pricing-selected border-b border-border bg-background">
         <div className={`${CONTAINER} py-12 md:py-16`}>
-          <div className="max-w-3xl">
+          <div className="mx-auto max-w-3xl text-center">
             <Eyebrow>{page.eyebrow}</Eyebrow>
             <h1 className={`mt-5 ${TYPE.display}`}>
               Free during the beta. Pricing announced later.
@@ -35,10 +35,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
         <div className={`${CONTAINER} grid items-start gap-5 lg:grid-cols-12`}>
           <div className="grid gap-4 lg:col-span-7">
             {page.plans.map((plan) => (
-              <article
-                key={plan.name}
-                className="rounded-xl border border-primary/30 bg-background p-5 shadow-[0_1px_2px_rgb(10_14_26/0.04),0_12px_32px_-16px_rgb(10_14_26/0.12)] md:p-8"
-              >
+              <article key={plan.name} className="plan-card featured border border-primary/30">
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
                   <h2 className={`${TYPE.subTitle}`}>{plan.name}</h2>
                   <p className={`${TYPE.stat}`}>{plan.price}</p>

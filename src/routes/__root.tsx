@@ -91,7 +91,7 @@ export const Route = createRootRoute({
     const title = notFound ? "Page not found · OraOne" : SITE_TAGLINE;
     const description = notFound
       ? "The page you are looking for does not exist or has been moved."
-      : "OraOne adds an AI chat assistant to your website, answers visitor questions from your business knowledge, and captures leads into one inbox.";
+      : "OraOne is an AI front desk for Indian small businesses and startups: website chat that answers from your documents, cites sources and captures leads.";
     return {
       meta: [
         { charSet: "utf-8" },
@@ -111,7 +111,7 @@ export const Route = createRootRoute({
           property: "og:description",
           content: notFound
             ? description
-            : "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
+            : "An AI front desk for Indian small businesses: answers website visitors from your documents and captures leads into one inbox.",
         },
         { property: "og:type", content: "website" },
         { property: "og:image", content: "https://oraone.in/og-image.png" },
@@ -127,7 +127,7 @@ export const Route = createRootRoute({
           name: "twitter:description",
           content: notFound
             ? description
-            : "Add an AI chat assistant to your website, answer visitor questions from your business knowledge, and capture leads into one inbox.",
+            : "An AI front desk for Indian small businesses: answers website visitors from your documents and captures leads into one inbox.",
         },
         { name: "twitter:image", content: "https://oraone.in/og-image.png" },
         { name: "twitter:image:alt", content: SITE_TAGLINE },
@@ -159,6 +159,8 @@ export const Route = createRootRoute({
                 url: "https://oraone.in/",
                 logo: "https://oraone.in/favicon.svg",
                 email: "founder@oraone.in",
+                areaServed: "IN",
+                knowsLanguage: "en-IN",
                 contactPoint: {
                   "@type": "ContactPoint",
                   email: "founder@oraone.in",
@@ -170,6 +172,26 @@ export const Route = createRootRoute({
                 "@id": "https://oraone.in/#website",
                 name: "OraOne",
                 url: "https://oraone.in/",
+                inLanguage: "en-IN",
+                publisher: { "@id": "https://oraone.in/#organization" },
+              },
+              {
+                "@type": "SoftwareApplication",
+                "@id": "https://oraone.in/#software",
+                name: "OraOne",
+                url: "https://oraone.in/",
+                applicationCategory: "BusinessApplication",
+                operatingSystem: "Web",
+                inLanguage: "en-IN",
+                description:
+                  "AI front desk for Indian small businesses and startups: website chat that answers from your own documents, cites its sources and captures leads into one team inbox. WhatsApp and voice are roadmap.",
+                offers: {
+                  "@type": "Offer",
+                  price: "0",
+                  priceCurrency: "INR",
+                  description:
+                    "Free beta. No payment details collected; paid pricing not yet announced.",
+                },
                 publisher: { "@id": "https://oraone.in/#organization" },
               },
             ],

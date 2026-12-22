@@ -480,6 +480,11 @@
     "family": "public"
   },
   {
+    "path": "/compare",
+    "title": "Compare",
+    "family": "public"
+  },
+  {
     "path": "/contact",
     "title": "Contact",
     "family": "public"

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isIndexablePath, PAGE_DESCRIPTIONS, pageHead } from "@/lib/oraone";
+import { SITE_CONTENT_UPDATED, SITE_TAGLINE } from "@/lib/site";
 
 describe("OraOne indexing boundaries", () => {
   it.each([
@@ -78,6 +79,44 @@ describe("sitemap completeness", () => {
       expect(description && "content" in description ? description.content : "").toBe(
         PAGE_DESCRIPTIONS[path],
       );
+    }
+  });
+});
+
+describe("wedge and discovery files", () => {
+  it("positions OraOne as the AI front desk for Indian small businesses", () => {
+    expect(SITE_TAGLINE).toContain("AI front desk for Indian small businesses");
+    expect(PAGE_DESCRIPTIONS["/"]).toContain("Indian small businesses");
+    expect(PAGE_DESCRIPTIONS["/solutions/small-business"]).toContain("Indian small businesses");
+  });
+
+  it("keeps llms.txt aligned with open sign-up and the honest roadmap", () => {
+    const llms = readFileSync("public/llms.txt", "utf8").toLowerCase();
+    expect(llms).toContain("sign up free");
+    expect(llms).not.toContain("sign-up is closed");
+    expect(llms).not.toContain("access is by request");
+    expect(llms).toContain("whatsapp, voice calls and telugu chat are");
+    expect(llms).toContain("roadmap, not live features");
+  });
+
+  it("stamps sitemap lastmod from the content-updated constant, not build time", () => {
+    const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    const mods = [...sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+    expect(mods.length).toBeGreaterThan(0);
+    expect(new Set(mods)).toEqual(new Set([SITE_CONTENT_UPDATED]));
+  });
+
+  it("emits breadcrumb structured data on public pages only", () => {
+    const head = pageHead("Pricing", "/pricing");
+    expect(head.scripts).toHaveLength(1);
+    expect(head.scripts[0]?.children).toContain("BreadcrumbList");
+    expect(pageHead("Sign in", "/auth/sign-in").scripts).toEqual([]);
+  });
+
+  it("keeps every public description within search-result length", () => {
+    for (const description of Object.values(PAGE_DESCRIPTIONS)) {
+      expect(description.length).toBeGreaterThanOrEqual(60);
+      expect(description.length).toBeLessThanOrEqual(170);
     }
   });
 });

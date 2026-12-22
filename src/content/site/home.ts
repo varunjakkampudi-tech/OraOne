@@ -17,17 +17,17 @@ export const USE_CASES: UseCase[] = [
     team: "gets a request to confirm the next morning. The assistant never confirms appointments.",
   },
   {
-    industry: "Plumbing and heating",
-    problem: "Callers ask about service areas and call-out fees mid-job.",
+    industry: "Plumbing services",
+    problem: "Customers ask about service areas and visit charges while you are on a job.",
     assistant:
-      "explains the areas and fees you have published, then takes the address and a job summary.",
-    team: "gets a lead with the job details, ready to dispatch.",
+      "explains the areas and charges you have published, then takes the address and a job summary.",
+    team: "gets a lead with the job details, ready to assign.",
   },
   {
     industry: "Fitness studio",
-    problem: "The same questions about classes, trials and memberships.",
+    problem: "The same questions about batches, trials and memberships, all day.",
     assistant: "answers from your timetable and price list, and offers a trial booking request.",
-    team: "gets interested prospects in one inbox, and fewer repeat questions at the front desk.",
+    team: "gets interested members in one inbox, and fewer repeat questions at the front desk.",
   },
   {
     industry: "Online shop",
@@ -36,17 +36,17 @@ export const USE_CASES: UseCase[] = [
     team: "gets a short list of questions that need a human, and sees which questions come up most.",
   },
   {
-    industry: "Accountancy or law practice",
+    industry: "CA or law practice",
     problem: "Prospects want to know if you can take on their matter.",
     assistant:
       "describes your practice areas and what to prepare. It gives no legal or tax advice.",
     team: "gets a structured intake summary to review.",
   },
   {
-    industry: "Letting agency",
-    problem: "Tenants ask about deposits, pets and the application steps.",
-    assistant: "answers from your written policies and takes viewing requests.",
-    team: "gets viewing requests in the inbox, and a record of common questions for your listings.",
+    industry: "Real estate agency",
+    problem: "Buyers and tenants ask about listings, site visits and documents.",
+    assistant: "answers from your listing details and takes site-visit requests.",
+    team: "gets visit requests in the inbox, and a record of common questions for your listings.",
   },
 ];
 
@@ -56,11 +56,11 @@ const SIGNUP = PRIMARY_CTA;
 export const homePage: LandingPage = {
   kind: "landing",
   path: "/",
-  title: "OraOne — AI chat for your website. Leads in your inbox.",
-  eyebrow: "Website AI chat · Free beta",
+  title: "OraOne — AI front desk for Indian small businesses.",
+  eyebrow: "AI front desk for Indian businesses · Free beta",
   hero: {
-    title: "Answer customers from your own documents.",
-    lead: "OraOne trains a chat assistant on your own business documents. It answers visitors on your website, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
+    title: "Your AI front desk for Indian small businesses.",
+    lead: "Built for Indian small businesses and startups: OraOne answers website visitors from your own documents, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
     primary: SIGNUP,
     secondary: SAMPLE,
     note: "Free while in beta — no payment details. Sign up with an email code. WhatsApp and voice calls are on the roadmap; Telugu is experimental in the beta, not released.",
@@ -116,6 +116,10 @@ export const homePage: LandingPage = {
   useCases: USE_CASES.slice(0, 6),
   faqs: [
     {
+      q: "Who is OraOne for?",
+      a: "Indian small businesses and startups that get repeat enquiries — clinics, salons, coaching institutes, local services, shops and practices. Today the front desk works as website chat; WhatsApp and voice are on the roadmap.",
+    },
+    {
       q: "What is built so far?",
       a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta — sign up free with an email code, and expect rough edges.",
     },
@@ -142,7 +146,7 @@ export const homePage: LandingPage = {
   ],
   showcase: true,
   cta: {
-    title: "Put an assistant on your website",
+    title: "Put an AI front desk on your website",
     text: "Sign up free to add your documents and test the answers before you publish. Prefer to look first? The sample demo shows the inbox and leads with example data.",
     primary: SIGNUP,
   },
