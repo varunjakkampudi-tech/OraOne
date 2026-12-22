@@ -6,7 +6,7 @@ pricing copy, configuration and deployment guides) must stay consistent with.
 A decision here changes only by a later dated entry that supersedes it — not by
 copy drifting in another document.
 
-A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend and no live customer accounts. Sign-up is open in the application (21 December 2026 update below) and becomes usable for customers once the backend is deployed. The preview is not a production deployment.
+Update — 22 December 2026: the free beta is live at [oraone.in](https://oraone.in) with open email-code sign-up, superseding the earlier static-preview wording.
 Nothing below claims a live customer service, a price, or a customer.
 
 ## Update — 21 December 2026: sign-up open, legal pages published

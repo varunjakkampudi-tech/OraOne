@@ -2,12 +2,19 @@
 
 All notable changes to OraOne are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne has not had a
-public release yet and is not deployed to a production server. A static
-frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for
-review only, with no production backend or live customer accounts, so
-everything below is under **Unreleased** until the first release is tagged.
+public release yet. The free beta is live at [oraone.in](https://oraone.in)
+with email-code sign-up; everything below is under **Unreleased** until the
+first release is tagged.
 
 ## [Unreleased]
+
+### Live-site fixes (22 December 2026)
+
+- Home hero headline no longer runs under the sample workspace panel at
+  desktop widths, and the pricing "View sample demo" button label is visible
+  again (ink on white instead of white on white).
+- README, docs index, decisions record and product portfolio now state the
+  free beta is live at oraone.in, replacing the stale static-preview wording.
 
 ### Selected UI (22 December 2026)
 

@@ -101,7 +101,7 @@ export function SecondaryLink({ link }: { link: SiteLink; dark?: boolean }) {
       asChild
       variant="outline"
       size="lg"
-      className={`h-11 rounded-lg bg-background px-5 ${TYPE.small} font-medium shadow-none hover:bg-muted/60`}
+      className={`h-11 rounded-lg bg-background px-5 ${TYPE.small} font-medium text-foreground shadow-none hover:bg-muted/60`}
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>

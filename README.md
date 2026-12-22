@@ -28,13 +28,9 @@ and leads in Studio. Answers are grounded in the uploaded documents with citatio
 the documents don't cover a question, the assistant says so and captures the enquiry for
 the team instead of inventing an answer.
 
-> **Current status:** The code is built
-> and tested, and a static preview is live at
-> [oraone.in](https://oraone.in) (GitHub Pages), but there is no production backend
-> server yet, so customer accounts are not live on the preview today. Sign-up is
-> **open in the application** (published legal pages, version 2026-12-21; one-time
-> email codes delivered through Resend) and becomes usable for customers as soon as
-> the backend is deployed. Billing is off in the code: OraOne
+> **Current status:** The free beta is live at
+> [oraone.in](https://oraone.in). Sign-up is **open** (published legal pages,
+> version 2026-12-21; one-time email codes delivered through Resend). Billing is off in the code: OraOne
 > is a **free beta** (`ORAONE_FREE_ACCESS_ONLY=true` by default), there is no paid
 > checkout, and no paid pricing has been announced — pricing copy says free beta /
 > free sign-up only. Free-plan AI use is capped (100 AI messages/day, 250,000
@@ -246,7 +242,7 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 | `ci.yml`             | On pull requests and pushes to `main` and `develop`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
 | `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                         |
 | `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                 |
-| `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages (oraone.in). Preview only — no backend, no customer data.                                                                                                                                |
+| `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages. Preview only — no backend, no customer data; production is oraone.in from `main`.                                                                                                       |
 
 Nothing deploys to production on a push or a pull request; pushes to `develop` deploy only the static Pages preview, and image build/boot checks on a CI runner
 do not prove production readiness. **There is no production server yet**: the Compose

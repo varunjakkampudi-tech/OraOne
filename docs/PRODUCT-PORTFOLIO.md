@@ -9,7 +9,7 @@ Phase 1 security hardening, Phase 2 (truthful wedge marketing, premium Studio) a
 Theme v3 (white / ink / indigo, Inter everywhere; owner-selected 18 December 2026,
 superseding the Phase 2 Ink & Amber brand) have landed on `develop` since — see
 [CHANGELOG](../CHANGELOG.md). A commit is not a
-live service: **OraOne has no production deployment and no production server yet.** A static frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for review only: it has no production backend and no live customer accounts; sign-up is open in the application and becomes usable once the backend is deployed. It is not a production deployment. The public
+live service: **the free beta is live at [oraone.in](https://oraone.in)** with open email-code sign-up (22 December 2026). The public
 positioning is deliberately narrower than this internal table: website AI chat + lead capture
 is the product offered today; WhatsApp and voice are presented as roadmap, and Telugu as
 experimental in the beta, until setup and live testing are done.

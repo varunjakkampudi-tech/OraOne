@@ -45,7 +45,7 @@ describe("public copy punctuation", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps the docs preview caveat present and punctuated", () => {
+  it("keeps the docs live-beta status present and punctuated", () => {
     const docs = [
       "../../docs/README.md",
       "../../docs/DECISIONS.md",
@@ -54,9 +54,8 @@ describe("public copy punctuation", () => {
     ];
     for (const doc of docs) {
       const source = readFileSync(path.resolve(__dirname, doc), "utf8").replace(/\s+/g, " ");
-      expect(source).toContain("static frontend preview is live at");
-      expect(source).toContain("no production backend");
-      const caveat = source.slice(source.indexOf("static frontend preview"));
+      expect(source).toContain("free beta is live at");
+      const caveat = source.slice(source.indexOf("free beta is live at"));
       expect(caveat.slice(0, 320)).not.toMatch(/\.\.(?!\.)|,,|;;|\s[.,!?;:]/);
     }
   });

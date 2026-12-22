@@ -114,7 +114,7 @@ h3 {
   padding-block: 54px 64px;
 }
 .selected-hero h1 {
-  font-size: clamp(44px, 5.2vw, 72px);
+  font-size: clamp(44px, 4.6vw, 64px);
   line-height: 0.98;
   font-weight: 760;
   max-width: 620px;

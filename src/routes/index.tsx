@@ -346,7 +346,7 @@ export function HomePage() {
       {/* Hero */}
       <section className="selected-hero">
         <div
-          className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,356px)_minmax(0,1fr)] lg:gap-8 lg:py-12`}
+          className={`${CONTAINER} grid items-start gap-8 py-10 md:py-14 lg:grid-cols-[minmax(0,356px)_minmax(0,1fr)] lg:gap-8 lg:py-12 xl:grid-cols-[minmax(0,430px)_minmax(0,1fr)]`}
         >
           <div className="min-w-0">
             <p className={`inline-flex items-center gap-2 ${TYPE.eyebrow} text-brand-strong`}>
