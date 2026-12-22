@@ -21,7 +21,7 @@ export function KnowledgeSearch({
   onRunSearch: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <section className="mt-10" aria-labelledby="kb-search-heading">
+    <section className="mt-6" aria-labelledby="kb-search-heading">
       <h2 id="kb-search-heading" className="text-xl font-semibold">
         Search knowledge
       </h2>

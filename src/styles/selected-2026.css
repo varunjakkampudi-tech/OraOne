@@ -13,8 +13,33 @@
   --foreground: #0f172b;
   --muted-foreground: #5b6478;
   --radius: 14px;
-  --container: 1320px;
+  /* One container width everywhere: matches the shared page container
+     (1240px) instead of the old 1200/1320 split. */
+  --container: 1240px;
   --shadow: 0 24px 60px -28px rgb(15 23 43/0.28);
+  /* Spacing system (Agent 2 audit 2026-12-22): 4px scale, tight premium
+     rhythm. Sections were py-12/md:py-16 (48/64px each side, so
+     96-128px of dead space between neighbouring sections); the tokens
+     below are the single source every route family now follows. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --gutter: clamp(20px, 4vw, 32px);
+  --section-y: clamp(40px, 5vw, 56px);
+  --section-y-tight: clamp(32px, 4vw, 44px);
+  --page-head-top: clamp(36px, 4.5vw, 52px);
+  --page-head-bottom: clamp(24px, 3vw, 36px);
+  --grid-gap: 20px;
+  --card-pad: 24px;
+  --stack-gap: 16px;
+  --heading-gap: 12px;
 }
 html {
   scroll-behavior: smooth;
@@ -44,16 +69,21 @@ body {
     transform: translateY(-6px);
   }
 }
-main > section,
-main > article {
-  animation: ora-rise 0.55s ease both;
+main > section:first-child,
+main > article:first-child {
+  animation: ora-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 a,
 button {
-  transition: all 0.18s ease;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease,
+    opacity 0.16s ease;
 }
-button:active,
-a:active {
+button:active {
   transform: translateY(1px);
 }
 .marketing-header {
@@ -274,7 +304,7 @@ h3 {
 }
 /* All public routes */
 section {
-  scroll-margin-top: 80px;
+  scroll-margin-top: 72px;
 }
 .rounded-xl,
 .rounded-lg,
@@ -304,9 +334,6 @@ button[class*="bg-primary"]:hover {
   background: #4338ca !important;
   transform: translateY(-1px);
 }
-img {
-  border-radius: 14px;
-}
 footer {
   background: #fff;
   border-top: 1px solid var(--border);
@@ -319,7 +346,7 @@ footer {
 }
 .pricing-selected .plan-grid {
   display: grid;
-  gap: 18px;
+  gap: var(--grid-gap);
 }
 @media (min-width: 900px) {
   .pricing-selected .plan-grid {
@@ -329,7 +356,7 @@ footer {
 }
 .plan-card {
   border-radius: 18px;
-  padding: 28px;
+  padding: var(--card-pad);
   box-shadow: 0 24px 55px -36px rgb(15 23 43/0.35);
 }
 .plan-card.featured {
@@ -349,12 +376,12 @@ footer {
 .admin-sidebar {
   background: #fff !important;
   border-right: 1px solid var(--border);
-  padding: 18px 14px;
+  padding: var(--space-4) var(--space-3);
 }
 .sidebar a,
 .admin-sidebar a {
   border-radius: 9px;
-  padding: 9px 11px;
+  padding: var(--space-2) 10px;
   font-size: 14px;
 }
 .nav-item.active,
@@ -399,7 +426,7 @@ th {
 }
 td,
 th {
-  padding: 12px;
+  padding: 11px var(--space-3);
   border-bottom: 1px solid #eef0f5;
 }
 /* Mobile reference bottom nav */
@@ -443,10 +470,10 @@ h2[tabindex="-1"]:focus {
   background: linear-gradient(105deg, #fff 45%, #eef2ff 82%, #e0e7ff);
 }
 .marketing-section {
-  padding-block: clamp(44px, 6vw, 76px);
+  padding-block: var(--section-y);
 }
 .marketing-page-heading {
-  padding-block: clamp(36px, 5vw, 64px) clamp(28px, 4vw, 44px);
+  padding-block: var(--page-head-top) var(--page-head-bottom);
 }
 .marketing-page-heading h1,
 .marketing-hero-copy h1 {
@@ -475,14 +502,564 @@ h2[tabindex="-1"]:focus {
     0 1px 0 var(--border),
     0 12px 32px -28px rgb(15 23 43/0.35);
 }
-img {
-  object-fit: cover;
+/* ---- Spacing system applied to every route family ----
+   This sheet is unlayered and loads last, so these rules win over the
+   layered Tailwind utilities they normalise. Only the exact utility
+   combinations the page templates use for section/page-head rhythm are
+   remapped onto the tokens; component-internal spacing is untouched. */
+main section.py-12.md\:py-16,
+main section.py-12.lg\:py-16 {
+  padding-block: var(--section-y);
+}
+main .py-10.md\:py-14 {
+  padding-block: var(--section-y-tight);
+}
+main .mt-16 {
+  margin-top: var(--space-12);
+}
+main .mt-12 {
+  margin-top: 36px;
+}
+main .mt-10 {
+  margin-top: var(--space-8);
+}
+main .gap-14 {
+  gap: var(--space-10);
+}
+main .gap-10 {
+  gap: var(--space-8);
+}
+.marketing-feature-grid,
+.marketing-product-grid,
+.marketing-solution-grid,
+.marketing-pricing-grid {
+  gap: var(--grid-gap);
+}
+main h1,
+main h2 {
+  text-wrap: balance;
+}
+main h2 {
+  line-height: 1.12;
+}
+footer .grid.py-10 {
+  padding-block: var(--section-y-tight);
+  row-gap: var(--space-8);
+}
+@media (min-width: 1024px) {
+  main .lg\:gap-16 {
+    gap: var(--space-12);
+  }
 }
 @media (max-width: 767px) {
-  .marketing-section {
-    padding-block: 40px;
+  :root {
+    --grid-gap: 16px;
+    --card-pad: 20px;
+    --stack-gap: 12px;
   }
-  .marketing-page-heading {
-    padding-block: 32px 24px;
+}
+
+/* ==========================================================================
+   Agent 1 — hero banner + logo (2026-12-22). Scoped to .ora1-brand and
+   .selected-hero only; no other route/section is restyled here.
+   Direction: flat white ground, ink type, one indigo action colour.
+   The lavender wash + concentric rings are removed — restraint, tight
+   spacing and a real product panel read premium; decoration read generated.
+   ========================================================================== */
+
+/* --- Logo lockup (Brand.tsx) --- */
+.ora1-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  line-height: 1;
+}
+.ora1-brand-mark {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 8px;
+  box-shadow: 0 6px 14px -8px rgb(79 70 229 / 0.65);
+  transition: transform 0.18s ease;
+}
+a:hover .ora1-brand-mark {
+  transform: translateY(-1px);
+}
+.ora1-brand-word {
+  font-size: 21px;
+  font-weight: 720;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+}
+.ora1-brand-word-accent {
+  color: var(--brand);
+}
+
+/* --- Hero ground: flat, no wash, no rings --- */
+.selected-hero {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.selected-hero:before {
+  content: none;
+}
+
+/* --- Hero layout + tight vertical rhythm --- */
+.selected-hero > div {
+  position: relative;
+  align-items: center;
+  gap: 34px;
+  padding-block: 38px 44px;
+}
+.selected-hero > div > div:first-child > p:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 6px 11px;
+  border: 1px solid #e0e7ff;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  line-height: 1.35;
+}
+.selected-hero h1 {
+  margin-top: 20px;
+  max-width: 540px;
+  font-size: clamp(40px, 4.4vw, 54px);
+  line-height: 1.03;
+  font-weight: 730;
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+}
+.selected-hero h1 .accent {
+  color: var(--brand);
+  text-decoration: underline;
+  text-decoration-color: #c7d2fe;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+  text-decoration-skip-ink: none;
+}
+/* Lead: homepage <p> after h1 and landing-template .lead */
+.selected-hero h1 + p,
+.selected-hero .lead {
+  margin-top: 18px;
+  max-width: 500px;
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: #475069;
+}
+/* CTA row */
+.selected-hero > div > div:first-child > div {
+  margin-top: 26px;
+  gap: 12px;
+}
+.selected-hero > div > div:first-child > div > a {
+  min-height: 48px;
+  border-radius: 10px;
+  padding-inline: 22px;
+  font-size: 15.5px;
+  font-weight: 650;
+  text-decoration: none;
+}
+/* Secondary action: quiet outline button, not an underlined text link */
+.selected-hero > div > div:first-child > div > a:nth-child(2) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #d8dce8;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(15 23 43 / 0.05);
+}
+.selected-hero > div > div:first-child > div > a:nth-child(2):hover {
+  border-color: #b9c2e8;
+  background: #f8f9ff;
+  color: var(--brand-strong);
+}
+/* Honest-status note under the CTAs */
+.selected-hero > div > div:first-child > div + p {
+  margin-top: 14px;
+  max-width: 460px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #667085;
+}
+/* Feature list (homepage hero) */
+.selected-hero > div > div:first-child > ul {
+  margin-top: 26px;
+  padding-top: 22px;
+  gap: 15px;
+  border-top: 1px solid var(--border);
+}
+.selected-hero > div > div:first-child > ul > li {
+  gap: 12px;
+  align-items: flex-start;
+}
+.selected-hero > div > div:first-child > ul > li > span:first-child {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+.selected-hero > div > div:first-child > ul > li > span:last-child {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #475069;
+}
+.selected-hero > div > div:first-child > ul > li > span:last-child > span:first-child {
+  font-size: 15px;
+  color: var(--ink);
+}
+/* Product panel: one soft shadow, hairline border, no glow */
+.selected-hero figure {
+  border: 1px solid #e2e6f0;
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgb(15 23 43 / 0.05),
+    0 28px 56px -32px rgb(15 23 43 / 0.32);
+}
+.selected-hero .selected-float {
+  box-shadow: 0 18px 38px -22px rgb(15 23 43 / 0.35);
+}
+
+@media (min-width: 1024px) {
+  .selected-hero > div {
+    grid-template-columns: minmax(0, 462px) minmax(0, 1fr);
+    gap: 52px;
+    padding-block: 48px 56px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .selected-hero > div {
+    padding-block: 46px 52px;
+  }
+  .selected-hero h1 {
+    font-size: 50px;
+  }
+}
+@media (max-width: 767px) {
+  .selected-hero > div {
+    gap: 32px;
+    padding-block: 34px 40px;
+  }
+  .selected-hero h1 {
+    margin-top: 18px;
+    font-size: 40px;
+    line-height: 1.05;
+  }
+  .selected-hero h1 + p,
+  .selected-hero .lead {
+    margin-top: 16px;
+    font-size: 16px;
+  }
+  .selected-hero > div > div:first-child > div {
+    margin-top: 24px;
+  }
+  .selected-hero > div > div:first-child > div > a {
+    width: 100%;
+    justify-content: center;
+  }
+  .selected-hero > div > div:first-child > ul {
+    margin-top: 24px;
+    padding-top: 20px;
+    gap: 14px;
+  }
+}
+
+/* ==========================================================================
+   Global system — logo lockup, type, spacing, motion, image-led hero.
+   One place for the values every route family shares. Restraint is the
+   premium signal: hairlines, one indigo, short eased motion, no glow.
+   ========================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 480ms;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgb(15 23 43 / 0.06);
+  --shadow-md: 0 12px 32px -20px rgb(15 23 43 / 0.3);
+  --shadow-lg: 0 28px 56px -32px rgb(15 23 43 / 0.34);
+  --leading-tight: 1.08;
+  --leading-snug: 1.35;
+  --leading-body: 1.62;
+  --tracking-display: -0.036em;
+  --tracking-body: -0.011em;
+}
+
+/* --- Typography base (sizes stay with each template; rhythm is global) --- */
+body {
+  font-size: 16px;
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2 {
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+h3,
+h4 {
+  line-height: 1.22;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+strong,
+b {
+  font-weight: 650;
+}
+small {
+  line-height: var(--leading-snug);
+}
+td,
+.selected-stat b,
+.plan-card :is(strong, b) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Spacing primitives --- */
+.ora-container {
+  width: min(var(--container), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.ora-stack > * + * {
+  margin-top: var(--stack-gap);
+}
+.ora-stack-sm > * + * {
+  margin-top: var(--space-2);
+}
+.ora-stack-lg > * + * {
+  margin-top: var(--space-8);
+}
+.ora-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* --- Logo lockup, identical on site (Brand.tsx) and studio (logo.tsx) --- */
+.ora-logo {
+  gap: 9px;
+  line-height: 1;
+}
+.ora-logo-mark {
+  display: block;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 14px -8px rgb(79 70 229 / 0.65);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+a:hover .ora-logo-mark {
+  transform: translateY(-1px);
+}
+.ora-logo-word {
+  font-weight: 720;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+}
+.ora-logo-word-accent {
+  color: var(--brand);
+}
+/* Light/mono tones sit on dark or coloured grounds: word follows suit. */
+.ora-logo[data-tone="light"] .ora-logo-word {
+  color: #fff;
+}
+.ora-logo[data-tone="light"] .ora-logo-word-accent {
+  color: #a5b4fc;
+}
+.ora-logo[data-tone="mono"] .ora-logo-word,
+.ora-logo[data-tone="mono"] .ora-logo-word-accent {
+  color: currentColor;
+}
+.ora-logo[data-tone="mono"] .ora-logo-mark,
+.ora-logo[data-tone="light"] .ora-logo-mark {
+  box-shadow: none;
+}
+
+/* --- Motion / fade system ---
+   .ora-fade  opacity only        .ora-rise  opacity + 12px lift
+   .ora-reveal scroll-driven where supported, plain fade elsewhere
+   .ora-delay-1..4 stagger steps of 70ms. All motion is short, eased-out
+   and one-shot; nothing loops except the existing hero float card. */
+@keyframes ora-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ora-fade {
+  animation: ora-fade var(--dur-slow) var(--ease-out) both;
+}
+.ora-rise {
+  animation: ora-rise var(--dur-slow) var(--ease-out) both;
+}
+.ora-delay-1 {
+  animation-delay: 70ms;
+}
+.ora-delay-2 {
+  animation-delay: 140ms;
+}
+.ora-delay-3 {
+  animation-delay: 210ms;
+}
+.ora-delay-4 {
+  animation-delay: 280ms;
+}
+.ora-reveal {
+  animation: ora-fade var(--dur-slow) var(--ease-out) both;
+}
+@supports (animation-timeline: view()) {
+  .ora-reveal {
+    animation: ora-rise 1ms linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+
+/* --- Image-led hero media (generic; any hero template may use it) ---
+   <figure class="ora-hero-media ora-hero-media--wide">
+     <img …> [<figcaption class="ora-hero-caption">…</figcaption>]
+             [<div class="ora-hero-overlay-card">…</div>]
+   </figure>
+   Ratios: default 4/3, --wide 16/10, --portrait 4/5, --bleed full-width
+   21/9 with square corners. Caption/overlay get a bottom fade for
+   legibility; the image settles from a 1.5% scale once, then rests. */
+.ora-hero-media {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid #e2e6f0;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+  box-shadow: var(--shadow-lg);
+}
+.ora-hero-media img,
+.ora-hero-media picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  animation: ora-hero-settle 900ms var(--ease-out) both;
+}
+@keyframes ora-hero-settle {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ora-hero-media--wide img {
+  aspect-ratio: 16 / 10;
+}
+/* Fill a sized parent instead of setting the ratio itself. */
+.ora-hero-media--fill {
+  height: 100%;
+}
+.ora-hero-media--fill img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.ora-hero-media--portrait img {
+  aspect-ratio: 4 / 5;
+}
+.ora-hero-media--bleed {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ora-hero-media--bleed img {
+  aspect-ratio: 21 / 9;
+  min-height: 320px;
+}
+.ora-hero-media:has(.ora-hero-caption)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background: linear-gradient(to top, rgb(15 23 43 / 0.52), transparent);
+  pointer-events: none;
+}
+.ora-hero-caption {
+  position: absolute;
+  z-index: 1;
+  inset-inline: var(--space-5);
+  bottom: var(--space-4);
+  color: #fff;
+  font-size: 13.5px;
+  line-height: var(--leading-snug);
+}
+.ora-hero-overlay-card {
+  position: absolute;
+  z-index: 1;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  max-width: min(320px, calc(100% - 2 * var(--space-4)));
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-md);
+  font-size: 13.5px;
+  line-height: var(--leading-snug);
+}
+@media (hover: hover) {
+  .ora-hero-media img {
+    transition: transform 700ms var(--ease-out);
+  }
+  .ora-hero-media:hover img {
+    transform: scale(1.02);
+  }
+}
+@media (max-width: 767px) {
+  .ora-hero-media img {
+    aspect-ratio: 4 / 3;
+  }
+  .ora-hero-media--portrait img {
+    aspect-ratio: 4 / 5;
+  }
+  .ora-hero-media--bleed img {
+    aspect-ratio: 16 / 10;
+    min-height: 240px;
+  }
+  .ora-hero-caption {
+    inset-inline: var(--space-4);
+  }
+  .ora-hero-overlay-card {
+    left: var(--space-3);
+    bottom: var(--space-3);
+  }
+}
+@media print {
+  .ora-fade,
+  .ora-rise,
+  .ora-reveal,
+  .ora-hero-media img {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

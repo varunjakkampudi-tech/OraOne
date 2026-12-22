@@ -43,7 +43,7 @@ const metrics = [
   {
     label: "Total conversations",
     value: formatSampleNumber(sampleMetrics.conversations),
-    note: "Website and AI Chat conversations",
+    note: "Website + AI Chat",
     icon: MessageSquare,
     theme: "blue",
     link: "/app/inbox",
@@ -53,7 +53,7 @@ const metrics = [
   {
     label: "Answered without a person",
     value: formatSamplePercent(sampleMetrics.answeredByAiPercent),
-    note: "Answered by an assistant with no handoff",
+    note: "No handoff needed",
     icon: Bot,
     theme: "cyan",
     link: "/app/products/chat/assistants",
@@ -63,7 +63,7 @@ const metrics = [
   {
     label: "Qualified leads",
     value: formatSampleNumber(sampleMetrics.qualifiedLeads),
-    note: `${formatSamplePercent(sampleMetrics.qualifiedLeadPercent)} conversion rate · ${sampleMetrics.leadsSentToCrm} sent to your CRM`,
+    note: `${formatSamplePercent(sampleMetrics.qualifiedLeadPercent)} conversion · ${sampleMetrics.leadsSentToCrm} to CRM`,
     icon: UserRoundCheck,
     theme: "blue",
     link: "/app/leads",
@@ -73,7 +73,7 @@ const metrics = [
   {
     label: "Appointments booked",
     value: formatSampleNumber(sampleMetrics.appointments),
-    note: `${Math.round(sampleMetrics.appointmentsViaChatPercent)}% via AI Chat website assistants`,
+    note: `${Math.round(sampleMetrics.appointmentsViaChatPercent)}% via website chat`,
     icon: CalendarCheck,
     theme: "violet",
     link: "/app/activity",
@@ -82,6 +82,8 @@ const metrics = [
   },
 ] as const;
 
+// Density: important utilities below intentionally tighten the legacy
+// unlayered page classes for this screen only (no global stylesheet change).
 export const Dashboard = memo(function Dashboard() {
   const { workspace, sample } = useWorkspace();
   const [setup, setSetup] = useState(true);
@@ -120,16 +122,14 @@ export const Dashboard = memo(function Dashboard() {
     URL.revokeObjectURL(url);
   }
   return (
-    <div className="page-content dashboard-content">
-      <div className="page-heading dashboard-heading">
+    <div className="page-content dashboard-content px-4! pt-3.5! pb-5! sm:px-5! sm:pt-4!">
+      <div className="page-heading dashboard-heading mb-3! gap-2.5!">
         <div>
-          <h1>
+          <h1 className="text-[23px]! leading-tight! tracking-[-0.03em]! sm:text-[26px]!">
             Good morning, Alex <span className="greeting-dot" />
           </h1>
           <p>
-            {sample
-              ? `A sample overview of ${workspace}.`
-              : `Overview for ${workspace}. No services are connected yet.`}
+            {sample ? `Sample overview · ${workspace}` : `${workspace} · nothing connected yet`}
           </p>
         </div>
         <div className="page-actions">
@@ -160,25 +160,31 @@ export const Dashboard = memo(function Dashboard() {
         </div>
       </div>
       {sample ? (
-        <div className="service-notice dashboard-notice" role="note">
+        <div
+          className="service-notice dashboard-notice mb-2.5! rounded-lg! px-3! py-2! text-[13px]! leading-snug!"
+          role="note"
+        >
           <ShieldCheck />
-          <span>You are viewing a sample workspace. Changes are not saved.</span>
+          <span>Sample workspace — changes are not saved.</span>
         </div>
       ) : (
-        <div className="service-notice dashboard-notice" role="note">
+        <div
+          className="service-notice dashboard-notice mb-2.5! rounded-lg! px-3! py-2! text-[13px]! leading-snug!"
+          role="note"
+        >
           <ShieldCheck />
-          <span>No services are connected to this workspace, so no figures are shown.</span>
+          <span>Nothing connected — no figures yet.</span>
         </div>
       )}
       {setup && sample && (
-        <section className="setup-panel">
+        <section className="setup-panel mb-3! rounded-xl! p-3.5! sm:p-4!">
           <div className="setup-heading">
             <div className="setup-title">
               <span className="setup-icon">
                 <CheckCircle2 />
               </span>
               <h2>Finish your workspace setup</h2>
-              <span className="completion-tag">Sample: 3 of 5 steps done</span>
+              <span className="completion-tag">3 of 5 done</span>
             </div>
             <Button
               variant="link"
@@ -189,38 +195,35 @@ export const Dashboard = memo(function Dashboard() {
               Dismiss
             </Button>
           </div>
-          <p>Finish essential configuration to get your AI Chat workspace ready.</p>
-          <div className="setup-progress">
+          <div className="setup-progress mt-2.5! mb-2.5!">
             <span />
           </div>
-          <div className="setup-steps">
-            <div className="setup-step completed">
+          <div className="setup-steps gap-2! pt-2.5!">
+            <div className="setup-step completed min-h-0! rounded-lg! p-2.5!">
               <CheckCircle2 />
               <div>
                 <strong>Create first AI assistant</strong>
-                <small>Completed in sample workspace</small>
+                <small>Done</small>
               </div>
             </div>
-            <div className="setup-step completed">
+            <div className="setup-step completed min-h-0! rounded-lg! p-2.5!">
               <CheckCircle2 />
               <div>
                 <strong>Add knowledge source</strong>
-                <small>
-                  {demoAssistants.find((a) => a.id === "support")?.sources} sample sources
-                </small>
+                <small>{demoAssistants.find((a) => a.id === "support")?.sources} sources</small>
               </div>
             </div>
-            <div className="setup-step completed">
+            <div className="setup-step completed min-h-0! rounded-lg! p-2.5!">
               <CheckCircle2 />
               <div>
                 <strong>Connect website</strong>
-                <small>Sample website connected</small>
+                <small>Connected</small>
               </div>
             </div>
             <Link
               to="/app/products/chat/assistants/$id/playground"
               params={{ id: "support" }}
-              className="setup-step next"
+              className="setup-step next min-h-0! rounded-lg! p-2.5!"
             >
               <Circle />
               <div>
@@ -230,7 +233,7 @@ export const Dashboard = memo(function Dashboard() {
                 </small>
               </div>
             </Link>
-            <Link to="/app/team/invitations" className="setup-step">
+            <Link to="/app/team/invitations" className="setup-step min-h-0! rounded-lg! p-2.5!">
               <Users />
               <div>
                 <strong>Invite teammates</strong>
@@ -242,28 +245,30 @@ export const Dashboard = memo(function Dashboard() {
           </div>
         </section>
       )}
-      <div className="section-eyebrow">
+      <div className="section-eyebrow mb-2! gap-2.5!">
         <span>WORKSPACE PERFORMANCE</span>
         <span className="sample-label">
-          {sample
-            ? "Illustrative totals, summed from the sample daily activity below"
-            : "No live workspace data connected"}{" "}
-          · {days}
+          {sample ? "Sample totals" : "No live data"} · {days}
         </span>
       </div>
-      <section className="metric-grid">
+      <section className="metric-grid mb-3! gap-2.5!">
         {metrics.map((m, i) => (
-          <article className={`metric-card metric-${m.theme}`} key={m.label}>
-            <div className="metric-top">
+          <article
+            className={`metric-card metric-${m.theme} min-h-0! rounded-xl! p-3.5! shadow-sm! transition-shadow! hover:shadow!`}
+            key={m.label}
+          >
+            <div className="metric-top mb-1.5!">
               <h3>{m.label}</h3>
-              <m.icon />
+              <span className="grid! size-7! shrink-0! place-items-center! rounded-lg! bg-accent! text-primary! [&>svg]:size-4!">
+                <m.icon />
+              </span>
             </div>
             {sample ? (
               <span className="status-pill is-demo sample-badge">Sample data</span>
             ) : (
               <span className="status-pill is-planned sample-badge">Unavailable</span>
             )}
-            <div className="metric-value">
+            <div className="metric-value mt-1! text-[26px]! leading-none! tracking-[-0.02em]!">
               {sample
                 ? days === "Last 7 Days"
                   ? m.value
@@ -274,8 +279,8 @@ export const Dashboard = memo(function Dashboard() {
                       ).toLocaleString()
                 : "—"}
             </div>
-            <p>{sample ? m.note : "No connected data yet"}</p>
-            <div className="metric-bottom">
+            <p className="mt-1! text-[13px]! leading-snug!">{sample ? m.note : "No data yet"}</p>
+            <div className="metric-bottom mt-2.5! pt-2!">
               {!sample ? (
                 <span className="metric-footnote">Not measured</span>
               ) : i === 0 ? (
@@ -313,8 +318,8 @@ export const Dashboard = memo(function Dashboard() {
         ))}
       </section>
       {!acknowledged && sample && (
-        <section className="attention-panel">
-          <div className="attention-heading">
+        <section className="attention-panel mb-3! rounded-xl! p-3.5!">
+          <div className="attention-heading pb-2.5!">
             <div className="attention-title">
               <span className="attention-symbol" aria-hidden="true">
                 <TriangleAlert />
@@ -322,11 +327,9 @@ export const Dashboard = memo(function Dashboard() {
               <div>
                 <h2>
                   Needs your attention{" "}
-                  <span className="attention-badge">
-                    {sampleMetrics.attentionItems} sample items
-                  </span>
+                  <span className="attention-badge">{sampleMetrics.attentionItems} items</span>
                 </h2>
-                <p>Sample items that may need a closer look.</p>
+                <p>Sample items to check.</p>
               </div>
             </div>
             <Button
@@ -338,50 +341,50 @@ export const Dashboard = memo(function Dashboard() {
               Mark all as reviewed <CheckCheck />
             </Button>
           </div>
-          <div className="attention-grid">
-            <article className="attention-card danger">
+          <div className="attention-grid gap-2! pt-2.5!">
+            <article className="attention-card danger min-h-0! rounded-lg! p-3!">
               <div className="flag-label">
                 <span className="status-dot" />
                 Waiting for a person<small>Urgent</small>
               </div>
               <h3>{sampleMetrics.awaitingPerson} conversations awaiting a teammate</h3>
-              <p>Website conversations ready for human follow-up.</p>
+              <p>Ready for human follow-up.</p>
               <Link to="/app/inbox">
                 Open Inbox ({sampleMetrics.awaitingPerson})
                 <ArrowRight />
               </Link>
             </article>
-            <article className="attention-card info">
+            <article className="attention-card info min-h-0! rounded-lg! p-3!">
               <div className="flag-label">
                 <span className="status-dot" />
                 Knowledge to review<small>Pending</small>
               </div>
               <h3>{sampleMetrics.assistantsToReview} assistants need your review</h3>
-              <p>Keep your assistant’s answers accurate and up to date.</p>
+              <p>Keep answers accurate.</p>
               <Link to="/app/products/chat/knowledge">
                 Review Sources
                 <ArrowRight />
               </Link>
             </article>
-            <article className="attention-card info">
+            <article className="attention-card info min-h-0! rounded-lg! p-3!">
               <div className="flag-label">
                 <span className="status-dot" />
                 Strong leads<small>Score 85+</small>
               </div>
               <h3>{sampleMetrics.leadsNeedingFollowUp} leads requiring follow-up</h3>
-              <p>Enterprise inquiries ready for your sales team.</p>
+              <p>Ready for your sales team.</p>
               <Link to="/app/leads">
                 Review Leads
                 <ArrowRight />
               </Link>
             </article>
-            <article className="attention-card neutral">
+            <article className="attention-card neutral min-h-0! rounded-lg! p-3!">
               <div className="flag-label">
                 <span className="status-dot" />
                 Connection check<small>Check needed</small>
               </div>
               <h3>{sampleMetrics.connectionsNeedingAttention} connection needs attention</h3>
-              <p>Review the sample CRM connection configuration.</p>
+              <p>Check the CRM connection.</p>
               <Link to="/app/integrations/connected">
                 View Connections
                 <ArrowRight />
@@ -390,11 +393,11 @@ export const Dashboard = memo(function Dashboard() {
           </div>
         </section>
       )}
-      <section className="chart-panel">
-        <div className="panel-heading">
+      <section className="chart-panel mb-4! rounded-xl! px-3.5! pt-3.5! pb-1.5! sm:px-4!">
+        <div className="panel-heading mb-2.5! gap-2.5!">
           <div>
-            <h2>Conversations and answers over time</h2>
-            <p>Sample daily totals for conversations and AI answers.</p>
+            <h2>Conversations over time</h2>
+            <p>Sample daily totals.</p>
           </div>
           <div className="segmented-control">
             {CHART_TABS.map((tab) => (
@@ -451,14 +454,14 @@ export const Dashboard = memo(function Dashboard() {
           )}
         </div>
       </section>
-      <div className="dashboard-lower">
+      <div className="dashboard-lower mb-4! gap-4! pb-4!">
         {sample ? (
           <>
             <section>
-              <div className="panel-heading">
+              <div className="panel-heading mb-2.5! gap-2.5!">
                 <div>
                   <h2>Your AI assistants</h2>
-                  <p>Sample assistants and the knowledge they use.</p>
+                  <p>Sample assistants.</p>
                 </div>
                 <Button variant="link" asChild size="sm">
                   <Link to="/app/products/chat/assistants">
@@ -467,16 +470,13 @@ export const Dashboard = memo(function Dashboard() {
                   </Link>
                 </Button>
               </div>
-              <div className="assistant-summary">
+              <div className="assistant-summary py-2.5!">
                 <span className="assistant-icon">
                   <Bot />
                 </span>
                 <div>
                   <h3>Customer Support</h3>
-                  <p>
-                    Website assistant · {demoAssistants.find((a) => a.id === "support")?.sources}{" "}
-                    sample sources
-                  </p>
+                  <p>Website · {demoAssistants.find((a) => a.id === "support")?.sources} sources</p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
                 <Button
@@ -491,7 +491,7 @@ export const Dashboard = memo(function Dashboard() {
                   </Link>
                 </Button>
               </div>
-              <div className="assistant-summary">
+              <div className="assistant-summary py-2.5!">
                 <span className="assistant-icon">
                   <UserRoundCheck />
                 </span>
@@ -499,7 +499,7 @@ export const Dashboard = memo(function Dashboard() {
                   <h3>Sales Assistant</h3>
                   <p>
                     Lead qualification · {demoAssistants.find((a) => a.id === "sales")?.sources}{" "}
-                    sample sources
+                    sources
                   </p>
                 </div>
                 <span className="status-pill is-demo">Sample</span>
@@ -517,10 +517,10 @@ export const Dashboard = memo(function Dashboard() {
               </div>
             </section>
             <section>
-              <div className="panel-heading">
+              <div className="panel-heading mb-2.5! gap-2.5!">
                 <div>
                   <h2>Workspace activity</h2>
-                  <p>A snapshot of your sample workspace.</p>
+                  <p>Sample workspace.</p>
                 </div>
                 <Button
                   asChild
@@ -534,23 +534,23 @@ export const Dashboard = memo(function Dashboard() {
                   </Link>
                 </Button>
               </div>
-              <div className="activity-row">
+              <div className="activity-row py-2.5!">
                 <span className="activity-icon">
                   <BookOpen />
                 </span>
                 <div>
                   <strong>Knowledge sources reviewed</strong>
-                  <p>Customer Support · Sample event</p>
+                  <p>Customer Support</p>
                 </div>
                 <small>12m ago</small>
               </div>
-              <div className="activity-row">
+              <div className="activity-row py-2.5!">
                 <span className="activity-icon">
                   <Users />
                 </span>
                 <div>
                   <strong>New leads captured</strong>
-                  <p>Website assistant · Sample event</p>
+                  <p>Website assistant</p>
                 </div>
                 <small>34m ago</small>
               </div>
@@ -569,11 +569,11 @@ export const Dashboard = memo(function Dashboard() {
           </div>
         )}
       </div>
-      <section className="product-directory-section">
-        <div className="panel-heading">
+      <section className="product-directory-section pb-4!">
+        <div className="panel-heading mb-2.5! gap-2.5!">
           <div>
             <h2>Products</h2>
-            <p>Your OraOne products, all in one place.</p>
+            <p>All in one place.</p>
           </div>
           <Button asChild variant="link" size="sm">
             <Link to="/app/products">
@@ -592,7 +592,7 @@ export const Dashboard = memo(function Dashboard() {
           ))}
         </div>
       </section>
-      <footer className="page-footer">
+      <footer className="page-footer py-3!">
         <span>© 2026 OraOne · Sample workspace</span>
         <div>
           <Link to="/docs">Documentation</Link>

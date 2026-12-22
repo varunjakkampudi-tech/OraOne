@@ -1,17 +1,16 @@
 # Changelog
 
 All notable changes to OraOne are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne has not had a
-public release yet and is not deployed to a production server. A static
-frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for
-review only, with no production backend or live customer accounts, so
-everything below is under **Unreleased** until the first release is tagged.
+Keep a Changelog (https://keepachangelog.com/en/1.1.0/). The free beta is live at oraone.in.  Everything below is under Unreleased until the first release is tagged.
 
 ## [Unreleased]
 
 ### Selected UI (22 December 2026)
 
 - Applied the selected white / ink / indigo homepage, dashboard, mobile and pricing design across public, auth, sample workspace and studio surfaces: spacing, type, cards, sidebar, bottom navigation, fade/rise motion and floating lead card. Honest free-beta and roadmap wording is unchanged.
+- Tightened dashboard, sample workspace and studio spacing density (page
+  headers, section rhythm, cards, sidebar rows) in the app components only,
+  keeping 44px touch targets on small screens.
 
 ### Wedge positioning and SEO (21 December 2026)
 

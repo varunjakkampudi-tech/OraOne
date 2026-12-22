@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleAlert, Info, Loader2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { citationLabel, type Citation } from "@/lib/citations";
@@ -16,9 +16,14 @@ export function Notice({
   return (
     <p
       role={kind === "error" ? "alert" : "status"}
-      className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${kind === "error" ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-border bg-accent text-foreground"}`}
+      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] leading-snug ${kind === "error" ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-border bg-accent text-foreground"}`}
     >
-      {children}
+      {kind === "error" ? (
+        <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <Info className="mt-px size-4 shrink-0 text-primary" aria-hidden="true" />
+      )}
+      <span className="min-w-0">{children}</span>
     </p>
   );
 }
@@ -32,8 +37,11 @@ export function ErrorNotice({
   onRetry?: (() => void) | undefined;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-      <span role="alert">{message}</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[13px] text-destructive">
+      <span role="alert" className="flex min-w-0 items-start gap-2">
+        <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+        {message}
+      </span>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           Try again
@@ -45,7 +53,7 @@ export function ErrorNotice({
 
 export function Loading({ label }: { label: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-muted-foreground">
+    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
       {label}
     </p>
@@ -55,10 +63,10 @@ export function Loading({ label }: { label: string }) {
 /** Rows shaped like the list they stand in for, so the layout does not jump when data arrives. */
 export function ListSkeleton({ rows = 3, label }: { rows?: number; label: string }) {
   return (
-    <div role="status" aria-label={label} className="grid gap-3">
+    <div role="status" aria-label={label} className="grid gap-2">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-16 w-full rounded-xl border border-border" />
+        <Skeleton key={i} className="h-12 w-full rounded-lg border border-border" />
       ))}
     </div>
   );
@@ -87,13 +95,15 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-2.5">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[24px] font-semibold tracking-[-0.03em] sm:text-[26px]">{title}</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-[21px] leading-tight font-semibold tracking-[-0.03em] sm:text-[23px]">
+            {title}
+          </h1>
           <LiveBadge live={live} />
         </div>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-0.5 max-w-xl text-[13px] leading-snug text-muted-foreground">
           {description}
         </p>
       </div>
@@ -107,16 +117,27 @@ export function EmptyState({
   title,
   children,
   action,
+  icon: Icon,
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  icon?: LucideIcon;
 }) {
   return (
-    <div className="grid justify-items-start gap-2 rounded-xl border border-dashed border-border bg-card p-6 shadow-sm">
-      <p className="font-medium">{title}</p>
-      {children && <p className="text-sm text-muted-foreground">{children}</p>}
-      {action && <div className="mt-2">{action}</div>}
+    <div className="flex items-start gap-3 rounded-xl border border-dashed border-border bg-card p-3.5 shadow-sm sm:p-4">
+      {Icon && (
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+          <Icon className="size-[18px]" aria-hidden="true" />
+        </span>
+      )}
+      <div className="grid min-w-0 justify-items-start gap-0.5">
+        <p className="text-sm font-semibold tracking-[-0.01em]">{title}</p>
+        {children && (
+          <p className="max-w-md text-[13px] leading-snug text-muted-foreground">{children}</p>
+        )}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
     </div>
   );
 }
@@ -129,7 +150,7 @@ export function EmptyState({
 export function CitationList({ citations }: { citations: Citation[] }) {
   if (citations.length === 0) return null;
   return (
-    <div className="mt-2 border-t border-border/60 pt-2">
+    <div className="mt-1.5 border-t border-border/60 pt-1.5">
       <p className="text-xs font-medium text-muted-foreground">Sources</p>
       <ul className="mt-1 grid gap-1 text-xs text-muted-foreground">
         {citations.map((citation, i) => {

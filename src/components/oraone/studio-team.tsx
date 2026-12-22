@@ -178,7 +178,7 @@ export function TeamPage() {
         </div>
       )}
 
-      <section className="mt-8" aria-labelledby="invite-heading">
+      <section className="mt-5" aria-labelledby="invite-heading">
         <h2 id="invite-heading" className="text-xl font-semibold">
           Invite a teammate
         </h2>
@@ -235,7 +235,7 @@ export function TeamPage() {
         )}
       </section>
 
-      <section className="mt-10" aria-labelledby="members-heading">
+      <section className="mt-6" aria-labelledby="members-heading">
         <h2 id="members-heading" className="text-xl font-semibold">
           Members
         </h2>
@@ -344,7 +344,7 @@ export function TeamPage() {
         </div>
       </section>
 
-      <section className="mt-10" aria-labelledby="pending-heading">
+      <section className="mt-6" aria-labelledby="pending-heading">
         <h2 id="pending-heading" className="text-xl font-semibold">
           Pending invitations
         </h2>

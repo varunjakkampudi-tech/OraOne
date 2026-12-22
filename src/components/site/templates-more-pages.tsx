@@ -39,7 +39,7 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
                 loading="eager"
                 fetchPriority="high"
                 decoding="async"
-                className="block aspect-[16/10] h-auto w-full object-cover"
+                className="block aspect-[16/9] h-auto w-full object-cover"
               />
             </figure>
           ) : (
@@ -50,14 +50,14 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
       {page.showcase && <Showcase />}
       <Section title="The problem it solves">
         <p className={`max-w-3xl ${TYPE.lead} text-muted-foreground`}>{page.problem}</p>
-        <ul className="mt-6 grid gap-4 md:grid-cols-3">
+        <ul className="mt-6 grid gap-3.5 sm:gap-4 md:grid-cols-3">
           {page.outcomes.map((item) => (
             <li
               key={item}
-              className="flex items-start gap-3 rounded-xl border border-border bg-background p-5"
+              className="flex h-full items-start gap-3 rounded-2xl border border-border bg-background p-5"
             >
-              <Check className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
-              <span className={`${TYPE.lead}`}>{item}</span>
+              <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-[15px] font-medium leading-relaxed">{item}</span>
             </li>
           ))}
         </ul>
@@ -105,16 +105,27 @@ export function ListTemplate({ page }: { page: ListPage }) {
   return (
     <>
       <div className={`${CONTAINER} py-10 md:py-14`}>
-        <div className="max-w-3xl">
-          <Eyebrow>{page.eyebrow}</Eyebrow>
-          <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
-          <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <PrimaryLink link={PRIMARY_CTA} />
-            <SecondaryLink link={SECONDARY_CTA} />
+        <div className="grid items-center gap-6 md:grid-cols-2 md:gap-10">
+          <div className="max-w-3xl">
+            <Eyebrow>{page.eyebrow}</Eyebrow>
+            <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <PrimaryLink link={PRIMARY_CTA} />
+              <SecondaryLink link={SECONDARY_CTA} />
+            </div>
           </div>
+          <img
+            src="/media/photos/boutique-customers.webp"
+            alt="Boutique customers browsing clothes with help from the shop team"
+            width={960}
+            height={640}
+            loading="lazy"
+            decoding="async"
+            className="aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+          />
         </div>
-        <div className="mt-16 grid gap-14">
+        <div className="mt-10 grid gap-8 md:mt-12 md:gap-10">
           {groups.map((status) => {
             const items = page.items.filter((item) => item.status === status);
             if (items.length === 0) return null;
@@ -122,23 +133,21 @@ export function ListTemplate({ page }: { page: ListPage }) {
               <section key={status} aria-labelledby={`g-${status}`}>
                 <h2 id={`g-${status}`} className="flex flex-wrap items-center gap-3">
                   <StatusBadge status={status} />
-                  <span className="text-base font-normal text-muted-foreground">
+                  <span className="text-[15px] font-normal leading-relaxed text-muted-foreground">
                     {GROUP_NOTE[status]}
                   </span>
                 </h2>
-                <ul className="mt-5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-background">
+                <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="grid gap-1.5 p-5 transition-colors hover:bg-muted/30 md:grid-cols-[16rem_1fr] md:gap-5 md:p-5"
+                      className="grid gap-2 px-5 py-3.5 transition-colors hover:bg-muted/30 md:grid-cols-[15rem_1fr] md:items-center md:gap-6"
                     >
-                      <span className="flex items-start gap-3 text-base font-semibold tracking-tight">
+                      <span className="flex items-center gap-3.5 text-[15px] font-semibold leading-snug tracking-tight">
                         <IconTile icon={capabilityIcon(item.title)} tone="muted" />
-                        <span className="pt-2">{item.title}</span>
+                        <span>{item.title}</span>
                       </span>
-                      <span className={`${TYPE.small} text-muted-foreground md:pt-2`}>
-                        {item.text}
-                      </span>
+                      <span className={`${TYPE.small} text-muted-foreground`}>{item.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -149,7 +158,7 @@ export function ListTemplate({ page }: { page: ListPage }) {
       </div>
       <CtaBand
         title="Start with what works today"
-        text="Sign up free, or view the sample demo first — it shows the same flow with example data."
+        text="Sign up free, or view the sample demo first (example data)."
         primary={PRIMARY_CTA}
       />
     </>
@@ -163,27 +172,27 @@ export function HubTemplate({ page }: { page: HubPage }) {
         <div className={CONTAINER}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
-            <p className={`mt-5 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+            <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
             {page.path.startsWith("/docs") && (
               <p
                 role="note"
                 className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground/85"
               >
-                Documentation status: AI Chat is in active development. These guides describe the
-                intended setup. Steps are not yet verified for production use.
+                AI Chat is in active development. Guides describe the intended setup; steps are not
+                yet verified for production use.
               </p>
             )}
           </div>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {page.cards.map((card) => (
               <li key={card.to + card.title}>
                 <Link
                   to={card.to}
-                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-background transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_16px_36px_-24px_rgb(10_14_26/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:hover:translate-y-0"
                 >
                   {solutionImage(card.to) && (
-                    <span className="block aspect-[16/10] overflow-hidden bg-muted">
+                    <span className="block aspect-[16/9] overflow-hidden bg-muted">
                       <img
                         src={solutionImage(card.to)}
                         alt=""
@@ -192,15 +201,21 @@ export function HubTemplate({ page }: { page: HubPage }) {
                         height={640}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                       />
                     </span>
                   )}
-                  <span className="flex flex-1 flex-col gap-3 p-5">
-                    {card.status && <StatusBadge status={card.status} />}
-                    <span className={`${TYPE.cardTitle}`}>{card.title}</span>
-                    <span className={`${TYPE.small} text-muted-foreground`}>{card.text}</span>
-                    <span className="mt-auto inline-flex items-center gap-2 pt-2 text-sm font-medium text-primary">
+                  <span className="flex flex-1 flex-col p-5">
+                    {card.status && (
+                      <span className="self-start">
+                        <StatusBadge status={card.status} />
+                      </span>
+                    )}
+                    <span className={`mt-3 ${TYPE.cardTitle} first:mt-0`}>{card.title}</span>
+                    <span className={`mt-1.5 ${TYPE.small} text-muted-foreground`}>
+                      {card.text}
+                    </span>
+                    <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-primary">
                       Open
                       <ArrowRight
                         className="size-4 transition-transform group-hover:translate-x-1"

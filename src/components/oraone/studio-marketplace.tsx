@@ -283,7 +283,7 @@ export function MarketplacePage() {
       ) : !workspace.id ? (
         <p className="mt-6 text-muted-foreground">Create a workspace first.</p>
       ) : (
-        <div className="mt-6 grid gap-8">
+        <div className="mt-6 grid gap-5">
           {error && <ErrorNotice message={error} onRetry={retry} />}
           {!error && listings === null && (
             <ListSkeleton rows={3} label="Loading marketplace templates…" />

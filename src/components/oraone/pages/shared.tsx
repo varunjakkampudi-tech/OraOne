@@ -9,7 +9,7 @@ export type PageProps = { title: string; pagePath: string };
 
 export function Notice({ children }: { children?: ReactNode }) {
   return (
-    <div className="service-notice">
+    <div className="service-notice mb-4! px-3.5! py-2.5! leading-snug!">
       <ShieldCheck />
       <span>{children || "You are viewing a sample workspace. Changes are not saved."}</span>
     </div>
@@ -24,7 +24,7 @@ export function Empty({
   text?: string;
 }) {
   return (
-    <div className="empty-state">
+    <div className="empty-state px-4! py-10! sm:py-12!">
       <Inbox />
       <h3>{title}</h3>
       <p>{text}</p>
@@ -49,13 +49,13 @@ export function PageHeader({
 }) {
   return (
     <>
-      <div className="breadcrumb">
+      <div className="breadcrumb mb-1!">
         WORKSPACE <span>/</span>
         <strong>{title.toUpperCase()}</strong>
       </div>
-      <div className="page-heading">
+      <div className="page-heading mb-4! gap-3!">
         <div>
-          <h1>{title}</h1>
+          <h1 className="text-[24px]! leading-tight! sm:text-[26px]!">{title}</h1>
           <p>{description}</p>
         </div>
         <div className="page-actions">{action}</div>

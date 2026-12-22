@@ -85,7 +85,7 @@ export function BillingPage() {
         ]}
       />
 
-      <section className="mt-8" aria-labelledby="subscription-heading">
+      <section className="mt-5" aria-labelledby="subscription-heading">
         <h2 id="subscription-heading" className="text-xl font-semibold">
           Subscription
         </h2>
@@ -122,7 +122,7 @@ export function BillingPage() {
         </div>
       </section>
 
-      <section className="mt-10" aria-labelledby="usage-heading">
+      <section className="mt-6" aria-labelledby="usage-heading">
         <h2 id="usage-heading" className="text-xl font-semibold">
           Usage
         </h2>
@@ -172,7 +172,7 @@ export function BillingPage() {
         </div>
       </section>
 
-      <section className="mt-10" aria-labelledby="plans-heading">
+      <section className="mt-6" aria-labelledby="plans-heading">
         <h2 id="plans-heading" className="text-xl font-semibold">
           Plans
         </h2>

@@ -234,7 +234,7 @@ export function GettingStartedPage() {
         </div>
       )}
 
-      <section aria-labelledby="use-case-heading" className="mt-8 grid gap-4">
+      <section aria-labelledby="use-case-heading" className="mt-5 grid gap-4">
         <h2 id="use-case-heading" className="text-xl font-semibold tracking-[-0.02em]">
           What do you want to do?
         </h2>
@@ -258,7 +258,7 @@ export function GettingStartedPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="steps-heading" className="mt-8 grid gap-4">
+      <section aria-labelledby="steps-heading" className="mt-5 grid gap-4">
         <div className="grid gap-2">
           <h2 id="steps-heading" className="text-xl font-semibold tracking-[-0.02em] break-words">
             Steps for {useCase.title.toLowerCase()}
@@ -313,14 +313,14 @@ export function GettingStartedPage() {
         </ol>
       </section>
 
-      <section aria-labelledby="limits-heading" className="mt-8 grid gap-2">
+      <section aria-labelledby="limits-heading" className="mt-5 grid gap-2">
         <h2 id="limits-heading" className="text-xl font-semibold tracking-[-0.02em]">
           What OraOne will not do
         </h2>
         <p className="text-sm text-muted-foreground break-words">{useCase.limits}</p>
       </section>
 
-      <div className="mt-8">
+      <div className="mt-5">
         <Button variant="outline" onClick={() => setVersion((current) => current + 1)}>
           Check progress again
         </Button>
