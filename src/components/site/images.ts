@@ -21,8 +21,8 @@ const SOLUTION_PHOTOS: Record<string, SolutionPhoto> = {
     alt: "Indian electronics shop owner helping a customer",
   },
   "/solutions/small-business": {
-    src: `${PHOTOS}/india-textile-shop.webp`,
-    alt: "Indian textile shop owner with colourful fabrics in her shop",
+    src: `${PHOTOS}/india-premium-store.webp`,
+    alt: "Indian store owner in a green sari smiling beside shelves in her premium shop",
   },
 };
 
