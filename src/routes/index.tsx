@@ -169,7 +169,9 @@ export function HomePage() {
                     <StatusBadge status={item.status} />
                   </div>
                   <h3 className={`mt-4 ${TYPE.cardTitle}`}>{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.text}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {item.text}
+                  </p>
                 </li>
               );
             })}
@@ -204,7 +206,9 @@ export function HomePage() {
                   />
                   <div className="p-5">
                     <h3 className={TYPE.cardTitle}>{item.industry}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.problem}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      {item.problem}
+                    </p>
                   </div>
                 </li>
               );
@@ -233,7 +237,9 @@ export function HomePage() {
                     aria-hidden="true"
                   />
                 </summary>
-                <p className="max-w-2xl pb-4 text-sm leading-relaxed text-muted-foreground">{faq.a}</p>
+                <p className="max-w-2xl pb-4 text-sm leading-relaxed text-muted-foreground">
+                  {faq.a}
+                </p>
               </details>
             ))}
           </div>
