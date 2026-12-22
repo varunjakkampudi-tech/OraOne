@@ -27,7 +27,8 @@
   "overrides": {
     "cross-spawn": "7.1.2",
     "rolldown": "1.2.1",
-    "shell-quote": ">=1.11.0"
+    "shell-quote": ">=1.11.0",
+    "parse5":">=8.0.2"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.4",
@@ -83,6 +84,5 @@
   },
   "engines": {
     "node": ">=22"
-  },
-  "overrides":{"parse5":">=8.0.2"}
+  }
 }
