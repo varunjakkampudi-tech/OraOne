@@ -5,6 +5,14 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Daily results report (23 December 2026)
+
+- New `GET /api/analytics/daily-report`: one day's conversations, answers
+  sent, qualified conversations, leads captured and questions needing a
+  person, compared with the previous day in the owner's timezone
+  (Asia/Kolkata by default). Counts only — no visitor names, contact
+  details or message text — with a one-line plain-language summary.
+
 ### Compact Indian redesign (22 December 2026)
 
 - Premium Indian store hero on home page; updated home visual baselines. Free beta remains live at oraone.in.

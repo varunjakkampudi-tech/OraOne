@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import io
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -46,6 +47,33 @@ async def analytics_summary(
 ) -> dict:
     """30-day summary for the organisation owner. Counts only; scoped to the caller's org."""
     return await admin_analytics_service.org_summary(session, ctx.organization_id)
+
+
+@router.get("/api/analytics/daily-report")
+async def analytics_daily_report(
+    day: date | None = Query(default=None),
+    timezone: str = Query("Asia/Kolkata", max_length=64),
+    ctx: OrgContext = Depends(require_permission("analytics.read")),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Owner's daily results: one day vs the previous, counts only.
+
+    Defaults to yesterday in the given timezone (Asia/Kolkata unless
+    overridden). No visitor names, contact details or message text.
+    """
+    try:
+        return await analytics_service.daily_report(
+            session,
+            ctx.organization_id,
+            day=day,
+            timezone_name=timezone,
+            project_id=pctx.project_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
 
 
 @router.get("/api/analytics/modules")

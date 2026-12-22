@@ -36,6 +36,7 @@ from app.services.analytics_service.operations import (
     integration_analytics,
     cost_analytics,
 )
+from app.services.analytics_service.daily_report import daily_report
 from app.services.analytics_service.insights import (
     MODULE_FUNCTIONS,
     insights_analytics,
@@ -53,6 +54,7 @@ __all__ = [
     "_fill_series",
     "_grouped",
     "org_overview",
+    "daily_report",
     "chat_analytics",
     "agent_analytics",
     "knowledge_analytics",
