@@ -69,7 +69,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
             </div>
           )}
           <img
-            src="/media/photos/shop-owner-customer.webp"
+            src="/media/photos/india-market-merchant.webp"
             alt="Small shop owner talking with a customer in the shop"
             width={960}
             height={640}
