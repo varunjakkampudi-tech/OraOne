@@ -20,7 +20,7 @@ export function BottomNav({
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const itemClass = (active: boolean) =>
-    `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+    `flex min-h-14 min-w-0 flex-1 touch-manipulation select-none flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] leading-none outline-none transition-colors [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-28 sm:flex-none md:w-32 ${active ? "font-semibold" : "font-medium"} ${
       active ? "text-primary" : "text-muted-foreground hover:text-foreground"
     }`;
   const anyItemActive = items.some((item) =>
@@ -32,7 +32,7 @@ export function BottomNav({
   return (
     <nav
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(10_14_26/0.18)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_-16px_rgb(10_14_26/0.18)] sm:justify-center lg:hidden"
     >
       {items.map((item) => {
         const active = item.exact ? path === item.to : path.startsWith(item.to);
@@ -44,11 +44,11 @@ export function BottomNav({
             className={itemClass(active)}
           >
             <span
-              className={`grid place-items-center rounded-full px-3 py-0.5 ${active ? "bg-accent" : ""}`}
+              className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent" : "bg-transparent"}`}
             >
-              <item.icon className="size-5" aria-hidden="true" />
+              <item.icon className="size-[22px] shrink-0" aria-hidden="true" />
             </span>
-            {item.label}
+            <span className="max-w-full truncate">{item.label}</span>
           </Link>
         );
       })}
@@ -60,11 +60,11 @@ export function BottomNav({
         className={itemClass(moreActive)}
       >
         <span
-          className={`grid place-items-center rounded-full px-3 py-0.5 ${moreActive ? "bg-accent" : ""}`}
+          className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${moreActive ? "bg-accent" : "bg-transparent"}`}
         >
-          <Ellipsis className="size-5" aria-hidden="true" />
+          <Ellipsis className="size-[22px] shrink-0" aria-hidden="true" />
         </span>
-        More
+        <span className="max-w-full truncate">More</span>
       </button>
     </nav>
   );

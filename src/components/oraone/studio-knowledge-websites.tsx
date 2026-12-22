@@ -50,7 +50,7 @@ export function KnowledgeWebsites({
   onRemoveWebsite: (site: WebsiteRecord) => void;
 }) {
   return (
-    <section className="mt-10" aria-labelledby="kb-websites-heading">
+    <section className="mt-6" aria-labelledby="kb-websites-heading">
       <h2 id="kb-websites-heading" className="text-xl font-semibold">
         Websites in {selected.name}
       </h2>

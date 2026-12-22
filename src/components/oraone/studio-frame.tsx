@@ -153,11 +153,15 @@ const NAV_ACTIVE = {
 } as const;
 
 const NAV_ITEM_CLASS =
-  "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] outline-none lg:min-h-8.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function NavIcon({ label }: { label: string }) {
   const Icon = NAV_ICONS[label] ?? LayoutGrid;
-  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  return (
+    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors group-hover:bg-accent group-hover:text-primary">
+      <Icon className="size-3.5" aria-hidden="true" />
+    </span>
+  );
 }
 
 function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -180,7 +184,7 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
       <span
         aria-disabled="true"
         title="Not connected yet"
-        className="flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground"
+        className="group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] text-muted-foreground lg:min-h-8.5"
       >
         <NavIcon label={item.label} />
         {item.label}
@@ -216,7 +220,7 @@ function WorkspaceSwitcher({ idSuffix = "" }: { idSuffix?: string }) {
   if (workspace.workspaces.length === 1) {
     return (
       <span
-        className="flex min-w-0 items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-sm font-medium"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[13px] font-medium"
         aria-label={`Current workspace: ${workspace.name}`}
       >
         <Building2 className="size-4 shrink-0" aria-hidden="true" />
@@ -272,8 +276,8 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       >
         Skip to studio content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/studio"
@@ -332,10 +336,10 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
                 <div className="mt-4 px-1">
                   <WorkspaceSwitcher idSuffix="-mobile" />
                 </div>
-                <nav aria-label="All studio sections" className="mt-4 grid gap-5">
+                <nav aria-label="All studio sections" className="mt-2.5 grid gap-3">
                   {STUDIO_NAV_GROUPS.map((group) => (
-                    <section key={group.title} aria-label={group.title} className="grid gap-1">
-                      <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <section key={group.title} aria-label={group.title} className="grid gap-0.5">
+                      <p className="px-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                         {group.title}
                       </p>
                       {group.items.map((item) => (
@@ -354,12 +358,12 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex w-full max-w-[90rem] items-start">
         <nav
           aria-label="Studio sections"
-          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto border-r border-border px-2.5 py-4 text-sm font-medium lg:block"
+          className="sticky top-[52px] hidden h-[calc(100dvh-52px)] w-52 shrink-0 overflow-y-auto border-r border-border px-2 py-2.5 text-sm font-medium lg:block"
         >
-          <div className="grid gap-4">
+          <div className="grid gap-2.5">
             {STUDIO_NAV_GROUPS.map((group) => (
-              <section key={group.title} aria-label={group.title} className="grid gap-1">
-                <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <section key={group.title} aria-label={group.title} className="grid gap-0.5">
+                <p className="px-2 pb-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                   {group.title}
                 </p>
                 <ul className="grid gap-0.5">
@@ -376,7 +380,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
         <main
           id="studio-content"
           tabIndex={-1}
-          className="w-full min-w-0 max-w-6xl flex-1 px-4 pt-6 pb-24 text-base outline-none sm:px-6 lg:pb-6"
+          className="w-full min-w-0 max-w-6xl flex-1 px-4 pt-3.5 pb-24 text-base outline-none sm:px-5 sm:pt-4 lg:pb-5"
         >
           {children}
         </main>

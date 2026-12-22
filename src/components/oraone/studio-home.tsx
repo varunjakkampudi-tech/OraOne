@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bot, Loader2, Plus } from "lucide-react";
+import { BookOpen, Bot, Building2, Check, ChevronRight, Globe, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
@@ -141,56 +141,75 @@ export function StudioHome() {
     <StudioFrame>
       <PageHeader
         title="Your assistants"
-        description="Create an assistant, teach it from your content and add it to your website. Everything is saved to your account."
+        description="Create, teach from your content, add to your website."
         live={live}
       />
       {error && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorNotice message={`${error} Check your connection and try again.`} onRetry={retry} />
         </div>
       )}
-      <ol
-        aria-label="Three steps to go live"
-        className="mt-6 grid gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:grid-cols-3"
-      >
+      <ol aria-label="Three steps to go live" className="mt-3 grid gap-2 sm:grid-cols-3">
         {[
           {
-            step: "1. Create your assistant",
-            text: "Give it a name and tell it what your business does.",
+            n: "1",
+            step: "Create your assistant",
+            text: "Name it, describe your business.",
             to: "/studio/assistants" as const,
+            icon: Bot,
           },
           {
-            step: "2. Add your documents",
-            text: "Upload price lists, policies or FAQs. Answers cite them.",
+            n: "2",
+            step: "Add your documents",
+            text: "Price lists, policies, FAQs.",
             to: "/studio/knowledge" as const,
+            icon: BookOpen,
           },
           {
-            step: "3. Add it to your website",
-            text: "Copy one line of code. Visitors chat, you get the leads.",
+            n: "3",
+            step: "Add it to your website",
+            text: "One line of code. Leads come to you.",
             to: "/studio/getting-started" as const,
+            icon: Globe,
           },
         ].map((item) => (
           <li key={item.step}>
             <Link
               to={item.to}
-              className="block rounded-lg p-2 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex h-full items-start gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm outline-none transition hover:border-primary/40 hover:shadow focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <strong className="block text-base">{item.step}</strong>
-              <span className="mt-1 block text-sm text-muted-foreground">{item.text}</span>
+              <span className="relative grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                <item.icon className="size-[18px]" aria-hidden="true" />
+                <span className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                  {item.n}
+                </span>
+              </span>
+              <span className="min-w-0">
+                <strong className="block text-sm font-semibold tracking-[-0.01em]">
+                  {item.step}
+                </strong>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                  {item.text}
+                </span>
+              </span>
+              <ChevronRight
+                className="mt-1 ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </Link>
           </li>
         ))}
       </ol>
       {workspaces === null ? (
-        <p className="mt-8 flex items-center gap-2 text-muted-foreground" role="status">
+        <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           Loading your assistants…
         </p>
       ) : (
-        <div className="mt-8 grid gap-8">
-          <section aria-labelledby="assistants-heading" className="grid gap-4">
+        <div className="mt-4 grid gap-4">
+          <section aria-labelledby="assistants-heading" className="grid gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="assistants-heading" className="text-xl font-semibold">
+              <h2 id="assistants-heading" className="text-base font-semibold tracking-[-0.01em]">
                 {current ? `Assistants in ${current.name}` : "Assistants"}
               </h2>
               {current && (
@@ -206,12 +225,13 @@ export function StudioHome() {
               )}
             </div>
             {!current ? (
-              <EmptyState title="No workspace yet.">
-                Open Workspaces below and add one. It holds your assistants and their leads.
+              <EmptyState title="No workspace yet." icon={Building2}>
+                Add one below — it holds your assistants and leads.
               </EmptyState>
             ) : visibleAssistants.length === 0 ? (
               <EmptyState
                 title="No assistants yet."
+                icon={Bot}
                 action={
                   <Button
                     onClick={() => setShowNewAssistant(true)}
@@ -222,23 +242,23 @@ export function StudioHome() {
                   </Button>
                 }
               >
-                Create one to start answering visitors on your website.
+                Create one to answer website visitors.
               </EmptyState>
             ) : (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid gap-2 md:grid-cols-2">
                 {visibleAssistants.map((a) => (
                   <li key={a.id}>
                     <Link
                       to="/studio/assistants/$id"
                       params={{ id: a.id }}
-                      className="flex h-full items-center gap-4 rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
+                      className="group flex h-full items-center gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm outline-none transition hover:border-primary/40 hover:shadow focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent">
-                        <Bot className="size-5" aria-hidden="true" />
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                        <Bot className="size-[18px]" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <strong className="block truncate text-base">{a.name}</strong>
-                        <span className="line-clamp-2 text-sm text-muted-foreground">
+                        <strong className="block truncate text-sm font-semibold">{a.name}</strong>
+                        <span className="line-clamp-1 text-[13px] text-muted-foreground">
                           {a.summary}
                         </span>
                       </span>
@@ -251,6 +271,10 @@ export function StudioHome() {
                       >
                         {a.status}
                       </span>
+                      <ChevronRight
+                        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </li>
                 ))}
@@ -260,7 +284,7 @@ export function StudioHome() {
               <form
                 id="new-assistant-form"
                 onSubmit={createAssistant}
-                className="grid max-w-xl gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+                className="grid max-w-xl gap-2 rounded-xl border border-border bg-card p-3.5 shadow-sm"
               >
                 <h3 className="text-base font-semibold">New assistant</h3>
                 <label htmlFor="a-name" className="text-sm font-medium">
@@ -294,26 +318,32 @@ export function StudioHome() {
             )}
           </section>
 
-          <details className="rounded-xl border border-border p-5">
-            <summary className="cursor-pointer rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <details className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+            <summary className="cursor-pointer rounded-md text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Workspaces ({workspaces.length})
             </summary>
-            <p className="mt-2 text-sm text-muted-foreground">
-              The selected workspace is used across the studio, including inbox, leads and
-              knowledge.
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Used across inbox, leads and knowledge.
             </p>
-            <ul className="mt-4 grid gap-2">
+            <ul className="mt-2.5 grid gap-1.5">
               {workspaces.map((w) => (
                 <li key={w.id}>
                   <button
                     type="button"
                     onClick={() => selectStudioWorkspace(w.id)}
                     aria-pressed={w.id === selected}
-                    className={`w-full rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${w.id === selected ? "border-primary bg-accent font-medium" : "border-border"}`}
+                    className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-sm text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${w.id === selected ? "border-primary/50 bg-accent font-medium" : "border-border"}`}
                   >
-                    {w.name}
+                    <Building2
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{w.name}</span>
                     {w.id === selected ? (
-                      <span className="sr-only"> (current workspace)</span>
+                      <>
+                        <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        <span className="sr-only"> (current workspace)</span>
+                      </>
                     ) : null}
                   </button>
                 </li>
@@ -321,7 +351,7 @@ export function StudioHome() {
             </ul>
             <form
               onSubmit={createWorkspace}
-              className="mt-5 grid max-w-xl gap-2 border-t border-border pt-4"
+              className="mt-3 grid max-w-xl gap-2 border-t border-border pt-3"
             >
               <h3 className="text-base font-semibold">Add a workspace</h3>
               <label htmlFor="ws-name" className="text-sm font-medium">

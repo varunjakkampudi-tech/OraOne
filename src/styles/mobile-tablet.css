@@ -1,0 +1,135 @@
+/* Mobile and tablet layer (below lg, max-width 1023px) — loaded last.
+   Phone/tablet-only corrections so desktop layout is untouched:
+   form text stays 16px (iOS Safari zooms the page on focus below that,
+   and several forms step down to text-sm from the sm breakpoint, which
+   still zooms on iPad), media and code blocks can never widen the page,
+   long links/identifiers wrap instead of overflowing their card, and
+   the section tab strip only fades its right edge while it actually
+   scrolls at phone width — at tablet width the tabs fit, so the fade
+   and its 44px of dead padding read as a gap.
+   Safe-area insets only report real values once the viewport meta
+   carries viewport-fit=cover; every rule below is correct either way. */
+@media (max-width: 1023px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* clip (not hidden) so position: sticky keeps working. */
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Flex/grid children may shrink below their content size instead of
+     forcing the row wider than the screen. :where() keeps specificity
+     at zero, so any explicit min-w-* utility still wins. */
+  :where(.flex, .grid) > * {
+    min-width: 0;
+  }
+  :where(.flex) > svg {
+    flex-shrink: 0;
+  }
+
+  html
+    body
+    :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+      [type="color"]
+    ):not([type="file"]):not([type="hidden"]) {
+    font-size: 16px !important;
+  }
+  /* Native selects and date/time fields get the same 44px touch
+     target as the Input component; they shrink to ~36px otherwise. */
+  select,
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"] {
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  /* Image-led, never distorted and never wider than its column. */
+  img,
+  video,
+  iframe,
+  picture,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+  img,
+  video {
+    height: auto;
+  }
+  figure > img,
+  figure > picture > img {
+    width: 100%;
+  }
+
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+  pre code {
+    overflow-wrap: normal;
+  }
+  a[href^="mailto:"],
+  a[href^="http"] {
+    overflow-wrap: anywhere;
+  }
+  :where(p, li, td, th, dd, dt, h1, h2, h3, h4) {
+    overflow-wrap: break-word;
+  }
+
+  /* Wide tables stay inside their column; cells wrap long values. */
+  table {
+    max-width: 100%;
+  }
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  /* Horizontal strips scroll cleanly without chaining to the page. */
+  .page-tabs {
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page-tabs a {
+    scroll-snap-align: start;
+  }
+
+  /* Anchored sections clear the sticky header. */
+  :target {
+    scroll-margin-top: 88px;
+  }
+
+  /* Full-height navigation drawer respects the notch/home indicator
+     (polish.css sets the base padding; this layer loads after it). */
+  .mobile-navigation-dialog {
+    padding-top: calc(56px + env(safe-area-inset-top));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    padding-left: calc(20px + env(safe-area-inset-left));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page-tabs {
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-right: 0;
+  }
+}

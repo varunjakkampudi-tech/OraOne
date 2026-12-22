@@ -99,7 +99,7 @@ export function StudioInstall({ assistantId }: { assistantId: string }) {
 
   return (
     <StudioFrame>
-      <div className="space-y-8">
+      <div className="space-y-5">
         {back}
         <header className="space-y-2">
           <p className="text-sm font-medium text-primary">Install</p>

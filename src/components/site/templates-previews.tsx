@@ -1,93 +1,68 @@
 import type { ReactNode } from "react";
 import { BookOpen, CircleCheck, MessageSquare } from "lucide-react";
 import type { Link as SiteLink } from "@/content/site/types";
+import { solutionPhoto } from "./images";
 import { CONTAINER, TYPE } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink, Section } from "./templates-primitives";
 
 // Hero and sample-data product previews shared by the landing template and
 // the lazily loaded non-landing templates.
 
-/** A visitor conversation on a website, with example data. Shows the cited answer and the saved lead. */
-export function ChatDemo() {
-  const stats = [
-    ["Conversations", "128", "Sample"],
-    ["Leads captured", "46", "Sample"],
-    ["Requests", "23", "Sample"],
-    ["Missed", "0", "Handled"],
-  ];
+/**
+ * Image-led hero visual: a real small-business photo with one compact
+ * example website-chat card over it. Sample conversation only — the cited
+ * source and the saved lead are the whole story, no dashboard density.
+ * Exported so the home route hero can use the same visual.
+ */
+export function HeroVisual() {
+  const photo = solutionPhoto("/solutions/small-business");
   return (
-    <div className="relative">
-      <figure
-        className="selected-panel"
-        aria-label="Example OraOne front desk dashboard using sample data"
-      >
-        <figcaption className="selected-panel-top">
-          <span>OraOne · Live today</span>
-          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold">
+    <figure className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
+      {photo && (
+        <img
+          src={photo.src}
+          alt={photo.alt}
+          width={960}
+          height={640}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          className="block aspect-[16/10] h-auto w-full object-cover object-[center_35%] sm:aspect-[4/3]"
+        />
+      )}
+      {/* Overlay from sm up; on phones the card sits under the photo so it never covers faces. */}
+      <figcaption className="border-t border-border bg-background p-4 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
+        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+          Website chat
+          <span className="ml-auto rounded-full bg-accent px-2.5 py-1 text-xs font-semibold">
             Sample data
           </span>
-        </figcaption>
-        <div className="selected-panel-body">
-          <div className="selected-side" aria-hidden="true">
-            <span className="active">Overview</span>
-            <span>Conversations</span>
-            <span>Leads</span>
-            <span>Requests</span>
-            <span>Website chat</span>
-            <span>Knowledge</span>
-            <span>Automations</span>
-            <span>Settings</span>
-          </div>
-          <div className="selected-main">
-            <div className="selected-stats">
-              {stats.map(([a, b, c]) => (
-                <div className="selected-stat" key={a}>
-                  {a}
-                  <b>{b}</b>
-                  <small>{c}</small>
-                </div>
-              ))}
-            </div>
-            <div className="selected-columns">
-              <div className="selected-card">
-                <b>Conversations</b>
-                {[
-                  ["Visitor A", "Saturday hours?", "Lead"],
-                  ["Visitor B", "Price list please", "Answered"],
-                  ["Visitor C", "Book a visit", "Request"],
-                ].map((r) => (
-                  <div className="selected-row" key={r[0]}>
-                    <span>
-                      <b>{r[0]}</b>
-                      <br />
-                      {r[1]}
-                    </span>
-                    <span>{r[2]}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="selected-card">
-                <b>Website chat</b>
-                <p className="bubble">Do you open on Saturdays?</p>
-                <p className="bubble me">Yes, 9am to 1pm. Source: clinic FAQ.</p>
-                <p className="bubble">Please take my details.</p>
-                <p className="bubble me">Done — lead saved to your inbox.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </figure>
-      <aside className="selected-float" aria-hidden="true">
-        <b>New lead captured</b>
-        <p>
-          Website chat enquiry
-          <br />
-          Preferred time: Saturday
-        </p>
-        <span className="rounded-full bg-primary px-3 py-1 text-white">View lead</span>
-      </aside>
-    </div>
+        </span>
+        <span className="mt-3 block space-y-2 text-sm leading-snug">
+          <span className="ml-auto block w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-primary-foreground">
+            Do you open on Saturdays?
+          </span>
+          <span className="block w-fit max-w-[88%] rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2 text-foreground">
+            Yes — 9am to 1pm.
+            <span className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              Source: your FAQ
+            </span>
+          </span>
+          <span className="flex items-center gap-1.5 pt-0.5 font-medium text-foreground">
+            <CircleCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            Lead saved to your team inbox
+          </span>
+        </span>
+      </figcaption>
+    </figure>
   );
+}
+
+/** Landing/product hero visual; same photo-led example as the home hero. */
+export function ChatDemo() {
+  return <HeroVisual />;
 }
 
 export function Hero({
@@ -112,7 +87,7 @@ export function Hero({
       <div className={`${CONTAINER} selected-hero-grid`}>
         <div className="min-w-0">
           {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h1 className="mt-5">
+          <h1 className="mt-4">
             {title.includes("AI front desk") ? (
               <>
                 Your <span className="accent">AI front desk</span> for Indian small businesses.
@@ -121,13 +96,13 @@ export function Hero({
               title
             )}
           </h1>
-          <p className="lead mt-6">{lead}</p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <p className="lead mt-4 max-w-xl">{lead}</p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
           </div>
           {note && (
-            <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground">{note}</p>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">{note}</p>
           )}
         </div>
         <div className="min-w-0">{visual ?? <ChatDemo />}</div>

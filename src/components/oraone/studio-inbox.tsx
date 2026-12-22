@@ -172,7 +172,7 @@ export function InboxPage() {
           </Button>
         )}
       </form>
-      <div className="mt-8">
+      <div className="mt-5">
         {conversations === null && !error ? (
           <ListSkeleton rows={3} label="Loading conversations…" />
         ) : conversations && conversations.length === 0 && !filtering ? (

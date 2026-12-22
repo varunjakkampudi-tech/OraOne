@@ -221,7 +221,7 @@ export function WebhooksPage() {
           </div>
         </form>
 
-        <div className="mt-8">
+        <div className="mt-5">
           {hooks === null && !error ? (
             <Loading label="Loading webhooks…" />
           ) : hooks && hooks.length === 0 ? (

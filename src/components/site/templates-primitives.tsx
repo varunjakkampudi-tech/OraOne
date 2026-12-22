@@ -34,7 +34,7 @@ export function StatusBadge({ status }: { status: Status }) {
   const Icon = STATUS_ICON[status];
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 ${TYPE.caption} font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}
+      className={`inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset ${STATUS_STYLE[status]}`}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       {STATUS_LABEL[status]}
@@ -43,7 +43,11 @@ export function StatusBadge({ status }: { status: Status }) {
 }
 
 export function Eyebrow({ children }: { children: ReactNode; dark?: boolean }) {
-  return <p className={`${TYPE.eyebrow} uppercase text-primary`}>{children}</p>;
+  return (
+    <p className="text-[13px] font-semibold uppercase leading-none tracking-[0.08em] text-primary">
+      {children}
+    </p>
+  );
 }
 
 export function Section({
@@ -68,13 +72,13 @@ export function Section({
     >
       <div className={CONTAINER}>
         {title && (
-          <div className="max-w-2xl">
+          <div className="max-w-[42rem]">
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
             <h2 className={`mt-3 ${TYPE.sectionTitle}`}>{title}</h2>
             {lead && <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{lead}</p>}
           </div>
         )}
-        <div className={title ? "mt-12" : ""}>{children}</div>
+        <div className={title ? "mt-8 md:mt-10" : ""}>{children}</div>
       </div>
     </section>
   );
@@ -85,7 +89,7 @@ export function PrimaryLink({ link }: { link: SiteLink }) {
     <Button
       asChild
       size="lg"
-      className={`h-11 rounded-lg px-5 ${TYPE.small} font-medium shadow-none`}
+      className="h-12 w-full rounded-xl px-6 text-[15px] font-semibold leading-none shadow-sm sm:w-auto"
     >
       <Link to={link.to}>
         {link.label}
@@ -101,7 +105,7 @@ export function SecondaryLink({ link }: { link: SiteLink; dark?: boolean }) {
       asChild
       variant="outline"
       size="lg"
-      className={`h-11 rounded-lg bg-background px-5 ${TYPE.small} font-medium text-foreground shadow-none hover:bg-muted/60`}
+      className="h-12 w-full rounded-xl border-border bg-background px-6 text-[15px] font-semibold leading-none text-foreground shadow-none hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>
@@ -118,15 +122,15 @@ export function CtaBand({
   primary: SiteLink;
 }) {
   return (
-    <section className="py-12 md:py-16">
+    <section className="py-10 md:py-14">
       <div className={CONTAINER}>
-        <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-8 md:p-12">
-          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+        <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-6 sm:p-8 lg:p-10">
+          <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center lg:gap-10">
             <div className="max-w-2xl">
               <h2 className={`${TYPE.sectionTitle}`}>{title}</h2>
               <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>{text}</p>
             </div>
-            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <PrimaryLink link={primary} />
               <SecondaryLink link={SECONDARY_CTA} />
             </div>

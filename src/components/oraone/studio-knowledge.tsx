@@ -373,7 +373,7 @@ export function KnowledgePage() {
           />
 
           {selected && (
-            <section className="mt-8" aria-labelledby="kb-documents-heading">
+            <section className="mt-5" aria-labelledby="kb-documents-heading">
               <KnowledgeDocuments
                 selected={selected}
                 docs={docs}

@@ -373,7 +373,7 @@ export function WorkflowsPage() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-8">
+      <div className="mt-5 grid gap-5">
         <section aria-labelledby="workflows-heading">
           <h2 id="workflows-heading" className="text-lg font-semibold">
             Your workflows

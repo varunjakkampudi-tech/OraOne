@@ -122,7 +122,7 @@ export function ApiKeysPage() {
         <p className="mt-6 text-muted-foreground">Create a workspace to issue API keys.</p>
       )}
       {workspace.id && (
-        <div className="mt-8 grid gap-6 md:grid-cols-[1fr_1.2fr]">
+        <div className="mt-5 grid gap-6 md:grid-cols-[1fr_1.2fr]">
           <form
             onSubmit={create}
             className="grid content-start gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"

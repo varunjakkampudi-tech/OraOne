@@ -60,10 +60,10 @@ export const homePage: LandingPage = {
   eyebrow: "AI front desk for Indian businesses · Free beta",
   hero: {
     title: "Your AI front desk for Indian small businesses.",
-    lead: "Built for Indian small businesses and startups: OraOne answers website visitors from your own documents, cites its sources, collects enquiry details and puts every conversation in one team inbox.",
+    lead: "OraOne answers website visitors from your own documents, cites its sources and saves every enquiry to one team inbox.",
     primary: SIGNUP,
     secondary: SAMPLE,
-    note: "Free while in beta — no payment details. Sign up with an email code. WhatsApp and voice calls are on the roadmap; Telugu is experimental in the beta, not released.",
+    note: "Free in beta — no payment details. Email-code sign-up. WhatsApp and voice are on the roadmap; Telugu is still experimental.",
   },
   statusLine: [],
   outcomes: [],

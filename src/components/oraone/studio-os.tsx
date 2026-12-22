@@ -39,7 +39,7 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="flex h-full flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-sm"
+      className="flex h-full flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={headingId} className="min-w-0 text-base font-semibold">
@@ -47,7 +47,7 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
         </h3>
         <StatusPill status={status} />
       </div>
-      <p className="flex-1 text-sm text-muted-foreground">{area.summary}</p>
+      <p className="flex-1 text-sm leading-snug text-muted-foreground">{area.summary}</p>
       {action.kind === "channel" && (
         <Button
           asChild
@@ -82,21 +82,21 @@ export function StudioOsHub() {
         title="OraOne OS"
         description="One place for every channel, conversation and campaign. Each area shows its real status."
       />
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-1.5 text-sm leading-snug text-muted-foreground">
         {view.agentName
           ? `Channel status is for ${view.agentName}, the first assistant in your workspace.`
           : "Channel status appears here once you create an assistant."}
       </p>
       {view.error && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorNotice message={view.error} />
         </div>
       )}
-      <section aria-labelledby="os-areas-heading" className="mt-6 grid gap-3">
-        <h2 id="os-areas-heading" className="text-lg font-semibold">
+      <section aria-labelledby="os-areas-heading" className="mt-5 grid gap-2.5">
+        <h2 id="os-areas-heading" className="text-[17px] font-semibold tracking-[-0.01em]">
           Product areas
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {OS_AREAS.map((area) => (
             <li key={area.id}>
               <AreaCard area={area} load={view.channels} />

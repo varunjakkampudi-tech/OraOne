@@ -26,23 +26,22 @@ export function FormTemplate({ page }: { page: FormPage }) {
   };
   return (
     <>
-      <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12`}>
+      <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12 lg:gap-10`}>
         <div className="min-w-0 lg:col-span-5">
           <Eyebrow>{page.eyebrow}</Eyebrow>
-          <h1 className={`mt-5 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
-          <p className={`mt-6 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+          <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+          <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           <p
             role="note"
-            className={`mt-6 rounded-xl border border-primary/20 bg-primary/[0.04] p-4 ${TYPE.small}`}
+            className={`mt-6 rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 ${TYPE.small}`}
           >
             {page.notice}
           </p>
           {page.sample ? (
-            <div className="mt-8 grid gap-3">
+            <div className="mt-6 grid gap-3">
               <PrimaryLink link={PRIMARY_CTA} />
-              <p className={`${TYPE.body} text-muted-foreground`}>
-                Or open the sample workspace to click through the inbox and leads with example data.
-                It is not a live account and holds no real customer information.
+              <p className="text-[15px] leading-relaxed text-muted-foreground">
+                Or click through the sample inbox and leads (example data, not a live account).
               </p>
               <p>
                 <Link
@@ -55,24 +54,32 @@ export function FormTemplate({ page }: { page: FormPage }) {
               </p>
             </div>
           ) : (
-            <div className="mt-8">
+            <div className="mt-7">
               <h2 className={`${TYPE.cardTitle}`}>Email us directly</h2>
-              <p className={`mt-3 ${TYPE.lead}`}>
+              <p className="mt-2.5 max-w-md text-[15px] leading-relaxed text-muted-foreground">
                 Email{" "}
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="break-all font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {CONTACT_EMAIL}
                 </a>{" "}
-                for general, pricing, support, privacy or security questions — put the topic in the
-                subject.
+                for any question — put the topic in the subject.
               </p>
             </div>
           )}
+          <img
+            src="/media/photos/shop-owner-customer.webp"
+            alt="Small shop owner talking with a customer in the shop"
+            width={960}
+            height={640}
+            loading="lazy"
+            decoding="async"
+            className="mt-7 aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+          />
         </div>
         <form
-          className="grid min-w-0 gap-5 self-start rounded-2xl border border-border bg-background p-5 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-8 lg:col-span-6 lg:col-start-7"
+          className="grid min-w-0 gap-4 self-start rounded-2xl border border-border bg-background p-5 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-7 lg:col-span-6 lg:col-start-7"
           onSubmit={async (event) => {
             event.preventDefault();
             setFormError("");
@@ -129,7 +136,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
                       ? "organization"
                       : undefined,
               className:
-                "min-w-0 rounded-lg border border-input bg-background px-3.5 py-2.5 text-base placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "min-h-12 min-w-0 rounded-xl border border-input bg-background px-4 py-3 text-base leading-relaxed placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             };
             return (
               <div key={field} className="grid gap-2">
@@ -149,7 +156,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
           {formError && (
             <p
               role="alert"
-              className={`rounded-lg border border-destructive/40 bg-destructive/5 p-4 ${TYPE.small} text-destructive`}
+              className={`rounded-xl border border-destructive/40 bg-destructive/5 p-4 sm:p-5 ${TYPE.small} text-destructive`}
             >
               {formError} You can also email{" "}
               <a
@@ -165,7 +172,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
             type="submit"
             size="lg"
             disabled={sending}
-            className={`h-11 justify-self-start rounded-lg px-5 ${TYPE.small} font-medium shadow-none`}
+            className="h-12 w-full justify-center rounded-xl px-6 text-[15px] font-semibold leading-none shadow-sm sm:w-auto sm:justify-self-start"
           >
             {sending ? "Sending…" : page.submitLabel}
             <ArrowRight aria-hidden="true" />
@@ -173,7 +180,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
           {sentTo && (
             <p
               role="status"
-              className={`rounded-lg border border-border bg-muted/40 p-4 ${TYPE.small}`}
+              className={`rounded-xl border border-border bg-muted/40 p-4 sm:p-5 ${TYPE.small}`}
             >
               Message received. We will reply to {sentTo}. If you do not hear back, email{" "}
               {CONTACT_EMAIL} directly.
@@ -185,10 +192,10 @@ export function FormTemplate({ page }: { page: FormPage }) {
         <Section
           eyebrow="Sample data"
           title="What the sample shows"
-          lead="An example clinic conversation and the lead it captures, exactly as your team would see them in the inbox. Names, numbers and times are made up for the sample."
+          lead="Example clinic conversation and captured lead, as your team would see them. Names, numbers and times are made up."
           muted
         >
-          <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
             <ChatDemo />
             <InboxPreview />
           </div>

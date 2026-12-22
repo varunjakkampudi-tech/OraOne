@@ -82,7 +82,7 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
           <ErrorNotice message={view.error} />
         </div>
       )}
-      <div className="mt-8">
+      <div className="mt-5">
         <ChannelChecklist
           needs={setup.needs}
           steps={steps}
@@ -90,7 +90,7 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
           nextLink={{ to: "/studio/assistants", label: "Open AI Studio" }}
         />
       </div>
-      <div className="mt-8">
+      <div className="mt-5">
         {loading ? null : view.facts.state === "unknown" ? (
           <Notice kind="error">
             Connection settings can't load right now. Try again in a moment.

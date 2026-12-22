@@ -169,12 +169,12 @@ export function SiteFooter() {
         {FOOTER_GROUPS.map((group) => (
           <nav key={group.title} aria-label={group.title}>
             <p className="text-sm font-semibold">{group.title}</p>
-            <ul className="mt-4 grid gap-3">
+            <ul className="mt-3 grid gap-1 sm:mt-4 sm:gap-3">
               {group.links.map((item) => (
                 <li key={item.to + item.label}>
                   <Link
                     to={item.to}
-                    className={`inline-flex min-h-11 items-center ${TYPE.small} text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+                    className={`inline-flex min-h-10 items-center lg:min-h-11 ${TYPE.small} text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                   >
                     {item.label}
                   </Link>
@@ -186,7 +186,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border">
         <div
-          className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-3 py-6 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4`}
+          className={`${CONTAINER} grid grid-cols-1 gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4`}
         >
           <p>© 2026 OraOne. All rights reserved.</p>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
@@ -194,7 +194,7 @@ export function SiteFooter() {
               <Link
                 key={item.to}
                 to={item.to}
-                className="inline-flex min-h-11 items-center hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-10 items-center lg:min-h-11 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {item.label}
               </Link>
