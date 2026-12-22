@@ -83,5 +83,6 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "overrides":{"parse5":">=8.0.2"}
 }
