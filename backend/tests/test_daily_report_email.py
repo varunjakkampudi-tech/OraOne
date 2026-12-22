@@ -88,9 +88,7 @@ async def test_opted_out_org_gets_nothing(monkeypatch) -> None:
     monkeypatch.setattr(
         dre.email_service, "send_email", lambda **kw: sent.append(kw) or True
     )
-    counts = await dre.deliver_due_daily_reports(
-        FakeSession([FakeOrg()]), now=DUE_NOW
-    )
+    counts = await dre.deliver_due_daily_reports(FakeSession([FakeOrg()]), now=DUE_NOW)
     assert counts["sent"] == 0
     assert sent == []
 
@@ -106,9 +104,7 @@ async def test_opted_in_org_emailed_once_and_deduped(monkeypatch) -> None:
         return ["owner@example.com"]
 
     monkeypatch.setattr(dre, "org_admin_recipients", recipients)
-    org = FakeOrg(
-        {"daily_report_email": {"enabled": True, "timezone": "Asia/Kolkata"}}
-    )
+    org = FakeOrg({"daily_report_email": {"enabled": True, "timezone": "Asia/Kolkata"}})
     session = FakeSession([org])
 
     first = await dre.deliver_due_daily_reports(session, now=DUE_NOW)
@@ -142,9 +138,7 @@ async def test_failed_send_stays_pending_for_retry(monkeypatch) -> None:
         return ["owner@example.com"]
 
     monkeypatch.setattr(dre, "org_admin_recipients", recipients)
-    org = FakeOrg(
-        {"daily_report_email": {"enabled": True, "timezone": "Asia/Kolkata"}}
-    )
+    org = FakeOrg({"daily_report_email": {"enabled": True, "timezone": "Asia/Kolkata"}})
     counts = await dre.deliver_due_daily_reports(FakeSession([org]), now=DUE_NOW)
     assert counts == {"sent": 0, "failed": 1, "skipped": 0, "no_recipients": 0}
     assert "sent" not in org.settings["daily_report_email"]
