@@ -82,7 +82,7 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
           <div className="overflow-hidden rounded-2xl border border-border bg-background lg:sticky lg:top-24">
             {!page.draft && (
               <img
-                src="/media/photos/cafe-counter.webp"
+                src="/media/photos/india-textile-shop.webp"
                 alt="Cafe team member serving a customer across the counter"
                 width={960}
                 height={640}
