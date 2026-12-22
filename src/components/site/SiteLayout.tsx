@@ -133,7 +133,7 @@ export function SiteHeader() {
           </Button>
           <Button
             asChild
-            className="hidden h-11 px-3 text-sm min-[360px]:inline-flex sm:h-10 sm:px-4 sm:text-base"
+            className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex"
           >
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>

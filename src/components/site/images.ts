@@ -9,20 +9,20 @@ export interface SolutionPhoto {
 
 const SOLUTION_PHOTOS: Record<string, SolutionPhoto> = {
   "/solutions/customer-support": {
-    src: `${PHOTOS}/cafe-counter.webp`,
-    alt: "Cafe team member serving a customer across the counter",
+    src: `${PHOTOS}/india-market-merchant.webp`,
+    alt: "Indian market merchant talking with a customer",
   },
   "/solutions/lead-generation": {
     src: `${PHOTOS}/boutique-customers.webp`,
     alt: "Boutique customers browsing clothes with help from the shop team",
   },
   "/solutions/sales": {
-    src: `${PHOTOS}/retail-counter.webp`,
-    alt: "Retail assistant helping a customer at the shop counter",
+    src: `${PHOTOS}/india-electronics-shop.webp`,
+    alt: "Indian electronics shop owner helping a customer",
   },
   "/solutions/small-business": {
-    src: `${PHOTOS}/shop-owner-customer.webp`,
-    alt: "Small shop owner talking with a customer in the shop",
+    src: `${PHOTOS}/india-textile-shop.webp`,
+    alt: "Indian textile shop owner with colourful fabrics in her shop",
   },
 };
 

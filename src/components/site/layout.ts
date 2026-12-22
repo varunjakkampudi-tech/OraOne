@@ -16,25 +16,25 @@ export const SECTION_Y = "py-12 md:py-16";
 export const TYPE = {
   /** Home / landing hero headline. */
   display:
-    "text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[52px]",
+    "text-[32px] leading-[1.08] font-bold tracking-[-0.03em] text-balance sm:text-[40px] lg:text-[46px]",
   /** Interior page headline (docs, pricing, legal, product pages). */
-  pageTitle: "text-4xl leading-[1.08] font-bold tracking-[-0.03em] text-balance md:text-[44px]",
+  pageTitle: "text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance md:text-[38px]",
   /** Section headline. */
-  sectionTitle: "text-[28px] leading-[1.15] font-bold tracking-[-0.03em] text-balance md:text-4xl",
+  sectionTitle: "text-2xl leading-[1.18] font-bold tracking-[-0.025em] text-balance md:text-[32px]",
   /** Docs / article sub-section headline. */
   subTitle: "text-xl leading-snug font-semibold tracking-[-0.02em]",
   /** Card headline. */
-  cardTitle: "text-lg leading-snug font-semibold tracking-[-0.02em]",
+  cardTitle: "text-base leading-snug font-semibold tracking-[-0.02em]",
   /** Large figure (pricing / stat blocks). */
   stat: "text-4xl leading-none font-bold tracking-[-0.03em]",
   /** Standfirst under a headline. */
-  lead: "text-[17px] leading-relaxed",
+  lead: "text-[15px] md:text-base leading-relaxed",
   /** Default body copy. */
-  body: "text-base leading-relaxed",
+  body: "text-[15px] leading-relaxed",
   /** Secondary body copy, nav and footer links, buttons. */
-  small: "text-[15px] leading-relaxed",
+  small: "text-sm leading-relaxed",
   /** Eyebrow label above a headline. */
-  eyebrow: "text-sm font-semibold tracking-[0.01em]",
+  eyebrow: "text-xs uppercase tracking-[0.08em] font-semibold tracking-[0.01em]",
   /** Dense product-panel / caption text. */
   caption: "text-[13px] leading-snug",
   /** Avatar initials / badge counts inside product panels. */
