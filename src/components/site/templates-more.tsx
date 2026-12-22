@@ -89,7 +89,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
           </div>
           <aside className="overflow-hidden rounded-2xl border border-border bg-background lg:col-span-5">
             <img
-              src="/media/photos/retail-counter.webp"
+              src="/media/photos/india-electronics-shop.webp"
               alt="Retail assistant helping a customer at the shop counter"
               width={960}
               height={640}
