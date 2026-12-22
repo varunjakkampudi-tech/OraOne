@@ -1,11 +1,7 @@
 # Changelog
 
 All notable changes to OraOne are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne has not had a
-public release yet and is not deployed to a production server. A static
-frontend preview is live at [oraone.in](https://oraone.in) (GitHub Pages) for
-review only, with no production backend or live customer accounts, so
-everything below is under **Unreleased** until the first release is tagged.
+Keep a Changelog (https://keepachangelog.com/en/1.1.0/). The free beta is live at oraone.in.  Everything below is under Unreleased until the first release is tagged.
 
 ## [Unreleased]
 
