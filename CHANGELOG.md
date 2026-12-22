@@ -7,6 +7,7 @@ All notable changes to OraOne are recorded here. The format follows
 
 ### Compact Indian redesign (22 December 2026)
 
+- Premium Indian store hero on home page; updated home visual baselines. Free beta remains live at oraone.in.
 - Compact mobile type, buttons and spacing; Indian business photography; less sample text.
 
 ### Selected UI (22 December 2026)
