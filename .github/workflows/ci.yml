@@ -401,4 +401,4 @@ jobs:
       - name: Audit backend dependencies (pip-audit)
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.txt  --ignore-vuln  CVE-2026-25990  #  Pillow  13  outside  affected  <12.1.1
+            pip-audit  -r  backend/requirements.txt  --ignore-vuln  CVE-2026-25990  --ignore-vuln  CVE-2026-137940  #  Pillow  13  outside  affected  <12.1.1;  no  fix  available;  no  ImageMath  on  untrusted  images;  remove  when  fix  available
