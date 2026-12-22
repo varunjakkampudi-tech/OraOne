@@ -16,6 +16,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import get_db
@@ -23,6 +24,7 @@ from app.middleware.org_context import OrgContext, require_permission, require_r
 from app.middleware.project_context import ProjectContext, get_current_project
 from app.schemas.analytics import OrgAnalyticsResponse
 from app.services import admin_analytics_service, analytics_service
+from app.services.analytics_service import daily_report_email
 
 router = APIRouter(tags=["analytics"])
 
@@ -74,6 +76,56 @@ async def analytics_daily_report(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
+
+
+class DailyReportSettingsUpdate(BaseModel):
+    enabled: bool
+    timezone: str = Field(default="Asia/Kolkata", max_length=64)
+
+
+@router.get("/api/analytics/daily-report/settings")
+async def analytics_daily_report_settings(
+    ctx: OrgContext = Depends(require_role("owner", "admin")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Whether the daily results email is on for this organization."""
+    settings = await daily_report_email.get_daily_report_settings(
+        session, ctx.organization_id
+    )
+    if settings is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found."
+        )
+    return settings
+
+
+@router.put("/api/analytics/daily-report/settings")
+async def analytics_daily_report_settings_update(
+    payload: DailyReportSettingsUpdate,
+    ctx: OrgContext = Depends(require_role("owner", "admin")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Turn the daily results email on or off (off by default).
+
+    When on, yesterday's counts-only report is emailed to active
+    owners/admins at 08:00 in the chosen timezone.
+    """
+    try:
+        settings = await daily_report_email.update_daily_report_settings(
+            session,
+            ctx.organization_id,
+            enabled=payload.enabled,
+            timezone_name=payload.timezone,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    if settings is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found."
+        )
+    return settings
 
 
 @router.get("/api/analytics/modules")

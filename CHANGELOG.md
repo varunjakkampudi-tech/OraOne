@@ -12,6 +12,10 @@ All notable changes to OraOne are recorded here. The format follows
   person, compared with the previous day in the owner's timezone
   (Asia/Kolkata by default). Counts only — no visitor names, contact
   details or message text — with a one-line plain-language summary.
+- Opt-in daily report email: owners/admins can turn it on with
+  `PUT /api/analytics/daily-report/settings` (off by default); the worker
+  then emails yesterday's report to active owners/admins at 08:00 in the
+  chosen timezone, once per address, with retries for failed sends.
 
 ### Compact Indian redesign (22 December 2026)
 
