@@ -16,5 +16,6 @@ Home use-case cards (one industry-matched photo per card):
 - Accountancy or law practice — Pavel Danilyuk, https://www.pexels.com/photo/clients-and-employee-sitting-by-table-at-office-8112158/
 - Letting agency — Kampus Production, https://www.pexels.com/photo/a-man-in-black-suit-standing-near-the-while-holding-keys-8815910/
 - Indian textile shop — Nikhil Manan, https://www.pexels.com/photo/vibrant-textile-market-in-delhi-india-28975105/
+- Indian premium store owner (home hero) — Prem Kumar, https://www.pexels.com/photo/portrait-of-a-woman-in-a-store-6949788/
 - Indian electronics shop — SAMANYU S KUMAR, https://www.pexels.com/photo/a-market-stall-on-a-sidewalk-9140129/
 - Indian market merchant — Chalta Phirta, https://www.pexels.com/photo/merchant-at-market-stall-18611040/
