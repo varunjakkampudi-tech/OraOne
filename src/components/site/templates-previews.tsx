@@ -27,19 +27,19 @@ export function HeroVisual() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="block aspect-[16/10] h-auto w-full object-cover object-[center_35%] sm:aspect-[4/3]"
+          className="block aspect-[16/9] h-auto w-full object-cover object-[center_35%] sm:aspect-[4/3]"
         />
       )}
       {/* Overlay from sm up; on phones the card sits under the photo so it never covers faces. */}
-      <figcaption className="border-t border-border bg-background p-4 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
-        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <figcaption className="border-t border-border bg-background p-3 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
           <MessageSquare className="size-4 text-primary" aria-hidden="true" />
           Website chat
           <span className="ml-auto rounded-full bg-accent px-2.5 py-1 text-xs font-semibold">
             Sample data
           </span>
         </span>
-        <span className="mt-3 block space-y-2 text-sm leading-snug">
+        <span className="mt-2 block space-y-1.5 text-[13px] leading-snug">
           <span className="ml-auto block w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-primary-foreground">
             Do you open on Saturdays?
           </span>
@@ -52,7 +52,7 @@ export function HeroVisual() {
           </span>
           <span className="flex items-center gap-1.5 pt-0.5 font-medium text-foreground">
             <CircleCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            Lead saved to your team inbox
+            Lead saved
           </span>
         </span>
       </figcaption>
@@ -130,8 +130,8 @@ export function InboxPreview() {
     >
       <div className="grid md:grid-cols-2 lg:grid-cols-12">
         <ul className="border-b border-border md:border-b-0 md:border-r lg:col-span-4">
-          <li className="flex items-center justify-between gap-2 px-5 py-4">
-            <span className="text-sm font-semibold text-foreground">Conversations</span>
+          <li className="flex items-center justify-between gap-2 px-4 py-3">
+            <span className="text-[13px] font-semibold text-foreground">Conversations</span>
             <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-foreground/80">
               Sample data
             </span>
@@ -139,7 +139,7 @@ export function InboxPreview() {
           {rows.map((row) => (
             <li
               key={row.q}
-              className={`border-t border-border px-5 py-4 ${row.active ? "bg-primary/5" : ""}`}
+              className={`border-t border-border px-4 py-3 ${row.active ? "bg-primary/5" : ""}`}
             >
               <p className={`${TYPE.body} font-medium text-foreground`}>{row.q}</p>
               <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
@@ -149,24 +149,24 @@ export function InboxPreview() {
             </li>
           ))}
         </ul>
-        <div className="hidden flex-col gap-3 p-5 lg:col-span-5 lg:flex">
-          <p className="text-sm font-semibold text-foreground">Clinic website chat</p>
-          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base text-primary-foreground">
+        <div className="hidden flex-col gap-2.5 p-4 lg:col-span-5 lg:flex">
+          <p className="text-[13px] font-semibold text-foreground">Clinic website chat</p>
+          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
             Can I book a clean and check-up?
           </p>
-          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-base text-foreground">
+          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm text-foreground">
             I can take your name, phone number and a preferred time.
           </p>
-          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-base text-primary-foreground">
+          <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
             This is Visitor A. Call me on 555 0100 on Saturday morning.
           </p>
-          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-base text-foreground">
+          <p className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm text-foreground">
             Thanks, Visitor A. The team will confirm your Saturday appointment.
           </p>
         </div>
-        <aside className="border-t border-border p-5 md:border-l md:border-t-0 lg:col-span-3">
-          <p className="text-sm font-semibold text-foreground">Captured lead</p>
-          <dl className="mt-4 grid gap-3 text-sm">
+        <aside className="border-t border-border p-4 md:border-l md:border-t-0 lg:col-span-3">
+          <p className="text-[13px] font-semibold text-foreground">Captured lead</p>
+          <dl className="mt-3 grid grid-cols-3 gap-3 text-[13px] md:grid-cols-1">
             <div>
               <dt className="text-muted-foreground">Name</dt>
               <dd className="font-medium text-foreground">Visitor A</dd>

@@ -103,7 +103,7 @@ button:active {
   color: var(--brand);
 }
 .ora-logo-word {
-  font-size: 26px;
+  font-size: 21px;
   letter-spacing: -0.045em;
 }
 .marketing-announcement {
@@ -124,7 +124,7 @@ h3 {
 .selected-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(105deg, #fff 42%, #eef2ff 78%, #ddd6fe);
+  background:#fff;
   border-bottom: 1px solid var(--border);
 }
 .selected-hero:before {
@@ -144,7 +144,7 @@ h3 {
   padding-block: 54px 64px;
 }
 .selected-hero h1 {
-  font-size: clamp(44px, 5.2vw, 72px);
+  font-size: clamp(32px, 4vw, 48px);
   line-height: 0.98;
   font-weight: 760;
   max-width: 620px;
@@ -1063,3 +1063,15 @@ a:hover .ora-logo-mark {
     transform: none !important;
   }
 }
+
+/* Compact human scale (2026-12-22): FixHub24-like density, no AI gradient. */
+.selected-hero:before{display:none}
+.selected-hero-grid{gap:28px;padding-block:40px 48px}
+.selected-hero .lead{font-size:15px;line-height:1.6}
+.marketing-header .ora-logo svg{width:32px;height:32px}
+@media(max-width:640px){
+ .selected-hero-grid{gap:20px;padding-block:28px 32px}
+ .selected-hero h1{font-size:32px;line-height:1.1}
+ main section{scroll-margin-top:64px}
+}
+@media(max-width:640px){.selected-hero>div>div:first-child>div>a{width:auto;flex:1 1 140px;justify-content:center}}

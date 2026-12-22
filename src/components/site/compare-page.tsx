@@ -23,7 +23,7 @@ export function ComparePage() {
             </div>
           </div>
           <img
-            src="/media/photos/retail-counter.webp"
+            src="/media/photos/india-electronics-shop.webp"
             alt="Retail assistant helping a customer at the shop counter"
             width={960}
             height={640}

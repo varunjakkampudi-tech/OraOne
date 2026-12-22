@@ -1,9 +1,13 @@
 # Changelog
 
 All notable changes to OraOne are recorded here. The format follows
-Keep a Changelog (https://keepachangelog.com/en/1.1.0/). The free beta is live at oraone.in.  Everything below is under Unreleased until the first release is tagged.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). OraOne is in free beta. The free beta is live at [oraone.in](https://oraone.in). Everything below is under **Unreleased** until the first release is tagged.
 
 ## [Unreleased]
+
+### Compact Indian redesign (22 December 2026)
+
+- Compact mobile type, buttons and spacing; Indian business photography; less sample text.
 
 ### Selected UI (22 December 2026)
 
