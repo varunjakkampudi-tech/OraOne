@@ -7,7 +7,12 @@ import {
   type DeployInfo,
 } from "@/lib/api/channels";
 import { listAgents, listProjects } from "@/lib/api/studio";
-import type { ChannelLoad, DeployFacts, SetupFacts } from "@/lib/studio-os";
+import {
+  normalizeDeployFacts,
+  type ChannelLoad,
+  type DeployFacts,
+  type SetupFacts,
+} from "@/lib/studio-os";
 
 // Read-only lookup behind the OraOne OS hub and the channel setup pages: the first workspace,
 // its first assistant, that assistant's channel rows and, when asked, its deploy record.
@@ -78,7 +83,7 @@ export async function loadStudioAgent(withDeploy: boolean): Promise<StudioAgentV
   );
   const deploy: DeployFacts | null = withDeploy
     ? await getAgentDeploy(agent.id).then(
-        (info: DeployInfo) => info,
+        (info: DeployInfo) => normalizeDeployFacts(info),
         () => null,
       )
     : null;

@@ -204,7 +204,7 @@ test.describe("studio with mocked API", () => {
 
   const PAGES: Array<{ path: string; heading: string }> = [
     { path: "/studio/assistants", heading: "Your assistants" },
-    { path: "/studio/inbox", heading: "Conversations" },
+    { path: "/studio/inbox", heading: "Front Desk Inbox" },
     { path: "/studio/leads", heading: "Leads" },
     { path: "/studio/team", heading: "Team" },
     { path: "/studio/billing", heading: "Billing" },

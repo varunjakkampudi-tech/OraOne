@@ -12,6 +12,9 @@ describe("ProductGuide", () => {
     );
 
     const region = screen.getByRole("region", { name: "About this screen" });
+    // Collapsed by default so the screen content comes first; the summary opens it.
+    expect(region.querySelector("details")?.open).toBe(false);
+    expect(within(region).getByText("About this screen")).toBeTruthy();
     expect(within(region).getByRole("heading", { level: 2, name: "What this does" })).toBeTruthy();
     expect(within(region).getByText("Shows conversations with customers.")).toBeTruthy();
     expect(

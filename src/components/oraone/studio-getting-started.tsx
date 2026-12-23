@@ -121,7 +121,7 @@ async function loadCompletion(): Promise<Completion> {
     checked.add("widget_installed");
   } else if (hasAssistant && facts.deploy !== null) {
     checked.add("widget_installed");
-    if (facts.deploy.verification.installed) completed.add("widget_installed");
+    if (facts.deploy.verification?.installed) completed.add("widget_installed");
   }
 
   if (projectId === null) {

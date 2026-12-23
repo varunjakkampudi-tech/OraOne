@@ -5,6 +5,19 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Studio dashboard and inbox polish (23 December 2026)
+
+- The Studio home now opens with the approved design's stat row (new
+  enquiries, leads captured, needs your reply, website chats), latest
+  conversations, and weekly enquiry bars counted from real conversations;
+  a failed read shows a dash instead of a made-up number.
+- The inbox is now the Front Desk Inbox with All / Needs reply / Lead
+  captured / Completed filter chips, and the plain-language screen guide
+  collapses behind "About this screen" so each screen's own content comes
+  first. The phone header fits on one row, coming-soon channel pages link
+  straight to website chat, and a partial deploy record no longer crashes
+  the website-chat setup or getting-started screens.
+
 ### Admin, settings and system states polish (23 December 2026)
 
 - Admin console, account/business settings, team and billing pages now use

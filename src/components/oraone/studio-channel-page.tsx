@@ -104,6 +104,11 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
               <p className="mt-3 text-sm text-[#5C665F]">
                 Nothing to set up today. Keep capturing leads with website chat.
               </p>
+              <Button asChild className="mt-4 w-full sm:w-auto">
+                <Link to="/studio/channels/$channel" params={{ channel: "website-chat" }}>
+                  Open Website chat
+                </Link>
+              </Button>
             </GrowthCard>
           </>
         ) : (

@@ -11,13 +11,27 @@ import { when } from "@/lib/studio-helpers";
 import { OraCore } from "./studio-core";
 import {
   CHANNEL_FILTERS,
-  CONVERSATION_STATUSES,
   FIELD_CLASS,
   LEAD_STATUS_NAME,
   CHANNEL_LABEL,
   channelKey,
   channelLabel,
 } from "./studio-live-shared";
+
+function statusLabel(status: string): string {
+  switch (status.toLowerCase()) {
+    case "active":
+    case "open":
+      return "Needs reply";
+    case "qualified":
+      return "Lead captured";
+    case "completed":
+    case "closed":
+      return "Completed";
+    default:
+      return status.charAt(0).toUpperCase() + status.slice(1);
+  }
+}
 
 export function InboxPage() {
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
@@ -31,7 +45,10 @@ export function InboxPage() {
   const visibleConversations = (conversations ?? []).filter(
     (c) =>
       (channelFilter === "" || channelKey(c.channel) === channelFilter) &&
-      (statusFilter === "" || c.status.toLowerCase() === statusFilter),
+      (statusFilter === "" ||
+        (statusFilter === "needs-reply"
+          ? ["active", "open"].includes(c.status.toLowerCase())
+          : c.status.toLowerCase() === statusFilter)),
   );
 
   // Clear a previous load error as soon as a new request is issued,
@@ -66,7 +83,7 @@ export function InboxPage() {
     <StudioFrame>
       <OraCore>
         <PageHeader
-          title="Conversations"
+          title="Front Desk Inbox"
           description="Conversations with your assistants. Open one to reply as your team, or close it when it is handled."
           live={live}
         />
@@ -119,7 +136,7 @@ export function InboxPage() {
               className={FIELD_CLASS}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Title or words in a message"
+              placeholder="Search conversations…"
               maxLength={200}
             />
           </div>
@@ -143,22 +160,6 @@ export function InboxPage() {
               ))}
             </select>
           </div>
-          <div className="grid gap-1 text-sm">
-            <label htmlFor="inbox-status">Filter by status</label>
-            <select
-              id="inbox-status"
-              className={FIELD_CLASS}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All statuses</option>
-              {CONVERSATION_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
-                </option>
-              ))}
-            </select>
-          </div>
           {filtering && (
             <Button
               type="button"
@@ -174,6 +175,28 @@ export function InboxPage() {
             </Button>
           )}
         </form>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+          {[
+            { value: "", label: "All" },
+            { value: "needs-reply", label: "Needs reply" },
+            { value: "qualified", label: "Lead captured" },
+            { value: "completed", label: "Completed" },
+          ].map((chip) => (
+            <button
+              key={chip.value || "all"}
+              type="button"
+              aria-pressed={statusFilter === chip.value}
+              onClick={() => setStatusFilter(chip.value)}
+              className={`min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                statusFilter === chip.value
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
         <div className="mt-5">
           {conversations === null && !error ? (
             <ListSkeleton rows={3} label="Loading conversations…" />
@@ -233,8 +256,14 @@ export function InboxPage() {
                           <span className="rounded-full bg-muted px-2 py-0.5">
                             {channelLabel(c.channel)}
                           </span>
-                          <span className="rounded-full bg-muted px-2 py-0.5 capitalize">
-                            {c.status}
+                          <span
+                            className={`rounded-full px-2 py-0.5 ${
+                              ["active", "open"].includes(c.status.toLowerCase())
+                                ? "bg-(--marigold-soft) text-(--marigold-ink)"
+                                : "bg-muted"
+                            }`}
+                          >
+                            {statusLabel(c.status)}
                           </span>
                           <time dateTime={c.last_message_at ?? c.updated_at}>
                             {when(c.last_message_at ?? c.updated_at)}

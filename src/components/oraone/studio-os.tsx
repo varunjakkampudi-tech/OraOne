@@ -1,7 +1,12 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Inbox, Loader2, MessageSquare, Phone, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioAgent } from "@/lib/studio-agent";
+import { listConversations, type ConversationSummary } from "@/lib/api/inbox";
+import { getLeadStats } from "@/lib/api/leads";
+import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { when } from "@/lib/studio-helpers";
 import {
   areaAction,
   areaStatus,
@@ -81,8 +86,61 @@ function AreaCard({ area, load }: { area: OsArea; load: ChannelLoad }) {
   );
 }
 
+type HubCounts = {
+  conversations: ConversationSummary[] | null;
+  leadsCaptured: number | null;
+};
+
+/** Real counts for the stat row; a failed read stays null and shows a dash, never a made-up number. */
+function useHubCounts(workspaceId: string | null): HubCounts {
+  const [counts, setCounts] = useState<HubCounts>({ conversations: null, leadsCaptured: null });
+  useEffect(() => {
+    let cancelled = false;
+    listConversations(100)
+      .then((items) => {
+        if (!cancelled)
+          setCounts((c) => ({ ...c, conversations: Array.isArray(items) ? items : [] }));
+      })
+      .catch(() => undefined);
+    if (workspaceId) {
+      getLeadStats(workspaceId)
+        .then((stats) => {
+          if (!cancelled && typeof stats?.total === "number")
+            setCounts((c) => ({ ...c, leadsCaptured: stats.total }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+  return counts;
+}
+
+/** Conversations started each day of the current Monday-Sunday week. */
+function weeklyValues(conversations: ConversationSummary[] | null): number[] {
+  const values = [0, 0, 0, 0, 0, 0, 0];
+  if (!conversations) return values;
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  for (const c of conversations) {
+    const at = new Date(c.created_at);
+    if (Number.isNaN(at.getTime())) continue;
+    const day = Math.floor((at.getTime() - monday.getTime()) / 86_400_000);
+    if (day >= 0 && day < 7) values[day] = (values[day] ?? 0) + 1;
+  }
+  return values;
+}
+
 export function StudioOsHub() {
   const view = useStudioAgent();
+  const workspace = useStudioWorkspace();
+  const counts = useHubCounts(workspace.id);
+  const needsReply =
+    counts.conversations?.filter((c) => ["active", "open"].includes(c.status.toLowerCase()))
+      .length ?? null;
+  const latest = (counts.conversations ?? []).slice(0, 3);
   const loading = view.channels.state === "loading";
   const websiteChat = OS_AREAS.find((a) => a.id === "website-chat");
   const chatStatus = websiteChat ? areaStatus(websiteChat, view.channels) : null;
@@ -129,6 +187,42 @@ export function StudioOsHub() {
           </div>
         )}
 
+        <section
+          aria-label="Today at a glance"
+          className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4"
+        >
+          {[
+            {
+              label: "New enquiries",
+              value: counts.conversations ? String(counts.conversations.length) : "—",
+            },
+            {
+              label: "Leads captured",
+              value: counts.leadsCaptured !== null ? String(counts.leadsCaptured) : "—",
+            },
+            {
+              label: "Needs your reply",
+              value: needsReply !== null ? String(needsReply) : "—",
+            },
+            { label: "Website chats", value: chatLive ? "Live" : "Not live" },
+          ].map((stat) => (
+            <article key={stat.label} className="ora-card p-4">
+              <p className="text-[13px] leading-snug text-muted-foreground">{stat.label}</p>
+              <p
+                className={`mt-1 text-2xl font-semibold tracking-[-0.02em] ${
+                  stat.label === "Website chats" && chatLive ? "text-primary" : ""
+                } ${
+                  stat.label === "Needs your reply" && (needsReply ?? 0) > 0
+                    ? "text-(--marigold-ink)"
+                    : ""
+                }`}
+              >
+                {stat.value}
+              </p>
+            </article>
+          ))}
+        </section>
+
         <section aria-label="Next actions" className="mt-5 grid gap-3 sm:grid-cols-2">
           <article className="ora-card grid gap-2 p-4 sm:p-5">
             <span className="ora-icon-tile is-marigold">
@@ -167,7 +261,10 @@ export function StudioOsHub() {
               </h2>
               <span className="text-[13px] whitespace-nowrap text-muted-foreground">Mon–Sun</span>
             </div>
-            <WeeklyBars values={[0, 0, 0, 0, 0, 0, 0]} label="Enquiries by day, Monday to Sunday" />
+            <WeeklyBars
+              values={weeklyValues(counts.conversations)}
+              label="Enquiries by day, Monday to Sunday"
+            />
           </section>
 
           <section aria-labelledby="channels-heading" className="grid content-start gap-3">
@@ -201,6 +298,50 @@ export function StudioOsHub() {
               </div>
               <ComingSoonChip />
             </article>
+            {latest.length > 0 && (
+              <article className="ora-card p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Latest conversations</h3>
+                  {needsReply !== null && needsReply > 0 && (
+                    <span className="text-[13px] text-primary">{needsReply} active</span>
+                  )}
+                </div>
+                <ul className="mt-2 grid gap-1">
+                  {latest.map((c) => (
+                    <li key={c.id}>
+                      <Link
+                        to="/studio/inbox/$conversationId"
+                        params={{ conversationId: c.id }}
+                        className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                          {c.title || "Untitled conversation"}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            ["active", "open"].includes(c.status.toLowerCase())
+                              ? "bg-(--marigold-soft) text-(--marigold-ink)"
+                              : "bg-(--success-soft) text-(--success)"
+                          }`}
+                        >
+                          {["active", "open"].includes(c.status.toLowerCase())
+                            ? "Needs reply"
+                            : c.status.toLowerCase() === "qualified"
+                              ? "Lead captured"
+                              : "Completed"}
+                        </span>
+                        <time
+                          className="text-xs text-muted-foreground"
+                          dateTime={c.last_message_at ?? c.updated_at}
+                        >
+                          {when(c.last_message_at ?? c.updated_at)}
+                        </time>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            )}
             <Button asChild variant="outline" className="justify-self-start">
               <Link to="/studio/getting-started">Getting started checklist</Link>
             </Button>

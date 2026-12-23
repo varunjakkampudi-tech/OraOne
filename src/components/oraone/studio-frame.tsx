@@ -225,7 +225,7 @@ function WorkspaceSwitcher({ idSuffix = "" }: { idSuffix?: string }) {
         aria-label={`Current workspace: ${workspace.name}`}
       >
         <Building2 className="size-4 shrink-0" aria-hidden="true" />
-        <span className="max-w-40 truncate sm:max-w-56">{workspace.name}</span>
+        <span className="max-w-24 truncate min-[480px]:max-w-40 sm:max-w-56">{workspace.name}</span>
       </span>
     );
   }
@@ -278,8 +278,8 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
         Skip to studio content
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-x-2 px-3 py-2 sm:gap-x-3 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link
               to="/studio"
               aria-label="OraOne OS home"
@@ -290,7 +290,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
             <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
             <WorkspaceSwitcher />
           </div>
-          <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 text-sm sm:gap-3">
             {me && canOpenAdminConsole(me.platform_role) && (
               <Button asChild variant="ghost" size="sm">
                 <Link to="/admin">
@@ -303,30 +303,17 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
             <span className="hidden min-w-0 max-w-56 truncate text-muted-foreground lg:inline">
               {me?.email ?? ""}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Sign out"
-              onClick={async () => {
-                await logout().catch(() => undefined);
-                navigate({ to: "/auth/sign-in", replace: true });
-              }}
-            >
-              <LogOut aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
-          </div>
-        </div>
-        <div className="mx-auto max-w-[90rem] px-3 pb-2 text-sm font-medium md:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate px-2 text-sm text-muted-foreground">
-              {me?.email ?? "Studio"}
-            </span>
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="outline" size="sm" aria-haspopup="dialog">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  aria-label="Menu"
+                  className="md:hidden"
+                >
                   <Menu aria-hidden="true" />
-                  Menu
+                  <span className="hidden min-[480px]:inline">Menu</span>
                 </Button>
               </SheetTrigger>
               <SheetContent
@@ -356,6 +343,18 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
                 </nav>
               </SheetContent>
             </Sheet>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Sign out"
+              onClick={async () => {
+                await logout().catch(() => undefined);
+                navigate({ to: "/auth/sign-in", replace: true });
+              }}
+            >
+              <LogOut aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
           </div>
         </div>
       </header>
