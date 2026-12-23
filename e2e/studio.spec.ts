@@ -40,7 +40,9 @@ test.describe("OraOne OS hub and channel setup", () => {
     await page.goto("/studio");
     await waitForHydration(page);
 
-    await expect(page.getByRole("heading", { level: 1, name: "OraOne OS" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Product areas" })).toBeVisible();
     for (const name of HUB_AREAS) {
       await expect(page.getByRole("heading", { level: 3, name, exact: true })).toBeVisible();

@@ -12,7 +12,9 @@ test.describe("@critical sign-in and session", () => {
     await signInAsDevUser(page);
     await page.goto("/studio");
     await waitForAppReady(page);
-    await expect(page.getByRole("heading", { name: "OraOne OS" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible();
     await page.goto("/studio/assistants");
     await waitForAppReady(page);
     await expect(page.getByRole("heading", { name: "Your assistants" })).toBeVisible();
