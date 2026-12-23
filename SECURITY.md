@@ -2,7 +2,7 @@
 
 ## Scope
 
-This policy covers the OraOne source repository and local application code. OraOne is not deployed yet and there is no production server, so there is currently no hosted service in scope. Local test results do not prove that a future deployment is secure.
+This policy covers the OraOne source repository and local application code. The free beta is live at oraone.in and is in scope. Local test results do not prove that the live deployment is secure.
 
 ## Private vulnerability reporting
 

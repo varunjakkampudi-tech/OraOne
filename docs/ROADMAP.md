@@ -1,12 +1,11 @@
 # OraOne roadmap
 
-Product numbers identify the portfolio and do not prescribe a release sequence. Product 1 is in active development and is **not deployed yet — there is no production server**. The customer-facing wedge is website AI chat + lead capture; **WhatsApp, voice calls and Telugu-language chat are roadmap** until provider setup, business verification and live testing are complete, even where code exists. Products 2 to 7 and 9 have code in this repository at the statuses in the portfolio; Product 8 is not in this repository; Product 10 is the long-term vision. See [Product portfolio](PRODUCT-PORTFOLIO.md) for exact scopes.
+Product numbers identify the portfolio and do not prescribe a release sequence. Product 1's **free beta is live at oraone.in** with open email-code sign-up. The customer-facing wedge is website AI chat + lead capture; **WhatsApp, voice calls and Instagram are roadmap** until provider setup, business verification and live testing are complete, even where code exists, and **Telugu is experimental in the signed-in beta**, not a released feature. Products 2 to 7 and 9 have code in this repository at the statuses in the portfolio; Product 8 is not in this repository; Product 10 is the long-term vision. See [Product portfolio](PRODUCT-PORTFOLIO.md) for exact scopes.
 
 ## Current focus — Product 1
 
 - Keep email-only email-code and PostgreSQL-backed RBAC aligned.
-- Provision the production server, deploy from `main`, and complete live authentication and protected-API verification.
-- Configure production sign-in mail (Resend primary, SMTP fallback) and verify code delivery.
+- Keep the live free beta healthy: deploy manually from `main` and verify authentication and protected APIs after each release.
 - Finish webhook external-delivery, restart, and dead-letter drills.
 - Establish repeatable backup/restore and deployment evidence.
 - Reduce lint warnings that indicate real defects.

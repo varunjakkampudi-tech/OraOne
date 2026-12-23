@@ -10,11 +10,13 @@ from app.database.rls import RLSContextError, stamp_service_context
 
 
 class ContactIn(BaseModel):
-    name: str
+    # Caps match the contact_submissions columns; message is bounded
+    # free text. Oversized public input is a 422, not a database error.
+    name: str = Field(max_length=160)
     email: EmailStr
-    company: Optional[str] = None
-    message: str
-    type: Optional[str] = "contact"  # contact | demo | sales
+    company: Optional[str] = Field(default=None, max_length=160)
+    message: str = Field(max_length=4000)
+    type: Optional[str] = Field(default="contact", max_length=20)
     # Cloudflare Turnstile token. Required only when Turnstile is configured
     # (see GET /api/auth/captcha-config); ignored otherwise.
     turnstile_token: Optional[str] = Field(default=None, max_length=4096)

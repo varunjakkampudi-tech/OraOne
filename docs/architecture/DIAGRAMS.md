@@ -35,7 +35,7 @@ flowchart LR
 
 ## 2. Containers
 
-How the parts will run in production once a server is provisioned (none exists yet).
+How the parts run in production for the live free beta at oraone.in (host details kept out of this public repository).
 Caddy is the only public entry point.
 
 ```mermaid

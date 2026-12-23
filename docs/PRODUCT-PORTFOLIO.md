@@ -29,7 +29,7 @@ establish a legal corporate relationship or ownership structure.
 
 | ID  | Product                                          | What the code does today                                                                                                                                                              | Status             | Blockers                                                                                                                                                                                                                                                            |
 | --- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | OraOne AI Chat Platform                          | Website chat and widgets, knowledge documents and search, assistants, leads, the inbox, team, billing foundations, usage and analytics, API keys, webhooks, the configuration console | Live-needs-account | Sign-in codes need Resend or SMTP configured, which production does not have yet. Needs an OpenRouter key. Production release gates below                                                                                                                           |
+| 1   | OraOne AI Chat Platform                          | Website chat and widgets, knowledge documents and search, assistants, leads, the inbox, team, billing foundations, usage and analytics, API keys, webhooks, the configuration console | Live-needs-account | Free beta live at oraone.in with open email-code sign-up. Remaining gates below (channel providers, Telugu testing)                                                                                                                                                 |
 | 2   | OraOne AI Voice Platform                         | Answers calls on a Twilio number, spoken replies (Twilio voice or ElevenLabs), transfer to a team number, outbound call campaigns                                                     | Live-needs-account | Needs a Twilio account and a live call test. The voice binding is set in Studio or through the channel API. Live calls not verified                                                                                                                                 |
 | 3   | OraOne WhatsApp Platform (roadmap for customers) | Inbound and reply handling through Twilio or the Meta WhatsApp Cloud API                                                                                                              | Live-needs-account | Needs a Twilio or Meta account. The WhatsApp binding is set in Studio or through the channel API. No approved-template support. Account verification is external                                                                                                    |
 | 4   | Omnichannel Communication Hub                    | One inbox across channels, one customer memory across channels, de-duplication of provider deliveries, STOP handling, Instagram direct messages                                       | Built              | Partial. Staff replies work for website chat; on WhatsApp, SMS and email they are sent only when that channel is configured, and Instagram replies are not delivered. Channel bindings are set in Studio or through the channel API; Instagram needs a Meta account |
@@ -53,20 +53,14 @@ establish a legal corporate relationship or ownership structure.
 
 ## Product 1 release gates
 
-Product 1 is in active development. Production availability is not claimed here. The following
-evidence is still required, and is separate from the code:
+The free beta is live at oraone.in. The following evidence is still required for the
+remaining scope, and is separate from the code:
 
-- a provisioned production server (none exists yet) with the release deployed to it;
-- live identity, with sign-in codes delivered by a verified mail service (Resend primary, SMTP fallback);
-- live provider tests for OpenRouter, and for any channel you enable;
-- provider webhooks verified on the public HTTPS address;
-- backup and restore evidence, as described in [BACKUP-RESTORE](operations/BACKUP-RESTORE.md);
-- a deployment check on the target server, following [DEPLOYMENT](operations/DEPLOYMENT.md) and
-  [HOSTINGER-DEPLOYMENT](HOSTINGER-DEPLOYMENT.md);
-- cost controls (rate limits, `AI_FORCE_MODEL` or plan limits) confirmed for the expected load;
-- a hosted CI run on the commit being released. The 14 October 2026 audit recorded earlier hosted
-  runs, not runs on the audited checkpoint;
-- owner approval of the release commit. A clean working tree is not a release approval.
+- provider accounts, business verification and live tests for WhatsApp, Instagram and
+  voice before any of those channels is offered to customers;
+- Telugu-language testing with real business documents before it is a released feature;
+- a hosted CI run on the commit being released, and owner approval of the release
+  commit. A clean working tree is not a release approval.
 
 ## Product 1 evidence boundary
 
@@ -76,8 +70,8 @@ foundations, tenant administration, RBAC, widget delivery, and webhook foundatio
 screen, route, or prototype does not make a future standalone product launched or commercially
 available.
 
-Production availability is not claimed here. Live identity, provider, payment, external webhook,
-backup/restore, deployment, and cost-control gates remain separate evidence requirements.
+Channel-provider, payment and Telugu-release gates remain separate evidence requirements;
+the live free beta does not claim those channels.
 
 ## Shared ecosystem foundations
 

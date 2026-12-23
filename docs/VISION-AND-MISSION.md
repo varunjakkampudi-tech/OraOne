@@ -41,11 +41,10 @@ These follow from behaviour the code and the public copy already describe.
 This is a status summary, not part of the vision. The detailed status is in
 [PRODUCT-PORTFOLIO](PRODUCT-PORTFOLIO.md).
 
-- **Website AI chat + lead capture** is built and is the product offered today. It is not yet
-  launched to customers: OraOne is not deployed and there is no production server yet.
-  Production needs a server, a mail service for sign-in codes (Resend primary, SMTP
-  fallback) and an AI provider account. Billing is off; no paid pricing is announced.
-- **Phone, WhatsApp, Instagram and Telugu-language chat** are roadmap for customers.
+- **Website AI chat + lead capture** is built and is the product offered today: the free
+  beta is live at oraone.in with open email-code sign-up. Billing is off; no paid pricing
+  is announced.
+- **Phone, WhatsApp and Instagram** are roadmap for customers; Telugu is experimental in the signed-in beta.
   Channel code exists in the repository and bindings can be set in Studio or through the
   channel API, but none of them can be switched on for a customer until provider accounts,
   business verification and live testing are done.
@@ -65,9 +64,9 @@ This is a status summary, not part of the vision. The detailed status is in
 
 1. Confirm or replace the vision and mission wording above.
 2. Confirm the target customers. The draft says "businesses" on purpose.
-3. Confirm the data statements before they are published: where data will be stored
-   (no production server exists yet, so no region can be claimed), and customer data not
-   used to train models.
+3. Confirm the data statements before they are published: where data is stored
+   (host details are kept out of this public repository, so no region is claimed here),
+   and customer data not used to train models.
 4. Confirm whether "OraOne OS" is the name for the long-term vision, as the portfolio
    currently says.
 5. Public copy vs. portfolio: resolved in Phase 2 — `src/content/site/marketing.ts`

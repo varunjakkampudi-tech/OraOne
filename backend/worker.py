@@ -19,6 +19,9 @@ load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 from app.database import session as db_session
 from app.database.session import dispose_engine, init_engine
 from app.services import escalation_service, stuck_jobs
+from app.services.analytics_service.daily_report_email import (
+    deliver_due_daily_reports,
+)
 from app.services.ops_service import prune_error_events
 from app.services.webhook_outbox import start_outbox_worker, stop_outbox_worker
 from app.services.workflow_scheduler import start_scheduler, stop_scheduler
@@ -28,6 +31,7 @@ from app.database.rls import service_session
 PRUNE_INTERVAL_SECONDS = 24 * 60 * 60
 ESCALATION_INTERVAL_SECONDS = 60
 SWEEP_INTERVAL_SECONDS = 5 * 60
+DAILY_REPORT_INTERVAL_SECONDS = 60 * 60
 
 
 async def _deliver_escalations(stop_event: asyncio.Event) -> None:
@@ -97,6 +101,33 @@ async def _sweep_stuck_jobs(stop_event: asyncio.Event) -> None:
             continue
 
 
+async def _deliver_daily_reports(stop_event: asyncio.Event) -> None:
+    """Email opted-in owners yesterday's results at 08:00 their time.
+
+    Hourly passes are safe: sends are idempotent per organization, report
+    date and address, and sent addresses are recorded, so a restart or a
+    second pass never duplicates the email.
+    """
+    log = logging.getLogger("app.worker")
+    while not stop_event.is_set():
+        try:
+            async with service_session(
+                db_session.AsyncSessionLocal, reason="worker_daily_reports"
+            ) as session:
+                counts = await deliver_due_daily_reports(session)
+                await session.commit()
+            if counts.get("sent") or counts.get("failed"):
+                log.info("daily_reports_delivered %s", counts)
+        except Exception:  # noqa: BLE001 - a failed pass must not stop the worker
+            log.exception("daily_report_delivery_failed")
+        try:
+            await asyncio.wait_for(
+                stop_event.wait(), timeout=DAILY_REPORT_INTERVAL_SECONDS
+            )
+        except asyncio.TimeoutError:
+            continue
+
+
 async def _prune_error_events_daily(stop_event: asyncio.Event) -> None:
     """Delete error records past their retention period, once a day."""
     log = logging.getLogger("app.worker")
@@ -146,6 +177,7 @@ async def main() -> None:
     prune_task = asyncio.create_task(_prune_error_events_daily(stop_event))
     escalation_task = asyncio.create_task(_deliver_escalations(stop_event))
     sweep_task = asyncio.create_task(_sweep_stuck_jobs(stop_event))
+    daily_report_task = asyncio.create_task(_deliver_daily_reports(stop_event))
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -155,13 +187,15 @@ async def main() -> None:
             signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop_event.set))
     try:
         await _stop_if_a_loop_dies(
-            stop_event, [prune_task, escalation_task, sweep_task]
+            stop_event,
+            [prune_task, escalation_task, sweep_task, daily_report_task],
         )
     finally:
         stop_event.set()
         await prune_task
         await escalation_task
         await sweep_task
+        await daily_report_task
         await stop_scheduler()
         await stop_outbox_worker()
         await dispose_engine()

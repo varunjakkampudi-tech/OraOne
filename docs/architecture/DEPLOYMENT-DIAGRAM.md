@@ -1,10 +1,9 @@
 # Deployment diagram
 
-> **Current status (December 2026): no production server exists yet.** This diagram
-> describes the planned host layout for when a server is provisioned; nothing below
-> is currently serving traffic.
+> **Current status (December 2026): the free beta is live at oraone.in.**
+> Host and provider details are kept out of this public repository.
 
-How the planned production host is laid out, how names and certificates are set up, and how a release
+How the production host is laid out, how names and certificates are set up, and how a release
 reaches the server. The server's IP address is deliberately not written in this repository. Use
 "the VPS IP" and keep the address in the DNS panel and the owner's records.
 
@@ -19,7 +18,7 @@ reaches the server. The server's IP address is deliberately not written in this 
 
 | Item                  | Value                                                                                                                                                                                | Source                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Host                  | Hostinger VPS (region to confirm when provisioned)                                                                                                                                   | Owner                                                        |
+| Host                  | Production server (provider and region kept out of this public repository)                                                                                                           | Owner                                                        |
 | Operating system      | Ubuntu 26.04                                                                                                                                                                         | Owner                                                        |
 | Application directory | `/opt/oraone` (live copy, Compose runs here)                                                                                                                                         | Repo (`scripts/deploy-remote.sh`)                            |
 | Staged release        | `/opt/oraone-new` (extracted from the uploaded archive)                                                                                                                              | Repo (`scripts/deploy-remote.sh`)                            |
@@ -33,7 +32,7 @@ reaches the server. The server's IP address is deliberately not written in this 
 
 ```mermaid
 flowchart TB
-  subgraph VPS["Hostinger VPS (Ubuntu, Mumbai region)"]
+  subgraph VPS["Production server (Ubuntu)"]
     FW["Host firewall: allow 22, 80, 443 (owner-stated)"]
     subgraph Dirs["Directory layout"]
       LIVE["/opt/oraone: live release, .env files"]
@@ -72,7 +71,7 @@ owner-managed. Nothing in this repository sets them. The values below come from
 | `@` (apex)     | A                          | the VPS IP                                            | Points the site at the server. Caddy needs 80 and 443 reachable to issue the certificate for `CADDY_DOMAIN`.                                                                                                                                               | Owner; the domain is required by `docker-compose.prod.yml` |
 | `@`            | CAA                        | `0 issue "letsencrypt.org"` (proposed, not confirmed) | Limits which certificate authorities may issue. The `Caddyfile` names no issuer. The owner notes that Caddy may fall back to a second authority, which this CAA value would block. Confirm the authority and test a renewal before publishing this record. | Owner (proposal)                                           |
 | `www`          | A or CNAME                 | Owner decision                                        | Not served. The `Caddyfile` answers only `CADDY_DOMAIN`, so `www` gets no certificate until the configuration adds it.                                                                                                                                     | Repo (`Caddyfile`), owner                                  |
-| Mail           | MX, SPF (TXT), DKIM, DMARC | Copied from the Hostinger mail panel                  | Managed in Hostinger. Application mail is not connected yet. `SMTP_*` settings are not set on the server (owner).                                                                                                                                          | Owner; `blocker.txt` item 1                                |
+| Mail           | MX, SPF (TXT), DKIM, DMARC | Copied from the Hostinger mail panel                  | Application mail is sent through Resend (verified sending domain).                                                                                                                                                                                         | Owner; `blocker.txt` item 1                                |
 | DNSSEC         | DS at the parent zone      | Enabled at the registrar (owner)                      | Signing is on at the registrar. A change to nameservers or keys must publish the DS record at the parent.                                                                                                                                                  | Owner                                                      |
 | Registrar lock | Transfer lock              | Enabled (owner)                                       | Keep it on and keep registrar two-factor sign-in on.                                                                                                                                                                                                       | Owner                                                      |
 

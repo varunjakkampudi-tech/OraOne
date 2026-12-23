@@ -14,7 +14,7 @@
 
 The user-designated approved OraOne dashboard is the canonical shell reference. Preserve its logo/wordmark, white header with hairline border, workspace switcher, sidebar structure, icon style, typography, spacing, indigo accent, content background, and card treatment (Theme v3 values; the original shell reference predates them). Change only page content and the appropriate single active navigation state unless the user authorizes a shell change.
 
-The existing Stitch project is `OraOne Unified AI Design System`: <https://stitch.withgoogle.com/projects/3000613067453175610>. Its listed tokens are Primary `#2563EB`, Secondary `#0F172A`, Tertiary `#06B6D4`, Neutral `#F8F7F4`, and Inter. Existing OraOne logo assets are in that project; do not generate a replacement logo. Confirm repository asset usage before implementation.
+The existing design project is `OraOne Unified AI Design System` (project link kept out of this public repository). Its listed tokens are Primary `#2563EB`, Secondary `#0F172A`, Tertiary `#06B6D4`, Neutral `#F8F7F4`, and Inter. Existing OraOne logo assets are in that project; do not generate a replacement logo. Confirm repository asset usage before implementation.
 
 ## Customer workspace navigation
 

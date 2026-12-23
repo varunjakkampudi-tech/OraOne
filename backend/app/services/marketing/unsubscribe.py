@@ -68,7 +68,7 @@ def _signing_key() -> bytes:
 
 def _sign(body: str) -> str:
     return _b64encode(
-        hmac.new(_signing_key(), body.encode("ascii"), hashlib.sha256).digest()
+        hmac.new(_signing_key(), body.encode("utf-8"), hashlib.sha256).digest()
     )
 
 
@@ -98,7 +98,7 @@ def parse_unsubscribe_token(
     if not token or token.count(".") != 1 or len(token) > 1024:
         raise invalid
     body, signature = token.split(".", 1)
-    if not hmac.compare_digest(_sign(body), signature):
+    if not hmac.compare_digest(_sign(body).encode(), signature.encode()):
         raise invalid
     try:
         payload = json.loads(_b64decode(body).decode("utf-8"))

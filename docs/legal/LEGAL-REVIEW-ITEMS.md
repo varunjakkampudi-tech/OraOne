@@ -1,6 +1,6 @@
-# Items that need owner or counsel decisions before publication
+# Items that need owner or counsel decisions
 
-Each item blocks publication until answered with a recorded owner decision.
+The legal pages are published (version 2026-12-21). These items remain open for owner or counsel review; they do not block the published pages.
 
 ## Owner decisions
 
@@ -32,6 +32,6 @@ Each item blocks publication until answered with a recorded owner decision.
 - Signup: an account is created only after a correct code and the required acceptances (see `backend/app/services/auth_service.py`).
 - Consent records: `signup_consents` table, one row per document per account, with version and UTC time.
 - Providers named in the code: Resend (sign-in codes, SMTP fallback), OpenRouter (the only AI provider; reranking is heuristic/local only), Meta WhatsApp and Instagram, Telegram, Twilio, ElevenLabs, Google, Stripe (billing not enabled), PostgreSQL with pgvector, Redis.
-- Hosting: no production server is currently running; the hosting provider and location are to be confirmed before publication.
+- Hosting: the free beta is live at oraone.in; the hosting provider and location are kept out of this public repository and should be confirmed in the published policy.
 - Contact email currently active: founder@oraone.in.
 - Not verified: each provider's real retention and training terms, the production hosting location, and the backup setup.

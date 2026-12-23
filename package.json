@@ -26,9 +26,10 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
+    "parse5": ">=8.0.2",
     "rolldown": "1.2.1",
     "shell-quote": ">=1.11.0",
-    "parse5":">=8.0.2"
+    "es-toolkit": ">=1.53.1"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.4",

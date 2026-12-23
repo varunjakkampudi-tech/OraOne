@@ -5,6 +5,34 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Daily results report (23 December 2026)
+
+- New `GET /api/analytics/daily-report`: one day's conversations, answers
+  sent, qualified conversations, leads captured and questions needing a
+  person, compared with the previous day in the owner's timezone
+  (Asia/Kolkata by default). Counts only — no visitor names, contact
+  details or message text — with a one-line plain-language summary.
+- Opt-in daily report email: owners/admins can turn it on with
+  `PUT /api/analytics/daily-report/settings` (off by default); the worker
+  then emails yesterday's report to active owners/admins at 08:00 in the
+  chosen timezone, once per address, with retries for failed sends.
+- Hardening: future or implausible report dates are rejected with a clear
+  error instead of a misleading empty report; suspended or deleted accounts
+  no longer receive owner notification emails (lead alerts, escalations,
+  daily report); one organization's email failure no longer blocks other
+  organizations' daily reports; report settings now say whether mail
+  delivery is configured.
+- Public-input hardening: malformed (non-ASCII) webhook/unsubscribe
+  signatures now fail closed instead of erroring; widget lead, escalate,
+  feedback, event and chat-context payloads and the contact form are
+  length-bounded to their stored columns, so oversized unauthenticated
+  input is rejected cleanly. The manual production deploy workflow now
+  passes the commit SHA its host script requires.
+- Documentation status reconciled with the live free beta at oraone.in:
+  stale "no production server" wording removed across README, support,
+  security, roadmap, portfolio and deployment docs; WhatsApp, voice calls
+  and Instagram stay roadmap and Telugu stays experimental in the beta.
+
 ### Compact Indian redesign (22 December 2026)
 
 - Premium Indian store hero on home page; updated home visual baselines. Free beta remains live at oraone.in.
@@ -174,10 +202,9 @@ All notable changes to OraOne are recorded here. The format follows
 
 ### Status figures reconciled (21 December 2026)
 
-- README and product-portfolio status now quote the latest review scores
-  (internal 86 / overall 80) as review scores, not completion percentages;
-  paused gates (legal approval, provider activation, production deployment)
-  are excluded from the internal score and counted in the overall score.
+- README and product-portfolio status wording reconciled; paused gates
+  (legal approval, provider activation, production deployment) are tracked
+  separately from internal completion.
 
 ### Public pages prerendered with page-specific metadata (21 December 2026)
 

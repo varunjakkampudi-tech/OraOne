@@ -1,0 +1,45 @@
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;">
+  <tr>
+    <td style="padding-left:0;">
+      <span style="font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#4F46E5;">Daily results</span>
+    </td>
+  </tr>
+</table>
+
+<h1 style="margin:0 0 12px 0; font-size:22px; line-height:30px; font-weight:800; color:#0A0E1A;">{{ business_name }} — {{ date }}</h1>
+<p style="margin:0 0 20px 0; font-size:15px; line-height:24px; color:#334155;">
+  {{ summary }}
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0; border:1px solid #E6E8EF; border-radius:12px;">
+  <tr>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A;">Customer conversations</td>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right;"><strong>{{ conversations }}</strong></td>
+  </tr>
+  <tr>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Answers sent</td>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ answers_sent }}</strong></td>
+  </tr>
+  <tr>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Qualified conversations</td>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ qualified_conversations }}</strong></td>
+  </tr>
+  <tr>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Leads captured</td>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ leads_captured }}</strong></td>
+  </tr>
+  <tr>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Questions needing a person</td>
+    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ needs_person }}</strong></td>
+  </tr>
+</table>
+
+<p style="margin:0 0 20px 0; font-size:14px; line-height:22px; color:#334155;">
+  Still open and waiting for a person: <strong>{{ open_needs_person }}</strong>.
+  Open OraOne to reply and follow up on leads.
+</p>
+
+<p style="margin:0; font-size:13px; line-height:20px; color:#94A3B8;">
+  You asked OraOne to email this daily report. It contains counts only — no
+  visitor names, contact details or message text.
+</p>

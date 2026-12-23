@@ -1,8 +1,9 @@
 # Support
 
-OraOne is not deployed yet — there is no production server and no live customer
-service to support today. The website chat assistant is the product being built;
-WhatsApp, voice calls and Telugu-language chat are roadmap.
+The OraOne free beta is live at [oraone.in](https://oraone.in) with open
+email-code sign-up. Website AI chat + lead capture is the product today;
+WhatsApp, voice calls and Instagram are roadmap, and Telugu is experimental
+in the signed-in beta, not a released feature.
 
 ## Contact
 
