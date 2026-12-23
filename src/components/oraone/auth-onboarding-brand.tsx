@@ -6,8 +6,8 @@
 export const TEAL_BUTTON =
   "h-12 rounded-[10px] bg-[#0F5C54] text-[15px] font-semibold text-white shadow-none hover:bg-[#00433D] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50";
 export const FIELD =
-  "h-12 w-full rounded-[10px] border border-[#BEC9C6] bg-white px-3.5 text-base text-[#1B1C1A] shadow-none outline-none transition-colors placeholder:text-[#6F7977] focus-visible:border-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/30 disabled:cursor-not-allowed disabled:opacity-60";
-export const LABEL = "text-sm font-medium text-[#1B1C1A]";
+  "h-12 w-full rounded-[10px] border border-[#BEC9C6] bg-white px-3.5 text-base text-[#1C2420] shadow-none outline-none transition-colors placeholder:text-[#6F7977] focus-visible:border-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/30 disabled:cursor-not-allowed disabled:opacity-60";
+export const LABEL = "text-sm font-medium text-[#1C2420]";
 export const MUTED = "text-[#3F4947]";
 
 export function OraBrand({ size = 30 }: { size?: number }) {
@@ -34,7 +34,7 @@ export function OraBrand({ size = 30 }: { size?: number }) {
         />
         <circle cx="49.5" cy="15.5" r="6.5" fill="#E8A33D" />
       </svg>
-      <span className="text-[22px] font-bold tracking-[-0.02em] text-[#1B1C1A]">OraOne</span>
+      <span className="text-[22px] font-bold tracking-[-0.02em] text-[#1C2420]">OraOne</span>
     </span>
   );
 }
@@ -42,14 +42,14 @@ export function OraBrand({ size = 30 }: { size?: number }) {
 export function ChannelStatus() {
   return (
     <div className="grid gap-2 text-sm">
-      <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#E6F4EF] px-4 py-3">
-        <span className="font-medium text-[#1B1C1A]">Website AI Chat</span>
+      <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#E3F0EC] px-4 py-3">
+        <span className="font-medium text-[#1C2420]">Website AI Chat</span>
         <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#0F5C54]">
           Live today
         </span>
       </p>
-      <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#FBF9F6] px-4 py-3">
-        <span className="font-medium text-[#1B1C1A]">WhatsApp &amp; voice calls</span>
+      <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#FAF7F2] px-4 py-3">
+        <span className="font-medium text-[#1C2420]">WhatsApp &amp; voice calls</span>
         <span className="rounded-full bg-[#FFDCBC] px-2.5 py-0.5 text-xs font-semibold text-[#6B3F00]">
           Coming soon
         </span>

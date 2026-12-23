@@ -6,6 +6,7 @@ import {
   PRIVACY_EMAIL,
   SECONDARY_CTA,
   TYPE,
+  showEyebrow,
 } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink } from "./templates-primitives";
 import { LANDING_PHOTOS } from "./images";
@@ -19,8 +20,10 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
       <div className="border-b border-border bg-card">
         <div className={`${CONTAINER} py-10 md:py-14`}>
           <div className="max-w-3xl">
-            <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className={`mt-4 ${TYPE.pageTitle}`}>{page.title.split(" | ")[0]}</h1>
+            {showEyebrow(page.eyebrow, page.title.split(" | ")[0] ?? "") && (
+              <Eyebrow>{page.eyebrow}</Eyebrow>
+            )}
+            <h1 className={`mt-3 ${TYPE.pageTitle}`}>{page.title.split(" | ")[0]}</h1>
             <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
             <p className="mt-4 text-[13px] leading-snug text-muted-foreground">
               {page.draft ? "Draft. Last revised " : "Page last reviewed "}
@@ -89,7 +92,7 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
                 height={640}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[16/9] w-full object-cover"
+                className="aspect-[16/9] w-full bg-muted object-cover"
               />
             )}
             <div className="grid gap-4 p-5 sm:p-6">
@@ -121,7 +124,7 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
                     Website chat in free beta. Sign up free with your documents, or view the sample
                     demo (example data only).
                   </p>
-                  <div className="mt-4 flex flex-col gap-3 [&>a]:w-full">
+                  <div className="mt-4 flex flex-row gap-2.5">
                     <PrimaryLink link={PRIMARY_CTA} />
                     <SecondaryLink link={SECONDARY_CTA} />
                   </div>

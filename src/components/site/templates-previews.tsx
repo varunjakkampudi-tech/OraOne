@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { BookOpen, CircleCheck, MessageSquare } from "lucide-react";
 import type { Link as SiteLink } from "@/content/site/types";
 import { solutionPhoto } from "./images";
-import { CONTAINER, TYPE } from "./layout";
+import { CONTAINER, TYPE, showEyebrow } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink, Section } from "./templates-primitives";
 
 // Hero and sample-data product previews shared by the landing template and
@@ -17,7 +17,7 @@ import { Eyebrow, PrimaryLink, SecondaryLink, Section } from "./templates-primit
 export function HeroVisual() {
   const photo = solutionPhoto("/solutions/small-business");
   return (
-    <figure className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
+    <figure className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-[var(--shadow)]">
       {photo && (
         <img
           src={photo.src}
@@ -27,11 +27,11 @@ export function HeroVisual() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="block aspect-[16/9] h-auto w-full object-cover object-[center_35%] sm:aspect-[4/3]"
+          className="block aspect-[16/9] h-auto w-full bg-muted object-cover object-[center_35%] sm:aspect-[4/3]"
         />
       )}
       {/* Overlay from sm up; on phones the card sits under the photo so it never covers faces. */}
-      <figcaption className="border-t border-border bg-card p-3 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
+      <figcaption className="border-t border-border bg-card p-3 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[var(--shadow)]">
         <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
           <MessageSquare className="size-4 text-primary" aria-hidden="true" />
           Website chat
@@ -83,29 +83,23 @@ export function Hero({
   visual?: ReactNode;
 }) {
   return (
-    <section className="selected-hero text-foreground">
-      <div className={`${CONTAINER} selected-hero-grid`}>
-        <div className="min-w-0">
-          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h1 className="mt-4">
-            {title.includes("AI front desk") ? (
-              <>
-                Your <span className="accent">AI front desk</span> for Indian small businesses.
-              </>
-            ) : (
-              title
-            )}
-          </h1>
-          <p className="lead mt-4 max-w-xl">{lead}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+    <section>
+      <div
+        className={`${CONTAINER} flex flex-col gap-6 py-6 md:grid md:grid-cols-2 md:items-center md:gap-8 md:py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10 lg:py-14`}
+      >
+        <div className="order-2 min-w-0 md:order-1">
+          {showEyebrow(eyebrow, title) && <Eyebrow>{eyebrow}</Eyebrow>}
+          <h1 className={`mt-3 ${TYPE.display}`}>{title}</h1>
+          <p className={`mt-4 max-w-xl ${TYPE.lead} text-muted-foreground`}>{lead}</p>
+          <div className="mt-6 flex flex-row items-center gap-2.5 sm:gap-3">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
           </div>
           {note && (
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">{note}</p>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">{note}</p>
           )}
         </div>
-        <div className="min-w-0">{visual ?? <ChatDemo />}</div>
+        <div className="order-1 min-w-0 md:order-2">{visual ?? <ChatDemo />}</div>
       </div>
     </section>
   );
@@ -125,7 +119,7 @@ export function InboxPreview() {
   ];
   return (
     <figure
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow)]"
       aria-label="Example team inbox showing the booking conversation and the captured lead"
     >
       <div className="grid md:grid-cols-2 lg:grid-cols-12">
@@ -199,7 +193,7 @@ export function Showcase() {
     <Section
       eyebrow="Team inbox"
       title="From the chat to the team inbox"
-      lead="The same example conversation, from your team's side: every chat and captured lead in one place. Sample data — not a real customer."
+      lead="The same example conversation, from your team's side: every chat and captured lead in one place."
     >
       <InboxPreview />
     </Section>

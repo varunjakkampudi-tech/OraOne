@@ -65,8 +65,8 @@ export const CONDITION_OPS: ReadonlyArray<{
 export const CHANNELS = [
   { value: "email", label: "Email" },
   { value: "sms", label: "Text message (SMS)" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "instagram", label: "Instagram" },
+  { value: "whatsapp", label: "WhatsApp (coming soon)" },
+  { value: "instagram", label: "Instagram (coming soon)" },
 ] as const;
 
 // One flat draft per step so every field can be edited without type juggling.

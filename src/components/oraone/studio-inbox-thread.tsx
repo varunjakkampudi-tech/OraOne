@@ -215,7 +215,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
       <OraCore>
         <Link
           to="/studio/inbox"
-          className="inline-flex items-center gap-1 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Conversations

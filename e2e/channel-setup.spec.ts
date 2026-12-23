@@ -24,9 +24,7 @@ test.describe("WhatsApp channel settings", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "WhatsApp", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "WhatsApp is coming soon" }),
-    ).toBeVisible();
+    await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 2, name: "What you will need when it launches" }),
     ).toBeVisible();

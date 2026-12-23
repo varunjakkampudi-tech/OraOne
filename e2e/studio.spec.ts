@@ -13,7 +13,9 @@ import {
 // e2e/product-support.ts, so no real account, session or backend data is used.
 
 // OraOne OS hub at /studio and the four channel setup pages. The mock has no assistant by default,
-// so every channel reads "Not connected yet"; the connected case overrides only the two reads it needs.
+// so website chat reads "Not connected yet"; WhatsApp, voice and Instagram are roadmap channels
+// and must read "Coming soon", never as channels that can be connected today. The connected case
+// overrides only the two reads it needs.
 const HUB_AREAS = [
   "Website chat",
   "AI Voice",
@@ -51,17 +53,23 @@ test.describe("OraOne OS hub and channel setup", () => {
     expect(errors, "no uncaught page errors").toEqual([]);
   });
 
-  test("hub reports Not connected yet for channels when there is no assistant", async ({
+  test("hub reports Coming soon for roadmap channels when there is no assistant", async ({
     page,
   }) => {
     await page.goto("/studio");
     await waitForHydration(page);
 
+    for (const name of ["WhatsApp", "AI Voice", "Instagram"]) {
+      const card = page
+        .getByRole("article")
+        .filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
+      await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
+      await expect(card.getByText("Not connected yet", { exact: true })).toHaveCount(0);
+    }
     const whatsapp = page
       .getByRole("article")
       .filter({ has: page.getByRole("heading", { level: 3, name: "WhatsApp", exact: true }) });
-    await expect(whatsapp.getByText("Not connected yet", { exact: true })).toBeVisible();
-    await expect(whatsapp.getByRole("link", { name: "Set up WhatsApp" })).toHaveAttribute(
+    await expect(whatsapp.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute(
       "href",
       "/studio/channels/whatsapp",
     );
@@ -113,11 +121,12 @@ test.describe("OraOne OS hub and channel setup", () => {
       .filter({ has: page.getByRole("heading", { level: 3, name: "Website chat", exact: true }) });
     await expect(website.getByText("Connected", { exact: true })).toBeVisible();
     await expect(website.getByRole("link", { name: "Open Website chat" })).toBeVisible();
-    // Channels the API does not report stay not connected.
+    // Roadmap channels stay Coming soon even when website chat is connected.
     const voice = page
       .getByRole("article")
       .filter({ has: page.getByRole("heading", { level: 3, name: "AI Voice", exact: true }) });
-    await expect(voice.getByText("Not connected yet", { exact: true })).toBeVisible();
+    await expect(voice.getByText("Coming soon", { exact: true })).toBeVisible();
+    await expect(voice.getByText("Not connected yet", { exact: true })).toHaveCount(0);
   });
 
   test("the navigation shows the plain-language groups and keeps every studio route reachable", async ({
@@ -174,9 +183,8 @@ test.describe("OraOne OS hub and channel setup", () => {
         await expect(page.getByRole("heading", { level: 2, name: "What is done" })).toBeVisible();
         await expect(page.getByRole("heading", { level: 2, name: "What is next" })).toBeVisible();
       } else {
-        await expect(
-          page.getByRole("heading", { level: 2, name: `${channel.title} is coming soon` }),
-        ).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: channel.title })).toBeVisible();
+        await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
         await expect(
           page.getByRole("heading", { level: 2, name: "What you will need when it launches" }),
         ).toBeVisible();

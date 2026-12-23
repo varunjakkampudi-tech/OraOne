@@ -26,7 +26,6 @@ import { LANDING_PHOTOS, photoForUseCase } from "@/components/site/images";
 import { CONTAINER, TYPE } from "@/components/site/layout";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
-import { STATUS_LABEL } from "@/content/site/navigation";
 import type { Status } from "@/content/site/types";
 import { pageHead } from "@/lib/oraone";
 import { SITE_TAGLINE } from "@/lib/site";
@@ -59,7 +58,7 @@ function StatusBadge({ status }: { status: Status }) {
         className={`size-1.5 rounded-full ${available ? "bg-success" : "bg-muted-foreground"}`}
         aria-hidden="true"
       />
-      {STATUS_LABEL[status]}
+      {available ? "Live today" : "Coming soon"}
     </span>
   );
 }
@@ -91,15 +90,17 @@ export function HomePage() {
       {/* Hero — Stitch landing: copy left, photo right (photo first on mobile) */}
       <section>
         <div
-          className={`${CONTAINER} flex flex-col gap-6 py-6 md:py-10 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10 lg:py-14`}
+          className={`${CONTAINER} flex flex-col gap-6 py-6 md:grid md:grid-cols-2 md:items-center md:gap-8 md:py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10 lg:py-14`}
         >
-          <div className="order-2 min-w-0 lg:order-1">
-            <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px] lg:text-[52px]">
-              {hero.title}
-            </h1>
+          <div className="order-2 min-w-0 md:order-1">
+            <h1 className={TYPE.display}>{hero.title}</h1>
             <p className={`mt-4 max-w-xl ${TYPE.lead} text-muted-foreground`}>{hero.lead}</p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="h-12 rounded-xl px-6 text-[15px] font-semibold">
+            <div className="mt-6 flex flex-row items-center gap-2.5 sm:gap-3">
+              <Button
+                asChild
+                size="lg"
+                className="h-11 flex-1 whitespace-nowrap rounded-xl px-4 text-sm font-semibold sm:flex-none sm:px-5"
+              >
                 <Link to={hero.primary.to}>
                   {hero.primary.label}
                   <ArrowRight aria-hidden="true" />
@@ -110,7 +111,7 @@ export function HomePage() {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="h-12 rounded-xl bg-card px-6 text-[15px] font-semibold"
+                  className="h-11 flex-1 whitespace-nowrap rounded-xl bg-card px-4 text-sm font-semibold sm:flex-none sm:px-5"
                 >
                   <Link to={hero.secondary.to}>{hero.secondary.label}</Link>
                 </Button>
@@ -119,7 +120,7 @@ export function HomePage() {
             {hero.note ? (
               <p className={`mt-3 ${TYPE.small} text-muted-foreground`}>{hero.note}</p>
             ) : null}
-            <ul className="mt-6 grid grid-cols-3 gap-2 text-center sm:gap-3 lg:flex lg:flex-wrap lg:gap-x-6 lg:gap-y-2 lg:text-left">
+            <ul className="mt-6 grid grid-cols-3 gap-2 text-center sm:gap-3 md:grid-cols-1 md:gap-2.5 md:text-left lg:flex lg:flex-wrap lg:gap-x-5 lg:gap-y-2">
               {[
                 { icon: MessageSquare, label: "Website chat live today" },
                 { icon: Zap, label: "Setup in minutes" },
@@ -127,7 +128,7 @@ export function HomePage() {
               ].map((item) => (
                 <li
                   key={item.label}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-2 py-3 text-[13px] font-medium leading-snug lg:flex-row lg:border-0 lg:bg-transparent lg:p-0 lg:text-sm"
+                  className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-2 py-3 text-[13px] font-medium leading-snug md:flex-row md:border-0 md:bg-transparent md:p-0 md:text-sm"
                 >
                   <item.icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
                   {item.label}
@@ -142,7 +143,7 @@ export function HomePage() {
             height={640}
             fetchPriority="high"
             decoding="async"
-            className="order-1 aspect-[4/3] w-full rounded-2xl border border-border object-cover shadow-[var(--shadow)] sm:aspect-[16/10] lg:order-2 lg:aspect-[16/11]"
+            className="order-1 aspect-[4/3] w-full rounded-2xl border border-border bg-muted object-cover shadow-[var(--shadow)] md:order-2 md:aspect-[4/3] lg:aspect-[16/11]"
           />
         </div>
       </section>
@@ -194,7 +195,7 @@ export function HomePage() {
                     height={640}
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="aspect-[4/3] w-full bg-muted object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                   <span className="block p-4">
                     <span className={`block ${TYPE.cardTitle}`}>{card.title}</span>
@@ -294,7 +295,7 @@ export function HomePage() {
                 ))}
               </ul>
               <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
-                Example enquiries from the sample workspace — not real customers.{" "}
+                Example enquiries — not real customers.{" "}
                 <Link
                   to="/demo"
                   className="font-semibold text-brand-strong underline-offset-4 hover:underline"
@@ -310,7 +311,7 @@ export function HomePage() {
               height={640}
               loading="lazy"
               decoding="async"
-              className="h-full min-h-64 w-full rounded-2xl border border-border object-cover shadow-[var(--shadow)]"
+              className="h-full min-h-64 w-full rounded-2xl border border-border bg-muted object-cover shadow-[var(--shadow)]"
             />
           </div>
         </div>
@@ -392,7 +393,7 @@ export function HomePage() {
                     height={640}
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[16/9] w-full object-cover"
+                    className="aspect-[16/9] w-full bg-muted object-cover"
                   />
                   <div className="p-5">
                     <h3 className={TYPE.cardTitle}>{item.industry}</h3>
@@ -443,8 +444,12 @@ export function HomePage() {
           <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>
             {home.cta.text}
           </p>
-          <div className="mt-6 flex flex-row flex-wrap justify-center gap-2.5">
-            <Button asChild size="lg" className="h-11 rounded-lg px-5 text-sm font-semibold">
+          <div className="mx-auto mt-6 flex max-w-md flex-row justify-center gap-2.5 sm:max-w-none sm:gap-3">
+            <Button
+              asChild
+              size="lg"
+              className="h-11 flex-1 whitespace-nowrap rounded-xl px-4 text-sm font-semibold sm:flex-none sm:px-5"
+            >
               <Link to={home.cta.primary.to}>
                 {home.cta.primary.label}
                 <ArrowRight aria-hidden="true" />
@@ -455,7 +460,7 @@ export function HomePage() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-11 rounded-lg px-5 text-sm font-semibold"
+                className="h-11 flex-1 whitespace-nowrap rounded-xl bg-card px-4 text-sm font-semibold sm:flex-none sm:px-5"
               >
                 <Link to={hero.secondary.to}>{hero.secondary.label}</Link>
               </Button>

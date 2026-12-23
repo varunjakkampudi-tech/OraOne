@@ -210,7 +210,7 @@
   color: var(--ora-marigold);
 }
 .phase-admin .admin-environment small {
-  color: #bcd8d1;
+  color: #d9ede7;
   overflow-wrap: anywhere;
 }
 .phase-admin .admin-sidebar nav h3 {
@@ -288,7 +288,7 @@
   padding: clamp(20px, 3vw, 36px);
 }
 .phase-admin .marketing-breadcrumb {
-  color: #7a8783;
+  color: #55645f;
   font-size: 13px;
 }
 .phase-admin .marketing-breadcrumb a {
@@ -388,7 +388,7 @@
   outline-offset: 2px;
 }
 .phase-admin .admin-main > footer {
-  color: #7a8783;
+  color: #55645f;
   border-top: 1px solid var(--ora-line);
   background: #fff;
   padding: 18px clamp(20px, 3vw, 36px);
@@ -456,7 +456,7 @@
   color: #fff !important;
 }
 .phase-admin .admin-environment small {
-  color: #bcd8d1 !important;
+  color: #d9ede7 !important;
 }
 .admin-navigation-dialog .admin-sidebar {
   background: var(--ora-teal, #0f5c54) !important;

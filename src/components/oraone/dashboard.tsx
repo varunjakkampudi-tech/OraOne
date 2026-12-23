@@ -16,7 +16,6 @@ import {
   CheckCheck,
   MoreHorizontal,
   BookOpen,
-  ShieldCheck,
   Activity,
   TriangleAlert,
 } from "lucide-react";
@@ -129,11 +128,9 @@ export const Dashboard = memo(function Dashboard() {
           <h1 className="text-[23px]! leading-tight! tracking-[-0.03em]! sm:text-[26px]!">
             Good morning, Alex <span className="greeting-dot" />
           </h1>
-          <p>
-            {sample ? `Sample overview · ${workspace}` : `${workspace} · nothing connected yet`}
-          </p>
+          <p>{sample ? workspace : `${workspace} · nothing connected yet`}</p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions grid! grid-cols-2! gap-2! sm:flex!">
           <label className="select-control">
             <span className="sr-only">Date range</span>
             <select aria-label="Date range" value={days} onChange={(e) => setDays(e.target.value)}>
@@ -154,29 +151,16 @@ export const Dashboard = memo(function Dashboard() {
             </select>
             <SlidersHorizontal />
           </label>
-          <Button variant="outline" size="sm" onClick={exportReport}>
+          <Button
+            variant="outline"
+            className="col-span-2 min-h-11 sm:col-span-1"
+            onClick={exportReport}
+          >
             <Download />
             Export report
           </Button>
         </div>
       </div>
-      {sample ? (
-        <div
-          className="service-notice dashboard-notice mb-2.5! rounded-lg! px-3! py-2! text-[13px]! leading-snug!"
-          role="note"
-        >
-          <ShieldCheck />
-          <span>Sample workspace — changes are not saved.</span>
-        </div>
-      ) : (
-        <div
-          className="service-notice dashboard-notice mb-2.5! rounded-lg! px-3! py-2! text-[13px]! leading-snug!"
-          role="note"
-        >
-          <ShieldCheck />
-          <span>Nothing connected — no figures yet.</span>
-        </div>
-      )}
       {setup && sample && (
         <section className="setup-panel mb-3! rounded-xl! p-3.5! sm:p-4!">
           <div className="setup-heading">
@@ -248,9 +232,7 @@ export const Dashboard = memo(function Dashboard() {
       )}
       <div className="section-eyebrow mb-2! gap-2.5!">
         <span>WORKSPACE PERFORMANCE</span>
-        <span className="sample-label">
-          {sample ? "Sample totals" : "No live data"} · {days}
-        </span>
+        <span className="sample-label">{sample ? days : "No live data"}</span>
       </div>
       <section className="metric-grid mb-3! gap-2.5!">
         {metrics.map((m, i) => (
@@ -264,11 +246,6 @@ export const Dashboard = memo(function Dashboard() {
                 <m.icon />
               </span>
             </div>
-            {sample ? (
-              <span className="status-pill is-demo sample-badge">Sample data</span>
-            ) : (
-              <span className="status-pill is-planned sample-badge">Unavailable</span>
-            )}
             <div className="metric-value mt-1! text-[26px]! leading-none! tracking-[-0.02em]!">
               {sample
                 ? days === "Last 7 Days"
@@ -303,7 +280,7 @@ export const Dashboard = memo(function Dashboard() {
                   ) : i === 2 ? (
                     <>
                       <span className="status-dot" />
-                      HubSpot sample
+                      CRM
                     </>
                   ) : (
                     <>Website & AI Chat</>
@@ -330,7 +307,7 @@ export const Dashboard = memo(function Dashboard() {
                   Needs your attention{" "}
                   <span className="attention-badge">{sampleMetrics.attentionItems} items</span>
                 </h2>
-                <p>Sample items to check.</p>
+                <p>Items waiting for a person.</p>
               </div>
             </div>
             <Button
@@ -398,7 +375,7 @@ export const Dashboard = memo(function Dashboard() {
         <div className="panel-heading mb-2.5! gap-2.5!">
           <div>
             <h2>Conversations over time</h2>
-            <p>Sample daily totals.</p>
+            <p>Daily totals for the selected range.</p>
           </div>
           <div className="segmented-control">
             {CHART_TABS.map((tab) => (
@@ -432,7 +409,7 @@ export const Dashboard = memo(function Dashboard() {
           </span>
           <span className="live-caption">
             <span className="status-dot" />
-            Sample data · {channel === "AI Chat · Website" ? "Website" : "All channels"}
+            {channel === "AI Chat · Website" ? "Website" : "All channels"}
           </span>
         </div>
         <div className="performance-chart">
@@ -462,7 +439,7 @@ export const Dashboard = memo(function Dashboard() {
               <div className="panel-heading mb-2.5! gap-2.5!">
                 <div>
                   <h2>Your AI assistants</h2>
-                  <p>Sample assistants.</p>
+                  <p>Open an assistant to preview its setup.</p>
                 </div>
                 <Button variant="link" asChild size="sm">
                   <Link to="/app/products/chat/assistants">
@@ -479,7 +456,6 @@ export const Dashboard = memo(function Dashboard() {
                   <h3>Customer Support</h3>
                   <p>Website · {demoAssistants.find((a) => a.id === "support")?.sources} sources</p>
                 </div>
-                <span className="status-pill is-demo">Sample</span>
                 <Button
                   asChild
                   variant="ghost"
@@ -503,7 +479,6 @@ export const Dashboard = memo(function Dashboard() {
                     sources
                   </p>
                 </div>
-                <span className="status-pill is-demo">Sample</span>
                 <Button
                   asChild
                   variant="ghost"
@@ -521,7 +496,7 @@ export const Dashboard = memo(function Dashboard() {
               <div className="panel-heading mb-2.5! gap-2.5!">
                 <div>
                   <h2>Workspace activity</h2>
-                  <p>Sample workspace.</p>
+                  <p>Latest activity in this workspace.</p>
                 </div>
                 <Button
                   asChild
@@ -594,7 +569,7 @@ export const Dashboard = memo(function Dashboard() {
         </div>
       </section>
       <footer className="page-footer py-3!">
-        <span>© 2026 OraOne · Sample workspace</span>
+        <span>© 2026 OraOne</span>
         <div>
           <Link to="/docs">Documentation</Link>
           <Link to="/help">

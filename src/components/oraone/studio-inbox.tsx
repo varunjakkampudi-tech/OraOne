@@ -187,7 +187,7 @@ export function InboxPage() {
               type="button"
               aria-pressed={statusFilter === chip.value}
               onClick={() => setStatusFilter(chip.value)}
-              className={`min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`min-h-11 rounded-full border px-3.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                 statusFilter === chip.value
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"

@@ -39,7 +39,7 @@ function MobileMenuButton() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}>
         <Link to="/" aria-label="OraOne home" className="shrink-0">
           <Brand />
@@ -82,9 +82,9 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-background">
       <div
-        className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:py-12 lg:grid-cols-6`}
+        className={`${CONTAINER} grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:grid-cols-4 md:py-12 lg:grid-cols-6`}
       >
-        <div className="col-span-2 lg:col-span-2">
+        <div className="col-span-2 md:col-span-4 lg:col-span-2">
           <Brand />
           <p className={`mt-4 max-w-sm ${TYPE.small} text-muted-foreground`}>
             AI front desk for Indian local businesses. Website chat is live today in free beta;
@@ -102,7 +102,7 @@ export function SiteFooter() {
         {FOOTER_GROUPS.map((group) => (
           <nav key={group.title} aria-label={group.title}>
             <p className="text-sm font-semibold">{group.title}</p>
-            <ul className="mt-3 grid gap-1 sm:mt-4 sm:gap-3">
+            <ul className="mt-2 grid sm:mt-3">
               {group.links.map((item) => (
                 <li key={item.to + item.label}>
                   <Link

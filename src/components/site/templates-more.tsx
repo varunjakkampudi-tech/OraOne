@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, CircleCheck, Clock } from "lucide-react";
+import { ArrowRight, Bell, Check, CircleCheck, Clock } from "lucide-react";
 import { DOCS_TREE } from "@/content/site/navigation";
 import type { DocsPage, PricingPage, SitePage } from "@/content/site/types";
 import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SECONDARY_CTA, TYPE } from "./layout";
@@ -8,7 +9,6 @@ import { Faqs } from "./templates-sections";
 import { HubTemplate, ListTemplate, ProductTemplate } from "./templates-more-pages";
 import { ArticleTemplate } from "./templates-more-article";
 import { FormTemplate } from "./templates-more-form";
-import { LANDING_PHOTOS } from "./images";
 
 // Non-landing page templates, loaded lazily by SiteTemplate so the home page
 // does not download pricing/docs/article/form code it never renders. Pricing
@@ -18,15 +18,58 @@ import { LANDING_PHOTOS } from "./images";
 // imported from their own modules, never from templates.tsx, so there is no
 // circular import with the landing template.
 
+// Stitch pricing (2026-12-23): Starter / Growth / Pro cards, notify band,
+// included + FAQ. Truthful version: every card is the same free beta today,
+// paid plans are not yet available, no invented prices, limits or popularity
+// claims — cards differ only by who they are for, and launch pricing is
+// announced before any charge.
+const PRICING_CARDS = [
+  {
+    name: "Starter",
+    audience: "For a single local shop, clinic or studio.",
+    featured: false,
+    items: [
+      "Website AI chat & lead capture",
+      "Front Desk Inbox for your team",
+      "Knowledge base for timings & services",
+      "Passwordless email sign-in",
+    ],
+    comingSoon: "WhatsApp, voice calls & Telugu (Coming soon)",
+  },
+  {
+    name: "Growth",
+    audience: "For growing salons, clinics & studios with a team.",
+    featured: true,
+    items: [
+      "Website AI chat & lead capture",
+      "Team inbox, leads and analytics",
+      "Answers grounded in your documents, with sources",
+      "Staff replies from the inbox",
+    ],
+    comingSoon: "WhatsApp & voice calls (Coming soon)",
+  },
+  {
+    name: "Pro",
+    audience: "For multi-location businesses and startups.",
+    featured: false,
+    items: [
+      "Website AI chat & lead capture",
+      "REST API keys and webhooks",
+      "Browser SDK and website widget",
+      "Team invitations and roles",
+    ],
+    comingSoon: "WhatsApp, voice calls & Telugu (Coming soon)",
+  },
+] as const;
+
 function PricingTemplate({ page }: { page: PricingPage }) {
-  const plan = page.plans[0];
   return (
     <>
       <section>
         <div className={`${CONTAINER} py-10 text-center md:py-14`}>
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground">
             <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
-            Pricing · billing opening soon
+            Free beta is live today
           </p>
           <h1 className={`mx-auto mt-5 max-w-3xl ${TYPE.display}`}>Simple pricing, opening soon</h1>
           <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
@@ -42,107 +85,76 @@ function PricingTemplate({ page }: { page: PricingPage }) {
         </div>
       </section>
 
-      <section className="pb-8 md:pb-12">
-        <div className={`${CONTAINER} grid gap-4 lg:grid-cols-3`}>
-          {/* Free beta — the only plan that exists today */}
-          <article className="flex flex-col rounded-2xl border-2 border-brand bg-card p-6 shadow-[var(--shadow)]">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className={TYPE.subTitle}>{plan?.name ?? "Free beta"}</h2>
-              <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
-                Live today
-              </span>
-            </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              For a single local shop, clinic or studio getting started.
-            </p>
-            <p className="mt-4 border-y border-border py-3">
-              <span className="rounded-md bg-mint px-2.5 py-1 text-[13px] font-semibold text-brand-strong">
-                Free during beta — no payment details
-              </span>
-            </p>
-            <ul className="mt-4 grid flex-1 content-start gap-3">
-              {(plan?.items ?? []).map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
-                  <Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
-                  {item}
-                </li>
-              ))}
-              <li className="flex items-start gap-2.5 text-[15px] leading-relaxed text-muted-foreground">
-                <Clock className="mt-0.5 size-5 shrink-0 text-marigold-ink" aria-hidden="true" />
-                WhatsApp, voice calls &amp; Telugu (Coming soon)
-              </li>
-            </ul>
-            <Link
-              to={PRIMARY_CTA.to}
-              className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[15px] font-semibold text-primary-foreground transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      <section className="pb-4 md:pb-6">
+        <div className={`${CONTAINER} grid gap-4 md:grid-cols-3`}>
+          {PRICING_CARDS.map((card) => (
+            <article
+              key={card.name}
+              className={`flex flex-col rounded-2xl bg-card p-5 shadow-[var(--shadow)] md:p-6 ${
+                card.featured ? "border-2 border-brand" : "border border-border"
+              }`}
             >
-              {PRIMARY_CTA.label} — free beta
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </article>
-
-          {/* Paid plans — not open yet, no invented tiers or prices */}
-          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
-            <h2 className={TYPE.subTitle}>Paid plans</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              For growing and multi-location businesses, when billing opens.
-            </p>
-            <p className="mt-4 border-y border-border py-3">
-              <span className="rounded-md bg-muted px-2.5 py-1 text-[13px] font-semibold text-muted-foreground">
-                Price announced at launch
-              </span>
-            </p>
-            <ul className="mt-4 grid flex-1 content-start gap-3">
-              {page.notes.map((note) => (
-                <li key={note} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
-                  <Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
-                  {note}
-                </li>
-              ))}
-            </ul>
-            <a
-              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Notify me when OraOne pricing launches")}`}
-              className="mt-6 inline-flex h-12 items-center justify-center rounded-xl border border-border bg-card px-6 text-[15px] font-semibold transition hover:border-brand/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Notify me at launch
-            </a>
-          </article>
-
-          {/* Talk to us */}
-          <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow)]">
-            <img
-              src={LANDING_PHOTOS.inbox.src}
-              alt={LANDING_PHOTOS.inbox.alt}
-              width={960}
-              height={640}
-              loading="lazy"
-              decoding="async"
-              className="aspect-[16/9] w-full object-cover"
-            />
-            <div className="flex flex-1 flex-col p-6">
-              <h2 className={TYPE.subTitle}>Questions first?</h2>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">
-                Paid plans are not yet available, so there is no hidden price list. Email us and we
-                will reply — or view the sample demo first (example data).
-              </p>
-              <div className="mt-5 grid gap-2.5">
-                <a
-                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne pricing question")}`}
-                  className="inline-flex h-12 items-center justify-center break-all rounded-xl border border-border bg-card px-4 text-[15px] font-semibold transition hover:border-brand/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  Email {CONTACT_EMAIL}
-                </a>
-                <Link
-                  to={SECONDARY_CTA.to}
-                  className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {SECONDARY_CTA.label}
-                </Link>
+              <div className="flex items-start justify-between gap-3">
+                <h2 className={TYPE.subTitle}>{card.name}</h2>
+                {card.featured && (
+                  <span className="shrink-0 rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
+                    For teams
+                  </span>
+                )}
               </div>
-            </div>
-          </article>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {card.audience}
+              </p>
+              <p className="mt-4 border-y border-border py-3">
+                <span
+                  className={`inline-block rounded-md px-2.5 py-1 text-[13px] font-semibold ${
+                    card.featured ? "bg-mint text-brand-strong" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  Free during beta — price announced at launch
+                </span>
+              </p>
+              <ul className="mt-4 grid flex-1 content-start gap-3">
+                {card.items.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
+                    <Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+                    {item}
+                  </li>
+                ))}
+                <li className="flex items-start gap-2.5 text-[15px] leading-relaxed text-muted-foreground">
+                  <Clock className="mt-0.5 size-5 shrink-0 text-marigold-ink" aria-hidden="true" />
+                  {card.comingSoon}
+                </li>
+              </ul>
+              <Link
+                to={PRIMARY_CTA.to}
+                className={`mt-6 inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition lg:px-5 lg:text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  card.featured
+                    ? "bg-primary text-primary-foreground hover:bg-brand-strong"
+                    : "border border-border bg-card hover:border-brand/40 hover:bg-muted/60"
+                }`}
+              >
+                {PRIMARY_CTA.label} — free beta
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </article>
+          ))}
         </div>
+        <p
+          className={`${CONTAINER} mt-4 text-center text-sm leading-relaxed text-muted-foreground`}
+        >
+          All three start as the same free beta today — paid plans are not yet available, and launch
+          plans and limits will be published before any charge. Prefer to look first?{" "}
+          <Link
+            to={SECONDARY_CTA.to}
+            className="font-semibold text-brand-strong underline-offset-4 hover:underline"
+          >
+            {SECONDARY_CTA.label}
+          </Link>
+        </p>
       </section>
+
+      <PricingNotifyBand />
 
       <section className="pb-10 md:pb-14">
         <div className={`${CONTAINER} grid gap-4 lg:grid-cols-2`}>
@@ -164,6 +176,13 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                 </li>
               ))}
             </ul>
+            <ul className="mt-5 grid gap-2 border-t border-border pt-4">
+              {page.notes.map((note) => (
+                <li key={note} className="text-sm leading-relaxed text-muted-foreground">
+                  {note}
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
             <h2 className={TYPE.subTitle}>Frequently asked questions</h2>
@@ -175,6 +194,62 @@ function PricingTemplate({ page }: { page: PricingPage }) {
         </div>
       </section>
     </>
+  );
+}
+
+function PricingNotifyBand() {
+  const [email, setEmail] = useState("");
+  const subject = encodeURIComponent("Notify me when OraOne pricing launches");
+  const body = encodeURIComponent(
+    `Please notify ${email.trim() || "me"} when OraOne paid pricing launches.`,
+  );
+  return (
+    <section className="pb-4 md:pb-6">
+      <div className={CONTAINER}>
+        <div className="grid items-center gap-5 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)] md:grid-cols-2 md:p-7">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
+              <Bell className="size-3.5" aria-hidden="true" /> Early access
+            </p>
+            <h2 className={`mt-3 ${TYPE.subTitle}`}>Get notified when pricing launches</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              Paid plans are not yet available. Email us and we will send launch plan details — no
+              spam, no payment details.
+            </p>
+          </div>
+          <form
+            className="flex flex-row gap-2.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+            }}
+          >
+            <label className="sr-only" htmlFor="pricing-notify-email">
+              Work email
+            </label>
+            <input
+              id="pricing-notify-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@yourbusiness.in"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-ring/40"
+            />
+            <button
+              type="submit"
+              className="h-12 shrink-0 whitespace-nowrap rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Notify me
+            </button>
+          </form>
+          <p className="text-[13px] leading-snug text-muted-foreground md:col-span-2">
+            Opens your email app addressed to {CONTACT_EMAIL} — this page does not collect or store
+            your address.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 

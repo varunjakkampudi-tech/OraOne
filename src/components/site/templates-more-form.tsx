@@ -6,7 +6,7 @@ import { useTurnstile } from "@/components/oraone/use-turnstile";
 import { submitContact } from "@/lib/api/contact";
 import { messageOf } from "@/lib/api/client";
 import type { FormPage } from "@/content/site/types";
-import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, TYPE } from "./layout";
+import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, TYPE, showEyebrow } from "./layout";
 import { Eyebrow, PrimaryLink, Section } from "./templates-primitives";
 import { ChatDemo, InboxPreview } from "./templates-previews";
 
@@ -28,8 +28,10 @@ export function FormTemplate({ page }: { page: FormPage }) {
     <>
       <div className={`${CONTAINER} grid gap-8 py-10 md:py-14 lg:grid-cols-12 lg:gap-10`}>
         <div className="min-w-0 lg:col-span-5">
-          <Eyebrow>{page.eyebrow}</Eyebrow>
-          <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+          {showEyebrow(page.eyebrow, page.title.split(" | ")[0] ?? "") && (
+            <Eyebrow>{page.eyebrow}</Eyebrow>
+          )}
+          <h1 className={`mt-3 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
           <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           <p
             role="note"
@@ -75,7 +77,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
             height={640}
             loading="lazy"
             decoding="async"
-            className="mt-7 aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+            className="mt-7 aspect-[16/9] w-full rounded-2xl border border-border bg-muted object-cover"
           />
         </div>
         <form
@@ -190,7 +192,6 @@ export function FormTemplate({ page }: { page: FormPage }) {
       </div>
       {page.sample && (
         <Section
-          eyebrow="Sample data"
           title="What the sample shows"
           lead="Example clinic conversation and captured lead, as your team would see them. Names, numbers and times are made up."
           muted

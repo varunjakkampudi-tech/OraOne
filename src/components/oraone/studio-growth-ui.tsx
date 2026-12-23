@@ -33,7 +33,7 @@ const SCOPED_CSS = `
 .ora-growth ::selection{background:var(--g-mint)}
 
 .ora-growth .page-content{background:transparent!important;padding:0!important}
-.ora-growth .breadcrumb{color:#8A7F6A!important;letter-spacing:.08em}
+.ora-growth .breadcrumb{color:#66583C!important;letter-spacing:.08em}
 .ora-growth .page-heading p,.ora-growth .muted-copy{color:#5C665F!important}
 .ora-growth .page-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
 .ora-growth .page-tabs a{border:1px solid var(--g-line);background:#fff;color:var(--g-ink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}

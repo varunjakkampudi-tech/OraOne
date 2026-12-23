@@ -37,7 +37,9 @@ const productIcons = [
 export function ProductDirectory() {
   return (
     <>
-      <Notice>AI Chat is available in this demo. The other products are planned.</Notice>
+      <Notice>
+        AI Chat is available in this sample workspace. The other products are coming soon.
+      </Notice>
       <div className="product-grid">
         {products.map((p, i) => {
           const Icon = productIcons[i] || Boxes;
