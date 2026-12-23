@@ -42,10 +42,17 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     return () => clearTimeout(t);
   }, [cooldown]);
 
+  const [legalAttempt, setLegalAttempt] = useState(0);
   useEffect(() => {
     if (mode !== "sign-up") return;
     let active = true;
-    getLegalVersions()
+    // A hanging availability check must not disable sign-up forever.
+    Promise.race([
+      getLegalVersions(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("availability check timed out")), 8000),
+      ),
+    ])
       .then((versions) => {
         if (active) setLegal(versions);
       })
@@ -58,7 +65,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, [mode, legalAttempt]);
 
   const target = () => safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
   const signingUp = mode === "sign-up";
@@ -161,7 +168,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       {signupClosed && (
         <div
           role="status"
-          className="grid gap-1 rounded-[10px] bg-[#FFDCBC]/60 px-4 py-3 text-sm text-[#1B1C1A]"
+          className="grid gap-1 rounded-[10px] bg-[#FFDCBC]/60 px-4 py-3 text-sm text-[#1C2420]"
         >
           <strong>Sign-ups are closed for now.</strong>
           <span className="text-[#3F4947]">
@@ -172,18 +179,34 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </div>
       )}
       {signupChecking && (
-        <p role="status" className="flex items-center gap-2 text-sm text-[#3F4947]">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          Checking whether sign-ups are open…
-        </p>
+        <div role="status" aria-label="Checking whether sign-ups are open" className="grid gap-2.5">
+          <p className="flex items-center gap-2 text-sm text-[#3F4947]">
+            <Loader2 className="size-4 animate-spin text-[#0F5C54]" aria-hidden="true" />
+            Checking whether sign-ups are open…
+          </p>
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-3/5 animate-pulse rounded-full bg-[#E3F0EC]"
+          />
+        </div>
       )}
       {signingUp && legalError && (
-        <p
+        <div
           role="alert"
-          className="rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-2.5 text-sm font-medium text-[#93000A]"
+          className="grid gap-2 rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-3 text-sm font-medium text-[#93000A]"
         >
-          {legalError}
-        </p>
+          <p>{legalError}</p>
+          <button
+            type="button"
+            className="w-fit rounded-md font-semibold text-[#0F5C54] underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
+            onClick={() => {
+              setLegalError("");
+              setLegalAttempt((n) => n + 1);
+            }}
+          >
+            Check again
+          </button>
+        </div>
       )}
       {step === "email" ? (
         <>
@@ -293,10 +316,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </>
       ) : (
         <>
-          <div className="grid gap-1 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm" role="status">
-            <strong className="text-[#1B1C1A]">Check your email</strong>
+          <div className="grid gap-1 rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm" role="status">
+            <strong className="text-[#1C2420]">Check your email</strong>
             <span className="text-[#3F4947]">
-              If <strong className="text-[#1B1C1A]">{email}</strong> can receive mail, a 6-digit
+              If <strong className="text-[#1C2420]">{email}</strong> can receive mail, a 6-digit
               code is on its way. Enter it below to {signingUp ? "create your account" : "sign in"}.
               Can’t find it? Check your spam or promotions folder.
             </span>
@@ -336,7 +359,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       )}
       <Button type="submit" className={`w-full ${TEAL_BUTTON}`} disabled={busy || !acceptanceReady}>
         {busy ? <Loader2 className="animate-spin" /> : null}
-        {step === "email" ? "Email me a code" : "Sign in"}
+        {step === "email" ? "Email me a code" : signingUp ? "Create account" : "Sign in"}
         <ArrowRight />
       </Button>
       {step === "code" && (
@@ -344,7 +367,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <Button
             type="button"
             variant="ghost"
-            className="font-semibold text-[#0F5C54] hover:bg-[#E6F4EF] hover:text-[#00433D]"
+            className="font-semibold text-[#0F5C54] hover:bg-[#E3F0EC] hover:text-[#00433D]"
             disabled={cooldown > 0 || busy}
             onClick={sendCode}
           >
@@ -355,7 +378,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <Button
             type="button"
             variant="ghost"
-            className="text-[#3F4947] hover:bg-[#E6F4EF]"
+            className="text-[#3F4947] hover:bg-[#E3F0EC]"
             onClick={() => {
               setStep("email");
               setCode("");

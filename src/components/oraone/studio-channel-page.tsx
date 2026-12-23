@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  CHANNEL_PAGE_LABEL,
   CHANNEL_SETUP,
   channelPageStatus,
   channelSteps,
@@ -13,7 +12,7 @@ import { CHANNEL_SETTINGS } from "@/lib/channel-settings";
 import { ChannelChecklist } from "./studio-channel-checklist";
 import { StudioChannelSettings } from "./studio-channel-settings";
 import { StudioFrame } from "./studio";
-import { ComingSoonCard, GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
+import { GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
 import { ErrorNotice, Notice, PageHeader } from "./studio-ui";
 import { useStudioAgent } from "@/lib/studio-agent";
 import { StatusPill } from "./studio-os";
@@ -62,7 +61,7 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
   return (
     <StudioFrame>
       <GrowthPage>
-        <Link to="/studio" className="inline-flex items-center gap-1 text-sm">
+        <Link to="/studio" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium">
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to Studio
         </Link>
@@ -89,28 +88,29 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
           </div>
         )}
         {channel !== "website-chat" ? (
-          <>
-            <ComingSoonCard title={`${setup.title} is coming soon`} description={setup.intro} />
-            <GrowthCard>
-              <h2 className="text-base font-bold">What you will need when it launches</h2>
-              <ul className="mt-2 grid gap-2 text-sm text-[#5C665F]">
-                {setup.needs.map((need) => (
-                  <li key={need} className="flex gap-2">
-                    <span aria-hidden="true">•</span>
-                    <span>{need}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-sm text-[#5C665F]">
-                Nothing to set up today. Keep capturing leads with website chat.
-              </p>
-              <Button asChild className="mt-4 w-full sm:w-auto">
-                <Link to="/studio/channels/$channel" params={{ channel: "website-chat" }}>
-                  Open Website chat
-                </Link>
-              </Button>
-            </GrowthCard>
-          </>
+          <GrowthCard>
+            <p className="flex items-start gap-2 rounded-xl border border-[#F0DDBE] bg-[#FBEEDD] px-3 py-2.5 text-sm text-[#6B4A10]">
+              <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Currently on our roadmap. No setup is needed today — website AI chat and lead
+                capture are live.
+              </span>
+            </p>
+            <h2 className="mt-4 text-base font-bold">What you will need when it launches</h2>
+            <ul className="mt-2 grid gap-2 text-sm text-[#5C665F]">
+              {setup.needs.map((need) => (
+                <li key={need} className="flex gap-2">
+                  <span aria-hidden="true">•</span>
+                  <span>{need}</span>
+                </li>
+              ))}
+            </ul>
+            <Button asChild className="mt-4 min-h-11 w-full">
+              <Link to="/studio/channels/$channel" params={{ channel: "website-chat" }}>
+                Open Website chat
+              </Link>
+            </Button>
+          </GrowthCard>
         ) : (
           <div className="mt-5">
             <ChannelChecklist
@@ -143,10 +143,6 @@ function ChannelSetup({ channel }: { channel: ChannelPageKey }) {
             />
           )}
         </div>
-        <p className="mt-6 text-sm text-muted-foreground">
-          {CHANNEL_PAGE_LABEL[channel]} setup shows what the app can confirm. Steps stay open until
-          the app has data for them.
-        </p>
       </GrowthPage>
     </StudioFrame>
   );

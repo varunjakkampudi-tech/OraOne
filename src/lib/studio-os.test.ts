@@ -73,13 +73,13 @@ describe("channelPageStatus", () => {
       row("voice", true, "paused"),
     ];
     expect(channelPageStatus("whatsapp", items).label).toBe("Connected");
-    expect(channelPageStatus("instagram", items).label).toBe("Not connected yet");
-    expect(channelPageStatus("voice", items).label).toBe("Paused");
+    expect(channelPageStatus("instagram", items).label).toBe("Coming soon");
+    expect(channelPageStatus("voice", items).label).toBe("Coming soon");
   });
 
-  it("reports WhatsApp, Instagram and Voice not connected when they have no row", () => {
+  it("reports WhatsApp, Instagram and Voice coming soon when they have no row", () => {
     for (const key of ["whatsapp", "instagram", "voice"] as const) {
-      expect(channelPageStatus(key, [row("chat", true, "active")]).label).toBe("Not connected yet");
+      expect(channelPageStatus(key, [row("chat", true, "active")]).label).toBe("Coming soon");
     }
   });
 });

@@ -38,6 +38,7 @@ import { WorkspaceContext } from "@/lib/workspace-context";
 import { OraOneLogo, type OraOneLogoTone } from "./logo";
 import { StatusBadge } from "./status-badge";
 import { BottomNav } from "./bottom-nav";
+import "./studio-core.css";
 
 export function Brand({ tone = "ink" }: { tone?: OraOneLogoTone } = {}) {
   return (
@@ -318,8 +319,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               aria-controls="workspace-menu"
             >
               <span className="workspace-letter">{sample ? "A" : "S"}</span>
-              <span>{workspace}</span>
-              {sample && <span className="production-tag">DEMO</span>}
+              <span className="workspace-name">{workspace}</span>
               <ChevronDown />
             </Button>
             {workspaceMenu && (
@@ -419,7 +419,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               size="icon"
               title="Help & Support"
               aria-label="Help and support"
-              className="top-help"
+              className="top-help size-10"
             >
               <Link to="/help">
                 <CircleHelp />
@@ -435,7 +435,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   ? `Notifications, ${sampleMetrics.unreadConversations} unread sample conversations`
                   : "Notifications"
               }
-              className="notification-control"
+              className="notification-control size-10"
             >
               <Link to="/app/notifications">
                 <Bell />
@@ -455,7 +455,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <span className="avatar avatar-primary">{sample ? "AM" : "YA"}</span>
                 <span className="profile-label">
                   <strong>{sample ? "Sample admin" : "Preview account"}</strong>
-                  <small>{sample ? "WORKSPACE DEMO" : "EMPTY PREVIEW"}</small>
+                  <small>{sample ? "Sample workspace" : "Empty preview"}</small>
                 </span>
                 <ChevronDown />
               </Button>
@@ -466,9 +466,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   role="region"
                   aria-label="Preview account"
                 >
-                  <p className="menu-caption">
-                    {sample ? "ALEX MERCER · SAMPLE ACCOUNT" : "PREVIEW ACCOUNT"}
-                  </p>
+                  <p className="menu-caption">{sample ? "SAMPLE ACCOUNT" : "PREVIEW ACCOUNT"}</p>
                   <Button asChild variant="ghost" className="menu-item">
                     <Link to="/app/account/profile">
                       <Users />
@@ -509,11 +507,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               className="mx-4 mt-4 rounded-xl border border-border bg-accent px-4 py-2.5 text-sm text-foreground sm:mx-7"
             >
               {sample
-                ? "Sample demo workspace — example data only, nothing here is live."
+                ? "Sample workspace — example data only, changes are not saved."
                 : "Empty preview workspace — nothing here is live or saved."}{" "}
               <Link
                 to="/auth/sign-in"
-                className="font-semibold text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
               >
                 Sign in
               </Link>{" "}

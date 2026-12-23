@@ -4,13 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bot, Search, ArrowRight, ArrowUpRight, Globe, Users, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/workspace-context";
-import {
-  visibleConversationId,
-  demoCustomers,
-  demoConversations,
-  formatSampleNumber,
-  sampleMetrics,
-} from "@/lib/oraone";
+import { visibleConversationId, demoCustomers, demoConversations } from "@/lib/oraone";
 import { Notice, Empty } from "./shared";
 import "../studio-core.css";
 
@@ -77,9 +71,7 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
                 (c.name + " " + c.preview).toLowerCase().includes(query.toLowerCase()),
             ).length
           }{" "}
-          shown · {demoConversations.length} loaded samples ·{" "}
-          {formatSampleNumber(sampleMetrics.conversations)} illustrative total from sample daily
-          activity, not linked records
+          shown
         </span>
       </div>
       <div className="inbox-layout">
@@ -143,10 +135,9 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
                     Website · Customer Support
                   </p>
                 </div>
-                <span className="status-pill planned">Sample transcript</span>
               </div>
               <div className="transcript">
-                <div className="transcript-date">TODAY · SAMPLE CONVERSATION</div>
+                <div className="transcript-date">TODAY</div>
                 <div className="customer-message">
                   Hi, I’m looking for some information about your services.<small>10:40 AM</small>
                 </div>
@@ -165,7 +156,7 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
                 </div>
                 <div className="handoff-note">
                   <Users />
-                  This sample conversation is ready for a teammate.
+                  Ready for a teammate to reply.
                 </div>
                 {drafts.map((d, i) => (
                   <div className="assistant-message" key={i}>
@@ -213,7 +204,7 @@ export function ConversationInbox({ pagePath }: { pagePath: string }) {
                 <dt>Channel</dt>
                 <dd>Website</dd>
                 <dt>Location</dt>
-                <dd>Sample profile</dd>
+                <dd>Customer profile</dd>
                 <dt>Assistant</dt>
                 <dd>Customer Support</dd>
                 <dt>Status</dt>
@@ -291,7 +282,7 @@ export function CustomersPage({ pagePath }: { pagePath: string }) {
             <h2 className="section-title">Conversation history</h2>
             <Button asChild variant="outline">
               <Link to="/app/inbox/$conversationId" params={{ conversationId: customer.id }}>
-                View sample conversation
+                View conversation
                 <ArrowRight />
               </Link>
             </Button>
@@ -386,11 +377,7 @@ export function CustomersPage({ pagePath }: { pagePath: string }) {
                 (status === "All statuses" || c.status === status),
             ).length
           }{" "}
-          shown · {demoCustomers.length} loaded samples
-        </span>
-        <span>
-          {formatSampleNumber(sampleMetrics.qualifiedLeads)} illustrative qualified leads · Not a
-          linked record total
+          shown
         </span>
       </div>
     </>

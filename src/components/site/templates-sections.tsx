@@ -70,7 +70,7 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
                 height={640}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[16/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                className="aspect-[16/9] w-full bg-muted object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
               />
             )}
             <div className="flex flex-1 flex-col p-5">
@@ -160,7 +160,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
             height={640}
             loading="lazy"
             decoding="async"
-            className="aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+            className="aspect-[16/9] w-full rounded-2xl border border-border bg-muted object-cover"
           />
         </div>
         <div className="mt-8 grid gap-7 md:mt-10 md:gap-8">

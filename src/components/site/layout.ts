@@ -16,7 +16,7 @@ export const SECTION_Y = "py-12 md:py-16";
 export const TYPE = {
   /** Home / landing hero headline. */
   display:
-    "text-[32px] leading-[1.08] font-bold tracking-[-0.03em] text-balance sm:text-[40px] lg:text-[46px]",
+    "text-[32px] leading-[1.08] font-bold tracking-[-0.03em] text-balance sm:text-[40px] lg:text-[48px]",
   /** Interior page headline (docs, pricing, legal, product pages). */
   pageTitle: "text-[30px] leading-[1.12] font-bold tracking-[-0.03em] text-balance md:text-[38px]",
   /** Section headline. */
@@ -34,7 +34,7 @@ export const TYPE = {
   /** Secondary body copy, nav and footer links, buttons. */
   small: "text-sm leading-relaxed",
   /** Eyebrow label above a headline. */
-  eyebrow: "text-xs uppercase tracking-[0.08em] font-semibold tracking-[0.01em]",
+  eyebrow: "text-xs uppercase tracking-[0.08em] font-semibold",
   /** Dense product-panel / caption text. */
   caption: "text-[13px] leading-snug",
   /** Avatar initials / badge counts inside product panels. */
@@ -59,3 +59,11 @@ export const CONTACT_EMAIL = "founder@oraone.in";
 export const SUPPORT_EMAIL = CONTACT_EMAIL;
 export const PRIVACY_EMAIL = CONTACT_EMAIL;
 export const SECURITY_EMAIL = CONTACT_EMAIL;
+
+/** Hide an eyebrow that only repeats the headline below it (e.g. "Features" over "Features"). */
+export function showEyebrow(eyebrow: string | undefined, title: string): boolean {
+  if (!eyebrow) return false;
+  const e = eyebrow.trim().toLowerCase();
+  const t = title.trim().toLowerCase();
+  return e !== t && !t.startsWith(`${e} `) && !t.startsWith(`${e} |`);
+}

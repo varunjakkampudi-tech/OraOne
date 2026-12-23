@@ -25,9 +25,20 @@ const STATUS_STYLE: Record<Status, string> = {
   available: "bg-primary/10 text-primary ring-primary/25",
   active: "bg-primary/10 text-primary ring-primary/25",
   beta: "bg-primary/10 text-primary ring-primary/25",
-  "in-development": "bg-muted text-foreground/80 ring-border",
-  planned: "bg-muted text-muted-foreground ring-border",
+  "in-development": "bg-marigold-soft text-marigold-ink ring-marigold/30",
+  planned: "bg-marigold-soft text-marigold-ink ring-marigold/30",
   vision: "bg-background text-muted-foreground ring-border ring-dashed",
+};
+
+// Short public labels (Stitch): one clear status per card, no repeated
+// free-beta wording in every chip.
+const PUBLIC_STATUS_LABEL: Record<Status, string> = {
+  available: "Live today",
+  active: "Live today",
+  beta: "Free beta",
+  "in-development": "Coming soon",
+  planned: "Coming soon",
+  vision: STATUS_LABEL.vision,
 };
 
 export function StatusBadge({ status }: { status: Status }) {
@@ -37,7 +48,7 @@ export function StatusBadge({ status }: { status: Status }) {
       className={`inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset ${STATUS_STYLE[status]}`}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {STATUS_LABEL[status]}
+      {PUBLIC_STATUS_LABEL[status]}
     </span>
   );
 }
@@ -89,7 +100,7 @@ export function PrimaryLink({ link }: { link: SiteLink }) {
     <Button
       asChild
       size="lg"
-      className="h-11 rounded-lg px-5 text-sm font-semibold leading-none shadow-sm sm:w-auto"
+      className="h-11 flex-1 whitespace-nowrap rounded-xl px-4 text-sm font-semibold leading-none shadow-sm sm:flex-none sm:px-5"
     >
       <Link to={link.to}>
         {link.label}
@@ -105,7 +116,7 @@ export function SecondaryLink({ link }: { link: SiteLink; dark?: boolean }) {
       asChild
       variant="outline"
       size="lg"
-      className="h-11 rounded-lg border-border bg-card px-5 text-sm font-semibold leading-none text-foreground shadow-none hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
+      className="h-11 flex-1 whitespace-nowrap rounded-xl border-border bg-card px-4 text-sm font-semibold leading-none text-foreground shadow-none hover:border-primary/40 hover:bg-muted/50 sm:flex-none sm:px-5"
     >
       <Link to={link.to}>{link.label}</Link>
     </Button>
@@ -130,7 +141,7 @@ export function CtaBand({
               <h2 className={`${TYPE.sectionTitle}`}>{title}</h2>
               <p className={`mt-3 ${TYPE.lead} text-muted-foreground`}>{text}</p>
             </div>
-            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex w-full shrink-0 flex-row gap-2.5 sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
               <PrimaryLink link={primary} />
               <SecondaryLink link={SECONDARY_CTA} />
             </div>

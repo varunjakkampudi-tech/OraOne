@@ -21,16 +21,16 @@ import { FIELD_CLASS, PURPOSES, type Draft } from "./onboarding-shared";
 
 const PURPOSE_PHOTOS: Record<string, { src: string; alt: string }> = {
   "Customer support": {
-    src: "/media/photos/shop-owner-customer.webp",
-    alt: "A business owner helping a customer",
+    src: "/media/photos/india-premium-store.webp",
+    alt: "An Indian business owner welcoming customers in her store",
   },
   "Lead qualification": {
-    src: "/media/photos/retail-counter.webp",
-    alt: "A customer enquiry at a retail counter",
+    src: "/media/photos/india-electronics-shop.webp",
+    alt: "A customer enquiry at an Indian electronics shop",
   },
   "Customer onboarding": {
-    src: "/media/photos/cafe-counter.webp",
-    alt: "A customer being welcomed at a cafe counter",
+    src: "/media/photos/india-market-merchant.webp",
+    alt: "A customer being welcomed at a local Indian shop",
   },
   Other: {
     src: "/media/photos/india-textile-shop.webp",
@@ -39,7 +39,7 @@ const PURPOSE_PHOTOS: Record<string, { src: string; alt: string }> = {
 };
 
 const OUTLINE_BUTTON =
-  "h-11 rounded-[10px] border-[#0F5C54] bg-white px-4 font-semibold text-[#0F5C54] shadow-none hover:bg-[#E6F4EF] hover:text-[#00433D]";
+  "h-11 rounded-[10px] border-[#0F5C54] bg-white px-4 font-semibold text-[#0F5C54] shadow-none hover:bg-[#E3F0EC] hover:text-[#00433D]";
 
 export function OnboardingStepPanel({
   index,
@@ -58,7 +58,19 @@ export function OnboardingStepPanel({
 }) {
   return index === 0 ? (
     <div className="grid gap-4">
-      <div className="flex items-start gap-3 rounded-[10px] bg-[#FBF9F6] px-4 py-4 ring-1 ring-[#E4E2DF]">
+      <figure className="relative overflow-hidden rounded-xl">
+        <img
+          src="/media/photos/india-premium-store.webp"
+          alt="An Indian business owner welcoming customers in her store"
+          className="h-28 w-full object-cover object-[72%_center] sm:h-44"
+          loading="eager"
+        />
+        <figcaption className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-1.5 text-[13px] font-medium text-[#0F5C54] shadow-sm">
+          <span className="size-2 rounded-full bg-[#0F5C54]" aria-hidden="true" />
+          Website AI chat live today
+        </figcaption>
+      </figure>
+      <div className="flex items-start gap-3 rounded-[10px] bg-[#FAF7F2] px-4 py-4 ring-1 ring-[#E7E0D4]">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#0F5C54]" aria-hidden="true" />
         <div className="grid gap-1 text-sm">
           <strong>Ready in minutes</strong>
@@ -76,7 +88,7 @@ export function OnboardingStepPanel({
         ].map((line) => (
           <li
             key={line}
-            className="flex items-start gap-2 rounded-[10px] bg-[#E6F4EF]/70 px-3.5 py-3"
+            className="flex items-start gap-2 rounded-[10px] bg-[#E3F0EC]/70 px-3.5 py-3"
           >
             <Check className="mt-0.5 size-4 shrink-0 text-[#0F5C54]" aria-hidden="true" />
             {line}
@@ -126,7 +138,7 @@ export function OnboardingStepPanel({
           {existing.map((w) => (
             <label
               key={w.id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E4E2DF] bg-white px-3.5 py-3 text-sm transition-colors hover:bg-[#FBF9F6] has-checked:border-[#0F5C54] has-checked:bg-[#E6F4EF]"
+              className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E7E0D4] bg-white px-3.5 py-3 text-sm transition-colors hover:bg-[#FAF7F2] has-checked:border-[#0F5C54] has-checked:bg-[#E3F0EC]"
             >
               <input
                 type="radio"
@@ -141,7 +153,7 @@ export function OnboardingStepPanel({
               {w.name}
             </label>
           ))}
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E4E2DF] bg-white px-3.5 py-3 text-sm transition-colors hover:bg-[#FBF9F6] has-checked:border-[#0F5C54] has-checked:bg-[#E6F4EF]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E7E0D4] bg-white px-3.5 py-3 text-sm transition-colors hover:bg-[#FAF7F2] has-checked:border-[#0F5C54] has-checked:bg-[#E3F0EC]">
             <input
               type="radio"
               name="onboarding-workspace"
@@ -184,7 +196,7 @@ export function OnboardingStepPanel({
         </div>
       )}
       {draft.workspaceId && (
-        <p role="status" className="rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm">
+        <p role="status" className="rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm">
           Workspace ready:{" "}
           <strong>
             {existing.find((w) => w.id === draft.workspaceId)?.name ?? draft.workspaceName}
@@ -192,7 +204,7 @@ export function OnboardingStepPanel({
           . Continue to choose its purpose.
         </p>
       )}
-      <p className="flex items-start gap-2 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]">
+      <p className="flex items-start gap-2 rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm text-[#1C2420]">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-[#0F5C54]" aria-hidden="true" />
         Website AI chat is live today. WhatsApp &amp; voice calls are Coming soon.
       </p>
@@ -209,7 +221,9 @@ export function OnboardingStepPanel({
             aria-pressed={selected}
             onClick={() => update({ purpose })}
             className={`group relative overflow-hidden rounded-xl border-2 bg-white text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50 ${
-              selected ? "border-[#0F5C54]" : "border-[#E4E2DF] hover:border-[#90D3C8]"
+              selected
+                ? "border-[#0F5C54] ring-2 ring-[#0F5C54]/30"
+                : "border-[#E7E0D4] hover:border-[#90D3C8]"
             }`}
           >
             {photo && (
@@ -249,7 +263,7 @@ export function OnboardingStepPanel({
       </div>
       <div className="grid gap-2">
         <span className={LABEL}>Purpose</span>
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E6F4EF] px-3 py-1.5 text-sm font-semibold text-[#0F5C54]">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E3F0EC] px-3 py-1.5 text-sm font-semibold text-[#0F5C54]">
           <Check className="size-4" aria-hidden="true" />
           {draft.purpose}
         </span>
@@ -259,7 +273,7 @@ export function OnboardingStepPanel({
           <Sparkles className="size-4 text-[#E8A33D]" aria-hidden="true" />
           Greeting message preview
         </span>
-        <p className="rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]">
+        <p className="rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm text-[#1C2420]">
           “Hi! Welcome to {draft.workspaceName.trim() || "your business"}. How can I help you
           today?”
         </p>
@@ -270,16 +284,18 @@ export function OnboardingStepPanel({
           : "In preview, no assistant is created."}
       </p>
       {draft.assistantId && (
-        <p role="status" className="rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm">
+        <p role="status" className="rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm">
           Assistant created. Continue to add knowledge.
         </p>
       )}
     </div>
   ) : index === 5 ? (
     <div className="grid gap-4">
-      <div className="grid justify-items-center gap-2 rounded-xl border-2 border-dashed border-[#BEC9C6] bg-[#FBF9F6] px-5 py-8 text-center">
-        <BookOpen className="size-7 text-[#0F5C54]" aria-hidden="true" />
-        <h2 className="text-lg font-semibold">Start with content you trust.</h2>
+      <div className="grid justify-items-center gap-2 rounded-xl border-2 border-dashed border-[#BEC9C6] bg-[#FAF7F2] px-5 py-8 text-center">
+        <span className="grid size-16 place-items-center rounded-full bg-[#E3F0EC] text-[#0F5C54]">
+          <BookOpen className="size-7" aria-hidden="true" />
+        </span>
+        <h2 className="text-lg font-semibold">No knowledge added yet</h2>
         <p className="max-w-md text-sm text-[#3F4947]">
           Upload documents, menus and FAQs in the studio knowledge screen, then assign them to your
           assistant. This step is optional — you can continue without knowledge and add it later.
@@ -298,22 +314,22 @@ export function OnboardingStepPanel({
     </div>
   ) : index === 6 ? (
     <div className="grid gap-4">
-      <div className="grid gap-3 rounded-xl border border-[#E4E2DF] bg-[#FBF9F6] p-5">
+      <div className="grid gap-3 rounded-xl border border-[#E7E0D4] bg-[#FAF7F2] p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-sm font-semibold">
-            <span className="grid size-8 place-items-center rounded-full bg-[#E6F4EF] text-[#0F5C54]">
+            <span className="grid size-8 place-items-center rounded-full bg-[#E3F0EC] text-[#0F5C54]">
               <MessageSquare className="size-4" aria-hidden="true" />
             </span>
             {draft.workspaceName.trim() || "Your business"} · Website AI Assistant
           </span>
-          <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-xs font-semibold text-[#0F5C54]">
+          <span className="rounded-full bg-[#E3F0EC] px-2.5 py-0.5 text-xs font-semibold text-[#0F5C54]">
             Preview
           </span>
         </div>
-        <p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-white px-4 py-3 text-sm ring-1 ring-[#E4E2DF]">
+        <p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-white px-4 py-3 text-sm ring-1 ring-[#E7E0D4]">
           Hi, what are your opening hours?
         </p>
-        <p className="max-w-[85%] rounded-2xl rounded-bl-md bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]">
+        <p className="max-w-[85%] rounded-2xl rounded-bl-md bg-[#E3F0EC] px-4 py-3 text-sm text-[#1C2420]">
           Your assistant answers from the knowledge you added — test it in the playground to see
           real replies.
         </p>
@@ -345,7 +361,7 @@ export function OnboardingStepPanel({
           <li key={line} className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-[#E6F4EF] text-sm font-semibold text-[#0F5C54]"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-[#E3F0EC] text-sm font-semibold text-[#0F5C54]"
             >
               {i + 1}
             </span>
@@ -353,7 +369,7 @@ export function OnboardingStepPanel({
           </li>
         ))}
       </ol>
-      <div className="flex items-start gap-3 rounded-[10px] bg-[#FBF9F6] px-4 py-4 ring-1 ring-[#E4E2DF]">
+      <div className="flex items-start gap-3 rounded-[10px] bg-[#FAF7F2] px-4 py-4 ring-1 ring-[#E7E0D4]">
         <Code2 className="mt-0.5 size-5 shrink-0 text-[#0F5C54]" aria-hidden="true" />
         <div className="grid gap-2 text-sm">
           <p className="text-[#3F4947]">
@@ -374,14 +390,14 @@ export function OnboardingStepPanel({
     </div>
   ) : (
     <div className="grid gap-4">
-      <span className="grid size-14 place-items-center rounded-full bg-[#E6F4EF] text-[#0F5C54]">
+      <span className="grid size-14 place-items-center rounded-full bg-[#E3F0EC] text-[#0F5C54]">
         <Check className="size-7" aria-hidden="true" />
       </span>
       <h2 className="text-lg font-semibold">
         {signedIn ? "Ready in your studio." : "Preview journey complete."}
       </h2>
       <ChannelStatus />
-      <dl className="grid gap-2 rounded-[10px] bg-[#FBF9F6] px-4 py-4 text-sm ring-1 ring-[#E4E2DF]">
+      <dl className="grid gap-2 rounded-[10px] bg-[#FAF7F2] px-4 py-4 text-sm ring-1 ring-[#E7E0D4]">
         <div className="flex justify-between gap-3">
           <dt className="text-[#3F4947]">Workspace</dt>
           <dd className="font-medium">
@@ -415,26 +431,30 @@ export function OnboardingStepPanel({
             icon: Inbox,
             label: "Open Front Desk Inbox",
             text: "View captured leads and reply to customers.",
+            to: signedIn ? "/studio/inbox" : "/auth/sign-in",
           },
           {
             icon: Share2,
             label: "Share your chat link",
             text: "Send your link to customers from the studio.",
+            to: signedIn ? "/studio/assistants" : "/auth/sign-in",
           },
           {
             icon: Users,
             label: "Invite your team",
             text: "Add staff from team settings in the studio.",
+            to: signedIn ? "/studio/team" : "/auth/sign-in",
           },
-        ].map(({ icon: Icon, label, text }) => (
-          <div
+        ].map(({ icon: Icon, label, text, to }) => (
+          <Link
             key={label}
-            className="grid gap-1.5 rounded-[10px] ring-1 ring-[#E4E2DF] px-4 py-3.5"
+            to={to}
+            className="grid gap-1.5 rounded-[10px] px-4 py-3.5 ring-1 ring-[#E7E0D4] outline-none transition-colors hover:bg-[#E3F0EC]/60 focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
           >
             <Icon className="size-5 text-[#0F5C54]" aria-hidden="true" />
             <strong className="text-sm">{label}</strong>
             <span className="text-[13px] text-[#3F4947]">{text}</span>
-          </div>
+          </Link>
         ))}
       </div>
       {!signedIn && (

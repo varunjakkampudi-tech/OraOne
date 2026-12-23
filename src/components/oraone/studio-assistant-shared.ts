@@ -23,13 +23,13 @@ export const ASSISTANT_STATUSES = [
 export const LANGUAGES = [
   { value: "en-US", label: "English (US)" },
   { value: "en-IN", label: "English (India)" },
-  { value: "hi-IN", label: "Hindi (experimental)" },
-  { value: "te-IN", label: "Telugu (experimental)" },
-  { value: "ta-IN", label: "Tamil (experimental)" },
-  { value: "kn-IN", label: "Kannada (experimental)" },
-  { value: "ml-IN", label: "Malayalam (experimental)" },
-  { value: "mr-IN", label: "Marathi (experimental)" },
-  { value: "bn-IN", label: "Bengali (experimental)" },
+  { value: "hi-IN", label: "Hindi (coming soon)" },
+  { value: "te-IN", label: "Telugu (coming soon)" },
+  { value: "ta-IN", label: "Tamil (coming soon)" },
+  { value: "kn-IN", label: "Kannada (coming soon)" },
+  { value: "ml-IN", label: "Malayalam (coming soon)" },
+  { value: "mr-IN", label: "Marathi (coming soon)" },
+  { value: "bn-IN", label: "Bengali (coming soon)" },
 ] as const;
 
 export type ModelOption = AgentModelOption;

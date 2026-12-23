@@ -10,6 +10,7 @@ import {
   HandHelping,
   Inbox,
   KeyRound,
+  LayoutDashboard,
   LayoutGrid,
   Loader2,
   LogOut,
@@ -47,6 +48,7 @@ import {
 } from "@/lib/studio-workspace";
 import { Brand } from "./shell";
 import { BottomNav } from "./bottom-nav";
+import "./studio-core.css";
 
 // Studio navigation, in four groups. Every route the studio had stays reachable.
 type NavItem =
@@ -55,6 +57,7 @@ type NavItem =
   | { label: string; to: null };
 
 type StudioNavPath =
+  | "/studio"
   | "/studio/inbox"
   | "/studio/escalations"
   | "/studio/calls"
@@ -77,6 +80,7 @@ const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Start here",
     items: [
+      { label: "Dashboard", to: "/studio" },
       { label: "Getting started", to: "/studio/getting-started" },
       { label: "Assistants", to: "/studio/assistants" },
       { label: "Your documents", to: "/studio/knowledge" },
@@ -125,6 +129,7 @@ const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 // Stitch sidebar: deep-teal panel, pale icon tiles, marigold active marker
 // (colours in .studio-sidebar, src/styles/selected-2026.css).
 const NAV_ICONS: Record<string, typeof Inbox> = {
+  Dashboard: LayoutDashboard,
   "Getting started": Rocket,
   Assistants: Bot,
   "Your documents": BookOpen,
@@ -154,7 +159,7 @@ const NAV_ACTIVE = {
 } as const;
 
 const NAV_ITEM_CLASS =
-  "group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] outline-none lg:min-h-8.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] outline-none lg:min-h-10 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function NavIcon({ label }: { label: string }) {
   const Icon = NAV_ICONS[label] ?? LayoutGrid;
@@ -185,7 +190,7 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
       <span
         aria-disabled="true"
         title="Not connected yet"
-        className="group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] text-muted-foreground lg:min-h-8.5"
+        className="group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] text-muted-foreground lg:min-h-10"
       >
         <NavIcon label={item.label} />
         {item.label}
@@ -193,7 +198,13 @@ function StudioNavItem({ item, onNavigate }: { item: NavItem; onNavigate?: () =>
     );
   }
   return (
-    <Link to={item.to} onClick={onNavigate} activeProps={NAV_ACTIVE} className={NAV_ITEM_CLASS}>
+    <Link
+      to={item.to}
+      onClick={onNavigate}
+      activeProps={NAV_ACTIVE}
+      activeOptions={{ exact: item.to === "/studio" }}
+      className={NAV_ITEM_CLASS}
+    >
       <NavIcon label={item.label} />
       {item.label}
     </Link>
@@ -238,7 +249,7 @@ function WorkspaceSwitcher({ idSuffix = "" }: { idSuffix?: string }) {
       <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <select
         id={selectId}
-        className="min-w-0 max-w-44 rounded-md border border-input bg-background px-2 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-64"
+        className="min-h-11 min-w-0 max-w-44 rounded-md border border-input bg-background px-2 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-64"
         value={workspace.id ?? ""}
         onChange={(e) => selectStudioWorkspace(e.target.value)}
       >
@@ -277,13 +288,13 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       >
         Skip to studio content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border bg-canvas">
         <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-x-2 px-3 py-2 sm:gap-x-3 sm:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link
               to="/studio"
               aria-label="OraOne OS home"
-              className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Brand />
             </Link>
@@ -310,7 +321,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
                   size="sm"
                   aria-haspopup="dialog"
                   aria-label="Menu"
-                  className="md:hidden"
+                  className="min-h-11 min-w-11 md:hidden"
                 >
                   <Menu aria-hidden="true" />
                   <span className="hidden min-[480px]:inline">Menu</span>
@@ -321,7 +332,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
                 className="studio-sidebar overflow-y-auto border-r-0 bg-[#0f5c54] text-white"
               >
                 <SheetHeader>
-                  <SheetTitle>Studio sections</SheetTitle>
+                  <SheetTitle className="text-white">Studio sections</SheetTitle>
                   <SheetDescription>Choose where to go next.</SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 px-1">
@@ -346,6 +357,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11 min-w-11"
               aria-label="Sign out"
               onClick={async () => {
                 await logout().catch(() => undefined);

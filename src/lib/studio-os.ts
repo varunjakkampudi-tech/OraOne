@@ -70,7 +70,13 @@ export function constantStatus(status: Status): OsStatus {
 /** The channel state of one setup page, from the channels rows that were loaded. */
 export function channelPageStatus(key: ChannelPageKey, items: readonly ChannelRead[]): OsStatus {
   const apiKey = CHANNEL_API_KEY[key];
-  return channelStatus(apiKey ? items.find((item) => item.channel === apiKey) : undefined);
+  const status = channelStatus(apiKey ? items.find((item) => item.channel === apiKey) : undefined);
+  // WhatsApp, Instagram and voice are roadmap channels: until a row is
+  // actually connected they read "Coming soon", never as set-up-able today.
+  if (key !== "website-chat" && status.tone !== "connected") {
+    return { label: "Coming soon", tone: "planned" };
+  }
+  return status;
 }
 
 export type AreaTarget =
@@ -173,7 +179,11 @@ export type ChannelLoad =
 export function areaStatus(area: OsArea, load: ChannelLoad): OsStatus {
   if (area.target.kind === "channel") {
     if (load.state === "loading") return { label: CHECKING, tone: "checking" };
-    if (load.state === "unavailable") return { label: NOT_CONNECTED, tone: "not-connected" };
+    if (load.state === "unavailable") {
+      return area.target.channel === "website-chat"
+        ? { label: NOT_CONNECTED, tone: "not-connected" }
+        : { label: "Coming soon", tone: "planned" };
+    }
     return channelPageStatus(area.target.channel, load.items);
   }
   if (area.status) return constantStatus(area.status);
@@ -187,7 +197,7 @@ export type AreaAction =
 
 export function areaAction(area: OsArea, status: OsStatus): AreaAction {
   if (area.target.kind === "channel") {
-    const label = status.tone === "connected" ? "Open" : "Set up";
+    const label = status.tone === "connected" || status.tone === "planned" ? "Open" : "Set up";
     return { label, kind: "channel", channel: area.target.channel };
   }
   return { label: "Open", kind: "page", to: area.target.to };

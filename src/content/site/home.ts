@@ -137,7 +137,7 @@ export const homePage: LandingPage = {
     },
     {
       q: "Does it work on WhatsApp, in Telugu, or by phone?",
-      a: "Not for public release yet. WhatsApp and voice calls are on the roadmap. Telugu and other Indian languages are experimental in the signed-in beta and still need testing with real business documents before release.",
+      a: "Not for public release yet. WhatsApp and voice calls are on the roadmap. Telugu and other Indian languages are coming soon and still need testing with real business documents before release.",
     },
     {
       q: "Can my team reply from the inbox?",

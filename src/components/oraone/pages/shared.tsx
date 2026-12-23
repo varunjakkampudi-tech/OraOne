@@ -8,10 +8,13 @@ import manifest from "@/lib/route-manifest.json";
 export type PageProps = { title: string; pagePath: string };
 
 export function Notice({ children }: { children?: ReactNode }) {
+  // The shell already carries the one sample-workspace banner; a Notice only
+  // renders when it adds page-specific information.
+  if (!children) return null;
   return (
     <div className="service-notice mb-4! px-3.5! py-2.5! leading-snug!">
       <ShieldCheck />
-      <span>{children || "You are viewing a sample workspace. Changes are not saved."}</span>
+      <span>{children}</span>
     </div>
   );
 }
@@ -28,7 +31,7 @@ export function Empty({
       <Inbox />
       <h3>{title}</h3>
       <p>{text}</p>
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="outline" className="min-h-11">
         <Link to="/docs/getting-started">
           Read setup guide
           <ArrowRight />

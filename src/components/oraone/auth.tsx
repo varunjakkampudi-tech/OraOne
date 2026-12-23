@@ -148,7 +148,7 @@ function InvitationPanel() {
     return (
       <div className="grid gap-4">
         <p
-          className="flex items-start gap-2 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]"
+          className="flex items-start gap-2 rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm text-[#1C2420]"
           role="status"
         >
           <Check className="mt-0.5 size-4 shrink-0 text-[#0F5C54]" aria-hidden="true" />
@@ -184,7 +184,7 @@ function InvitationPanel() {
             setPreview(null);
             setError("");
           }}
-          placeholder="Paste the link from your invitation email"
+          placeholder="Paste your invitation link"
           autoComplete="off"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "invite-error" : "invite-hint"}
@@ -195,7 +195,7 @@ function InvitationPanel() {
       </div>
       {preview?.valid && (
         <div
-          className="grid gap-1 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]"
+          className="grid gap-1 rounded-[10px] bg-[#E3F0EC] px-4 py-3 text-sm text-[#1C2420]"
           role="status"
         >
           <p>
@@ -266,15 +266,19 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
   };
   const isCodeMode = mode === "sign-in" || mode === "sign-up";
   const isSignIn = mode === "sign-in";
+  // Sign-in, sign-up and invitation share the Stitch photo-left / card-right
+  // frame; the remaining modes are centred state cards (icon, title, action).
+  const hasPhoto = isCodeMode || mode === "invitation";
+  const isState = !hasPhoto;
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FBF9F6] text-[#1B1C1A]">
+    <div className="flex min-h-dvh flex-col bg-[#FAF7F2] text-[#1C2420]">
       <a
         href="#auth-main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[#0F5C54] focus:px-4 focus:py-2 focus:font-medium focus:text-white focus:outline-none"
       >
         Skip to sign-in form
       </a>
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
+      <header className="mx-auto flex h-[72px] w-full max-w-6xl shrink-0 items-center justify-between gap-3 px-5 sm:px-8">
         <Link
           to="/"
           aria-label="OraOne home"
@@ -284,7 +288,7 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
         </Link>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#1B1C1A] outline-none hover:text-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
+          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#1C2420] outline-none hover:text-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to Home
@@ -294,16 +298,16 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
       <main
         id="auth-main"
         tabIndex={-1}
-        className={`mx-auto grid w-full flex-1 content-center gap-6 px-5 pb-10 outline-none sm:px-8 ${
-          isSignIn ? "max-w-6xl lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-14" : "max-w-md"
+        className={`mx-auto grid w-full flex-1 content-center gap-5 px-5 pt-2 pb-8 outline-none sm:px-8 lg:gap-12 ${
+          hasPhoto ? "max-w-6xl lg:grid-cols-[1.1fr_1fr] lg:items-stretch" : "max-w-lg"
         }`}
       >
-        {isSignIn && (
+        {hasPhoto && (
           <figure className="relative overflow-hidden rounded-2xl">
             <img
-              src="/media/photos/shop-owner-customer.webp"
-              alt="A business owner welcoming a customer at the front desk"
-              className="h-44 w-full object-cover sm:h-56 lg:h-[540px]"
+              src="/media/photos/india-premium-store.webp"
+              alt="An Indian business owner welcoming customers in her store"
+              className="h-40 w-full object-cover object-[72%_center] sm:h-52 lg:h-full lg:min-h-[560px]"
               loading="eager"
             />
             <figcaption className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-medium text-[#0F5C54] shadow-sm">
@@ -313,29 +317,49 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
           </figure>
         )}
 
-        <div className="grid gap-5">
-          <section className="grid gap-5 rounded-2xl border border-[#E4E2DF] bg-white p-6 shadow-[0_2px_8px_rgba(28,36,34,0.04),0_1px_2px_rgba(28,36,34,0.03)] sm:p-8">
+        <div className="grid content-center gap-5">
+          <section
+            className={`grid gap-5 rounded-2xl border border-[#E7E0D4] bg-white p-6 shadow-[0_2px_8px_rgba(28,36,34,0.04),0_1px_2px_rgba(28,36,34,0.03)] sm:p-8 ${
+              isState
+                ? "justify-items-center px-6 py-10 text-center sm:px-10 sm:py-12 [&>*]:w-full"
+                : ""
+            }`}
+          >
             {!isCodeMode && (
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E6F4EF] px-3 py-1 text-xs font-semibold text-[#0F5C54]">
+              <span
+                className={`inline-flex items-center gap-1.5 font-semibold ${
+                  isState
+                    ? `size-16 max-w-16 justify-center justify-self-center rounded-full ${
+                        mode === "error" || mode === "session-expired"
+                          ? "bg-[#FFDCBC] text-[#6B3F00]"
+                          : "bg-[#E3F0EC] text-[#0F5C54]"
+                      }`
+                    : "w-fit rounded-full bg-[#E3F0EC] px-3 py-1 text-xs text-[#0F5C54]"
+                }`}
+              >
                 {mode === "error" ? (
-                  <TriangleAlert className="size-3.5" aria-hidden="true" />
+                  <TriangleAlert className={isState ? "size-7" : "size-3.5"} aria-hidden="true" />
                 ) : mode === "session-expired" ? (
-                  <Clock3 className="size-3.5" aria-hidden="true" />
+                  <Clock3 className={isState ? "size-7" : "size-3.5"} aria-hidden="true" />
                 ) : mode === "invitation" ? (
                   <Users className="size-3.5" aria-hidden="true" />
                 ) : mode === "verify-email" ? (
-                  <Mail className="size-3.5" aria-hidden="true" />
+                  <Mail className={isState ? "size-7" : "size-3.5"} aria-hidden="true" />
                 ) : (
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  <ShieldCheck className={isState ? "size-7" : "size-3.5"} aria-hidden="true" />
                 )}
-                {badges[mode] ?? "OraOne account"}
+                {isState ? (
+                  <span className="sr-only">{badges[mode] ?? "OraOne account"}</span>
+                ) : (
+                  (badges[mode] ?? "OraOne account")
+                )}
               </span>
             )}
-            <div className="grid gap-2">
-              <h1 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">
+            <div className={`grid gap-2 ${isState ? "justify-items-center" : ""}`}>
+              <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em] sm:text-[30px]">
                 {content.title}
               </h1>
-              <p className="leading-relaxed text-[#3F4947]">{content.text}</p>
+              <p className="max-w-md leading-relaxed text-[#3F4947]">{content.text}</p>
             </div>
             {isCodeMode ? (
               <>
@@ -378,10 +402,10 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
                 </>
               )}
             </p>
-            <div className="border-t border-[#E4E2DF] pt-4">
+            <div className="border-t border-[#E7E0D4] pt-4">
               <p className="text-center text-[13px] leading-relaxed text-[#3F4947]">
                 Passwordless email sign-in • Website AI chat live today • WhatsApp &amp; voice calls
-                coming soon
+                Coming soon
               </p>
               {isSignIn && (
                 <p className="mt-2 text-center text-[13px] text-[#3F4947]">

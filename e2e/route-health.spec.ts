@@ -15,7 +15,7 @@ import { expectNoHorizontalScroll, mockStudioApi, trackPageErrors } from "./prod
  * Every /api request is answered in the browser. The signed-in fake organization comes from
  * mockStudioApi (e2e/product-support.ts). Any other GET gets an empty list page so screens
  * render their empty states. Nothing reaches a backend. The 390 and 1280 projects each visit
- * every route at their own width; the 768 project is skipped.
+ * every route at their own width; the 768 project visits the /app routes (see beforeEach).
  */
 
 const ERROR_BOUNDARY_TEXT = [

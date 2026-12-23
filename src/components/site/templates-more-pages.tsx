@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 import type { HubPage, ListPage, ProductPage, Status } from "@/content/site/types";
-import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE } from "./layout";
+import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE, showEyebrow } from "./layout";
 import { capabilityIcon } from "./icons";
 import { IconTile } from "./IconTile";
 import { solutionImage, solutionPhoto } from "./images";
@@ -30,7 +30,7 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
         secondary={page.hero.secondary}
         visual={
           solutionImage(page.path) ? (
-            <figure className="overflow-hidden rounded-xl border border-border shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]">
+            <figure className="overflow-hidden rounded-xl border border-border shadow-[var(--shadow)]">
               <img
                 src={solutionImage(page.path)}
                 alt={solutionPhoto(page.path)?.alt ?? ""}
@@ -39,7 +39,7 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
                 loading="eager"
                 fetchPriority="high"
                 decoding="async"
-                className="block aspect-[16/9] h-auto w-full object-cover"
+                className="block aspect-[16/9] h-auto w-full bg-muted object-cover md:aspect-[4/3]"
               />
             </figure>
           ) : (
@@ -93,10 +93,10 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
 }
 
 const GROUP_NOTE: Partial<Record<Status, string>> = {
-  available: "Built and in free beta. Sign up free to use it.",
-  active: "In free beta today. Sign up free to use it.",
-  "in-development": "Being built now. Not live yet.",
-  planned: "On the roadmap. Needs setup and testing; no dates promised.",
+  available: "Built and ready to use.",
+  active: "Built and ready to use.",
+  "in-development": "Being built now.",
+  planned: "Needs setup and testing; no dates promised.",
   vision: "Longer-term direction, not a commitment.",
 };
 
@@ -107,10 +107,12 @@ export function ListTemplate({ page }: { page: ListPage }) {
       <div className={`${CONTAINER} py-10 md:py-14`}>
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-10">
           <div className="max-w-3xl">
-            <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            {showEyebrow(page.eyebrow, page.title.split(" | ")[0] ?? "") && (
+              <Eyebrow>{page.eyebrow}</Eyebrow>
+            )}
+            <h1 className={`mt-3 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
             <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <div className="mt-6 flex flex-row gap-2.5 sm:flex-wrap sm:gap-3">
               <PrimaryLink link={PRIMARY_CTA} />
               <SecondaryLink link={SECONDARY_CTA} />
             </div>
@@ -120,9 +122,10 @@ export function ListTemplate({ page }: { page: ListPage }) {
             alt="Boutique customers browsing clothes with help from the shop team"
             width={960}
             height={640}
-            loading="lazy"
+            loading="eager"
+            fetchPriority="high"
             decoding="async"
-            className="aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+            className="aspect-[16/9] w-full rounded-2xl border border-border bg-muted object-cover md:aspect-[4/3]"
           />
         </div>
         <div className="mt-10 grid gap-8 md:mt-12 md:gap-10">
@@ -171,8 +174,10 @@ export function HubTemplate({ page }: { page: HubPage }) {
       <section className={SECTION_Y}>
         <div className={CONTAINER}>
           <div className="max-w-3xl">
-            <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className={`mt-4 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
+            {showEyebrow(page.eyebrow, page.title.split(" | ")[0] ?? "") && (
+              <Eyebrow>{page.eyebrow}</Eyebrow>
+            )}
+            <h1 className={`mt-3 ${TYPE.display}`}>{page.title.split(" | ")[0]}</h1>
             <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
             {page.path.startsWith("/docs") && (
               <p
@@ -201,7 +206,7 @@ export function HubTemplate({ page }: { page: HubPage }) {
                         height={640}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                        className="h-full w-full bg-muted object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                       />
                     </span>
                   )}

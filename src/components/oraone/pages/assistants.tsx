@@ -83,7 +83,6 @@ export function Assistants() {
                     <span className="assistant-icon">
                       <a.icon />
                     </span>
-                    <span className="status-pill">Sample assistant</span>
                   </div>
                   <h2>{a.name}</h2>
                   <p>{a.text}</p>
@@ -91,7 +90,7 @@ export function Assistants() {
                     {sources !== undefined && (
                       <span>
                         <BookOpen />
-                        {sources} sample sources
+                        {sources} sources
                       </span>
                     )}
                     <span>
@@ -128,7 +127,7 @@ export function Assistants() {
         ) : (
           <Empty
             title="No assistants match your search"
-            text="Try a different search. All sample assistants are still here."
+            text="Try a different search, or clear it to see every assistant."
           />
         )
       ) : (

@@ -5,6 +5,19 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Approved design, exact pass (23 December 2026)
+
+- Public site: pricing now uses the approved Starter / Growth / Pro cards
+  (free during beta, no invented prices) with an honest email notify band;
+  hero, tablet layout, compact side-by-side buttons, footer and image
+  placeholders match the approved design; gradients and glass removed.
+- Sign-in, sign-up and onboarding use the approved photo-and-card frame
+  with Indian business photos, one 72px header, skeleton loaders and
+  honest retry states instead of stuck disabled buttons.
+- Studio and sample workspace: one sample banner only, deep-teal sidebar
+  with readable contrast, 44px touch targets, and WhatsApp, Instagram
+  and voice labelled "Coming soon" everywhere until they are connected.
+
 ### Studio dashboard and inbox polish (23 December 2026)
 
 - The Studio home now opens with the approved design's stat row (new
@@ -29,6 +42,8 @@ All notable changes to OraOne are recorded here. The format follows
 - Fixed the signed-in sidebar rendering white with washed-out text instead
   of deep teal, a 4px horizontal overflow on settings pages, and settings
   cards whose text touched the card edges.
+- Breadcrumb and admin footer text now meet AA contrast on the canvas
+  background.
 
 ### Public site fixes (23 December 2026)
 

@@ -17,7 +17,7 @@ export function ComparePage() {
               For Indian small businesses and startups: a focused AI front desk for website
               enquiries today — not a full helpdesk, agent builder or WhatsApp platform yet.
             </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <div className="mt-6 flex flex-row gap-2.5 sm:flex-wrap sm:gap-3">
               <PrimaryLink link={PRIMARY_CTA} />
               <SecondaryLink link={{ label: "View features", to: "/features" }} />
             </div>
@@ -30,7 +30,7 @@ export function ComparePage() {
             loading="eager"
             fetchPriority="high"
             decoding="async"
-            className="aspect-[16/9] w-full rounded-2xl border border-border object-cover"
+            className="aspect-[16/9] w-full rounded-2xl border border-border bg-muted object-cover md:aspect-[4/3]"
           />
         </div>
       </section>

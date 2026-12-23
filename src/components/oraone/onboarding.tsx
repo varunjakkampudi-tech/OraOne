@@ -96,7 +96,14 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
 
   useEffect(() => {
     let cancelled = false;
-    getMe()
+    // Never trap the user behind a hanging sign-in check: after 8s the
+    // honest preview state takes over and every control works again.
+    Promise.race([
+      getMe(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("sign-in check timed out")), 8000),
+      ),
+    ])
       .then((me) => {
         if (cancelled) return;
         setAuth("signed-in");
@@ -180,7 +187,7 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
     : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FBF9F6] text-[#1B1C1A]">
+    <div className="flex min-h-dvh flex-col bg-[#FAF7F2] text-[#1C2420]">
       <a
         href="#onboarding-main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[#0F5C54] focus:px-4 focus:py-2 focus:font-medium focus:text-white focus:outline-none"
@@ -192,14 +199,14 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
       <main
         id="onboarding-main"
         tabIndex={-1}
-        className="mx-auto grid w-full max-w-4xl flex-1 content-start px-5 pb-8 outline-none sm:px-8"
+        className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-5 pb-6 outline-none sm:px-8"
       >
-        <section className="overflow-hidden rounded-2xl border border-[#E4E2DF] bg-white shadow-[0_2px_8px_rgba(28,36,34,0.04),0_1px_2px_rgba(28,36,34,0.03)]">
+        <section className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#E7E0D4] bg-white shadow-[0_2px_8px_rgba(28,36,34,0.04),0_1px_2px_rgba(28,36,34,0.03)]">
           <OnboardingStepper index={index} />
-          <div className="grid gap-6 px-5 py-7 sm:px-10 sm:py-9">
+          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-7 sm:px-8 sm:py-9">
             <div className="grid gap-2">
               {index === 0 && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E6F4EF] px-3 py-1 text-xs font-semibold text-[#0F5C54]">
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E3F0EC] px-3 py-1 text-xs font-semibold text-[#0F5C54]">
                   Quick Setup
                 </span>
               )}
@@ -214,15 +221,21 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
             </div>
 
             {auth === "checking" && (
-              <p role="status" className="flex items-center gap-2 text-sm text-[#3F4947]">
-                <Loader2 className="size-4 animate-spin text-[#0F5C54]" aria-hidden="true" />
-                Checking your sign-in…
-              </p>
+              <div role="status" aria-label="Checking your sign-in" className="grid gap-3">
+                <p className="flex items-center gap-2 text-sm text-[#3F4947]">
+                  <Loader2 className="size-4 animate-spin text-[#0F5C54]" aria-hidden="true" />
+                  Checking your sign-in…
+                </p>
+                <span aria-hidden="true" className="grid gap-2.5">
+                  <span className="h-12 animate-pulse rounded-[10px] bg-[#E3F0EC]" />
+                  <span className="h-12 w-2/3 animate-pulse rounded-[10px] bg-[#FAF7F2] ring-1 ring-[#E7E0D4]" />
+                </span>
+              </div>
             )}
             {auth === "signed-out" && (
               <div
                 role="status"
-                className="grid gap-2 rounded-[10px] bg-[#FFDCBC]/50 px-4 py-3 text-sm text-[#1B1C1A]"
+                className="grid gap-2 rounded-[10px] bg-[#FFDCBC]/50 px-4 py-3 text-sm text-[#1C2420]"
               >
                 <p>
                   <strong>Preview only.</strong> You are not signed in, so nothing here creates an
@@ -267,12 +280,12 @@ export function OnboardingPage({ pagePath }: { title: string; pagePath: string }
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
               {backPath ? (
                 <Button
                   asChild
                   variant="outline"
-                  className="h-12 rounded-[10px] border-[#BEC9C6] bg-white px-5 text-[#1B1C1A] shadow-none hover:bg-[#E6F4EF] hover:text-[#00433D]"
+                  className="h-12 rounded-[10px] border-[#BEC9C6] bg-white px-5 text-[#1C2420] shadow-none hover:bg-[#E3F0EC] hover:text-[#00433D]"
                 >
                   <Link to={backPath}>
                     <ArrowLeft aria-hidden="true" />

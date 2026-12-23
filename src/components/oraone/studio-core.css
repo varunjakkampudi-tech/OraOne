@@ -161,3 +161,154 @@
     transition: none !important;
   }
 }
+
+/* Slice 3 shell fixes (Stitch studio/app): mint active pill with marigold
+   marker on the solid deep-teal sidebar, readable active text (the shared
+   layers painted pale text on the mint pill), a scrolling nav so the footer
+   never clips the last group, and 44px touch targets below desktop.
+   Scoped here because src/styles.css + selected-2026.css are shared. */
+.workspace-shell .sidebar > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.35) transparent;
+}
+.workspace-shell .sidebar .sidebar-footer {
+  flex: none;
+}
+.workspace-shell .sidebar nav .nav-item,
+.workspace-shell .sidebar .support-link,
+.workspace-shell .sidebar .system-status {
+  min-height: 40px;
+}
+.workspace-shell .sidebar .subnav-item {
+  min-height: 38px;
+}
+.workspace-shell .sidebar .expand-chat,
+.workspace-shell .sidebar .collapse-control {
+  min-width: 40px;
+  min-height: 40px;
+}
+/* Mint active (nav, subnav and footer links share TanStack's .active). */
+.workspace-shell .sidebar a.active,
+.workspace-shell .sidebar .nav-item.active,
+.workspace-shell .sidebar .subnav-item.selected,
+.studio-sidebar a[aria-current="page"] {
+  background: #e3f0ec;
+  color: #0b4a43;
+  box-shadow: inset 3px 0 0 #e8a33d;
+  font-weight: 650;
+}
+.workspace-shell .sidebar a.active svg,
+.workspace-shell .sidebar .nav-item.active svg {
+  color: #0f5c54;
+}
+.workspace-shell .sidebar a.active .nav-badge,
+.workspace-shell .sidebar .subnav-item.selected small {
+  color: #0f5c54;
+}
+.workspace-shell .sidebar a.active .alert-badge {
+  background: #fbeed3;
+  color: #8a5a12;
+}
+.studio-sidebar a[aria-current="page"] > span:first-child {
+  background: #ffffff;
+  color: #0f5c54;
+}
+/* Inactive sidebar text stays white-family on teal (AA on #0F5C54). */
+.workspace-shell .sidebar .nav-item,
+.studio-sidebar a.group {
+  color: #eaf4f1;
+}
+.workspace-shell .sidebar .subnav-item,
+.workspace-shell .sidebar .support-link {
+  color: #d7e9e4;
+}
+.workspace-shell .sidebar .section-label,
+.workspace-shell .sidebar .sidebar-heading,
+.studio-sidebar p {
+  color: #bfe3d8;
+}
+/* Phone topbar: letter-only workspace switcher, no truncated name crowding
+   the bell/avatar (the full name is in the switcher menu). */
+@media (max-width: 639px) {
+  .workspace-shell .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .workspace-shell .topbar .workspace-name {
+    display: none;
+  }
+  .workspace-shell .topbar .top-divider {
+    display: none;
+  }
+  .workspace-shell .topbar .mobile-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* Touch targets: studio controls are 44px at every width; sample-app
+   content controls are 44px below desktop. */
+#studio-content button,
+#studio-content select {
+  min-height: 44px;
+}
+#studio-content input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 44px;
+}
+@media (max-width: 1023.98px) {
+  .workspace-main button,
+  .workspace-main select,
+  .workspace-navigation-dialog .sidebar nav .nav-item,
+  .workspace-navigation-dialog .sidebar .subnav-item,
+  .workspace-navigation-dialog .sidebar .support-link {
+    min-height: 44px;
+  }
+  .workspace-main input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+  .dashboard-heading .select-control select {
+    min-height: 44px;
+    width: 100%;
+  }
+}
+
+/* Active-pill text must beat the inactive white-family rule above. */
+nav.studio-sidebar a.group[aria-current="page"],
+.studio-sidebar nav a.group[aria-current="page"],
+.workspace-shell .sidebar nav a.active {
+  color: #0b4a43;
+}
+.workspace-shell .sidebar .subnav-item {
+  min-height: 40px;
+}
+.workspace-shell .brand-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.workspace-shell .topbar .notification-control,
+.workspace-shell .topbar .top-help {
+  min-width: 40px;
+  min-height: 40px;
+}
+.workspace-main .metric-bottom a,
+.workspace-main .attention-card a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+/* Button-as-link CTAs (h-9 from the shared button) get the same 44px target
+   as real buttons in studio, and below desktop in the sample app. */
+#studio-content a.h-9,
+#studio-content a.h-8 {
+  min-height: 44px;
+}
+@media (max-width: 1023.98px) {
+  .workspace-main a.h-9,
+  .workspace-main a.h-8 {
+    min-height: 44px;
+  }
+}
