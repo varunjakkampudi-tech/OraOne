@@ -136,7 +136,7 @@ jobs:
       # NO_PROXY and fails client construction with "Invalid port".
       # Keep the loopback bypass, drop the IPv6 literal.
       NO_PROXY: localhost,127.0.0.1
-      
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -373,6 +373,51 @@ jobs:
         if: always()
         run: docker rm -f oraone-frontend-ci oraone-backend-ci || true
 
+  infra:
+    # The Compose files, Caddyfile and shell scripts are production inputs
+    # (deploy, backup, restore) but nothing validated them before a deploy.
+    # Dummy values only; `config --quiet` never prints the rendered config.
+    name: Compose, Caddyfile and shell script validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate shell scripts
+        # shellcheck is preinstalled on GitHub-hosted Ubuntu runners.
+        # --severity=warning: the info-level findings in these scripts are
+        # intentional patterns (e.g. unquoted $RUN word-splitting in
+        # scripts/verify.sh); warning and above still fails the build.
+        run: |
+          bash -n scripts/*.sh
+          shellcheck --severity=warning scripts/*.sh
+      - name: Validate Compose files
+        env:
+          # Throwaway values for the required ${...:?} interpolations in
+          # docker-compose.prod.yml; they never leave the runner.
+          CADDY_DOMAIN: example.com
+          DB_PASSWORD: ci-dummy-password
+          IMAGE_TAG: ci
+          OPENROUTER_API_KEY: ci-dummy-key
+          REDIS_PASSWORD: ci-dummy-password
+          TRUSTED_PROXY_IPS: 127.0.0.1
+        run: |
+          cp backend/.env.production.example backend/.env.production
+          docker compose -f docker-compose.dev.yml config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
+      - name: Validate Caddyfile
+        # Same pinned Caddy image as the proxy service in
+        # docker-compose.prod.yml; keep the tag in step with it.
+        run: |
+          docker run --rm \
+            -e CADDY_DOMAIN=example.com \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11.7-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11.7-alpine \
+            caddy fmt /etc/caddy/Caddyfile > /tmp/Caddyfile.formatted
+          diff -u Caddyfile /tmp/Caddyfile.formatted
 
   security:
     name: Secret scan and dependency audit
