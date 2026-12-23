@@ -122,7 +122,8 @@ const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
-// Theme v3 sidebar: small muted icon + label, indigo-tinted active row.
+// Stitch sidebar: deep-teal panel, pale icon tiles, marigold active marker
+// (colours in .studio-sidebar, src/styles/selected-2026.css).
 const NAV_ICONS: Record<string, typeof Inbox> = {
   "Getting started": Rocket,
   Assistants: Bot,
@@ -220,7 +221,7 @@ function WorkspaceSwitcher({ idSuffix = "" }: { idSuffix?: string }) {
   if (workspace.workspaces.length === 1) {
     return (
       <span
-        className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[13px] font-medium"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[13px] font-medium"
         aria-label={`Current workspace: ${workspace.name}`}
       >
         <Building2 className="size-4 shrink-0" aria-hidden="true" />
@@ -276,7 +277,7 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
       >
         Skip to studio content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur">
         <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link
@@ -328,7 +329,10 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
                   Menu
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="overflow-y-auto">
+              <SheetContent
+                side="left"
+                className="studio-sidebar overflow-y-auto border-r-0 bg-[#0f5c54] text-white"
+              >
                 <SheetHeader>
                   <SheetTitle>Studio sections</SheetTitle>
                   <SheetDescription>Choose where to go next.</SheetDescription>
@@ -355,10 +359,10 @@ export function StudioFrame({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[90rem] items-start">
+      <div className="flex w-full items-start">
         <nav
           aria-label="Studio sections"
-          className="sticky top-[52px] hidden h-[calc(100dvh-52px)] w-52 shrink-0 overflow-y-auto border-r border-border px-2 py-2.5 text-sm font-medium lg:block"
+          className="studio-sidebar sticky top-[52px] hidden h-[calc(100dvh-52px)] w-60 shrink-0 overflow-y-auto bg-[#0f5c54] px-3 py-4 text-sm font-medium text-white lg:block"
         >
           <div className="grid gap-2.5">
             {STUDIO_NAV_GROUPS.map((group) => (

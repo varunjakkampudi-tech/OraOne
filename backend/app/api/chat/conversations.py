@@ -31,6 +31,7 @@ from app.schemas.chat import (
     ShareResult,
 )
 from app.services.agent_runtime import AgentRuntime, sender_to_role
+from app.services import share_links
 from app.services.token_service import hash_token
 from app.services.search_terms import ilike
 from fastapi import APIRouter
@@ -405,15 +406,19 @@ async def enable_share(
     # Only the token digest is stored, so the raw link can be shown once, at
     # creation. Enabling sharing again therefore mints a fresh token (the
     # previous link stops working) instead of re-displaying the old one.
+    # The link expires after the configured lifetime; enabling sharing
+    # again is how the owner extends it, with a fresh link.
     raw_token = secrets.token_urlsafe(32)
     conv.share_token = hash_token(raw_token)
     conv.shared_at = datetime.now(timezone.utc)
+    conv.share_expires_at = share_links.share_expires_at(conv.shared_at)
     await session.commit()
     await session.refresh(conv)
     _audit("share_enabled", ctx, resource_id=str(conversation_id))
     return ShareResult(
         share_token=raw_token,
         shared_at=conv.shared_at,
+        share_expires_at=conv.share_expires_at,
         share_url=_share_url(raw_token),
         is_shared=True,
     )
@@ -434,6 +439,7 @@ async def disable_share(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found.")
     conv.share_token = None
     conv.shared_at = None
+    conv.share_expires_at = None
     await session.commit()
     _audit("share_disabled", ctx, resource_id=str(conversation_id))
     return ShareResult(is_shared=False)

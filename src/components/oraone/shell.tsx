@@ -35,14 +35,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { isWorkspaceDestinationActive, sampleMetrics, sampleWorkspaceName } from "@/lib/oraone";
 import { WorkspaceContext } from "@/lib/workspace-context";
-import { OraOneLogo } from "./logo";
+import { OraOneLogo, type OraOneLogoTone } from "./logo";
 import { StatusBadge } from "./status-badge";
 import { BottomNav } from "./bottom-nav";
 
-export function Brand() {
+export function Brand({ tone = "ink" }: { tone?: OraOneLogoTone } = {}) {
   return (
     <span className="brand">
-      <OraOneLogo />
+      <OraOneLogo tone={tone} />
     </span>
   );
 }

@@ -1,15 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  FOOTER_GROUPS,
-  LEGAL_LINKS,
-  PRODUCT_LINKS,
-  SOLUTION_LINKS,
-  TOP_LINKS,
-} from "@/content/site/navigation";
-import type { Link as SiteLink } from "@/content/site/types";
+import { FOOTER_GROUPS, LEGAL_LINKS } from "@/content/site/navigation";
 import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SIGN_IN_CTA, TYPE } from "./layout";
 import { Brand } from "./Brand";
 
@@ -44,83 +37,24 @@ function MobileMenuButton() {
 // The shell shared by every public page. The header, every section and the footer use
 // the same container, so all content starts at the logo's left edge.
 
-function MenuDisclosure({ label, items }: { label: string; items: SiteLink[] }) {
-  return (
-    <details className="group relative">
-      <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-2 ${TYPE.small} font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
-      >
-        {label}
-        <ChevronDown
-          className="size-4 transition-transform group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <div className="absolute left-0 top-full z-30 mt-2 grid w-80 gap-1 rounded-xl border border-border bg-background p-2 shadow-lg">
-        {items.map((item) => (
-          <Link
-            key={item.to + item.label}
-            to={item.to}
-            onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
-            className={`rounded-lg px-3 py-2.5 ${TYPE.small} hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </div>
-    </details>
-  );
-}
-
 export function SiteHeader() {
-  const navRef = useRef<HTMLElement>(null);
-  // Native <details> menus: keep only one open, and close on Escape or an
-  // outside pointer press (details alone does neither).
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const menus = () => Array.from(nav.querySelectorAll("details"));
-    const onToggle = (event: Event) => {
-      const opened = event.target;
-      if (!(opened instanceof HTMLDetailsElement) || !opened.open) return;
-      menus().forEach((menu) => {
-        if (menu !== opened) menu.removeAttribute("open");
-      });
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const open = menus().find((menu) => menu.open);
-      if (!open) return;
-      const focusInside = open.contains(document.activeElement);
-      open.removeAttribute("open");
-      if (focusInside) open.querySelector("summary")?.focus();
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest("details")) return;
-      menus().forEach((menu) => menu.removeAttribute("open"));
-    };
-    nav.addEventListener("toggle", onToggle, true);
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      nav.removeEventListener("toggle", onToggle, true);
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, []);
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
       <div className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}>
         <Link to="/" aria-label="OraOne home" className="shrink-0">
           <Brand />
         </Link>
-        <nav ref={navRef} aria-label="Main" className="hidden items-center gap-1 lg:flex">
-          <MenuDisclosure label="Products" items={PRODUCT_LINKS} />
-          <MenuDisclosure label="Solutions" items={SOLUTION_LINKS} />
-          {TOP_LINKS.map((item) => (
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          {[
+            { label: "Product", to: "/products/ai-chat" },
+            { label: "Use cases", to: "/solutions" },
+            { label: "How it works", to: "/docs/getting-started" },
+            { label: "Pricing", to: "/pricing" },
+          ].map((item) => (
             <Link
               key={item.to}
               to={item.to}
+              activeProps={{ className: "font-semibold text-brand-strong underline decoration-2 underline-offset-8" }}
               className={`flex min-h-11 items-center rounded-lg px-3 py-2 ${TYPE.small} font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
             >
               {item.label}
@@ -131,7 +65,10 @@ export function SiteHeader() {
           <Button asChild variant="ghost" className="hidden h-10 sm:inline-flex">
             <Link to={SIGN_IN_CTA.to}>{SIGN_IN_CTA.label}</Link>
           </Button>
-          <Button asChild className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex">
+          <Button
+            asChild
+            className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex"
+          >
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>
           <MobileMenuButton />
@@ -150,9 +87,8 @@ export function SiteFooter() {
         <div className="col-span-2 lg:col-span-2">
           <Brand />
           <p className={`mt-4 max-w-sm ${TYPE.small} text-muted-foreground`}>
-            A website AI chat assistant trained on your business documents, with lead capture and a
-            team inbox. Free while in beta. WhatsApp and voice are on the roadmap; Telugu is
-            experimental in the beta.
+            AI front desk for Indian local businesses. Website chat is live today in free beta;
+            WhatsApp, voice calls and Telugu are coming soon.
           </p>
           <p className={`mt-4 ${TYPE.small}`}>
             <a

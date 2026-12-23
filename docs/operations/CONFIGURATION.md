@@ -174,6 +174,18 @@ on the server. See [PRODUCTS](../guides/PRODUCTS.md).
 
 ## 12. Limits and authorization switches
 
+| Variable                                 | Required | Default | Console | Missing behaviour and notes                                                                                                                                           |
+| ---------------------------------------- | -------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORAONE_FREE_ACCESS_ONLY`                | No       | `true`  | Yes     | Free-access mode. Only `false`, `0` or `no` turn it off. Payment processing runs only when this is off and `STRIPE_SECRET_KEY` is set. No startup check covers it.    |
+| `AUTHZ_ENFORCE_SUBSCRIPTION`             | No       | `false` | Yes     | When `true`, subscription status blocks protected features. When `false`, the decision is recorded only.                                                              |
+| `AUTHZ_ENFORCE_QUOTAS`                   | No       | `false` | Yes     | When `true`, quotas block requests once exceeded. A quota that cannot be measured still fails closed in production, whatever this value.                              |
+| `RATE_LIMIT_AUTH_PER_MINUTE`             | No       | `10`    | Yes     | Sign-in and code requests per client per minute.                                                                                                                      |
+| `RATE_LIMIT_AI_PER_MINUTE`               | No       | `20`    | Yes     | AI requests per client per minute.                                                                                                                                    |
+| `RATE_LIMIT_WEBHOOK_PER_MINUTE`          | No       | `600`   | Yes     | Webhook deliveries accepted per minute.                                                                                                                               |
+| `RATE_LIMIT_API_PER_MINUTE`              | No       | `120`   | Yes     | General API requests per client per minute.                                                                                                                           |
+| `RATE_LIMIT_EMAIL_CHANGE_PER_15_MINUTES` | No       | `10`    | Yes     | Email-change requests and verifications per signed-in user per 15 minutes. Fails closed when the limiter store is unavailable.                                        |
+| `WIDGET_SESSION_TTL_DAYS`                | No       | `30`    | Yes     | Widget visitor session idle lifetime in days, clamped to 1-365. Invalid values use the default.                                                                       |
+| `CONVERSATION_SHARE_TTL_DAYS`            | No       | `30`    | Yes     | Conversation share-link lifetime in days from creation, clamped to 1-365. Invalid values use the default. Expired links return 410; sharing again mints a fresh link. |
 | Variable                                 | Required | Default | Console | Missing behaviour and notes                                                                                                                                        |
 | ---------------------------------------- | -------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ORAONE_FREE_ACCESS_ONLY`                | No       | `true`  | Yes     | Free-access mode. Only `false`, `0` or `no` turn it off. Payment processing runs only when this is off and `STRIPE_SECRET_KEY` is set. No startup check covers it. |

@@ -1,6 +1,5 @@
 import {
   Outlet,
-  Link,
   createRootRoute,
   useRouter,
   useRouterState,
@@ -10,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
+import { NotFoundState, OfflineBanner, ServerErrorState } from "@/components/oraone/system-states";
 import { SITE_TAGLINE } from "@/lib/site";
 
 // The workspace shell (sidebar, command dialog, Radix) is only needed under
@@ -21,25 +21,7 @@ const WorkspaceShell = lazy(() =>
 import appCss from "../styles/app.css?url";
 
 function NotFoundComponent() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+  return <NotFoundState />;
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -47,35 +29,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     console.error(error);
   }, [error]);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
+    <ServerErrorState
+      onRetry={() => {
+        router.invalidate();
+        reset();
+      }}
+    />
   );
 }
 
@@ -103,7 +63,7 @@ export const Route = createRootRoute({
           content: description,
         },
         { name: "author", content: "OraOne" },
-        { name: "theme-color", content: "#ffffff" },
+        { name: "theme-color", content: "#0f5c54" },
         { property: "og:site_name", content: "OraOne" },
         { property: "og:locale", content: "en_IN" },
         { property: "og:title", content: title },
@@ -267,6 +227,7 @@ function RootComponent() {
         {announcement}
       </div>
       <NavigationProgress />
+      <OfflineBanner />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (
         <Suspense fallback={<PageSkeleton />}>

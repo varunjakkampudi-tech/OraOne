@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, CircleCheck } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Clock } from "lucide-react";
 import { DOCS_TREE } from "@/content/site/navigation";
 import type { DocsPage, PricingPage, SitePage } from "@/content/site/types";
 import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SECONDARY_CTA, TYPE } from "./layout";
-import { Eyebrow, PrimaryLink, Section } from "./templates-primitives";
+import { Eyebrow } from "./templates-primitives";
 import { Faqs } from "./templates-sections";
 import { HubTemplate, ListTemplate, ProductTemplate } from "./templates-more-pages";
 import { ArticleTemplate } from "./templates-more-article";
 import { FormTemplate } from "./templates-more-form";
+import { LANDING_PHOTOS } from "./images";
 
 // Non-landing page templates, loaded lazily by SiteTemplate so the home page
 // does not download pricing/docs/article/form code it never renders. Pricing
@@ -18,112 +19,161 @@ import { FormTemplate } from "./templates-more-form";
 // circular import with the landing template.
 
 function PricingTemplate({ page }: { page: PricingPage }) {
+  const plan = page.plans[0];
   return (
     <>
-      <section className="pricing-selected border-b border-border bg-background">
-        <div className={`${CONTAINER} py-10 md:py-14`}>
-          <div className="mx-auto max-w-3xl text-center">
-            <Eyebrow>{page.eyebrow}</Eyebrow>
-            <h1 className={`mt-4 ${TYPE.display}`}>
-              Free during the beta. Pricing announced later.
-            </h1>
-            <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>
-              {page.lead}
-            </p>
+      <section>
+        <div className={`${CONTAINER} py-10 text-center md:py-14`}>
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground">
+            <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
+            Pricing · billing opening soon
+          </p>
+          <h1 className={`mx-auto mt-5 max-w-3xl ${TYPE.display}`}>Simple pricing, opening soon</h1>
+          <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-mint px-3 py-1.5 text-[13px] font-semibold text-brand-strong">
+              <CircleCheck className="size-4" aria-hidden="true" /> Website chat live today
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-marigold-soft px-3 py-1.5 text-[13px] font-semibold text-marigold-ink">
+              <Clock className="size-4" aria-hidden="true" /> WhatsApp, voice calls &amp; Telugu —
+              Coming soon
+            </span>
           </div>
         </div>
       </section>
-      <section className="py-8 md:py-12">
-        <div className={`${CONTAINER} grid items-start gap-4 lg:grid-cols-12 lg:gap-5`}>
-          <div className="grid gap-4 lg:col-span-7">
-            {page.plans.map((plan) => (
-              <article
-                key={plan.name}
-                className="plan-card featured rounded-2xl border border-primary bg-primary p-5 text-primary-foreground shadow-[0_24px_50px_-24px_rgb(79_70_229/0.55)] md:p-7"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 className={`${TYPE.subTitle}`}>{plan.name}</h2>
-                  <p className={`${TYPE.stat}`}>{plan.price}</p>
-                </div>
-                <p className="mt-3 max-w-xl text-[15px] leading-relaxed opacity-90">
-                  {plan.summary}
-                </p>
-                <ul className="mt-6 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  {plan.items.map((item) => (
-                    <li key={item} className="flex items-start gap-3 text-[15px] leading-relaxed">
-                      <Check className="mt-0.5 size-5 shrink-0 opacity-80" aria-hidden="true" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                {/* On the indigo card the primary action inverts to white;
-                    the shared primary/secondary pair is styled for light ground. */}
-                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Link
-                    to={plan.cta.to}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold leading-none text-primary shadow-sm transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
-                  >
-                    {plan.cta.label}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    to={SECONDARY_CTA.to}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/40 px-6 text-[15px] font-semibold leading-none text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
-                  >
-                    {SECONDARY_CTA.label}
-                  </Link>
-                </div>
-                <p className="mt-4 text-sm leading-relaxed opacity-80">
-                  No card or payment details, nothing charged in beta, no paid checkout.
-                </p>
-              </article>
-            ))}
-            <ul className="grid gap-3 rounded-2xl border border-border bg-muted/30 p-5 text-[15px] leading-relaxed text-foreground/85">
+
+      <section className="pb-8 md:pb-12">
+        <div className={`${CONTAINER} grid gap-4 lg:grid-cols-3`}>
+          {/* Free beta — the only plan that exists today */}
+          <article className="flex flex-col rounded-2xl border-2 border-brand bg-card p-6 shadow-[var(--shadow)]">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className={TYPE.subTitle}>{plan?.name ?? "Free beta"}</h2>
+              <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
+                Live today
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              For a single local shop, clinic or studio getting started.
+            </p>
+            <p className="mt-4 border-y border-border py-3">
+              <span className="rounded-md bg-mint px-2.5 py-1 text-[13px] font-semibold text-brand-strong">
+                Free during beta — no payment details
+              </span>
+            </p>
+            <ul className="mt-4 grid flex-1 content-start gap-3">
+              {(plan?.items ?? []).map((item) => (
+                <li key={item} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
+                  <Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+              <li className="flex items-start gap-2.5 text-[15px] leading-relaxed text-muted-foreground">
+                <Clock className="mt-0.5 size-5 shrink-0 text-marigold-ink" aria-hidden="true" />
+                WhatsApp, voice calls &amp; Telugu (Coming soon)
+              </li>
+            </ul>
+            <Link
+              to={PRIMARY_CTA.to}
+              className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[15px] font-semibold text-primary-foreground transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {PRIMARY_CTA.label} — free beta
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </article>
+
+          {/* Paid plans — not open yet, no invented tiers or prices */}
+          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
+            <h2 className={TYPE.subTitle}>Paid plans</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              For growing and multi-location businesses, when billing opens.
+            </p>
+            <p className="mt-4 border-y border-border py-3">
+              <span className="rounded-md bg-muted px-2.5 py-1 text-[13px] font-semibold text-muted-foreground">
+                Price announced at launch
+              </span>
+            </p>
+            <ul className="mt-4 grid flex-1 content-start gap-3">
               {page.notes.map((note) => (
-                <li key={note} className="flex items-start gap-3">
-                  <CircleCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                <li key={note} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
+                  <Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
                   {note}
                 </li>
               ))}
             </ul>
-          </div>
-          <aside className="overflow-hidden rounded-2xl border border-border bg-background lg:col-span-5">
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Notify me when OraOne pricing launches")}`}
+              className="mt-6 inline-flex h-12 items-center justify-center rounded-xl border border-border bg-card px-6 text-[15px] font-semibold transition hover:border-brand/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Notify me at launch
+            </a>
+          </article>
+
+          {/* Talk to us */}
+          <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow)]">
             <img
-              src="/media/photos/india-electronics-shop.webp"
-              alt="Retail assistant helping a customer at the shop counter"
+              src={LANDING_PHOTOS.inbox.src}
+              alt={LANDING_PHOTOS.inbox.alt}
               width={960}
               height={640}
               loading="lazy"
               decoding="async"
               className="aspect-[16/9] w-full object-cover"
             />
-            <div className="p-5 md:p-6">
-              <h2 className={`${TYPE.subTitle}`}>Start free</h2>
-              <p className="mt-2.5 text-[15px] leading-relaxed text-muted-foreground">
-                Paid plans are not yet available, so no hidden price list. Free beta account by
-                email code — no password, no payment details.
+            <div className="flex flex-1 flex-col p-6">
+              <h2 className={TYPE.subTitle}>Questions first?</h2>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">
+                Paid plans are not yet available, so there is no hidden price list. Email us and we
+                will reply — or view the sample demo first (example data).
               </p>
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <PrimaryLink link={PRIMARY_CTA} />
+              <div className="mt-5 grid gap-2.5">
                 <a
-                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne question")}`}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 break-all rounded-xl border border-border bg-background px-6 text-[15px] font-semibold leading-none text-foreground hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("OraOne pricing question")}`}
+                  className="inline-flex h-12 items-center justify-center break-all rounded-xl border border-border bg-card px-4 text-[15px] font-semibold transition hover:border-brand/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Email {CONTACT_EMAIL}
                 </a>
+                <Link
+                  to={SECONDARY_CTA.to}
+                  className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {SECONDARY_CTA.label}
+                </Link>
               </div>
-              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                Already have an account? Use Sign in above.
-              </p>
             </div>
-          </aside>
+          </article>
         </div>
       </section>
-      <Section eyebrow="FAQ" title="Pricing questions" muted>
-        <div className="max-w-3xl">
-          <Faqs items={page.faqs} />
+
+      <section className="pb-10 md:pb-14">
+        <div className={`${CONTAINER} grid gap-4 lg:grid-cols-2`}>
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
+            <h2 className={TYPE.subTitle}>What is included</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Available today in the free beta.</p>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                "Instant website chat widget",
+                "Automatic lead capture (name, service, preferred time)",
+                "Front Desk Inbox for your team",
+                "Knowledge base for timings & services",
+                "Passwordless email sign-in",
+                "Answers grounded in your documents",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5 text-[15px] leading-relaxed">
+                  <CircleCheck className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
+            <h2 className={TYPE.subTitle}>Frequently asked questions</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Quick answers about early access.</p>
+            <div className="mt-4">
+              <Faqs items={page.faqs} />
+            </div>
+          </div>
         </div>
-      </Section>
+      </section>
     </>
   );
 }
@@ -209,7 +259,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           <div className="mt-7 border-t border-border pt-5">
             <Link
               to={page.next.to}
-              className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-background p-5 transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span>
                 <span className="block text-[13px] font-semibold uppercase leading-none tracking-[0.08em] text-muted-foreground">

@@ -132,7 +132,7 @@ def test_assign_migration_is_the_single_head():
                 if value:
                     referenced.update([value] if isinstance(value, str) else value)
     heads = [rev for rev in revisions if rev not in referenced]
-    assert heads == ["0082_newsletter_double_opt_in"]
+    assert heads == ["0084_widget_dedupe_constraints"]
 
 
 # ─────────────────────── database-backed ───────────────────────

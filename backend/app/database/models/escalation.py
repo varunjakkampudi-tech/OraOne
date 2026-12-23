@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,6 +45,23 @@ class Escalation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "status",
         ),
         Index("ix_escalations_notify_due", "notify_status", "next_attempt_at"),
+        # One open escalation per widget visitor session that has no
+        # conversation (the conversation case has its own index from
+        # migration 0068). Makes repeat requests safe when they arrive
+        # at the same moment; the service refreshes the winning row.
+        Index(
+            "uq_escalations_one_open_per_widget_session",
+            "widget_session_id",
+            unique=True,
+            postgresql_where=text(
+                "widget_session_id IS NOT NULL AND conversation_id IS NULL "
+                "AND status <> 'resolved'"
+            ),
+            sqlite_where=text(
+                "widget_session_id IS NOT NULL AND conversation_id IS NULL "
+                "AND status <> 'resolved'"
+            ),
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -60,6 +77,13 @@ class Escalation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     conversation_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("conversations.id", ondelete="SET NULL"),
+    )
+    # Visitor session that raised this item without a conversation.
+    # The dedupe key for repeat requests from one visitor; see the
+    # partial unique index above.
+    widget_session_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("widget_sessions.id", ondelete="SET NULL"),
     )
     channel: Mapped[str] = mapped_column(String(40), nullable=False)
     # Scrubbed, length-capped visitor question. Never a raw transcript.

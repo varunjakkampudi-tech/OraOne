@@ -130,7 +130,7 @@ function FeatureRows({ items }: { items: Capability[] }) {
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex h-full min-w-0 flex-col gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5 sm:last:col-span-2 lg:last:col-span-1"
+          className="flex h-full min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5 sm:last:col-span-2 lg:last:col-span-1"
         >
           <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
             <FeaturePreview title={item.title} />
@@ -191,7 +191,7 @@ function LandingTemplate({ page }: { page: LandingPage }) {
           ].map((item) => (
             <li
               key={item.title}
-              className="flex h-full flex-col rounded-2xl border border-border bg-background p-5"
+              className="flex h-full flex-col rounded-2xl border border-border bg-card p-5"
             >
               <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
                 <item.icon className="size-5" aria-hidden="true" />

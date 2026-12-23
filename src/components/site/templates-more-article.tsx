@@ -8,6 +8,7 @@ import {
   TYPE,
 } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink } from "./templates-primitives";
+import { LANDING_PHOTOS } from "./images";
 
 // Article (long-form / legal draft) page template. Only imported by
 // templates-more.tsx, so it stays in the lazily loaded non-landing chunk.
@@ -15,7 +16,7 @@ import { Eyebrow, PrimaryLink, SecondaryLink } from "./templates-primitives";
 export function ArticleTemplate({ page }: { page: ArticlePage }) {
   return (
     <>
-      <div className="border-b border-border bg-background">
+      <div className="border-b border-border bg-card">
         <div className={`${CONTAINER} py-10 md:py-14`}>
           <div className="max-w-3xl">
             <Eyebrow>{page.eyebrow}</Eyebrow>
@@ -79,11 +80,11 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
           </div>
         </div>
         <aside className="lg:col-span-4">
-          <div className="overflow-hidden rounded-2xl border border-border bg-background lg:sticky lg:top-24">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card lg:sticky lg:top-24">
             {!page.draft && (
               <img
-                src="/media/photos/india-premium-store.webp"
-                alt="Cafe team member serving a customer across the counter"
+                src={LANDING_PHOTOS.cafe.src}
+                alt={LANDING_PHOTOS.cafe.alt}
                 width={960}
                 height={640}
                 loading="lazy"

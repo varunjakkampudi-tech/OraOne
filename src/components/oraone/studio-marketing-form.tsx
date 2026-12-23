@@ -79,10 +79,16 @@ export function CampaignForm({
                 name="marketing-channel"
                 value={option}
                 checked={channel === option}
+                disabled={option === "whatsapp"}
                 onChange={() => setChannel(option)}
                 className="size-4"
               />
               {CHANNEL_LABELS[option]}
+              {option === "whatsapp" && (
+                <span className="rounded-full bg-[#FBEEDD] px-2 py-0.5 text-xs font-semibold text-[#8A5A12]">
+                  Coming soon
+                </span>
+              )}
             </label>
           ))}
         </div>

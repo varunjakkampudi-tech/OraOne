@@ -75,3 +75,35 @@ export const USE_CASE_PHOTOS: Record<string, UseCasePhoto> = {
 export function photoForUseCase(industry: string): UseCasePhoto | undefined {
   return USE_CASE_PHOTOS[industry];
 }
+
+/** Landing hero + local-business cards (Stitch landing, 2026-12-23). */
+export const LANDING_PHOTOS = {
+  hero: {
+    src: `${PHOTOS}/india-premium-store.webp`,
+    alt: "Indian local business owner welcoming customers in her store",
+  },
+  inbox: {
+    src: `${PHOTOS}/retail-counter.webp`,
+    alt: "Shop owner checking new enquiries at the counter",
+  },
+  salons: {
+    src: `${PHOTOS}/shop-owner-customer.webp`,
+    alt: "Studio owner welcoming a customer at the front desk",
+  },
+  clinics: {
+    src: `${PHOTOS}/dental-clinic.webp`,
+    alt: "Patient speaking with the receptionist at a clinic front desk",
+  },
+  retail: {
+    src: `${PHOTOS}/india-textile-shop.webp`,
+    alt: "Textile shop owner helping a customer choose fabric",
+  },
+  cafe: {
+    src: `${PHOTOS}/cafe-counter.webp`,
+    alt: "Cafe team member serving a customer across the counter",
+  },
+  homeServices: {
+    src: `${PHOTOS}/plumbing-repair.webp`,
+    alt: "Home services professional repairing pipework",
+  },
+} as const;

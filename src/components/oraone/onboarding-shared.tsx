@@ -76,4 +76,4 @@ export function writeDraft(draft: Draft): boolean {
 }
 
 export const FIELD_CLASS =
-  "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
+  "h-12 w-full rounded-[10px] border border-[#BEC9C6] bg-white px-3.5 text-base text-[#1B1C1A] shadow-none outline-none transition-colors placeholder:text-[#6F7977] focus-visible:border-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/30";

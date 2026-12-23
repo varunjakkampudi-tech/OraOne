@@ -54,7 +54,7 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
           {page.outcomes.map((item) => (
             <li
               key={item}
-              className="flex h-full items-start gap-3 rounded-2xl border border-border bg-background p-5"
+              className="flex h-full items-start gap-3 rounded-2xl border border-border bg-card p-5"
             >
               <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
               <span className="text-[15px] font-medium leading-relaxed">{item}</span>
@@ -137,7 +137,7 @@ export function ListTemplate({ page }: { page: ListPage }) {
                     {GROUP_NOTE[status]}
                   </span>
                 </h2>
-                <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
+                <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                   {items.map((item) => (
                     <li
                       key={item.id}
@@ -189,7 +189,7 @@ export function HubTemplate({ page }: { page: HubPage }) {
               <li key={card.to + card.title}>
                 <Link
                   to={card.to}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-background transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_16px_36px_-24px_rgb(10_14_26/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:hover:translate-y-0"
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_16px_36px_-24px_rgb(10_14_26/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:hover:translate-y-0"
                 >
                   {solutionImage(card.to) && (
                     <span className="block aspect-[16/9] overflow-hidden bg-muted">

@@ -1,11 +1,12 @@
 import { useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
+  Clock3,
   Loader2,
-  LockKeyhole,
   Mail,
   ShieldCheck,
   TriangleAlert,
@@ -20,7 +21,7 @@ import {
   type InvitePreview,
 } from "@/lib/api/team";
 import { inviteTokenFrom } from "@/lib/invite-token";
-import { Brand } from "./shell";
+import { ChannelStatus, FIELD, LABEL, OraBrand, TEAL_BUTTON } from "./auth-onboarding-brand";
 import { EmailCodeForm } from "./email-code";
 import { DevSignIn } from "./dev-sign-in";
 
@@ -33,22 +34,22 @@ import { DevSignIn } from "./dev-sign-in";
 const descriptions: Record<string, { title: string; text: string; action: string }> = {
   "sign-in": {
     title: "Welcome back",
-    text: "Sign in with a one-time code sent to your email. No password needed.",
+    text: "Sign in to your OraOne front desk.",
     action: "Sign in",
   },
   "sign-up": {
-    title: "Create your OraOne account",
-    text: "Create your free account with a one-time email code. No password and no payment details needed.",
+    title: "Create your account",
+    text: "Set up your OraOne AI front desk in minutes.",
     action: "Create account",
   },
   "verify-email": {
-    title: "Verify your email",
-    text: "OraOne verifies your email with the same one-time code used to sign in. Request a code on the sign-in page and enter it there.",
+    title: "Check your email",
+    text: "OraOne verifies your email with the same 6-digit code used to sign in. Request a code on the sign-in page and enter it there.",
     action: "Go to sign in",
   },
   mfa: {
-    title: "A little extra security",
-    text: "OraOne does not use a separate authenticator step yet. Your emailed one-time code is the sign-in check.",
+    title: "Confirm it’s you",
+    text: "OraOne does not use a separate authenticator step yet. Your emailed 6-digit code is the sign-in check.",
     action: "Go to sign in",
   },
   callback: {
@@ -57,19 +58,19 @@ const descriptions: Record<string, { title: string; text: string; action: string
     action: "Return to sign in",
   },
   invitation: {
-    title: "You’re invited to OraOne",
+    title: "Join your workspace",
     text: "Review the invitation, then accept it to join the workspace. You must be signed in with the invited email address.",
     action: "Review invitation",
   },
   "session-expired": {
     title: "Your session has expired",
-    text: "Sign in again with a fresh email code to return to your workspace.",
+    text: "For your security, you were signed out after being away. Sign in again with a 6-digit email code.",
     action: "Sign in again",
   },
   error: {
-    title: "We couldn’t complete sign-in",
-    text: "Something interrupted sign-in and no session was created. Try again, or visit the help center.",
-    action: "Return to sign in",
+    title: "We couldn’t sign you in",
+    text: "That sign-in code or link didn’t work, and no session was created. Request a fresh 6-digit code to your email.",
+    action: "Try again",
   },
 };
 
@@ -147,15 +148,15 @@ function InvitationPanel() {
     return (
       <div className="grid gap-4">
         <p
-          className="flex items-start gap-2 rounded-xl border border-border bg-accent px-4 py-3 text-sm"
+          className="flex items-start gap-2 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]"
           role="status"
         >
-          <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <Check className="mt-0.5 size-4 shrink-0 text-[#0F5C54]" aria-hidden="true" />
           {accepted.message}
         </p>
         <Button
           type="button"
-          className="h-11 w-full text-[15px]"
+          className={`w-full ${TEAL_BUTTON}`}
           onClick={() => navigate({ to: "/studio", replace: true })}
         >
           Open your workspace
@@ -171,12 +172,12 @@ function InvitationPanel() {
   return (
     <form onSubmit={review} className="grid gap-4" noValidate>
       <div className="grid gap-1.5">
-        <label htmlFor="invite-token" className="text-sm font-medium">
+        <label htmlFor="invite-token" className={LABEL}>
           Invitation link or code
         </label>
         <input
           id="invite-token"
-          className="h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
+          className={FIELD}
           value={token}
           onChange={(e) => {
             setToken(e.target.value);
@@ -188,13 +189,13 @@ function InvitationPanel() {
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "invite-error" : "invite-hint"}
         />
-        <p id="invite-hint" className="text-sm text-muted-foreground">
+        <p id="invite-hint" className="text-sm text-[#3F4947]">
           Checking an invitation does not accept it. You confirm on the next step.
         </p>
       </div>
       {preview?.valid && (
         <div
-          className="grid gap-1 rounded-xl border border-border bg-accent px-4 py-3 text-sm"
+          className="grid gap-1 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm text-[#1B1C1A]"
           role="status"
         >
           <p>
@@ -208,7 +209,7 @@ function InvitationPanel() {
             .
           </p>
           {preview.email && (
-            <p className="text-muted-foreground">
+            <p className="text-[#3F4947]">
               Invitation sent to {preview.email}. Sign in with that address to accept.
             </p>
           )}
@@ -218,26 +219,26 @@ function InvitationPanel() {
         <p
           id="invite-error"
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          className="rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-2.5 text-sm font-medium text-[#93000A]"
         >
           {error}
         </p>
       )}
       {needsSignIn ? (
-        <Button asChild className="h-11 w-full text-[15px]">
+        <Button asChild className={`w-full ${TEAL_BUTTON}`}>
           <a href={signInHref}>
             Sign in to continue
             <ArrowRight aria-hidden="true" />
           </a>
         </Button>
       ) : preview?.valid ? (
-        <Button type="button" className="h-11 w-full text-[15px]" disabled={busy} onClick={accept}>
+        <Button type="button" className={`w-full ${TEAL_BUTTON}`} disabled={busy} onClick={accept}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           Accept invitation
           <ArrowRight aria-hidden="true" />
         </Button>
       ) : (
-        <Button type="submit" className="h-11 w-full text-[15px]" disabled={busy}>
+        <Button type="submit" className={`w-full ${TEAL_BUTTON}`} disabled={busy}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           Check invitation
           <ArrowRight aria-hidden="true" />
@@ -247,6 +248,15 @@ function InvitationPanel() {
   );
 }
 
+const badges: Record<string, string> = {
+  "verify-email": "Email verification",
+  mfa: "Extra verification",
+  callback: "Passwordless account",
+  invitation: "Team invitation",
+  "session-expired": "Session ended",
+  error: "Sign-in problem",
+};
+
 export function AuthPage({ title, pagePath }: { title: string; pagePath: string }) {
   const mode = pagePath.split("/").at(-1) || "sign-in";
   const content = descriptions[mode] || {
@@ -255,122 +265,105 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
     action: "Continue",
   };
   const isCodeMode = mode === "sign-in" || mode === "sign-up";
+  const isSignIn = mode === "sign-in";
   return (
-    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[1.05fr_1fr]">
+    <div className="flex min-h-dvh flex-col bg-[#FBF9F6] text-[#1B1C1A]">
       <a
         href="#auth-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:font-medium focus:text-primary-foreground focus:outline-none"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[#0F5C54] focus:px-4 focus:py-2 focus:font-medium focus:text-white focus:outline-none"
       >
         Skip to sign-in form
       </a>
-      <aside
-        aria-label="OraOne workspace"
-        className="relative hidden flex-col justify-between gap-10 overflow-hidden border-r border-border bg-muted p-10 text-foreground lg:flex xl:p-14"
-      >
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
         <Link
           to="/"
           aria-label="OraOne home"
-          className="w-fit rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
         >
-          <Brand />
+          <OraBrand />
         </Link>
-        <div className="grid max-w-xl gap-5">
-          <span className="text-xs font-semibold tracking-[0.14em] text-brand-strong uppercase">
-            Your OraOne workspace
-          </span>
-          <h2 className="text-4xl leading-[1.08] font-semibold tracking-[-0.035em] xl:text-5xl">
-            More context.
-            <br />
-            Better conversations.
-          </h2>
-          <p className="max-w-md text-base leading-relaxed text-muted-foreground">
-            Your customers, knowledge and team. One place to bring it all together.
-          </p>
-          <ul className="grid gap-2 text-sm">
-            {[
-              "Assistants that answer from your own knowledge",
-              "Inbox, leads and escalations in one studio",
-              "Passwordless sign-in — no password to leak",
-            ].map((line) => (
-              <li key={line} className="flex items-start gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-brand-strong" aria-hidden="true" />
-                {line}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-sm text-muted-foreground">© 2026 OraOne</p>
-      </aside>
-
-      <div className="flex min-w-0 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-4 sm:px-8 lg:border-b-0 lg:bg-transparent">
-          <Link
-            to="/"
-            aria-label="OraOne home"
-            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:invisible"
-          >
-            <Brand />
-          </Link>
-          <Link
-            to="/help"
-            className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Need help?
-            <ArrowUpRight className="size-4" aria-hidden="true" />
-          </Link>
-        </header>
-        <main
-          id="auth-main"
-          tabIndex={-1}
-          className="mx-auto grid w-full max-w-md flex-1 content-center gap-4 px-5 py-10 outline-none sm:px-8"
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#1B1C1A] outline-none hover:text-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
         >
-          <div className="grid gap-5 rounded-xl border border-border bg-card p-6 shadow-[var(--shadow)] sm:p-8">
-            <span
-              className="grid size-11 place-items-center rounded-lg bg-brand-soft text-brand-strong"
-              aria-hidden="true"
-            >
-              {mode === "error" ? (
-                <TriangleAlert className="size-5" />
-              ) : mode === "invitation" ? (
-                <Users className="size-5" />
-              ) : mode === "verify-email" ? (
-                <Mail className="size-5" />
-              ) : mode === "sign-in" || mode === "session-expired" ? (
-                <LockKeyhole className="size-5" />
-              ) : (
-                <ShieldCheck className="size-5" />
-              )}
-            </span>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to Home
+        </Link>
+      </header>
+
+      <main
+        id="auth-main"
+        tabIndex={-1}
+        className={`mx-auto grid w-full flex-1 content-center gap-6 px-5 pb-10 outline-none sm:px-8 ${
+          isSignIn ? "max-w-6xl lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-14" : "max-w-md"
+        }`}
+      >
+        {isSignIn && (
+          <figure className="relative overflow-hidden rounded-2xl">
+            <img
+              src="/media/photos/shop-owner-customer.webp"
+              alt="A business owner welcoming a customer at the front desk"
+              className="h-44 w-full object-cover sm:h-56 lg:h-[540px]"
+              loading="eager"
+            />
+            <figcaption className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-medium text-[#0F5C54] shadow-sm">
+              <span className="size-2 rounded-full bg-[#0F5C54]" aria-hidden="true" />
+              Website AI chat live today
+            </figcaption>
+          </figure>
+        )}
+
+        <div className="grid gap-5">
+          <section className="grid gap-5 rounded-2xl border border-[#E4E2DF] bg-white p-6 shadow-[0_2px_8px_rgba(28,36,34,0.04),0_1px_2px_rgba(28,36,34,0.03)] sm:p-8">
+            {!isCodeMode && (
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E6F4EF] px-3 py-1 text-xs font-semibold text-[#0F5C54]">
+                {mode === "error" ? (
+                  <TriangleAlert className="size-3.5" aria-hidden="true" />
+                ) : mode === "session-expired" ? (
+                  <Clock3 className="size-3.5" aria-hidden="true" />
+                ) : mode === "invitation" ? (
+                  <Users className="size-3.5" aria-hidden="true" />
+                ) : mode === "verify-email" ? (
+                  <Mail className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                )}
+                {badges[mode] ?? "OraOne account"}
+              </span>
+            )}
             <div className="grid gap-2">
-              <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">
+              <h1 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">
                 {content.title}
               </h1>
-              <p className="leading-relaxed text-muted-foreground">{content.text}</p>
+              <p className="leading-relaxed text-[#3F4947]">{content.text}</p>
             </div>
             {isCodeMode ? (
               <>
                 <EmailCodeForm mode={mode} />
-                {mode === "sign-in" && import.meta.env.DEV ? <DevSignIn /> : null}
+                {isSignIn && import.meta.env.DEV ? <DevSignIn /> : null}
               </>
             ) : mode === "invitation" ? (
               <InvitationPanel />
             ) : (
-              <Button asChild className="h-11 w-full text-[15px]">
-                <Link to="/auth/sign-in">
-                  {content.action}
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
+              <>
+                {(mode === "verify-email" || mode === "callback") && <ChannelStatus />}
+                <Button asChild className={`w-full ${TEAL_BUTTON}`}>
+                  <Link to="/auth/sign-in">
+                    {content.action}
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </>
             )}
-            <div className="text-sm text-muted-foreground">
-              {mode === "sign-in" ? (
+            <p className="text-center text-sm text-[#3F4947]">
+              {isSignIn ? (
                 <>
                   New to OraOne?{" "}
                   <Link
                     to="/auth/sign-up"
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-semibold text-[#0F5C54] underline-offset-4 hover:underline"
                   >
-                    Create a free account
+                    Create an account
                   </Link>
                 </>
               ) : (
@@ -378,44 +371,63 @@ export function AuthPage({ title, pagePath }: { title: string; pagePath: string 
                   Already have an account?{" "}
                   <Link
                     to="/auth/sign-in"
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-semibold text-[#0F5C54] underline-offset-4 hover:underline"
                   >
                     Sign in
                   </Link>
                 </>
               )}
+            </p>
+            <div className="border-t border-[#E4E2DF] pt-4">
+              <p className="text-center text-[13px] leading-relaxed text-[#3F4947]">
+                Passwordless email sign-in • Website AI chat live today • WhatsApp &amp; voice calls
+                coming soon
+              </p>
+              {isSignIn && (
+                <p className="mt-2 text-center text-[13px] text-[#3F4947]">
+                  Need help signing in? OraOne has no password to reset — request a fresh code
+                  above, or{" "}
+                  <Link
+                    to="/help"
+                    className="font-medium text-[#0F5C54] underline-offset-4 hover:underline"
+                  >
+                    visit the help center
+                  </Link>
+                  .
+                </p>
+              )}
             </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card p-4 text-sm">
-            <span className="text-muted-foreground">
-              Just looking? The sample workspace needs no account.
-            </span>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/app">
-                Explore sample workspace
-                <ArrowUpRight aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        </main>
-        <footer className="flex items-center justify-between gap-3 px-5 py-4 text-sm text-muted-foreground sm:px-8">
-          <span className="lg:invisible">© 2026 OraOne</span>
-          <div className="flex gap-4">
+          </section>
+          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-[#3F4947]">
+            <span>Just looking?</span>
             <Link
-              to="/privacy"
-              className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              to="/app"
+              className="inline-flex items-center gap-1 font-semibold text-[#0F5C54] underline-offset-4 hover:underline"
             >
-              Privacy
+              Explore the sample workspace
+              <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
-            <Link
-              to="/terms"
-              className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Terms
-            </Link>
-          </div>
-        </footer>
-      </div>
+          </p>
+        </div>
+      </main>
+
+      <footer className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 pb-6 text-sm text-[#3F4947] sm:px-8">
+        <span>© 2026 OraOne</span>
+        <div className="flex gap-4">
+          <Link
+            to="/privacy"
+            className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
+          >
+            Privacy
+          </Link>
+          <Link
+            to="/terms"
+            className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50"
+          >
+            Terms
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

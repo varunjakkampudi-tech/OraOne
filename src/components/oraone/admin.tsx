@@ -130,6 +130,10 @@ export function AdminPage({
           <ArrowUpRight />
         </Link>
       </Button>
+      <div className="admin-sidebar-foot">
+        <strong>Admin Console</strong>
+        Internal Operations
+      </div>
     </aside>
   );
   return (
@@ -188,12 +192,12 @@ export function AdminPage({
                     : `Review ${title.toLowerCase()} across the OraOne platform.`}
               </p>
             </div>
-            {!verified && (
-              <Button disabled variant="outline">
+            <Button asChild variant="outline">
+              <Link to="/admin/monitoring">
                 <SlidersHorizontal />
-                Manage unavailable
-              </Button>
-            )}
+                System health
+              </Link>
+            </Button>
           </div>
           {!verified && (
             <div className="admin-access-notice">

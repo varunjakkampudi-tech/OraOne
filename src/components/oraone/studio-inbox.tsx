@@ -8,6 +8,7 @@ import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
+import { OraCore } from "./studio-core";
 import {
   CHANNEL_FILTERS,
   CONVERSATION_STATUSES,
@@ -63,193 +64,195 @@ export function InboxPage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Conversations"
-        description="Conversations with your assistants. Open one to reply as your team, or close it when it is handled."
-        live={live}
-      />
-      <ProductGuide
-        whatItDoes="Shows conversations your assistants have had with customers, from every channel. You can search them, filter by channel or status, and reply from the conversation."
-        needs={[
-          "Each channel you use must be connected. Until it is, its messages will not arrive here.",
-          "For website chats, the chat widget must be installed on your website.",
-          "WhatsApp, Instagram, SMS, and voice each need their account set up before they can connect.",
-        ]}
-        terms={[
-          { term: "Website", meaning: "Chats from the chat widget on your website." },
-          { term: "WhatsApp", meaning: "Messages from customers on WhatsApp." },
-          { term: "Instagram", meaning: "Direct messages sent to your Instagram account." },
-          {
-            term: "Voice",
-            meaning: "Conversations from phone calls answered by your voice assistant.",
-          },
-          { term: "SMS", meaning: "Text messages sent to your business phone number." },
-          { term: "Email", meaning: "Conversations that start with an email to your business." },
-          { term: "Telegram", meaning: "Messages from Telegram." },
-          {
-            term: "Connected",
-            meaning: "The channel's account is linked and set up for your business.",
-          },
-        ]}
-        termsHeading="Channels and status"
-      />
-      {error && (
-        <div className="mt-4">
-          <ErrorNotice
-            message={`${error} Check your connection and try again.`}
-            onRetry={() => setReloadKey((k) => k + 1)}
-          />
-        </div>
-      )}
-      <form
-        className="mt-6 flex flex-wrap items-end gap-3"
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSubmittedQuery(query.trim());
-        }}
-      >
-        <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
-          <label htmlFor="inbox-search">Search conversations</label>
-          <input
-            id="inbox-search"
-            type="search"
-            className={FIELD_CLASS}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Title or words in a message"
-            maxLength={200}
-          />
-        </div>
-        <Button type="submit" variant="outline">
-          <Search aria-hidden="true" />
-          Search
-        </Button>
-        <div className="grid gap-1 text-sm">
-          <label htmlFor="inbox-channel">Filter by channel</label>
-          <select
-            id="inbox-channel"
-            className={FIELD_CLASS}
-            value={channelFilter}
-            onChange={(e) => setChannelFilter(e.target.value)}
-          >
-            <option value="">All channels</option>
-            {CHANNEL_FILTERS.map((key) => (
-              <option key={key} value={key}>
-                {CHANNEL_LABEL[key]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-1 text-sm">
-          <label htmlFor="inbox-status">Filter by status</label>
-          <select
-            id="inbox-status"
-            className={FIELD_CLASS}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All statuses</option>
-            {CONVERSATION_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {filtering && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setQuery("");
-              setSubmittedQuery("");
-              setChannelFilter("");
-              setStatusFilter("");
-            }}
-          >
-            Clear search and filters
-          </Button>
+      <OraCore>
+        <PageHeader
+          title="Conversations"
+          description="Conversations with your assistants. Open one to reply as your team, or close it when it is handled."
+          live={live}
+        />
+        <ProductGuide
+          whatItDoes="Shows conversations your assistants have had with customers, from every channel. You can search them, filter by channel or status, and reply from the conversation."
+          needs={[
+            "Each channel you use must be connected. Until it is, its messages will not arrive here.",
+            "For website chats, the chat widget must be installed on your website.",
+            "WhatsApp, Instagram, SMS, and voice each need their account set up before they can connect.",
+          ]}
+          terms={[
+            { term: "Website", meaning: "Chats from the chat widget on your website." },
+            { term: "WhatsApp", meaning: "Messages from customers on WhatsApp." },
+            { term: "Instagram", meaning: "Direct messages sent to your Instagram account." },
+            {
+              term: "Voice",
+              meaning: "Conversations from phone calls answered by your voice assistant.",
+            },
+            { term: "SMS", meaning: "Text messages sent to your business phone number." },
+            { term: "Email", meaning: "Conversations that start with an email to your business." },
+            { term: "Telegram", meaning: "Messages from Telegram." },
+            {
+              term: "Connected",
+              meaning: "The channel's account is linked and set up for your business.",
+            },
+          ]}
+          termsHeading="Channels and status"
+        />
+        {error && (
+          <div className="mt-4">
+            <ErrorNotice
+              message={`${error} Check your connection and try again.`}
+              onRetry={() => setReloadKey((k) => k + 1)}
+            />
+          </div>
         )}
-      </form>
-      <div className="mt-5">
-        {conversations === null && !error ? (
-          <ListSkeleton rows={3} label="Loading conversations…" />
-        ) : conversations && conversations.length === 0 && !filtering ? (
-          <EmptyState
-            title="No conversations yet."
-            action={
-              <Button asChild variant="outline">
-                <Link to="/studio/assistants">Go to assistants</Link>
-              </Button>
-            }
-          >
-            Test an assistant to start one.
-          </EmptyState>
-        ) : conversations && visibleConversations.length === 0 ? (
-          <EmptyState
-            title="No conversations match."
-            action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setQuery("");
-                  setSubmittedQuery("");
-                  setChannelFilter("");
-                  setStatusFilter("");
-                }}
-              >
-                Clear search and filters
-              </Button>
-            }
-          >
-            Try different search words, or clear the search and filters to see every conversation.
-          </EmptyState>
-        ) : conversations ? (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground" role="status">
-              {visibleConversations.length} conversation
-              {visibleConversations.length === 1 ? "" : "s"}
-              {submittedQuery ? ` matching “${submittedQuery}”` : ""}
-              {conversations.length >= 100
-                ? " · showing the 100 most recent — search to find older ones"
-                : ""}
-            </p>
-            <ul className="grid grid-cols-1 gap-2" aria-label="Conversations">
-              {visibleConversations.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    to="/studio/inbox/$conversationId"
-                    params={{ conversationId: c.id }}
-                    className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
-                        {c.title || "Untitled conversation"}
-                      </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                        <span className="rounded-full bg-muted px-2 py-0.5">
-                          {channelLabel(c.channel)}
-                        </span>
-                        <span className="rounded-full bg-muted px-2 py-0.5 capitalize">
-                          {c.status}
-                        </span>
-                        <time dateTime={c.last_message_at ?? c.updated_at}>
-                          {when(c.last_message_at ?? c.updated_at)}
-                        </time>
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="size-5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
+        <form
+          className="mt-6 flex flex-wrap items-end gap-3"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmittedQuery(query.trim());
+          }}
+        >
+          <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
+            <label htmlFor="inbox-search">Search conversations</label>
+            <input
+              id="inbox-search"
+              type="search"
+              className={FIELD_CLASS}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Title or words in a message"
+              maxLength={200}
+            />
+          </div>
+          <Button type="submit" variant="outline">
+            <Search aria-hidden="true" />
+            Search
+          </Button>
+          <div className="grid gap-1 text-sm">
+            <label htmlFor="inbox-channel">Filter by channel</label>
+            <select
+              id="inbox-channel"
+              className={FIELD_CLASS}
+              value={channelFilter}
+              onChange={(e) => setChannelFilter(e.target.value)}
+            >
+              <option value="">All channels</option>
+              {CHANNEL_FILTERS.map((key) => (
+                <option key={key} value={key}>
+                  {CHANNEL_LABEL[key]}
+                </option>
               ))}
-            </ul>
-          </>
-        ) : null}
-      </div>
+            </select>
+          </div>
+          <div className="grid gap-1 text-sm">
+            <label htmlFor="inbox-status">Filter by status</label>
+            <select
+              id="inbox-status"
+              className={FIELD_CLASS}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">All statuses</option>
+              {CONVERSATION_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {filtering && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setQuery("");
+                setSubmittedQuery("");
+                setChannelFilter("");
+                setStatusFilter("");
+              }}
+            >
+              Clear search and filters
+            </Button>
+          )}
+        </form>
+        <div className="mt-5">
+          {conversations === null && !error ? (
+            <ListSkeleton rows={3} label="Loading conversations…" />
+          ) : conversations && conversations.length === 0 && !filtering ? (
+            <EmptyState
+              title="No conversations yet."
+              action={
+                <Button asChild variant="outline">
+                  <Link to="/studio/assistants">Go to assistants</Link>
+                </Button>
+              }
+            >
+              Test an assistant to start one.
+            </EmptyState>
+          ) : conversations && visibleConversations.length === 0 ? (
+            <EmptyState
+              title="No conversations match."
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setSubmittedQuery("");
+                    setChannelFilter("");
+                    setStatusFilter("");
+                  }}
+                >
+                  Clear search and filters
+                </Button>
+              }
+            >
+              Try different search words, or clear the search and filters to see every conversation.
+            </EmptyState>
+          ) : conversations ? (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground" role="status">
+                {visibleConversations.length} conversation
+                {visibleConversations.length === 1 ? "" : "s"}
+                {submittedQuery ? ` matching “${submittedQuery}”` : ""}
+                {conversations.length >= 100
+                  ? " · showing the 100 most recent — search to find older ones"
+                  : ""}
+              </p>
+              <ul className="grid grid-cols-1 gap-2" aria-label="Conversations">
+                {visibleConversations.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      to="/studio/inbox/$conversationId"
+                      params={{ conversationId: c.id }}
+                      className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">
+                          {c.title || "Untitled conversation"}
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                          <span className="rounded-full bg-muted px-2 py-0.5">
+                            {channelLabel(c.channel)}
+                          </span>
+                          <span className="rounded-full bg-muted px-2 py-0.5 capitalize">
+                            {c.status}
+                          </span>
+                          <time dateTime={c.last_message_at ?? c.updated_at}>
+                            {when(c.last_message_at ?? c.updated_at)}
+                          </time>
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="size-5 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      </OraCore>
     </StudioFrame>
   );
 }

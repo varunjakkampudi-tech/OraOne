@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { LockKeyhole } from "lucide-react";
 import { adminErrorMessage, type LoadState } from "./admin-live-helpers";
 import { Button } from "@/components/ui/button";
+import { EmptyState, FeedbackBanner, LoadingButtonLabel, SkeletonCards } from "./system-states";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,27 +36,15 @@ export function Panel<T>({
     <section className="admin-section" aria-busy={state.kind === "loading"}>
       <h2>{title}</h2>
       <p className="admin-table-summary">{summary}</p>
-      {state.kind === "loading" && (
-        <p className="text-sm text-muted-foreground">Loading from the platform API…</p>
-      )}
-      {state.kind === "error" && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.message}
-        </p>
-      )}
+      {state.kind === "loading" && <SkeletonCards label={`Loading ${title}`} />}
+      {state.kind === "error" && <FeedbackBanner kind="error">{state.message}</FeedbackBanner>}
       {state.kind === "ready" && children(state.data)}
     </section>
   );
 }
 
 export function Empty({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="admin-empty">
-      <LockKeyhole />
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </div>
-  );
+  return <EmptyState title={title}>{text}</EmptyState>;
 }
 
 /** Honest state for admin pages the backend has no endpoint for yet. */
@@ -76,8 +64,10 @@ export function AdminNeedsSetup({
       <h2>{title}</h2>
       <Empty title="Not connected yet" text={text} />
       {linkTo && linkLabel ? (
-        <p>
-          <Link to={linkTo}>{linkLabel}</Link>
+        <p style={{ marginTop: 18 }}>
+          <Link to={linkTo} className="ora-state__btn">
+            {linkLabel}
+          </Link>
         </p>
       ) : null}
     </section>
@@ -166,11 +156,7 @@ export function ConfirmWrite({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FeedbackBanner kind="error">{error}</FeedbackBanner>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction
@@ -193,7 +179,7 @@ export function ConfirmWrite({
                 .finally(() => setBusy(false));
             }}
           >
-            {busy ? "Saving…" : confirmLabel}
+            {busy ? <LoadingButtonLabel>Saving…</LoadingButtonLabel> : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

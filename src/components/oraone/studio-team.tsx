@@ -16,6 +16,7 @@ import {
 import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 
 // Live team screen under /studio. Members and invitations belong to the
 // organization. Role changes and removals are enforced by the API; a refused
@@ -159,228 +160,231 @@ export function TeamPage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Team"
-        description="People in your organization and the invitations waiting for a response."
-        live={live}
-      />
-      {loadError && (
-        <div className="mt-4">
-          <ErrorNotice
-            message={`${loadError} Check your connection and try again.`}
-            onRetry={() => setReloadKey((k) => k + 1)}
-          />
-        </div>
-      )}
-      {actionError && (
-        <div className="mt-4">
-          <Notice kind="error">{actionError}</Notice>
-        </div>
-      )}
-
-      <section className="mt-5" aria-labelledby="invite-heading">
-        <h2 id="invite-heading" className="text-xl font-semibold">
-          Invite a teammate
-        </h2>
-        <form
-          onSubmit={sendInvite}
-          className="mt-3 grid max-w-2xl gap-3 sm:flex sm:flex-wrap sm:items-end"
-        >
-          <label className="grid min-w-0 gap-1 text-sm sm:flex-1">
-            Email address
-            <input
-              type="email"
-              required
-              placeholder="teammate@company.com"
-              className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+      <GrowthPage>
+        <PageHeader
+          title="Team"
+          description="Invite your team by email. Owners manage everything, managers reply to customers, and staff see only what they need."
+          live={live}
+        />
+        {loadError && (
+          <div className="mt-4">
+            <ErrorNotice
+              message={`${loadError} Check your connection and try again.`}
+              onRetry={() => setReloadKey((k) => k + 1)}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Role
-            <select
-              className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-              value={role}
-              onChange={(e) => setRole(e.target.value as TeamRole)}
-            >
-              {TEAM_ROLES.filter((r) => r !== "owner").map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_NAME[r]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" disabled={inviting || !email.trim()} className="w-full sm:w-auto">
-            {inviting ? "Sending…" : "Send invitation"}
-          </Button>
-        </form>
-        {inviteError && (
-          <div className="mt-3 max-w-2xl">
-            <Notice kind="error">{inviteError}</Notice>
           </div>
         )}
-        {created && (
-          <div className="mt-3 max-w-2xl" role="status">
-            <Notice>
-              Invitation created for {created.email}.
-              {created.invite_url ? (
-                <>
-                  {" "}
-                  Share this link: <InviteLink url={created.invite_url} />
-                </>
-              ) : null}
-            </Notice>
+        {actionError && (
+          <div className="mt-4">
+            <Notice kind="error">{actionError}</Notice>
           </div>
         )}
-      </section>
 
-      <section className="mt-6" aria-labelledby="members-heading">
-        <h2 id="members-heading" className="text-xl font-semibold">
-          Members
-        </h2>
-        <div className="mt-3">
-          {members === null && !loadError ? (
-            <ListSkeleton rows={2} label="Loading members…" />
-          ) : members && members.length === 0 ? (
-            <EmptyState title="No members yet." />
-          ) : members ? (
-            <ul className="grid gap-3" aria-labelledby="members-heading">
-              {members.map((m) => {
-                const who = m.full_name || m.email;
-                const isPending = pending?.id === m.id;
-                const busy = busyId === m.id;
-                return (
-                  <li
-                    key={m.id}
-                    className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start shadow-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {who}
-                        {m.is_you && (
-                          <span className="font-normal text-muted-foreground"> (you)</span>
+        <section className="mt-5" aria-labelledby="invite-heading">
+          <h2 id="invite-heading" className="text-xl font-semibold">
+            Invite a teammate
+          </h2>
+          <form
+            onSubmit={sendInvite}
+            className="mt-3 grid max-w-2xl gap-3 sm:flex sm:flex-wrap sm:items-end"
+          >
+            <label className="grid min-w-0 gap-1 text-sm sm:flex-1">
+              Email address
+              <input
+                type="email"
+                required
+                placeholder="teammate@company.com"
+                className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              Role
+              <select
+                className="rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
+                value={role}
+                onChange={(e) => setRole(e.target.value as TeamRole)}
+              >
+                {TEAM_ROLES.filter((r) => r !== "owner").map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_NAME[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" disabled={inviting || !email.trim()} className="w-full sm:w-auto">
+              {inviting ? "Sending…" : "Send invitation"}
+            </Button>
+          </form>
+          {inviteError && (
+            <div className="mt-3 max-w-2xl">
+              <Notice kind="error">{inviteError}</Notice>
+            </div>
+          )}
+          {created && (
+            <div className="mt-3 max-w-2xl" role="status">
+              <Notice>
+                Invitation created for {created.email}.
+                {created.invite_url ? (
+                  <>
+                    {" "}
+                    Share this link: <InviteLink url={created.invite_url} />
+                  </>
+                ) : null}
+              </Notice>
+            </div>
+          )}
+        </section>
+
+        <section className="mt-6" aria-labelledby="members-heading">
+          <h2 id="members-heading" className="text-xl font-semibold">
+            Members
+          </h2>
+          <div className="mt-3">
+            {members === null && !loadError ? (
+              <ListSkeleton rows={2} label="Loading members…" />
+            ) : members && members.length === 0 ? (
+              <EmptyState title="No members yet." />
+            ) : members ? (
+              <ul className="grid gap-3" aria-labelledby="members-heading">
+                {members.map((m) => {
+                  const who = m.full_name || m.email;
+                  const isPending = pending?.id === m.id;
+                  const busy = busyId === m.id;
+                  return (
+                    <li
+                      key={m.id}
+                      className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start shadow-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">
+                          {who}
+                          {m.is_you && (
+                            <span className="font-normal text-muted-foreground"> (you)</span>
+                          )}
+                        </p>
+                        {m.full_name && (
+                          <p className="truncate text-sm text-muted-foreground">{m.email}</p>
                         )}
-                      </p>
-                      {m.full_name && (
-                        <p className="truncate text-sm text-muted-foreground">{m.email}</p>
-                      )}
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Joined {when(m.joined_at)} · Last sign-in {when(m.last_login_at)}
-                      </p>
-                    </div>
-                    <div className="grid gap-2 sm:justify-items-end">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label htmlFor={`role-${m.id}`} className="text-sm text-muted-foreground">
-                          Role
-                        </label>
-                        <select
-                          id={`role-${m.id}`}
-                          className="rounded-md border border-input bg-background px-2 py-1.5 text-base sm:text-sm"
-                          value={m.role}
-                          disabled={busy}
-                          onChange={(e) => {
-                            const next = e.target.value as TeamRole;
-                            if (next !== m.role) setPending({ kind: "role", id: m.id, role: next });
-                          }}
-                        >
-                          {TEAM_ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_NAME[r]}
-                            </option>
-                          ))}
-                        </select>
-                        {!m.is_you && !isPending && (
-                          <Button
-                            variant="outline"
-                            size="sm"
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Joined {when(m.joined_at)} · Last sign-in {when(m.last_login_at)}
+                        </p>
+                      </div>
+                      <div className="grid gap-2 sm:justify-items-end">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label htmlFor={`role-${m.id}`} className="text-sm text-muted-foreground">
+                            Role
+                          </label>
+                          <select
+                            id={`role-${m.id}`}
+                            className="rounded-md border border-input bg-background px-2 py-1.5 text-base sm:text-sm"
+                            value={m.role}
                             disabled={busy}
-                            aria-label={`Remove ${who} from your team`}
-                            onClick={() => setPending({ kind: "remove", id: m.id })}
+                            onChange={(e) => {
+                              const next = e.target.value as TeamRole;
+                              if (next !== m.role)
+                                setPending({ kind: "role", id: m.id, role: next });
+                            }}
                           >
-                            Remove
-                          </Button>
+                            {TEAM_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {ROLE_NAME[r]}
+                              </option>
+                            ))}
+                          </select>
+                          {!m.is_you && !isPending && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              aria-label={`Remove ${who} from your team`}
+                              onClick={() => setPending({ kind: "remove", id: m.id })}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                        {isPending && pending?.kind === "role" && (
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span>
+                              Change {who} to {ROLE_NAME[pending.role]}?
+                            </span>
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => changeRole(m, pending.role)}
+                            >
+                              Change to {ROLE_NAME[pending.role]}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setPending(null)}>
+                              Keep as {roleName(m.role)}
+                            </Button>
+                          </div>
+                        )}
+                        {isPending && pending?.kind === "remove" && (
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span>Remove {who} from your organization?</span>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => remove(m)}
+                            >
+                              Remove member
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setPending(null)}>
+                              Keep member
+                            </Button>
+                          </div>
                         )}
                       </div>
-                      {isPending && pending?.kind === "role" && (
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                          <span>
-                            Change {who} to {ROLE_NAME[pending.role]}?
-                          </span>
-                          <Button
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => changeRole(m, pending.role)}
-                          >
-                            Change to {ROLE_NAME[pending.role]}
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => setPending(null)}>
-                            Keep as {roleName(m.role)}
-                          </Button>
-                        </div>
-                      )}
-                      {isPending && pending?.kind === "remove" && (
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                          <span>Remove {who} from your organization?</span>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => remove(m)}
-                          >
-                            Remove member
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => setPending(null)}>
-                            Keep member
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-        </div>
-      </section>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        </section>
 
-      <section className="mt-6" aria-labelledby="pending-heading">
-        <h2 id="pending-heading" className="text-xl font-semibold">
-          Pending invitations
-        </h2>
-        <div className="mt-3">
-          {invites === null && !loadError ? (
-            <ListSkeleton rows={1} label="Loading invitations…" />
-          ) : pendingInvites.length === 0 ? (
-            <p className="text-muted-foreground">No pending invitations.</p>
-          ) : (
-            <ul className="grid gap-2" aria-label="Pending invitations">
-              {pendingInvites.map((inv) => (
-                <li
-                  key={inv.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm"
-                >
-                  <span className="min-w-0 break-all">
-                    <span className="font-medium">{inv.email}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {roleName(inv.role)} · expires {when(inv.expires_at)}
-                    </span>
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busyId === inv.id}
-                    aria-label={`Cancel invitation for ${inv.email}`}
-                    onClick={() => cancelInvite(inv)}
+        <section className="mt-6" aria-labelledby="pending-heading">
+          <h2 id="pending-heading" className="text-xl font-semibold">
+            Pending invitations
+          </h2>
+          <div className="mt-3">
+            {invites === null && !loadError ? (
+              <ListSkeleton rows={1} label="Loading invitations…" />
+            ) : pendingInvites.length === 0 ? (
+              <p className="text-muted-foreground">No pending invitations.</p>
+            ) : (
+              <ul className="grid gap-2" aria-label="Pending invitations">
+                {pendingInvites.map((inv) => (
+                  <li
+                    key={inv.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm"
                   >
-                    Cancel invitation
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+                    <span className="min-w-0 break-all">
+                      <span className="font-medium">{inv.email}</span>
+                      <span className="block text-sm text-muted-foreground">
+                        {roleName(inv.role)} · expires {when(inv.expires_at)}
+                      </span>
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === inv.id}
+                      aria-label={`Cancel invitation for ${inv.email}`}
+                      onClick={() => cancelInvite(inv)}
+                    >
+                      Cancel invitation
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </GrowthPage>
     </StudioFrame>
   );
 }

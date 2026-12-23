@@ -28,6 +28,7 @@ import {
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 import {
@@ -289,177 +290,182 @@ export function WorkflowsPage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Workflows"
-        description="Repeatable steps that run in order when their trigger fires."
-        live={live}
-        action={
-          workspace.id ? (
-            <Button
-              variant="outline"
-              aria-expanded={creating}
-              onClick={() => {
-                setCreating((open) => !open);
-                setFormError("");
-              }}
-            >
-              {creating ? "Close new workflow form" : "New workflow"}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <ProductGuide
-        whatItDoes="A workflow is a list of steps that run in order each time its trigger fires. Steps can wait, send a message, create a task or check a condition. Each run records what every step did and why."
-        needs={[
-          "A workspace. New workflows are saved as drafts and do nothing until you turn them on.",
-          "Messaging set up for the channel a Send a message step uses. A step that cannot send records the reason.",
-          "Messages still respect consent and calling hours: a contact who has not said yes is not messaged, and no message goes out between 21:00 and 08:00 in the contact's time zone.",
-        ]}
-        terms={[
-          { term: "On", meaning: "The workflow runs when its trigger fires." },
-          {
-            term: "Off",
-            meaning: "The workflow does not run. Its steps and run history are kept.",
-          },
-          { term: "Draft", meaning: "Saved but not turned on yet." },
-          {
-            term: "Skipped step",
-            meaning:
-              "The step chose not to act, for example because consent does not allow a message.",
-          },
-          { term: "Failed step", meaning: "The step could not do its work. The reason is shown." },
-        ]}
-        termsHeading="Key terms"
-      />
-
-      {workspace.error && (
-        <div className="mt-6">
-          <Notice kind="error">{workspace.error}</Notice>
-        </div>
-      )}
-      {workspace.loaded && !workspace.id && !workspace.error && (
-        <p className="mt-6 text-muted-foreground">
-          Create a workspace to start building workflows.
-        </p>
-      )}
-
-      {creating && workspace.id && (
-        <WorkflowCreateForm
-          draftName={draftName}
-          setDraftName={setDraftName}
-          trigger={trigger}
-          setTrigger={setTrigger}
-          every={every}
-          setEvery={setEvery}
-          drafts={drafts}
-          patchDraft={patchDraft}
-          addDraft={addDraft}
-          removeDraft={removeDraft}
-          submitting={submitting}
-          formError={formError}
-          submitWorkflow={submitWorkflow}
-          setCreating={setCreating}
-          resetForm={resetForm}
-        />
-      )}
-
-      {listError && (
-        <div className="mt-4">
-          <ErrorNotice
-            message={listError}
-            onRetry={workspace.id ? () => setListKey((k) => k + 1) : undefined}
-          />
-        </div>
-      )}
-
-      <div className="mt-5 grid gap-5">
-        <section aria-labelledby="workflows-heading">
-          <h2 id="workflows-heading" className="text-lg font-semibold">
-            Your workflows
-          </h2>
-          <div className="mt-3">
-            {workflows === null && !listError && workspace.id ? (
-              <ListSkeleton rows={3} label="Loading workflows…" />
-            ) : workflows && workflows.length === 0 ? (
-              <EmptyState
-                title="No workflows yet."
-                action={
-                  workspace.id && !creating ? (
-                    <Button variant="outline" onClick={() => setCreating(true)}>
-                      New workflow
-                    </Button>
-                  ) : undefined
-                }
+      <GrowthPage>
+        <PageHeader
+          title="Workflows"
+          description="Simple automations in plain words: when something happens, OraOne does the next step for you — like alerting you about a new lead or asking for a review after a visit."
+          live={live}
+          action={
+            workspace.id ? (
+              <Button
+                variant="outline"
+                aria-expanded={creating}
+                onClick={() => {
+                  setCreating((open) => !open);
+                  setFormError("");
+                }}
               >
-                A workflow chains steps such as waiting, sending a message or creating a task.
-              </EmptyState>
-            ) : workflows ? (
-              <>
-                <ul className="grid gap-2" aria-label="Workflows">
-                  {workflows.map((workflow) => {
-                    const selected = workflow.id === selectedId;
-                    return (
-                      <li key={workflow.id}>
-                        <button
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setSelectedId(workflow.id)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium">{workflow.name}</span>
-                            <span className="mt-1 block text-sm text-muted-foreground">
-                              {triggerLabel(workflow.trigger_type, workflow.trigger_config)}
-                              {" · "}
-                              {workflow.last_run_at
-                                ? `Last run ${when(workflow.last_run_at)}`
-                                : "Never run"}
-                            </span>
-                          </span>
-                          <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-sm">
-                            {workflowStatusLabel(workflow.status)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {total > workflows.length && (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    Showing the newest {workflows.length} of {total} workflows.
-                  </p>
-                )}
-              </>
-            ) : null}
-          </div>
-        </section>
+                {creating ? "Close new workflow form" : "New workflow"}
+              </Button>
+            ) : undefined
+          }
+        />
 
-        {selectedId && (
-          <WorkflowDetailSection
+        <ProductGuide
+          whatItDoes="A workflow is a list of steps that run in order each time its trigger fires. Steps can wait, send a message, create a task or check a condition. Each run records what every step did and why."
+          needs={[
+            "A workspace. New workflows are saved as drafts and do nothing until you turn them on.",
+            "Messaging set up for the channel a Send a message step uses. A step that cannot send records the reason.",
+            "Messages still respect consent and calling hours: a contact who has not said yes is not messaged, and no message goes out between 21:00 and 08:00 in the contact's time zone.",
+          ]}
+          terms={[
+            { term: "On", meaning: "The workflow runs when its trigger fires." },
+            {
+              term: "Off",
+              meaning: "The workflow does not run. Its steps and run history are kept.",
+            },
+            { term: "Draft", meaning: "Saved but not turned on yet." },
+            {
+              term: "Skipped step",
+              meaning:
+                "The step chose not to act, for example because consent does not allow a message.",
+            },
+            {
+              term: "Failed step",
+              meaning: "The step could not do its work. The reason is shown.",
+            },
+          ]}
+          termsHeading="Key terms"
+        />
+
+        {workspace.error && (
+          <div className="mt-6">
+            <Notice kind="error">{workspace.error}</Notice>
+          </div>
+        )}
+        {workspace.loaded && !workspace.id && !workspace.error && (
+          <p className="mt-6 text-muted-foreground">
+            Create a workspace to start building workflows.
+          </p>
+        )}
+
+        {creating && workspace.id && (
+          <WorkflowCreateForm
+            draftName={draftName}
+            setDraftName={setDraftName}
             trigger={trigger}
-            detail={detail}
-            detailError={detailError}
-            selectedSummary={selectedSummary}
-            detailIsOn={detailIsOn}
-            detailStatusKnown={detailStatusKnown}
-            pending={pending}
-            setPending={setPending}
-            busy={busy}
-            actionError={actionError}
-            changeEnabled={changeEnabled}
-            removeWorkflow={removeWorkflow}
-            runs={runs}
-            runsError={runsError}
-            openRunId={openRunId}
-            setOpenRunId={setOpenRunId}
-            runDetail={runDetail}
-            runDetailError={runDetailError}
-            setRunKey={setRunKey}
-            setDetailKey={setDetailKey}
+            setTrigger={setTrigger}
+            every={every}
+            setEvery={setEvery}
+            drafts={drafts}
+            patchDraft={patchDraft}
+            addDraft={addDraft}
+            removeDraft={removeDraft}
+            submitting={submitting}
+            formError={formError}
+            submitWorkflow={submitWorkflow}
+            setCreating={setCreating}
+            resetForm={resetForm}
           />
         )}
-      </div>
+
+        {listError && (
+          <div className="mt-4">
+            <ErrorNotice
+              message={listError}
+              onRetry={workspace.id ? () => setListKey((k) => k + 1) : undefined}
+            />
+          </div>
+        )}
+
+        <div className="mt-5 grid gap-5">
+          <section aria-labelledby="workflows-heading">
+            <h2 id="workflows-heading" className="text-lg font-semibold">
+              Your workflows
+            </h2>
+            <div className="mt-3">
+              {workflows === null && !listError && workspace.id ? (
+                <ListSkeleton rows={3} label="Loading workflows…" />
+              ) : workflows && workflows.length === 0 ? (
+                <EmptyState
+                  title="No workflows yet."
+                  action={
+                    workspace.id && !creating ? (
+                      <Button variant="outline" onClick={() => setCreating(true)}>
+                        New workflow
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  A workflow chains steps such as waiting, sending a message or creating a task.
+                </EmptyState>
+              ) : workflows ? (
+                <>
+                  <ul className="grid gap-2" aria-label="Workflows">
+                    {workflows.map((workflow) => {
+                      const selected = workflow.id === selectedId;
+                      return (
+                        <li key={workflow.id}>
+                          <button
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setSelectedId(workflow.id)}
+                            className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{workflow.name}</span>
+                              <span className="mt-1 block text-sm text-muted-foreground">
+                                {triggerLabel(workflow.trigger_type, workflow.trigger_config)}
+                                {" · "}
+                                {workflow.last_run_at
+                                  ? `Last run ${when(workflow.last_run_at)}`
+                                  : "Never run"}
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-sm">
+                              {workflowStatusLabel(workflow.status)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {total > workflows.length && (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Showing the newest {workflows.length} of {total} workflows.
+                    </p>
+                  )}
+                </>
+              ) : null}
+            </div>
+          </section>
+
+          {selectedId && (
+            <WorkflowDetailSection
+              trigger={trigger}
+              detail={detail}
+              detailError={detailError}
+              selectedSummary={selectedSummary}
+              detailIsOn={detailIsOn}
+              detailStatusKnown={detailStatusKnown}
+              pending={pending}
+              setPending={setPending}
+              busy={busy}
+              actionError={actionError}
+              changeEnabled={changeEnabled}
+              removeWorkflow={removeWorkflow}
+              runs={runs}
+              runsError={runsError}
+              openRunId={openRunId}
+              setOpenRunId={setOpenRunId}
+              runDetail={runDetail}
+              runDetailError={runDetailError}
+              setRunKey={setRunKey}
+              setDetailKey={setDetailKey}
+            />
+          )}
+        </div>
+      </GrowthPage>
     </StudioFrame>
   );
 }

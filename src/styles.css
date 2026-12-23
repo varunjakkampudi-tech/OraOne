@@ -36,71 +36,78 @@
   --color-primary-soft: var(--primary-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-marigold: var(--marigold);
+  --color-marigold-soft: var(--marigold-soft);
+  --color-marigold-ink: var(--marigold-ink);
+  --color-mint: var(--mint);
+  --color-canvas: var(--canvas);
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
 }
-/* OraOne design tokens — theme v3 "white / ink / indigo" (Stripe-like).
-   White ground, near-black ink text, indigo as the single brand/action
-   colour, hairline borders. Legacy variable names are kept so every
-   existing route re-skins from here: --brand is now indigo (was amber),
-   --header-* are light surfaces (was a dark navy chrome), and the legacy
-   --cyan/--violet/--amber accents are re-hued into the indigo/slate family
-   so no amber or generic SaaS blue survives anywhere. Green stays reserved
-   for live/success, red for destructive. */
+/* OraOne design tokens — Stitch theme (approved 2026-12-23): deep teal
+   #0F5C54 primary, marigold #E8A33D accent, off-white canvas #FAF7F2,
+   white cards, charcoal #1C2420 text, hairline #E7E0D4, mint #E3F0EC
+   soft surfaces, radius 12-16px. Legacy variable names are kept so every
+   existing route re-skins from here. See docs/stitch-ui-tokens.md. */
 :root {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #0a0e1a;
+  --background: #faf7f2;
+  --canvas: #faf7f2;
+  --mint: #e3f0ec;
+  --marigold: #e8a33d;
+  --marigold-soft: #fbeed3;
+  --marigold-ink: #8a5a12;
+  --foreground: #1c2420;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: #4f46e5;
+  --primary: #0f5c54;
   --primary-foreground: #ffffff;
-  --primary-hover: #4338ca;
-  --secondary: #f4f5fa;
+  --primary-hover: #0b4a43;
+  --secondary: #f3eee4;
   --secondary-foreground: var(--foreground);
-  --muted: #fafafc;
-  --muted-foreground: #525b6b;
-  --accent: #eef2ff;
+  --muted: #faf7f2;
+  --muted-foreground: #5a655f;
+  --accent: #e3f0ec;
   --accent-foreground: var(--foreground);
-  --destructive: #b42318;
+  --destructive: #c83a32;
   --destructive-foreground: #ffffff;
-  --border: #e6e8ef;
+  --border: #e7e0d4;
   --input: var(--border);
-  --ring: #4f46e5;
-  --brand: #4f46e5;
-  --brand-strong: #4338ca;
-  --brand-soft: #eef2ff;
+  --ring: #0f5c54;
+  --brand: #0f5c54;
+  --brand-strong: #0b4a43;
+  --brand-soft: #e3f0ec;
   --brand-foreground: #ffffff;
-  --primary-soft: #eef2ff;
-  --cyan: #3730a3;
-  --cyan-soft: #eef2ff;
-  --success: #067647;
-  --success-soft: #ecfdf3;
-  --amber: #4338ca;
-  --amber-soft: #eef2ff;
+  --primary-soft: #e3f0ec;
+  --cyan: #0b4a43;
+  --cyan-soft: #e3f0ec;
+  --success: #16794c;
+  --success-soft: #e6f4ec;
+  --amber: #b97a1e;
+  --amber-soft: #fbeed3;
   --danger-soft: #fef3f2;
-  --violet: #6d28d9;
-  --header-surface: #ffffff;
-  --header-foreground: #0a0e1a;
-  --header-hover: #eceef5;
-  --header-input: #fafafc;
-  --header-muted: #525b6b;
-  --ink: #0a0e1a;
+  --violet: #b97a1e;
+  --header-surface: #faf7f2;
+  --header-foreground: #1c2420;
+  --header-hover: #efe9dc;
+  --header-input: #faf7f2;
+  --header-muted: #5a655f;
+  --ink: #1c2420;
   --on-ink: #ffffff;
-  --surface-dark: #fafafc;
+  --surface-dark: #faf7f2;
   --surface-dark-raised: #ffffff;
-  --shadow: 0 1px 2px rgb(10 14 26 / 0.04), 0 12px 32px -16px rgb(10 14 26 / 0.12);
-  --menu-shadow: 0 16px 44px -12px rgb(10 14 26 / 0.18);
-  --radius: 10px;
+  --shadow: 0 1px 2px rgb(28 36 32 / 0.05), 0 12px 32px -16px rgb(28 36 32 / 0.14);
+  --menu-shadow: 0 16px 44px -12px rgb(28 36 32 / 0.18);
+  --radius: 12px;
   --radius-2xl: 16px;
   --font-sans: "Inter", ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Inter", ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --container: 1200px;
+  --container: 1240px;
 }
 * {
   box-sizing: border-box;

@@ -69,7 +69,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
             </div>
           )}
           <img
-            src="/media/photos/india-market-merchant.webp"
+            src="/media/photos/shop-owner-customer.webp"
             alt="Small shop owner talking with a customer in the shop"
             width={960}
             height={640}
@@ -79,7 +79,7 @@ export function FormTemplate({ page }: { page: FormPage }) {
           />
         </div>
         <form
-          className="grid min-w-0 gap-4 self-start rounded-2xl border border-border bg-background p-5 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-7 lg:col-span-6 lg:col-start-7"
+          className="grid min-w-0 gap-4 self-start rounded-2xl border border-border bg-card p-5 shadow-[0_20px_50px_-28px_rgb(10_14_26/0.25)] md:p-7 lg:col-span-6 lg:col-start-7"
           onSubmit={async (event) => {
             event.preventDefault();
             setFormError("");

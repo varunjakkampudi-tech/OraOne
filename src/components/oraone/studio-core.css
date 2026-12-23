@@ -1,0 +1,163 @@
+/* Studio core (dashboard, getting started, inbox, assistants, knowledge).
+   Warm reception-desk theme: deep teal #0F5C54, marigold #FDA63D, warm paper
+   #FBF9F6, mint #ABEFE4. Scoped to .ora-core so other page families keep
+   their own tokens until they adopt this theme. */
+.ora-core,
+.page-content:has(> .inbox-toolbar),
+.page-content:has(> .assistant-grid),
+.page-content:has(> .knowledge-stats),
+.page-content:has(> .form-layout) {
+  --background: #fbf9f6;
+  --foreground: #1b1c1a;
+  --card: #ffffff;
+  --card-foreground: #1b1c1a;
+  --popover: #ffffff;
+  --popover-foreground: #1b1c1a;
+  --primary: #0f5c54;
+  --primary-foreground: #ffffff;
+  --primary-hover: #005049;
+  --primary-soft: #d9f2ec;
+  --brand: #0f5c54;
+  --brand-soft: #d9f2ec;
+  --secondary: #f2f0ed;
+  --secondary-foreground: #1b1c1a;
+  --muted: #f2f0ed;
+  --muted-foreground: #5f6a67;
+  --accent: #d9f2ec;
+  --accent-foreground: #005049;
+  --border: #e4e2df;
+  --input: #d8d5d0;
+  --ring: #0f5c54;
+  --success: #0f5c54;
+  --success-soft: #d9f2ec;
+  --amber: #b96a00;
+  --cyan: #0f5c54;
+  color: var(--foreground);
+}
+.ora-core .bg-card,
+.ora-core article.bg-card,
+.ora-core section.bg-card,
+.ora-core li.bg-card {
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(27 28 26 / 0.04);
+}
+.ora-core input,
+.ora-core textarea,
+.ora-core select {
+  border-radius: 10px;
+}
+.ora-core input:focus-visible,
+.ora-core textarea:focus-visible,
+.ora-core select:focus-visible {
+  border-color: #0f5c54;
+}
+.ora-core .status-pill,
+.page-content .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ora-core .status-pill.is-active,
+.ora-core .status-pill.is-demo {
+  background: #abefe4;
+  color: #005049;
+}
+.ora-core .status-pill.is-planned {
+  background: #ffdcbc;
+  color: #6d3800;
+}
+.ora-core .ora-chip-live {
+  background: #abefe4;
+  color: #005049;
+}
+.ora-core .ora-chip-soon {
+  background: #ffdcbc;
+  color: #6d3800;
+}
+.ora-core .ora-chip-live,
+.ora-core .ora-chip-soon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ora-core .ora-card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(27 28 26 / 0.04);
+}
+.ora-core .ora-icon-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #d9f2ec;
+  color: #0f5c54;
+}
+.ora-core .ora-icon-tile.is-marigold {
+  background: #ffdcbc;
+  color: #895100;
+}
+/* Weekly bars: fixed-height plot, labels in their own row so Mon-Sun never
+   overlap or clip at any width. */
+.ora-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.ora-week-col {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 6px;
+}
+.ora-week-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 34px;
+  height: 112px;
+}
+.ora-week-bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: #90d3c8;
+}
+.ora-week-bar.is-peak {
+  background: #0f5c54;
+}
+.ora-week-label {
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+@media (max-width: 480px) {
+  .ora-week {
+    gap: 4px;
+  }
+  .ora-week-track {
+    height: 88px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ora-core * {
+    transition: none !important;
+  }
+}

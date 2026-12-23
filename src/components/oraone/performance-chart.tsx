@@ -1,19 +1,25 @@
 import { memo } from "react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
 
 type TrendPoint = { day: string; conversations: number; resolved: number };
 
+/**
+ * Weekly conversations as grouped bars (mint = total, deep teal = answered).
+ * Hand-drawn SVG with a fixed viewBox: bars and day labels can never clip or
+ * overlap, at any width, and there is no chart-library measurement step.
+ */
 export default memo(function PerformanceChart({ data }: { data: TrendPoint[] }) {
   const totalConversations = data.reduce((sum, point) => sum + point.conversations, 0);
   const totalResolved = data.reduce((sum, point) => sum + point.resolved, 0);
+  const peak = Math.max(...data.flatMap((d) => [d.conversations, d.resolved]), 1);
+  const W = 720;
+  const H = 235;
+  const padTop = 14;
+  const padBottom = 30;
+  const plotH = H - padTop - padBottom;
+  const slot = W / Math.max(data.length, 1);
+  const barW = Math.min(30, slot * 0.3);
+  const y = (value: number) => padTop + plotH - (value / peak) * plotH;
+
   return (
     <>
       <div className="sr-only">
@@ -41,50 +47,60 @@ export default memo(function PerformanceChart({ data }: { data: TrendPoint[] }) 
           </tbody>
         </table>
       </div>
-      <div aria-hidden="true" className="h-full w-full">
-        <ResponsiveContainer width="100%" height="100%" debounce={80}>
-          <AreaChart data={data} margin={{ left: 0, right: 14, top: 14, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border)" />
-            <XAxis
-              dataKey="day"
-              tickLine={false}
-              axisLine={false}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              dy={10}
-            />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              width={45}
-            />
-            <Tooltip
-              contentStyle={{
-                background: "var(--card)",
-                borderColor: "var(--border)",
-                borderRadius: 8,
-                fontSize: 12,
-              }}
-            />
-            <Area
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="conversations"
-              stroke="var(--primary)"
-              fill="var(--primary-soft)"
-              strokeWidth={2.4}
-            />
-            <Area
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="resolved"
-              stroke="var(--muted-foreground)"
-              fill="var(--muted)"
-              strokeWidth={2.4}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      <svg
+        aria-hidden="true"
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-auto max-h-full w-full"
+        role="presentation"
+      >
+        {[0.25, 0.5, 0.75, 1].map((f) => (
+          <line
+            key={f}
+            x1={0}
+            x2={W}
+            y1={padTop + plotH * (1 - f)}
+            y2={padTop + plotH * (1 - f)}
+            stroke="var(--border)"
+            strokeDasharray="3 4"
+          />
+        ))}
+        {data.map((point, i) => {
+          const cx = slot * i + slot / 2;
+          return (
+            <g key={point.day}>
+              <rect
+                x={cx - barW - 3}
+                y={y(point.conversations)}
+                width={barW}
+                height={padTop + plotH - y(point.conversations)}
+                rx={5}
+                fill="#90d3c8"
+              >
+                <title>{`${point.day}: ${point.conversations} conversations`}</title>
+              </rect>
+              <rect
+                x={cx + 3}
+                y={y(point.resolved)}
+                width={barW}
+                height={padTop + plotH - y(point.resolved)}
+                rx={5}
+                fill="#0f5c54"
+              >
+                <title>{`${point.day}: ${point.resolved} answered by AI`}</title>
+              </rect>
+              <text
+                x={cx}
+                y={H - 8}
+                textAnchor="middle"
+                fontSize={12}
+                fill="var(--muted-foreground)"
+              >
+                {point.day}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
     </>
   );
 });

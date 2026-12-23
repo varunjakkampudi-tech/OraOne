@@ -1,18 +1,16 @@
-// OraOne brand mark: an indigo tile holding a white "O" ring, with one white
-// dot riding the ring — the orb, plus the lead-notification dot the product
-// exists to deliver. Colours come from the design tokens in styles.css
-// (theme v3 white/ink/indigo) with literal fallbacks so the mark still
-// renders outside the app shell (favicon, OG image, email) where the
-// variables are not defined. Geometry (keep logo.tsx, Brand.tsx and
-// favicon.svg identical): ring r=14.5, circumference 91.1; 70 drawn and a
-// 21.1 gap centred on the top-right diagonal, where the r=5.1 dot sits on
-// the ring path with clear air either side, so the opening still reads at
-// 16px favicon size instead of closing into a plain "O".
-
+// OraOne brand mark (Stitch theme): deep-teal disc holding a white "O"
+// ring with a marigold dot in the opening — identical geometry to the
+// public-site lockup in src/components/site/Brand.tsx (disc r=24, ring
+// r=13, dash 62/19.7, dot at 41.2/22.8 r=4.6) so shell, header, favicon
+// and share image never drift apart. Literal colours (not CSS vars) so
+// the mark renders outside the app shell too.
 const TONES = {
-  ink: { tile: "var(--brand, #4f46e5)", ring: "var(--brand-foreground, #ffffff)" },
-  light: { tile: "var(--background, #ffffff)", ring: "var(--brand, #4f46e5)" },
-  mono: { tile: "currentColor", ring: "var(--background, #ffffff)" },
+  // On canvas/white: teal disc, white ring, marigold dot, teal wordmark.
+  ink: { disc: "#0f5c54", ring: "#ffffff", dot: "#e8a33d" },
+  // On the deep-teal sidebar: white disc, teal ring, marigold dot,
+  // white wordmark (see .ora-logo[data-tone="light"] in selected-2026.css).
+  light: { disc: "#ffffff", ring: "#0f5c54", dot: "#e8a33d" },
+  mono: { disc: "currentColor", ring: "#ffffff", dot: "#e8a33d" },
 } as const;
 
 export type OraOneLogoTone = keyof typeof TONES;
@@ -29,7 +27,7 @@ export function OraOneMark({
   /** Accessible name. Omit when adjacent text already names the brand. */
   title?: string | undefined;
 }) {
-  const { tile, ring } = TONES[tone];
+  const { disc, ring, dot } = TONES[tone];
   return (
     <svg
       width={size}
@@ -41,19 +39,19 @@ export function OraOneMark({
       aria-hidden={title ? undefined : true}
       focusable="false"
     >
-      <rect x="2" y="2" width="60" height="60" rx="14" fill={tile} />
+      <circle cx="32" cy="32" r="24" fill={disc} />
       <circle
         cx="32"
         cy="32"
-        r="14.5"
+        r="13"
         fill="none"
         stroke={ring}
         strokeWidth="7"
         strokeLinecap="round"
-        strokeDasharray="70 21.1"
+        strokeDasharray="62 19.7"
         transform="rotate(-3.4 32 32)"
       />
-      <circle cx="42.3" cy="21.7" r="5.1" fill={ring} />
+      <circle cx="41.2" cy="22.8" r="4.6" fill={dot} />
     </svg>
   );
 }

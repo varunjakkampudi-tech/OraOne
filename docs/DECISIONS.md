@@ -6,7 +6,7 @@ pricing copy, configuration and deployment guides) must stay consistent with.
 A decision here changes only by a later dated entry that supersedes it — not by
 copy drifting in another document.
 
-Update — 22 December 2026: the free beta is live at [oraone.in](https://oraone.in) with open email-code sign-up, superseding the earlier static-preview wording.
+The free beta is live at [oraone.in](https://oraone.in) with its production backend. Sign-up is open with email codes.
 Nothing below claims a live customer service, a price, or a customer.
 
 ## Update — 21 December 2026: sign-up open, legal pages published

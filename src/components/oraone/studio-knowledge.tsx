@@ -33,6 +33,7 @@ import { KnowledgeDocuments, MAX_UPLOAD_MB } from "./studio-knowledge-documents"
 import { KnowledgeFolders, KnowledgeHeader } from "./studio-knowledge-overview";
 import { KnowledgeSearch } from "./studio-knowledge-search";
 import { KnowledgeWebsites } from "./studio-knowledge-websites";
+import { OraCore } from "./studio-core";
 
 // Live knowledge screen under /studio. Documents are listed per knowledge base;
 // only processed documents answer search. Failures are shown as they are.
@@ -349,75 +350,77 @@ export function KnowledgePage() {
 
   return (
     <StudioFrame>
-      <KnowledgeHeader workspace={workspace} basesError={basesError} />
+      <OraCore>
+        <KnowledgeHeader workspace={workspace} basesError={basesError} />
 
-      {workspace.id && bases && (
-        <>
-          <KnowledgeFolders
-            bases={bases}
-            selected={selected}
-            kbId={kbId}
-            docsTotal={docsTotal}
-            processed={processed}
-            statusSaving={statusSaving}
-            statusError={statusError}
-            showCreate={showCreate}
-            newName={newName}
-            creating={creating}
-            createError={createError}
-            onSelectBase={selectBase}
-            onChangeStatus={changeStatus}
-            onToggleCreate={() => setShowCreate((v) => !v)}
-            onCreateBase={createBase}
-            onNewNameChange={setNewName}
-          />
+        {workspace.id && bases && (
+          <>
+            <KnowledgeFolders
+              bases={bases}
+              selected={selected}
+              kbId={kbId}
+              docsTotal={docsTotal}
+              processed={processed}
+              statusSaving={statusSaving}
+              statusError={statusError}
+              showCreate={showCreate}
+              newName={newName}
+              creating={creating}
+              createError={createError}
+              onSelectBase={selectBase}
+              onChangeStatus={changeStatus}
+              onToggleCreate={() => setShowCreate((v) => !v)}
+              onCreateBase={createBase}
+              onNewNameChange={setNewName}
+            />
 
-          {selected && (
-            <section className="mt-5" aria-labelledby="kb-documents-heading">
-              <KnowledgeDocuments
-                selected={selected}
-                docs={docs}
-                docsError={docsError}
-                uploadError={uploadError}
-                deleteError={deleteError}
-                uploading={uploading}
-                polling={polling}
-                confirmId={confirmId}
-                deletingId={deletingId}
-                onRefresh={() => setDocsKey((k) => k + 1)}
-                onUploadFile={uploadFile}
-                onConfirmDelete={setConfirmId}
-                onRemoveDocument={removeDocument}
-              />
-              <KnowledgeWebsites
-                selected={selected}
-                websites={websites}
-                websitesError={websitesError}
-                siteUrl={siteUrl}
-                crawlMode={crawlMode}
-                addingSite={addingSite}
-                siteError={siteError}
-                siteBusyId={siteBusyId}
-                siteConfirmId={siteConfirmId}
-                onAddWebsite={addWebsite}
-                onSiteUrlChange={setSiteUrl}
-                onCrawlModeChange={setCrawlMode}
-                onSiteAction={siteAction}
-                onConfirmDelete={setSiteConfirmId}
-                onRemoveWebsite={removeWebsite}
-              />
-              <KnowledgeSearch
-                query={query}
-                searching={searching}
-                searchError={searchError}
-                hits={hits}
-                onQueryChange={setQuery}
-                onRunSearch={runSearch}
-              />
-            </section>
-          )}
-        </>
-      )}
+            {selected && (
+              <section className="mt-5" aria-labelledby="kb-documents-heading">
+                <KnowledgeDocuments
+                  selected={selected}
+                  docs={docs}
+                  docsError={docsError}
+                  uploadError={uploadError}
+                  deleteError={deleteError}
+                  uploading={uploading}
+                  polling={polling}
+                  confirmId={confirmId}
+                  deletingId={deletingId}
+                  onRefresh={() => setDocsKey((k) => k + 1)}
+                  onUploadFile={uploadFile}
+                  onConfirmDelete={setConfirmId}
+                  onRemoveDocument={removeDocument}
+                />
+                <KnowledgeWebsites
+                  selected={selected}
+                  websites={websites}
+                  websitesError={websitesError}
+                  siteUrl={siteUrl}
+                  crawlMode={crawlMode}
+                  addingSite={addingSite}
+                  siteError={siteError}
+                  siteBusyId={siteBusyId}
+                  siteConfirmId={siteConfirmId}
+                  onAddWebsite={addWebsite}
+                  onSiteUrlChange={setSiteUrl}
+                  onCrawlModeChange={setCrawlMode}
+                  onSiteAction={siteAction}
+                  onConfirmDelete={setSiteConfirmId}
+                  onRemoveWebsite={removeWebsite}
+                />
+                <KnowledgeSearch
+                  query={query}
+                  searching={searching}
+                  searchError={searchError}
+                  hits={hits}
+                  onQueryChange={setQuery}
+                  onRunSearch={runSearch}
+                />
+              </section>
+            )}
+          </>
+        )}
+      </OraCore>
     </StudioFrame>
   );
 }

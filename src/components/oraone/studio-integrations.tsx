@@ -15,6 +15,7 @@ import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 import { HowToConnect, StatusPill, WorkspaceGate } from "./studio-integrations-shared";
 
 export { WebhooksPage } from "./studio-integrations-webhooks";
@@ -151,162 +152,166 @@ export function IntegrationsPage() {
 
   return (
     <StudioFrame>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Integrations</h1>
-      <p className="mt-2 text-muted-foreground">
-        Connect the tools that feed your assistants. Status comes from the server: providers that
-        are planned or still need setup cannot be connected yet.
-      </p>
-      <ProductGuide
-        whatItDoes="Lists the tools that can be linked to your workspace, with the status of each one. Only tools marked Connected are linked right now."
-        needs={[
-          "Some tools need account setup on the server before they can be connected. Those show Needs setup.",
-          "Planned tools are not available yet and cannot be connected.",
-          "To connect a tool, press its Connect button and finish the sign-in it asks for.",
-        ]}
-        terms={[
-          {
-            term: "Connected",
-            meaning: "The tool is linked to your workspace. You can disconnect it at any time.",
-          },
-          {
-            term: "Not connected",
-            meaning: "The tool can be connected now. Nothing is linked yet.",
-          },
-          {
-            term: "Needs setup",
-            meaning: "The tool cannot be connected yet. It needs account setup first.",
-          },
-          { term: "Planned", meaning: "The tool is not available yet and cannot be connected." },
-        ]}
-        termsHeading="Status meanings"
-      />
-      <WorkspaceGate workspace={workspace}>
-        {error && (
-          <div className="mt-4">
-            <Notice kind="error">{error}</Notice>
-          </div>
-        )}
-        {notice && (
-          <div className="mt-4">
-            <Notice>{notice}</Notice>
-          </div>
-        )}
-        {entries === null && !error ? (
-          <div className="mt-6">
-            <Loading label="Loading integrations…" />
-          </div>
-        ) : entries && entries.length === 0 ? (
-          <p className="mt-6 text-muted-foreground">No integrations are available yet.</p>
-        ) : entries ? (
-          <>
-            <p className="mt-6 text-sm text-muted-foreground">{connectedCount} connected</p>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Integrations">
-              {entries.map((entry) => {
-                const { catalog, integration } = entry;
-                const connected = integration?.status === "connected";
-                const isBusy = busy === catalog.provider;
-                return (
-                  <li
-                    key={catalog.provider}
-                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-semibold">{catalog.name}</h2>
-                        <span className="text-sm text-muted-foreground">
-                          {catalog.category} · {catalog.type}
-                        </span>
+      <GrowthPage>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Integrations</h1>
+        <p className="mt-2 text-muted-foreground">
+          Connect the tools that feed your assistants. Status comes from the server: providers that
+          are planned or still need setup cannot be connected yet.
+        </p>
+        <ProductGuide
+          whatItDoes="Lists the tools that can be linked to your workspace, with the status of each one. Only tools marked Connected are linked right now."
+          needs={[
+            "Some tools need account setup on the server before they can be connected. Those show Needs setup.",
+            "Planned tools are not available yet and cannot be connected.",
+            "To connect a tool, press its Connect button and finish the sign-in it asks for.",
+          ]}
+          terms={[
+            {
+              term: "Connected",
+              meaning: "The tool is linked to your workspace. You can disconnect it at any time.",
+            },
+            {
+              term: "Not connected",
+              meaning: "The tool can be connected now. Nothing is linked yet.",
+            },
+            {
+              term: "Needs setup",
+              meaning: "The tool cannot be connected yet. It needs account setup first.",
+            },
+            { term: "Planned", meaning: "The tool is not available yet and cannot be connected." },
+          ]}
+          termsHeading="Status meanings"
+        />
+        <WorkspaceGate workspace={workspace}>
+          {error && (
+            <div className="mt-4">
+              <Notice kind="error">{error}</Notice>
+            </div>
+          )}
+          {notice && (
+            <div className="mt-4">
+              <Notice>{notice}</Notice>
+            </div>
+          )}
+          {entries === null && !error ? (
+            <div className="mt-6">
+              <Loading label="Loading integrations…" />
+            </div>
+          ) : entries && entries.length === 0 ? (
+            <p className="mt-6 text-muted-foreground">No integrations are available yet.</p>
+          ) : entries ? (
+            <>
+              <p className="mt-6 text-sm text-muted-foreground">{connectedCount} connected</p>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Integrations">
+                {entries.map((entry) => {
+                  const { catalog, integration } = entry;
+                  const connected = integration?.status === "connected";
+                  const isBusy = busy === catalog.provider;
+                  return (
+                    <li
+                      key={catalog.provider}
+                      className="rounded-lg border border-border bg-card p-4 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-semibold">{catalog.name}</h2>
+                          <span className="text-sm text-muted-foreground">
+                            {catalog.category} · {catalog.type}
+                          </span>
+                        </div>
+                        <StatusPill
+                          tone={
+                            integration && !connected ? "warn" : setupStatusTone(entry.setup_status)
+                          }
+                        >
+                          {rowStatusLabel(entry)}
+                        </StatusPill>
                       </div>
-                      <StatusPill
-                        tone={
-                          integration && !connected ? "warn" : setupStatusTone(entry.setup_status)
-                        }
-                      >
-                        {rowStatusLabel(entry)}
-                      </StatusPill>
-                    </div>
-                    <p className="mt-2 text-sm text-muted-foreground">{catalog.description}</p>
-                    {!integration &&
-                      (entry.setup_status !== "not_connected" || catalog.auth === "webhook") && (
-                        <p className="mt-2 text-sm text-muted-foreground">{entry.setup_message}</p>
-                      )}
-                    <HowToConnect entry={entry} />
-                    {integration && (
-                      <dl className="mt-3 grid gap-1 text-sm text-muted-foreground">
-                        <div>Account: {integration.external_account || "—"}</div>
-                        <div>Last synced: {when(integration.last_synced_at)}</div>
-                        {integration.last_error && (
-                          <div className="text-destructive">Error: {integration.last_error}</div>
+                      <p className="mt-2 text-sm text-muted-foreground">{catalog.description}</p>
+                      {!integration &&
+                        (entry.setup_status !== "not_connected" || catalog.auth === "webhook") && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            {entry.setup_message}
+                          </p>
                         )}
-                      </dl>
-                    )}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {integration ? (
-                        <>
-                          {catalog.sync_available ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={isBusy || !canSync(entry)}
-                              onClick={() => sync(entry)}
-                            >
-                              Sync now
-                            </Button>
-                          ) : (
-                            <Button variant="outline" size="sm" disabled>
-                              Sync planned
-                            </Button>
+                      <HowToConnect entry={entry} />
+                      {integration && (
+                        <dl className="mt-3 grid gap-1 text-sm text-muted-foreground">
+                          <div>Account: {integration.external_account || "—"}</div>
+                          <div>Last synced: {when(integration.last_synced_at)}</div>
+                          {integration.last_error && (
+                            <div className="text-destructive">Error: {integration.last_error}</div>
                           )}
-                          {confirmProvider === catalog.provider ? (
-                            <>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                disabled={isBusy}
-                                onClick={() => disconnect(entry)}
-                              >
-                                Confirm disconnect
-                              </Button>
+                        </dl>
+                      )}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {integration ? (
+                          <>
+                            {catalog.sync_available ? (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => setConfirmProvider(null)}
+                                disabled={isBusy || !canSync(entry)}
+                                onClick={() => sync(entry)}
                               >
-                                Cancel
+                                Sync now
                               </Button>
-                            </>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={isBusy}
-                              onClick={() => setConfirmProvider(catalog.provider)}
-                            >
-                              Disconnect
-                            </Button>
-                          )}
-                        </>
-                      ) : primaryAction(entry) === "connect" ? (
-                        <Button size="sm" disabled={isBusy} onClick={() => connect(entry)}>
-                          {isBusy ? "Connecting…" : "Connect"}
-                        </Button>
-                      ) : primaryAction(entry) === "set_up_on_webhooks" ? (
-                        <Button variant="outline" size="sm" asChild>
-                          <Link to="/studio/webhooks">Set up on Webhooks</Link>
-                        </Button>
-                      ) : (
-                        <Button size="sm" disabled>
-                          {primaryAction(entry) === "needs_setup" ? "Needs setup" : "Planned"}
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        ) : null}
-      </WorkspaceGate>
+                            ) : (
+                              <Button variant="outline" size="sm" disabled>
+                                Sync planned
+                              </Button>
+                            )}
+                            {confirmProvider === catalog.provider ? (
+                              <>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  onClick={() => disconnect(entry)}
+                                >
+                                  Confirm disconnect
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setConfirmProvider(null)}
+                                >
+                                  Cancel
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={isBusy}
+                                onClick={() => setConfirmProvider(catalog.provider)}
+                              >
+                                Disconnect
+                              </Button>
+                            )}
+                          </>
+                        ) : primaryAction(entry) === "connect" ? (
+                          <Button size="sm" disabled={isBusy} onClick={() => connect(entry)}>
+                            {isBusy ? "Connecting…" : "Connect"}
+                          </Button>
+                        ) : primaryAction(entry) === "set_up_on_webhooks" ? (
+                          <Button variant="outline" size="sm" asChild>
+                            <Link to="/studio/webhooks">Set up on Webhooks</Link>
+                          </Button>
+                        ) : (
+                          <Button size="sm" disabled>
+                            {primaryAction(entry) === "needs_setup" ? "Needs setup" : "Planned"}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : null}
+        </WorkspaceGate>
+      </GrowthPage>
     </StudioFrame>
   );
 }

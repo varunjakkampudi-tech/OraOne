@@ -18,6 +18,7 @@ import { Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 import { StatusPill, WorkspaceGate } from "./studio-integrations-shared";
 
 function SecretBox({ secret, onDismiss }: { secret: string; onDismiss: () => void }) {
@@ -153,228 +154,231 @@ export function WebhooksPage() {
 
   return (
     <StudioFrame>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Webhooks</h1>
-      <p className="mt-2 text-muted-foreground">
-        Send workspace events to your own systems. Each request is signed with the endpoint&apos;s
-        secret.
-      </p>
-      <WorkspaceGate workspace={workspace}>
-        {error && (
-          <div className="mt-4">
-            <Notice kind="error">{error}</Notice>
-          </div>
-        )}
-        {secret && <SecretBox secret={secret.value} onDismiss={() => setSecret(null)} />}
+      <GrowthPage>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Webhooks</h1>
+        <p className="mt-2 text-muted-foreground">
+          Send workspace events to your own systems. Each request is signed with the endpoint&apos;s
+          secret.
+        </p>
+        <WorkspaceGate workspace={workspace}>
+          {error && (
+            <div className="mt-4">
+              <Notice kind="error">{error}</Notice>
+            </div>
+          )}
+          {secret && <SecretBox secret={secret.value} onDismiss={() => setSecret(null)} />}
 
-        <form
-          onSubmit={create}
-          className="mt-6 grid max-w-2xl gap-3 rounded-lg border border-border p-4"
-        >
-          <h2 className="font-semibold">Add endpoint</h2>
-          <label className="grid gap-1 text-sm">
-            Endpoint URL
-            <input
-              type="url"
-              required
-              maxLength={2048}
-              placeholder="https://example.com/webhooks/oraone"
-              className="rounded-md border border-input bg-background px-3 py-2"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Description (optional)
-            <input
-              maxLength={255}
-              className="rounded-md border border-input bg-background px-3 py-2"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <fieldset className="grid gap-2 text-sm">
-            <legend className="mb-1">Events (choose at least one)</legend>
-            {events.map((ev) => (
-              <label key={ev.event} className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={picked.includes(ev.event)}
-                  onChange={(e) =>
-                    setPicked((cur) =>
-                      e.target.checked ? [...cur, ev.event] : cur.filter((x) => x !== ev.event),
-                    )
-                  }
-                />
-                <span>
-                  <code className="text-sm">{ev.event}</code>
-                  <span className="block text-muted-foreground">{ev.description}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {createError && <Notice kind="error">{createError}</Notice>}
-          <div>
-            <Button type="submit" disabled={creating || picked.length === 0 || !url.trim()}>
-              {creating ? "Adding…" : "Add endpoint"}
-            </Button>
-          </div>
-        </form>
+          <form
+            onSubmit={create}
+            className="mt-6 grid max-w-2xl gap-3 rounded-lg border border-border p-4"
+          >
+            <h2 className="font-semibold">Add endpoint</h2>
+            <label className="grid gap-1 text-sm">
+              Endpoint URL
+              <input
+                type="url"
+                required
+                maxLength={2048}
+                placeholder="https://example.com/webhooks/oraone"
+                className="rounded-md border border-input bg-background px-3 py-2"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              Description (optional)
+              <input
+                maxLength={255}
+                className="rounded-md border border-input bg-background px-3 py-2"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <fieldset className="grid gap-2 text-sm">
+              <legend className="mb-1">Events (choose at least one)</legend>
+              {events.map((ev) => (
+                <label key={ev.event} className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={picked.includes(ev.event)}
+                    onChange={(e) =>
+                      setPicked((cur) =>
+                        e.target.checked ? [...cur, ev.event] : cur.filter((x) => x !== ev.event),
+                      )
+                    }
+                  />
+                  <span>
+                    <code className="text-sm">{ev.event}</code>
+                    <span className="block text-muted-foreground">{ev.description}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {createError && <Notice kind="error">{createError}</Notice>}
+            <div>
+              <Button type="submit" disabled={creating || picked.length === 0 || !url.trim()}>
+                {creating ? "Adding…" : "Add endpoint"}
+              </Button>
+            </div>
+          </form>
 
-        <div className="mt-5">
-          {hooks === null && !error ? (
-            <Loading label="Loading webhooks…" />
-          ) : hooks && hooks.length === 0 ? (
-            <p className="text-muted-foreground">No webhook endpoints yet.</p>
-          ) : hooks ? (
-            <ul className="grid gap-3" aria-label="Webhook endpoints">
-              {hooks.map((hook) => {
-                const active = hook.status === "active";
-                const isBusy = busy === hook.id;
-                return (
-                  <li
-                    key={hook.id}
-                    className="rounded-lg border border-border bg-card p-4 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="break-all font-medium">{hook.url}</p>
-                        {hook.description && (
-                          <p className="text-sm text-muted-foreground">{hook.description}</p>
-                        )}
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {hook.events.length} event{hook.events.length === 1 ? "" : "s"} ·{" "}
-                          {hook.failure_count} recent failure{hook.failure_count === 1 ? "" : "s"} ·
-                          Last delivery {when(hook.last_delivery_at)}
-                          {hook.last_status ? ` · ${hook.last_status}` : ""}
-                        </p>
+          <div className="mt-5">
+            {hooks === null && !error ? (
+              <Loading label="Loading webhooks…" />
+            ) : hooks && hooks.length === 0 ? (
+              <p className="text-muted-foreground">No webhook endpoints yet.</p>
+            ) : hooks ? (
+              <ul className="grid gap-3" aria-label="Webhook endpoints">
+                {hooks.map((hook) => {
+                  const active = hook.status === "active";
+                  const isBusy = busy === hook.id;
+                  return (
+                    <li
+                      key={hook.id}
+                      className="rounded-lg border border-border bg-card p-4 shadow-sm"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-all font-medium">{hook.url}</p>
+                          {hook.description && (
+                            <p className="text-sm text-muted-foreground">{hook.description}</p>
+                          )}
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {hook.events.length} event{hook.events.length === 1 ? "" : "s"} ·{" "}
+                            {hook.failure_count} recent failure{hook.failure_count === 1 ? "" : "s"}{" "}
+                            · Last delivery {when(hook.last_delivery_at)}
+                            {hook.last_status ? ` · ${hook.last_status}` : ""}
+                          </p>
+                        </div>
+                        <StatusPill tone={active ? "ok" : "warn"}>{hook.status}</StatusPill>
                       </div>
-                      <StatusPill tone={active ? "ok" : "warn"}>{hook.status}</StatusPill>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy || hook.status === "disabled"}
-                        onClick={() =>
-                          run(
-                            hook.id,
-                            () => updateWebhook(hook.id, { status: active ? "paused" : "active" }),
-                            "Couldn't change this endpoint.",
-                          )
-                        }
-                      >
-                        {active ? "Pause" : "Resume"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => test(hook)}
-                      >
-                        Send test
-                      </Button>
-                      {confirmRotateId === hook.id ? (
-                        <>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setConfirmRotateId(null);
-                              rotate(hook);
-                            }}
-                          >
-                            Confirm rotate — old secret stops working
-                          </Button>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy || hook.status === "disabled"}
+                          onClick={() =>
+                            run(
+                              hook.id,
+                              () =>
+                                updateWebhook(hook.id, { status: active ? "paused" : "active" }),
+                              "Couldn't change this endpoint.",
+                            )
+                          }
+                        >
+                          {active ? "Pause" : "Resume"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => test(hook)}
+                        >
+                          Send test
+                        </Button>
+                        {confirmRotateId === hook.id ? (
+                          <>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setConfirmRotateId(null);
+                                rotate(hook);
+                              }}
+                            >
+                              Confirm rotate — old secret stops working
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setConfirmRotateId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setConfirmRotateId(null)}
+                            disabled={isBusy}
+                            onClick={() => setConfirmRotateId(hook.id)}
                           >
-                            Cancel
+                            Rotate secret
                           </Button>
-                        </>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => setConfirmRotateId(hook.id)}
-                        >
-                          Rotate secret
+                        )}
+                        <Button variant="outline" size="sm" onClick={() => toggleDeliveries(hook)}>
+                          {openDeliveries === hook.id ? "Hide deliveries" : "Recent deliveries"}
                         </Button>
-                      )}
-                      <Button variant="outline" size="sm" onClick={() => toggleDeliveries(hook)}>
-                        {openDeliveries === hook.id ? "Hide deliveries" : "Recent deliveries"}
-                      </Button>
-                      {confirmId === hook.id ? (
-                        <>
+                        {confirmId === hook.id ? (
+                          <>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() =>
+                                run(
+                                  hook.id,
+                                  () => deleteWebhook(hook.id),
+                                  "Couldn't delete this endpoint.",
+                                ).then(() => setConfirmId(null))
+                              }
+                            >
+                              Confirm delete
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => setConfirmId(null)}>
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
                           <Button
-                            variant="destructive"
+                            variant="outline"
                             size="sm"
                             disabled={isBusy}
-                            onClick={() =>
-                              run(
-                                hook.id,
-                                () => deleteWebhook(hook.id),
-                                "Couldn't delete this endpoint.",
-                              ).then(() => setConfirmId(null))
-                            }
+                            onClick={() => setConfirmId(hook.id)}
                           >
-                            Confirm delete
+                            Delete
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => setConfirmId(null)}>
-                            Cancel
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => setConfirmId(hook.id)}
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </div>
-                    {testResult?.id === hook.id && (
-                      <p className="mt-3 text-sm" role="status">
-                        Test delivery {testResult.delivery.success ? "succeeded" : "failed"}
-                        {testResult.delivery.status_code
-                          ? ` with HTTP ${testResult.delivery.status_code}`
-                          : ""}
-                        {testResult.delivery.error ? `: ${testResult.delivery.error}` : "."}
-                      </p>
-                    )}
-                    {openDeliveries === hook.id && (
-                      <div className="mt-3 text-sm">
-                        {deliveries === null ? (
-                          <Loading label="Loading deliveries…" />
-                        ) : deliveries.length === 0 ? (
-                          <p className="text-muted-foreground">No deliveries yet.</p>
-                        ) : (
-                          <ul className="grid gap-1">
-                            {deliveries.map((d) => (
-                              <li key={d.id}>
-                                <code className="text-sm">{d.event}</code> ·{" "}
-                                {d.success ? "delivered" : "failed"}
-                                {d.status_code ? ` (HTTP ${d.status_code})` : ""} · {d.attempts}{" "}
-                                attempt{d.attempts === 1 ? "" : "s"} · {when(d.created_at)}
-                              </li>
-                            ))}
-                          </ul>
                         )}
                       </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-        </div>
-      </WorkspaceGate>
+                      {testResult?.id === hook.id && (
+                        <p className="mt-3 text-sm" role="status">
+                          Test delivery {testResult.delivery.success ? "succeeded" : "failed"}
+                          {testResult.delivery.status_code
+                            ? ` with HTTP ${testResult.delivery.status_code}`
+                            : ""}
+                          {testResult.delivery.error ? `: ${testResult.delivery.error}` : "."}
+                        </p>
+                      )}
+                      {openDeliveries === hook.id && (
+                        <div className="mt-3 text-sm">
+                          {deliveries === null ? (
+                            <Loading label="Loading deliveries…" />
+                          ) : deliveries.length === 0 ? (
+                            <p className="text-muted-foreground">No deliveries yet.</p>
+                          ) : (
+                            <ul className="grid gap-1">
+                              {deliveries.map((d) => (
+                                <li key={d.id}>
+                                  <code className="text-sm">{d.event}</code> ·{" "}
+                                  {d.success ? "delivered" : "failed"}
+                                  {d.status_code ? ` (HTTP ${d.status_code})` : ""} · {d.attempts}{" "}
+                                  attempt{d.attempts === 1 ? "" : "s"} · {when(d.created_at)}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        </WorkspaceGate>
+      </GrowthPage>
     </StudioFrame>
   );
 }

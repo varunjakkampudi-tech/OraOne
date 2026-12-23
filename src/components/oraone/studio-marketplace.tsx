@@ -13,6 +13,7 @@ import {
 import { LISTING_STATUS_LABEL, listingStatus, type ListingStatus } from "@/lib/marketplace-status";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
 
 // Marketplace under /studio. Templates come from the server catalogue; the badge and the
@@ -268,65 +269,67 @@ export function MarketplacePage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Marketplace"
-        description="Browse ready-made assistants and automation blueprints for this workspace. Installing creates drafts you review before they go live."
-      />
-      {workspace.error ? (
-        <div className="mt-6">
-          <ErrorNotice message={workspace.error} />
-        </div>
-      ) : !workspace.loaded ? (
-        <div className="mt-6">
-          <Loading label="Loading your workspace…" />
-        </div>
-      ) : !workspace.id ? (
-        <p className="mt-6 text-muted-foreground">Create a workspace first.</p>
-      ) : (
-        <div className="mt-6 grid gap-5">
-          {error && <ErrorNotice message={error} onRetry={retry} />}
-          {!error && listings === null && (
-            <ListSkeleton rows={3} label="Loading marketplace templates…" />
-          )}
-          {listings !== null && visible.length === 0 && (
-            <EmptyState title="No templates are available yet.">
-              Check back later. Nothing is installed until you choose a template.
-            </EmptyState>
-          )}
-          {GROUPS.map((group) => {
-            const items = visible.filter((l) => l.category === group.category);
-            if (items.length === 0) return null;
-            const headingId = `marketplace-${group.category}`;
-            return (
-              <section key={group.category} aria-labelledby={headingId} className="grid gap-3">
-                <div>
-                  <h2 id={headingId} className="text-xl font-semibold tracking-tight">
-                    {group.title}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
-                </div>
-                <ul className="grid gap-4 md:grid-cols-2">
-                  {items.map((listing) => (
-                    <li key={listing.slug} className="min-w-0">
-                      <ListingCard
-                        listing={listing}
-                        confirming={confirmSlug === listing.slug}
-                        busy={busySlug === listing.slug}
-                        anyBusy={anyBusy}
-                        outcome={outcomes[listing.slug]}
-                        failure={failure?.slug === listing.slug ? failure.message : undefined}
-                        onAsk={() => setConfirmSlug(listing.slug)}
-                        onCancel={() => setConfirmSlug(null)}
-                        onConfirm={() => void install(listing)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      <GrowthPage>
+        <PageHeader
+          title="Marketplace"
+          description="Ready-made helpers for salons, clinics, shops and home services. Installing creates a draft you review before it goes live. Paid add-ons open soon — no prices today."
+        />
+        {workspace.error ? (
+          <div className="mt-6">
+            <ErrorNotice message={workspace.error} />
+          </div>
+        ) : !workspace.loaded ? (
+          <div className="mt-6">
+            <Loading label="Loading your workspace…" />
+          </div>
+        ) : !workspace.id ? (
+          <p className="mt-6 text-muted-foreground">Create a workspace first.</p>
+        ) : (
+          <div className="mt-6 grid gap-5">
+            {error && <ErrorNotice message={error} onRetry={retry} />}
+            {!error && listings === null && (
+              <ListSkeleton rows={3} label="Loading marketplace templates…" />
+            )}
+            {listings !== null && visible.length === 0 && (
+              <EmptyState title="No templates are available yet.">
+                Check back later. Nothing is installed until you choose a template.
+              </EmptyState>
+            )}
+            {GROUPS.map((group) => {
+              const items = visible.filter((l) => l.category === group.category);
+              if (items.length === 0) return null;
+              const headingId = `marketplace-${group.category}`;
+              return (
+                <section key={group.category} aria-labelledby={headingId} className="grid gap-3">
+                  <div>
+                    <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+                      {group.title}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
+                  </div>
+                  <ul className="grid gap-4 md:grid-cols-2">
+                    {items.map((listing) => (
+                      <li key={listing.slug} className="min-w-0">
+                        <ListingCard
+                          listing={listing}
+                          confirming={confirmSlug === listing.slug}
+                          busy={busySlug === listing.slug}
+                          anyBusy={anyBusy}
+                          outcome={outcomes[listing.slug]}
+                          failure={failure?.slug === listing.slug ? failure.message : undefined}
+                          onAsk={() => setConfirmSlug(listing.slug)}
+                          onCancel={() => setConfirmSlug(null)}
+                          onConfirm={() => void install(listing)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </GrowthPage>
     </StudioFrame>
   );
 }

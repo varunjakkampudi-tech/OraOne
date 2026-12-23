@@ -48,6 +48,7 @@ class ChatConversationOut(BaseModel):
     tags: list[str] = Field(default_factory=list)
     share_token: Optional[str] = None
     shared_at: Optional[datetime] = None
+    share_expires_at: Optional[datetime] = None
 
 
 class ConversationPatch(BaseModel):
@@ -96,6 +97,7 @@ class FolderOut(BaseModel):
 class ShareResult(BaseModel):
     share_token: Optional[str] = None
     shared_at: Optional[datetime] = None
+    share_expires_at: Optional[datetime] = None
     share_url: Optional[str] = None
     is_shared: bool = False
 
@@ -114,6 +116,7 @@ class PublicConversation(BaseModel):
     title: Optional[str] = None
     agent_name: Optional[str] = None
     shared_at: Optional[datetime] = None
+    share_expires_at: Optional[datetime] = None
     messages: list[PublicMessage] = Field(default_factory=list)
 
 

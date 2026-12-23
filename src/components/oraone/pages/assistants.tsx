@@ -24,6 +24,7 @@ import { demoAssistants } from "@/lib/oraone";
 import { Knowledge } from "./knowledge";
 import { Notice, Empty } from "./shared";
 import { AnalyticsPage } from "./workspace-admin";
+import "../studio-core.css";
 
 const ASSISTANT_CARDS = [
   {

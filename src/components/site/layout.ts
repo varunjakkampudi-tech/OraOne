@@ -2,7 +2,7 @@
 // CONTAINER, so content lines up with the logo on every page.
 
 /** One content width and gutter: 20px mobile, 24px tablet, 32px desktop. */
-export const CONTAINER = "mx-auto w-full max-w-[1240px] px-5 sm:px-6 lg:px-8";
+export const CONTAINER = "mx-auto w-full max-w-[1280px] px-5 sm:px-6 lg:px-8";
 
 /** Vertical rhythm between sections. */
 export const SECTION_Y = "py-12 md:py-16";
@@ -46,9 +46,9 @@ export const TYPE = {
  * The demo stays secondary and labelled as sample data, so nobody mistakes
  * the sample workspace for a live account.
  */
-export const PRIMARY_CTA = { label: "Sign up free", to: "/auth/sign-up" } as const;
+export const PRIMARY_CTA = { label: "Get started", to: "/auth/sign-up" } as const;
 export const SECONDARY_CTA = { label: "View sample demo", to: "/demo" } as const;
-export const SIGN_IN_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
+export const SIGN_IN_CTA = { label: "Login", to: "/auth/sign-in" } as const;
 
 /**
  * founder@oraone.in is the only confirmed, monitored mailbox. Support, privacy

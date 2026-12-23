@@ -5,6 +5,7 @@ import { isPlatformAdminRole } from "@/lib/api/admin";
 import { ApiError, messageOf } from "@/lib/api/client";
 import { AdminAccessProvider } from "@/components/oraone/admin-access";
 import type { AdminAccess } from "@/lib/admin-access";
+import { AccessState, SplashLoader } from "@/components/oraone/system-states";
 
 const KEY = "oraone-admin-design-preview";
 
@@ -122,9 +123,9 @@ function AdminGate() {
         <div
           role="status"
           style={{
-            background: "var(--brand-soft)",
-            color: "var(--foreground)",
-            borderBottom: "1px solid var(--border)",
+            background: "#FDF0DC",
+            color: "#6B4A10",
+            borderBottom: "1px solid #F0DCB4",
             padding: "8px 16px",
             fontWeight: 600,
             textAlign: "center",
@@ -155,13 +156,7 @@ function AdminGate() {
       </div>
     );
 
-  if (state.kind === "checking")
-    return (
-      <main className="container" style={{ padding: "4rem 1rem" }} aria-busy="true">
-        <h1>Platform administration</h1>
-        <p role="status">Verifying your platform access…</p>
-      </main>
-    );
+  if (state.kind === "checking") return <SplashLoader label="Verifying your platform access…" />;
 
   if (state.kind === "verified")
     return (
@@ -171,62 +166,68 @@ function AdminGate() {
     );
 
   const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(window.location.pathname)}`;
-  return (
-    <main className="container" style={{ maxWidth: 560, padding: "5rem 1rem" }}>
-      {state.kind === "sign-in" && (
-        <>
-          <h1>Sign in to open the Admin Console</h1>
-          <p>
-            The Admin Console is limited to platform administrator accounts. Sign in first, then
-            your platform role is verified before anything opens.
-          </p>
-          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
-            <a href={signInHref} className="btn btn-primary">
+  if (state.kind === "sign-in")
+    return (
+      <AccessState
+        title="Sign in to open the Admin Console"
+        actions={
+          <>
+            <a href={signInHref} className="ora-state__btn">
               Sign in
             </a>
-            <Link to="/" className="btn">
+            <Link to="/" className="ora-state__btn ora-state__btn--ghost">
               Back to home
             </Link>
             {PREVIEW_ALLOWED ? (
-              <Link to="/admin" search={{ preview: "design" }} className="btn">
+              <Link
+                to="/admin"
+                search={{ preview: "design" }}
+                className="ora-state__btn ora-state__btn--ghost"
+              >
                 Open design preview
               </Link>
             ) : null}
-          </p>
-        </>
-      )}
-      {state.kind === "restricted" && (
-        <>
-          <h1>Admin Console is restricted</h1>
-          <p>
-            You are signed in as {state.email}, but this account does not have a platform
-            administrator role, so the Admin Console stays closed. Organization roles do not grant
-            platform access.
-          </p>
-          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
-            <Link to="/studio" className="btn btn-primary">
+          </>
+        }
+      >
+        The Admin Console is limited to platform administrator accounts. Sign in first, then your
+        platform role is verified before anything opens.
+      </AccessState>
+    );
+  if (state.kind === "restricted")
+    return (
+      <AccessState
+        title="Admin Console is restricted"
+        actions={
+          <>
+            <Link to="/studio" className="ora-state__btn">
               Open your workspace
             </Link>
-            <Link to="/" className="btn">
+            <Link to="/" className="ora-state__btn ora-state__btn--ghost">
               Back to home
             </Link>
-          </p>
-        </>
-      )}
-      {state.kind === "error" && (
+          </>
+        }
+      >
+        You are signed in as {state.email}, but this account does not have a platform administrator
+        role, so the Admin Console stays closed. Organization roles do not grant platform access.
+      </AccessState>
+    );
+  return (
+    <AccessState
+      title="Access could not be verified"
+      actions={
         <>
-          <h1>Access could not be verified</h1>
-          <p role="alert">{state.message}</p>
-          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
-            <button type="button" className="btn btn-primary" onClick={reverify}>
-              Try again
-            </button>
-            <Link to="/" className="btn">
-              Back to home
-            </Link>
-          </p>
+          <button type="button" className="ora-state__btn" onClick={reverify}>
+            Try again
+          </button>
+          <Link to="/" className="ora-state__btn ora-state__btn--ghost">
+            Back to home
+          </Link>
         </>
-      )}
-    </main>
+      }
+    >
+      <span role="alert">{state.message}</span>
+    </AccessState>
   );
 }

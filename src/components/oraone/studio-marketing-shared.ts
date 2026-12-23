@@ -46,5 +46,5 @@ export function channelNote(channel: MarketingChannel): string {
   if (channel === "sms") {
     return "“Reply STOP to opt out.” is added to every text. Contacts who reply STOP are not messaged again.";
   }
-  return "WhatsApp only reaches people who messaged you in the last 24 hours, or who received an approved template. WhatsApp refuses other free-text messages, and those show as not sent.";
+  return "WhatsApp messaging is coming soon. Use email or SMS today; WhatsApp cannot be selected until the channel launches.";
 }

@@ -33,6 +33,7 @@ import {
 } from "@/lib/oraone";
 import { ChartSkeleton } from "./loading";
 import { StatusBadge } from "./status-badge";
+import "./studio-core.css";
 
 const chartData = sampleDailyActivity();
 const CHART_TABS = ["Conversation volume", "Answered by AI", "Response time"] as const;
@@ -122,7 +123,7 @@ export const Dashboard = memo(function Dashboard() {
     URL.revokeObjectURL(url);
   }
   return (
-    <div className="page-content dashboard-content px-4! pt-3.5! pb-5! sm:px-5! sm:pt-4!">
+    <div className="ora-core page-content dashboard-content px-4! pt-3.5! pb-5! sm:px-5! sm:pt-4!">
       <div className="page-heading dashboard-heading mb-3! gap-2.5!">
         <div>
           <h1 className="text-[23px]! leading-tight! tracking-[-0.03em]! sm:text-[26px]!">

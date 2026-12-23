@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { devLogin, getIdentity } from "@/lib/api/auth";
 import { safeRedirect } from "@/lib/auth-redirect";
+import { FIELD, LABEL } from "./auth-onboarding-brand";
 
 /**
  * Password sign-in for local development only.
@@ -12,8 +13,7 @@ import { safeRedirect } from "@/lib/auth-redirect";
  * The API independently refuses the request outside development, so the panel
  * never grants access in a deployed environment.
  */
-const fieldClass =
-  "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
+const fieldClass = FIELD;
 
 export function DevSignIn() {
   const navigate = useNavigate();
@@ -43,13 +43,13 @@ export function DevSignIn() {
   }
 
   return (
-    <details className="rounded-xl border border-dashed border-border bg-card px-4 py-3">
-      <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="rounded-[10px] border border-dashed border-[#BEC9C6] bg-[#FBF9F6] px-4 py-3">
+      <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C54]/50">
         Developer sign-in (local only)
       </summary>
       <form noValidate onSubmit={submit} className="mt-4 grid gap-3">
         <div className="grid gap-1.5">
-          <label htmlFor="dev-email" className="text-sm font-medium">
+          <label htmlFor="dev-email" className={LABEL}>
             Email
           </label>
           <input
@@ -64,7 +64,7 @@ export function DevSignIn() {
           />
         </div>
         <div className="grid gap-1.5">
-          <label htmlFor="dev-password" className="text-sm font-medium">
+          <label htmlFor="dev-password" className={LABEL}>
             Password
           </label>
           <input
@@ -82,12 +82,17 @@ export function DevSignIn() {
           <p
             id="dev-error"
             role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+            className="rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-2.5 text-sm font-medium text-[#93000A]"
           >
             {error}
           </p>
         )}
-        <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="h-12 w-full rounded-[10px] border-[#BEC9C6] bg-white text-[#0F5C54] hover:bg-[#E6F4EF]"
+          disabled={busy}
+        >
           Sign in with password
         </Button>
       </form>

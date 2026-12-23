@@ -50,7 +50,6 @@ describe("public copy punctuation", () => {
       "../../docs/README.md",
       "../../docs/DECISIONS.md",
       "../../docs/PRODUCT-PORTFOLIO.md",
-      "../../CHANGELOG.md",
     ];
     for (const doc of docs) {
       const source = readFileSync(path.resolve(__dirname, doc), "utf8").replace(/\s+/g, " ");
@@ -58,5 +57,14 @@ describe("public copy punctuation", () => {
       const caveat = source.slice(source.indexOf("free beta is live at"));
       expect(caveat.slice(0, 320)).not.toMatch(/\.\.(?!\.)|,,|;;|\s[.,!?;:]/);
     }
+    // The changelog header states the current free-beta status instead of
+    // the preview caveat; keep it present and cleanly punctuated.
+    const changelog = readFileSync(path.resolve(__dirname, "../../CHANGELOG.md"), "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    expect(changelog).toContain("OraOne is in free beta. The free beta is live at");
+    const header = changelog.slice(0, changelog.indexOf("## [Unreleased]"));
+    expect(header).not.toMatch(/\.\.(?!\.)|,,|;;|\s[.,!?;:]/);
   });
 });

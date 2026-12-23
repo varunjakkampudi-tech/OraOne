@@ -23,7 +23,7 @@ export function ComparePage() {
             </div>
           </div>
           <img
-            src="/media/photos/india-electronics-shop.webp"
+            src="/media/photos/retail-counter.webp"
             alt="Retail assistant helping a customer at the shop counter"
             width={960}
             height={640}
@@ -44,7 +44,7 @@ export function ComparePage() {
         <p className="mb-3 text-[13px] font-medium leading-snug text-muted-foreground lg:hidden">
           Swipe sideways to see every column.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-border bg-background">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="min-w-[920px] w-full border-collapse text-left">
             <caption className="sr-only">
               Comparison of OraOne with AI helpdesk, live chat, agent builder, WhatsApp and
@@ -101,7 +101,7 @@ export function ComparePage() {
       >
         <ol className="grid gap-3.5 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
           {SWITCHING_CHECKLIST.map((item, index) => (
-            <li key={item} className="h-full rounded-2xl border border-border bg-background p-5">
+            <li key={item} className="h-full rounded-2xl border border-border bg-card p-5">
               <CheckCircle2 className="size-5 text-primary" aria-hidden="true" />
               <p className="mt-3.5 text-[13px] font-semibold uppercase leading-none tracking-[0.08em] text-muted-foreground">
                 Step {index + 1}
