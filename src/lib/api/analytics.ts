@@ -33,3 +33,28 @@ export type AnalyticsOverview = {
 export function getAnalyticsOverview(projectId: string, days = 30) {
   return apiRequest<AnalyticsOverview>(`/analytics/overview?days=${days}`, { projectId });
 }
+
+/**
+ * Daily results email for the organization (owner/admin only, off by
+ * default). When on, yesterday's counts-only report is emailed to active
+ * owners/admins at send_hour_local in the chosen timezone.
+ * delivery_configured is false when no mail provider is set up, in which
+ * case an enabled report still sends nothing.
+ */
+export type DailyReportSettings = {
+  enabled: boolean;
+  timezone: string;
+  send_hour_local: number;
+  delivery_configured: boolean;
+};
+
+export function getDailyReportSettings() {
+  return apiRequest<DailyReportSettings>("/analytics/daily-report/settings");
+}
+
+export function updateDailyReportSettings(enabled: boolean, timezone: string) {
+  return apiRequest<DailyReportSettings>("/analytics/daily-report/settings", {
+    method: "PUT",
+    body: { enabled, timezone },
+  });
+}

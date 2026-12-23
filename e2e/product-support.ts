@@ -221,6 +221,40 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
   if (path === "/billing/plans") return json(route, 200, { items: [MOCK_PLAN], total: 1 });
   if (path === "/usage") return json(route, 200, MOCK_USAGE);
   if (path === "/leads") return json(route, 200, []);
+  if (path === "/leads/follow-ups") return json(route, 200, []);
+  if (path === "/analytics/daily-report/settings") {
+    return json(route, 200, {
+      enabled: false,
+      timezone: "Asia/Kolkata",
+      send_hour_local: 8,
+      delivery_configured: true,
+    });
+  }
+  if (path === "/analytics/overview") {
+    return json(route, 200, {
+      range_days: 30,
+      generated_at: "2026-01-01T00:00:00Z",
+      totals: {
+        agents: 0,
+        conversations: 0,
+        messages: 0,
+        workflows: 0,
+        workflow_runs: 0,
+        knowledge_bases: 0,
+        documents: 0,
+        members: 1,
+        qualified_conversations: 0,
+        conversion_rate: 0,
+      },
+      series: { conversations: [], messages: [], workflow_runs: [] },
+      breakdowns: {
+        conversations_by_channel: {},
+        conversations_by_status: {},
+        workflow_runs_by_status: {},
+      },
+      top_agents: [],
+    });
+  }
   if (path === "/leads/stats") {
     return json(route, 200, {
       total: 0,

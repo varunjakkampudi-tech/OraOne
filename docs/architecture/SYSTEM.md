@@ -495,8 +495,8 @@ Controls verified in code:
 - **Authorisation.** Route dependencies `require_permission(...)` and `require_platform_role("super_admin")`.
 - **Tenant isolation.** Application-level `organization_id` filters. Org context is stamped
   fail-closed on the session (`backend/app/database/rls.py`). **PostgreSQL row-level security
-  stages 0-3 plus FORCE are installed** (fail-closed policies on all 87 tables, migrations
-  `0078`-`0081`) **but inert until the `oraone_app` role cutover** at deployment. Treat tenant isolation as application code, backed by tests, until the
+  stages 0-3 plus FORCE are installed** (fail-closed policies on all 88 tables, migrations
+  `0078`-`0081` and `0085`) **but inert until the `oraone_app` role cutover** at deployment. Treat tenant isolation as application code, backed by tests, until the
   cutover in `docs/security/ROW-LEVEL-SECURITY.md` is done and verified.
 - **Webhook authenticity.** Twilio, Meta, Telegram, SDK and email checks run before parsing, and
   comparisons are constant time. Missing config means reject.

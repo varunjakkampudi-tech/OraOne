@@ -12,6 +12,10 @@ Pinned behaviour:
 - The confirmation token is stored hashed, expires, and is single-use;
   a fresh subscribe rotates it. Unsubscribe works from the emailed token,
   is idempotent within a cycle, and kills any pending confirmation link.
+- A repeat subscribe inside the per-address resend cooldown sends no new
+  email and does not rotate the delivered link, with the identical 202
+  response; after the cooldown (or after a provider refusal, which
+  clears the claim) a repeat subscribe resends with fresh links.
 - No mail provider / no public link base / provider refusal is an honest
   503, never a claim that a confirmation email is on its way.
 - Turnstile: keys off means explicitly off (no captcha claim in the
@@ -274,10 +278,19 @@ def test_resubscribe_rotates_tokens_and_requires_fresh_confirmation(harness):
     assert row.status == "confirmed"
 
 
-def test_resubscribe_while_pending_rotates_confirmation_link(harness):
+def test_resubscribe_while_pending_after_cooldown_rotates_link(harness):
     _subscribe(harness)
     old_confirm, _ = _tokens(harness.sent[0])
+    (row,) = harness.session.rows
+    # Age the cooldown claim past the window: the next subscribe is a
+    # genuine resend and rotates the link as before.
+    row.confirmation_email_sent_at = (
+        datetime.now(timezone.utc)
+        - newsletter.CONFIRMATION_RESEND_COOLDOWN
+        - timedelta(seconds=1)
+    )
     _subscribe(harness)
+    assert len(harness.sent) == 2
     new_confirm, _ = _tokens(harness.sent[1])
     assert new_confirm != old_confirm
 
@@ -437,6 +450,7 @@ def test_model_and_migration_carry_double_opt_in_state():
         "confirm_token_hash",
         "confirm_token_expires_at",
         "unsubscribe_token_hash",
+        "confirmation_email_sent_at",
     ):
         assert name in columns, name
     assert columns["status"].server_default.arg == "pending"
@@ -452,6 +466,20 @@ def test_model_and_migration_carry_double_opt_in_state():
     spec.loader.exec_module(migration)
     assert migration.revision == "0082_newsletter_double_opt_in"
     assert migration.down_revision == "0081_rls_force"
+
+    path = (
+        BACKEND / "alembic/versions/20261223_0086_newsletter_confirmation_cooldown.py"
+    )
+    spec = importlib.util.spec_from_file_location("newsletter_0085", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == "0086_newsletter_confirmation_cooldown"
+    assert migration.down_revision == "0085_booking_requests"
+    # Pending rows with a live link are backfilled from the link expiry
+    # minus its 48-hour lifetime, so deploy opens no fresh resend window.
+    source = path.read_text()
+    assert "confirm_token_expires_at - interval '48 hours'" in source
 
 
 def test_confirmation_template_renders_both_links():
@@ -471,27 +499,75 @@ def test_confirmation_template_renders_both_links():
     assert "48 hours" in html
 
 
-# ── abuse guard (known gap) ───────────────────────────────────────────────
+# ── abuse guard: per-address resend cooldown ──────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap: request_subscription has no per-address send cooldown, "
-        "so repeat subscribe requests each rotate the token and email the "
-        "address again (email-bombing / provider-quota abuse), unlike the "
-        "sign-in code flow which has RESEND_COOLDOWN_SECONDS. Remove this "
-        "marker when a cooldown lands; strict xfail fails the suite then "
-        "until the marker is removed."
-    ),
-)
 def test_repeat_subscribe_within_cooldown_sends_only_one_email(harness):
     first = _subscribe(harness)
+    (row,) = harness.session.rows
+    assert row.confirmation_email_sent_at is not None
+    confirm_hash = row.confirm_token_hash
+    unsubscribe_hash = row.unsubscribe_token_hash
+    confirm_token, _ = _tokens(harness.sent[0])
+
     second = _subscribe(harness)
+    third = _subscribe(harness)
     # Same generic response either way (no subscription-status leak) ...
     assert first.status_code == 202, first.text
     assert second.status_code == 202, second.text
+    assert third.status_code == 202, third.text
     assert second.json() == first.json()
-    # ... but the second request inside the cooldown must not email again,
-    # and must not rotate away the confirmation link already delivered.
+    assert third.json() == first.json()
+    # ... but repeats inside the cooldown must not email again, and must
+    # not rotate away the confirmation link already delivered.
     assert len(harness.sent) == 1
+    assert row.confirm_token_hash == confirm_hash
+    assert row.unsubscribe_token_hash == unsubscribe_hash
+    assert row.status == "pending"
+
+    # The originally delivered link still confirms.
+    resp = harness.client.post("/api/newsletter/confirm", json={"token": confirm_token})
+    assert resp.status_code == 200, resp.text
+    assert row.status == "confirmed"
+
+
+def test_cooldown_is_per_address(harness):
+    _subscribe(harness)
+    resp = _subscribe(harness, email="other@example.com")
+    assert resp.status_code == 202, resp.text
+    assert len(harness.sent) == 2
+    assert harness.sent[1]["to"] == "other@example.com"
+
+
+def test_provider_refusal_clears_cooldown_so_retry_resends(harness):
+    harness.mail.accepts = False
+    resp = _subscribe(harness)
+    assert resp.status_code == 503, resp.text
+    (row,) = harness.session.rows
+    # Nothing was delivered, so no cooldown claim may hold the retry back.
+    assert row.confirmation_email_sent_at is None
+
+    harness.mail.accepts = True
+    resp = _subscribe(harness)
+    assert resp.status_code == 202, resp.text
+    assert len(harness.sent) == 2  # refused attempt + accepted retry
+    assert row.confirmation_email_sent_at is not None
+    confirm_token, _ = _tokens(harness.sent[1])
+    resp = harness.client.post("/api/newsletter/confirm", json={"token": confirm_token})
+    assert resp.status_code == 200, resp.text
+    assert row.status == "confirmed"
+
+
+def test_expired_link_resends_even_inside_cooldown(harness):
+    _subscribe(harness)
+    (row,) = harness.session.rows
+    # The delivered link is dead; holding the address back would leave
+    # it with no usable link, so a repeat subscribe must resend.
+    row.confirm_token_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    resp = _subscribe(harness)
+    assert resp.status_code == 202, resp.text
+    assert len(harness.sent) == 2
+    confirm_token, _ = _tokens(harness.sent[1])
+    resp = harness.client.post("/api/newsletter/confirm", json={"token": confirm_token})
+    assert resp.status_code == 200, resp.text
+    assert row.status == "confirmed"

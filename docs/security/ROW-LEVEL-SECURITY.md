@@ -159,6 +159,12 @@ the stage-1-grants write exposure on them once policies bite. It is
 prep, not the cutover: no runtime behaviour changes while the app
 connects as owner/superuser.
 
+Tenant tables created after these stages carry the same fail-closed
+policy in their own migration (`ENABLE` + `FORCE`, `TO PUBLIC`, direct
+`organization_id` predicate) and name themselves in that migration's
+`TENANT_TABLES`, which the classification tests check:
+`booking_requests` (migration `0085_booking_requests`, 88 ORM tables).
+
 ## Stage 3 — cutover (not done; deployment gate)
 
 In order, each step verified before the next:

@@ -9,6 +9,7 @@ from fastapi import (
     Header,
     HTTPException,
     Request,
+    Response,
 )
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,10 @@ from app.database.models.widget import Widget
 from app.database.models.widget_event import WidgetEvent, WidgetEventType
 from app.database.models.widget_session import WidgetSession
 from app.database.session import get_db
+from app.schemas.booking_requests import (
+    WidgetBookingRequest,
+    WidgetBookingResponse,
+)
 from app.schemas.widget import (
     WidgetEscalateRequest,
     WidgetEventRequest,
@@ -31,6 +36,7 @@ from app.schemas.widget import (
     WidgetOk,
 )
 from app.services import widget_service
+from app.services import booking_request_service
 from app.services import escalation_service
 from app.services import lead_service
 from app.services import notifications
@@ -270,6 +276,123 @@ async def widget_lead(
     if is_new_lead and lead is not None and getattr(lead, "id", None) is not None:
         background_tasks.add_task(notifications.notify_lead_captured_by_id, lead.id)
     return WidgetOk(detail="Lead captured.")
+
+
+@router.post(
+    "/booking-request",
+    response_model=WidgetBookingResponse,
+    summary="Request a booking (the business confirms separately)",
+)
+async def widget_booking_request(
+    payload: WidgetBookingRequest,
+    request: Request,
+    response: Response,
+    origin: Optional[str] = Header(default=None),
+    referer: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> WidgetBookingResponse:
+    """Capture a booking request for the widget's organization/project.
+
+    The request is stored as ``requested`` — this endpoint never confirms
+    a booking. Only the team can confirm it, through
+    ``PATCH /api/booking-requests/{id}``. Repeat submissions of the same
+    live request return the existing row (200, ``deduped=true``) instead
+    of creating a second one; a first submission returns 201.
+    """
+    widget = await _load_live_widget(
+        session, payload.public_key, origin=origin, referer=referer
+    )
+    _check_ip_rate(request, widget, "booking-request")
+    _check_rate(widget, payload.visitor_id)
+    # Rejected requests must not create anything, so the token is checked
+    # before any write, exactly like lead capture.
+    ws = await _authorized_visitor_session(
+        session, widget, payload.visitor_id, _presented_token(request)
+    )
+    ws.last_active_at = widget_service.now_utc()
+
+    from app.services.project_scope import ProjectScopeError, resolve_project_id
+
+    try:
+        project_id = await resolve_project_id(
+            session, widget.organization_id, widget.project_id
+        )
+    except ProjectScopeError:
+        raise HTTPException(
+            503, "Booking requests are not available for this business yet."
+        ) from None
+
+    # Link the visitor's lead when one already exists, so the team sees
+    # the request beside the enquiry that produced it.
+    lead_id = None
+    lead_query = (
+        select(Lead.id)
+        .where(Lead.organization_id == widget.organization_id)
+        .where(Lead.deleted_at.is_(None))
+        .order_by(Lead.created_at.desc())
+        .limit(1)
+    )
+    if ws.conversation_id is not None:
+        lead_id = await session.scalar(
+            lead_query.where(Lead.conversation_id == ws.conversation_id)
+        )
+        conv = await session.get(Conversation, ws.conversation_id)
+        if conv is not None:
+            conv.customer_name = conv.customer_name or payload.name
+            conv.customer_email = conv.customer_email or payload.email
+            conv.customer_phone = conv.customer_phone or payload.phone
+    if lead_id is None:
+        lead_id = await session.scalar(
+            lead_query.where(Lead.widget_session_id == ws.id)
+        )
+
+    try:
+        row, created = await booking_request_service.create_booking_request(
+            session,
+            organization_id=widget.organization_id,
+            project_id=project_id,
+            service_name=payload.service,
+            preferred_at=payload.preferred_at,
+            preferred_text=payload.preferred_text,
+            contact_name=payload.name,
+            contact_email=payload.email,
+            contact_phone=payload.phone,
+            notes=payload.notes,
+            widget_id=widget.id,
+            widget_session_id=ws.id,
+            conversation_id=ws.conversation_id,
+            lead_id=lead_id,
+            idempotency_key=payload.idempotency_key,
+            source="widget",
+        )
+    except booking_request_service.BookingRequestConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except booking_request_service.BookingRequestError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    await widget_service.log_event(
+        session,
+        widget=widget,
+        event=WidgetEventType.booking,
+        session_id=ws.id,
+        metadata={
+            "booking_request_id": str(row.id),
+            "status": row.status,
+            "deduped": not created,
+        },
+    )
+    await session.commit()
+    response.status_code = 201 if created else 200
+    return WidgetBookingResponse(
+        booking_request_id=row.id,
+        status=row.status,
+        deduped=not created,
+        service=row.service_name,
+        preferred_at=row.preferred_at,
+        preferred_text=row.preferred_text,
+        scheduled_at=row.scheduled_at,
+        detail=booking_request_service.status_detail(row.status),
+    )
 
 
 @router.post("/escalate", response_model=WidgetOk, summary="Escalate to a human")

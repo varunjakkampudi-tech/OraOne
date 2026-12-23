@@ -5,6 +5,25 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Booking requests (23 December 2026)
+
+- Visitors on a published widget can now request a booking (service,
+  preferred date/time, contact details) through
+  `POST /api/widget/booking-request`. The request is stored as
+  "requested" for the business's project — it is never shown as confirmed
+  until the team confirms it through `GET`/`PATCH /api/booking-requests`.
+  Repeat submissions of the same request return the existing one instead
+  of creating duplicates.
+### Lead follow-ups and daily report email (23 December 2026)
+
+- Leads now has an All leads / Follow-ups due view with a due-count badge,
+  most-urgent-first ordering from the follow-ups queue, and a per-lead
+  "Call now" / "Follow-up due" / "Follow up by" chip. The list only shows
+  who to contact; it never messages anyone.
+- Analytics now has the daily report email setting for owners and admins:
+  on/off toggle and timezone, saved through the API, with an honest note
+  when email delivery is not configured yet.
+
 ### Approved design, exact pass (23 December 2026)
 
 - Public site: pricing now uses the approved Starter / Growth / Pro cards
@@ -100,6 +119,9 @@ All notable changes to OraOne are recorded here. The format follows
   link (valid 48 hours, single use) before they count as subscribed, and
   every confirmation email carries an unsubscribe link. When mail delivery
   is not configured the sign-up says so instead of claiming success.
+  Repeat sign-ups for an address with a confirmation email sent in the
+  last hour send no further email and do not invalidate the link already
+  delivered, so the form cannot be used to bomb an inbox.
 - Background worker shutdown always completes its cleanup even if one
   worker loop has stopped, and continuous integration now validates the
   deployment configuration files and scripts on every change.

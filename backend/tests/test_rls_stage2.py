@@ -31,6 +31,9 @@ BACKEND = Path(__file__).resolve().parents[1]
 VERSIONS = BACKEND / "alembic" / "versions"
 STAGE1_PATH = VERSIONS / "20261219_0078_rls_stage01.py"
 STAGE2_PATH = VERSIONS / "20261219_0079_rls_stage2.py"
+# Tenant tables created after the RLS stages carry the same policy in
+# their own migration; each such migration names them in TENANT_TABLES.
+LATER_TENANT_MIGRATIONS = (VERSIONS / "20261223_0085_booking_requests.py",)
 
 ORG = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -85,10 +88,14 @@ def test_every_orm_table_is_classified_exactly_once():
     stage2 = _load(STAGE2_PATH, "rls_stage2")
     core = set(stage1.CORE_TENANT_TABLES)
     tenant = set(stage2.stage2_tables())
+    later: set[str] = set()
+    for path in LATER_TENANT_MIGRATIONS:
+        later |= set(_load(path, path.stem).TENANT_TABLES)
     assert not (core & tenant), "stage 2 must not re-policy stage-1 tables"
     assert not (core & GLOBAL_PLATFORM_TABLES)
     assert not (tenant & GLOBAL_PLATFORM_TABLES)
-    assert core | tenant | GLOBAL_PLATFORM_TABLES == set(_all_orm_tables())
+    assert not (later & (core | tenant | GLOBAL_PLATFORM_TABLES))
+    assert core | tenant | later | GLOBAL_PLATFORM_TABLES == set(_all_orm_tables())
 
 
 def test_direct_and_nullable_tables_match_orm_org_column():

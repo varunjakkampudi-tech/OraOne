@@ -294,6 +294,65 @@ test.describe("studio with mocked API", () => {
     expect(errors, "no uncaught page errors").toEqual([]);
   });
 
+  test("leads follow-ups due filter shows the due queue and its empty state", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await page.goto("/studio/leads");
+    await waitForHydration(page);
+    const due = page.getByRole("button", { name: /Follow-ups due/ });
+    await expect(due).toBeVisible();
+    await expect(due).toContainText("0");
+    await due.click();
+    await expect(page.getByText("No follow-ups due.")).toBeVisible();
+    await page.getByRole("button", { name: "View all leads" }).click();
+    await expect(page.getByText("No leads yet.")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    expect(errors, "no uncaught page errors").toEqual([]);
+  });
+
+  test("analytics daily report email toggle saves through the API", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    let saved: unknown = null;
+    await page.route(
+      (url) => url.pathname === "/api/analytics/daily-report/settings",
+      async (route) => {
+        if (route.request().method() === "PUT") {
+          saved = route.request().postDataJSON();
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              enabled: true,
+              timezone: "Asia/Kolkata",
+              send_hour_local: 8,
+              delivery_configured: true,
+            }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            enabled: false,
+            timezone: "Asia/Kolkata",
+            send_hour_local: 8,
+            delivery_configured: true,
+          }),
+        });
+      },
+    );
+    await page.goto("/studio/analytics");
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { name: "Daily report email" })).toBeVisible();
+    const toggle = page.getByRole("switch", { name: "Email the daily report" });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText(/Daily report email is on/)).toBeVisible();
+    expect(saved).toEqual({ enabled: true, timezone: "Asia/Kolkata" });
+    await expectNoHorizontalScroll(page);
+    expect(errors, "no uncaught page errors").toEqual([]);
+  });
+
   test("calls page shows its empty state", async ({ page }) => {
     await page.goto("/studio/calls");
     await waitForHydration(page);

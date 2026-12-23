@@ -5,6 +5,7 @@ import { messageOf } from "@/lib/api/client";
 import {
   LEAD_STATUSES,
   getLeadStats,
+  listLeadFollowUps,
   listLeads,
   patchLead,
   updateLeadStatus,
@@ -17,6 +18,7 @@ import { StudioFrame } from "./studio";
 import { GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
 import { Link } from "@tanstack/react-router";
 import { LeadImportDialog } from "./studio-lead-import";
+import { FollowUpBadge } from "./studio-lead-followup";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
 import { importConsentLine } from "@/lib/lead-consent";
@@ -104,6 +106,9 @@ function LeadDetail({
     ["Intent", lead.intent || "—"],
     ["Source", lead.source || "—"],
     ["Score", String(lead.score)],
+    ...(lead.next_follow_up_at
+      ? ([["Next follow-up", when(lead.next_follow_up_at)]] as [string, React.ReactNode][])
+      : []),
     ["Captured", when(lead.created_at)],
     ["Last updated", when(lead.updated_at)],
   ];
@@ -207,6 +212,9 @@ export function LeadsPage() {
   const workspace = useStudioWorkspace();
   const [leads, setLeads] = useState<LeadFull[] | null>(null);
   const [stats, setStats] = useState<LeadStats | null>(null);
+  const [view, setView] = useState<"all" | "due">("all");
+  const [dueCount, setDueCount] = useState<number | null>(null);
+  const [dueError, setDueError] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -220,20 +228,46 @@ export function LeadsPage() {
   useEffect(() => {
     if (!workspace.id) return;
     let cancelled = false;
-    Promise.all([getLeadStats(workspace.id), listLeads(workspace.id, statusFilter || undefined)])
-      .then(([s, rows]) => {
+    const projectId = workspace.id;
+    // The follow-ups queue is its own read: in the due view it is the
+    // list itself; in the all view it only feeds the due badge, so a
+    // failure there must not hide the leads that did load.
+    const dueQueue = listLeadFollowUps(projectId, true).then(
+      (rows) => ({ rows, error: "" }),
+      (err: unknown) => ({
+        rows: null,
+        error: messageOf(err, "Couldn't load follow-ups due."),
+      }),
+    );
+    const list =
+      view === "due"
+        ? dueQueue.then(({ rows, error: dueErr }) => {
+            if (rows === null) throw new Error(dueErr);
+            return rows;
+          })
+        : listLeads(projectId, statusFilter || undefined);
+    Promise.all([getLeadStats(projectId), list, dueQueue])
+      .then(([s, rows, due]) => {
         if (cancelled) return;
         setStats(s);
         setLeads(rows as LeadFull[]);
+        setDueCount(due.rows === null ? null : due.rows.length);
+        setDueError(view === "due" ? "" : due.error);
         setError("");
       })
       .catch((err) => {
-        if (!cancelled) setError(messageOf(err, "Couldn't load leads."));
+        if (!cancelled) {
+          setError(
+            err instanceof Error && view === "due"
+              ? err.message
+              : messageOf(err, "Couldn't load leads."),
+          );
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [workspace.id, statusFilter, reloadKey]);
+  }, [workspace.id, statusFilter, view, reloadKey]);
 
   useEffect(() => {
     if (!openId || members !== null) return;
@@ -259,9 +293,16 @@ export function LeadsPage() {
     setError("");
     try {
       const updated = await updateLeadStatus(workspace.id, lead.id, status);
-      setLeads(
-        (rows) => rows?.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)) ?? rows,
-      );
+      const closed = status === "won" || status === "lost";
+      setLeads((rows) => {
+        if (!rows) return rows;
+        // A closed lead leaves the follow-ups due queue at once.
+        if (view === "due" && closed) return rows.filter((r) => r.id !== updated.id);
+        return rows.map((r) => (r.id === updated.id ? { ...r, ...updated } : r));
+      });
+      if (closed && lead.follow_up_due) {
+        setDueCount((count) => (count === null ? count : Math.max(0, count - 1)));
+      }
     } catch (err) {
       setError(messageOf(err, "Couldn't update this lead. Your change was not saved."));
     } finally {
@@ -272,10 +313,12 @@ export function LeadsPage() {
   const term = search.trim().toLowerCase();
   const visibleLeads = (leads ?? []).filter(
     (lead) =>
-      term === "" ||
-      [lead.name, lead.email, lead.phone, lead.company, lead.intent]
-        .filter(Boolean)
-        .some((value) => (value as string).toLowerCase().includes(term)),
+      // The follow-ups endpoint has no status filter; apply it here.
+      (view !== "due" || statusFilter === "" || lead.status.toLowerCase() === statusFilter) &&
+      (term === "" ||
+        [lead.name, lead.email, lead.phone, lead.company, lead.intent]
+          .filter(Boolean)
+          .some((value) => (value as string).toLowerCase().includes(term))),
   );
   const live = leads !== null && error === "";
 
@@ -387,8 +430,60 @@ export function LeadsPage() {
             ))}
           </dl>
         )}
+        {workspace.id && dueError && view === "all" && (
+          <div className="mt-4">
+            <ErrorNotice message={dueError} onRetry={() => setReloadKey((k) => k + 1)} />
+          </div>
+        )}
         {workspace.id && (
-          <div className="mt-6 flex flex-wrap items-end gap-3">
+          <div
+            className="mt-6 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Lead view"
+          >
+            {(
+              [
+                ["all", "All leads"],
+                ["due", "Follow-ups due"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => setView(key)}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54] ${
+                  view === key
+                    ? "border-[#0F5C54] bg-[#0F5C54] text-white"
+                    : "border-[#E7E0D4] bg-white text-[#1C2420] hover:bg-[#FAF7F2]"
+                }`}
+              >
+                {label}
+                {key === "due" && dueCount !== null && (
+                  <span
+                    aria-label={`${dueCount}${dueCount >= 500 ? " or more" : ""} follow-ups due`}
+                    className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold ${
+                      dueCount > 0
+                        ? "bg-[#E8A33D] text-[#1C2420]"
+                        : view === key
+                          ? "bg-white/25 text-white"
+                          : "bg-[#E3F0EC] text-[#0F5C54]"
+                    }`}
+                  >
+                    {dueCount >= 500 ? "500+" : dueCount}
+                  </span>
+                )}
+              </button>
+            ))}
+            {view === "due" && (
+              <p className="text-sm text-[#5C665F]">
+                Most urgent first. This list only shows who to contact — it never messages anyone.
+              </p>
+            )}
+          </div>
+        )}
+        {workspace.id && (
+          <div className="mt-4 flex flex-wrap items-end gap-3">
             <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
               <label htmlFor="lead-search">Search leads</label>
               <input
@@ -421,6 +516,18 @@ export function LeadsPage() {
         <div className="mt-6">
           {leads === null && !error && workspace.id ? (
             <ListSkeleton rows={3} label="Loading leads…" />
+          ) : leads && leads.length === 0 && view === "due" ? (
+            <EmptyState
+              title="No follow-ups due."
+              action={
+                <Button variant="outline" onClick={() => setView("all")}>
+                  View all leads
+                </Button>
+              }
+            >
+              Every open lead has been contacted in time. New follow-ups appear here when their time
+              arrives.
+            </EmptyState>
           ) : leads && leads.length === 0 ? (
             <EmptyState
               title="No leads yet."
@@ -436,8 +543,14 @@ export function LeadsPage() {
               can also import a CSV or Excel file.
             </EmptyState>
           ) : leads && visibleLeads.length === 0 ? (
-            <EmptyState title="No leads match your search.">
-              Try a different name, email, phone or company.
+            <EmptyState
+              title={
+                view === "due"
+                  ? "No follow-ups due match your filters."
+                  : "No leads match your search."
+              }
+            >
+              Try a different name, email, phone or company, or clear the status filter.
             </EmptyState>
           ) : leads ? (
             <ul className="grid gap-3" aria-label="Leads">
@@ -463,6 +576,9 @@ export function LeadsPage() {
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Score {lead.score} · {lead.temperature} · Captured {when(lead.created_at)}
+                        </p>
+                        <p className="mt-2">
+                          <FollowUpBadge lead={lead} />
                         </p>
                         {consent ? (
                           <p className="mt-1 text-xs text-muted-foreground">

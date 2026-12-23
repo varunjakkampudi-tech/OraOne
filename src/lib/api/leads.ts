@@ -24,6 +24,13 @@ export type Lead = {
   consent_source?: string | null;
   consent_note?: string | null;
   consent_recorded_at?: string | null;
+  // Follow-up queue fields, computed by the API on every lead read.
+  next_follow_up_at?: string | null;
+  follow_up_due?: boolean;
+  follow_up_overdue_hours?: number;
+  /** call_now | follow_up | ask_contact | none */
+  follow_up_action?: string;
+  follow_up_reason?: string;
   // Legacy shape: the API no longer returns the extra blob.
   extra?: Record<string, unknown> | null;
 };
@@ -46,6 +53,14 @@ export const LEAD_STATUSES = ["new", "contacted", "qualified", "won", "lost"] as
 export function listLeads(projectId: string, status?: string) {
   const query = status ? `&status=${encodeURIComponent(status)}` : "";
   return apiRequest<Lead[]>(`/leads?limit=200&sort=-created_at${query}`, { projectId });
+}
+
+/**
+ * Open, contactable leads in follow-up order (most urgent first).
+ * With dueOnly, only leads whose follow-up time has arrived.
+ */
+export function listLeadFollowUps(projectId: string, dueOnly = false) {
+  return apiRequest<Lead[]>(`/leads/follow-ups?due_only=${dueOnly}&limit=500`, { projectId });
 }
 
 export function getLeadStats(projectId: string) {

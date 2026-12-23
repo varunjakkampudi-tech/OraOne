@@ -12,6 +12,7 @@ import {
 } from "./studio-growth-ui";
 import { Link } from "@tanstack/react-router";
 import { Notice } from "./studio-ui";
+import { DailyReportCard } from "./studio-daily-report";
 
 export function AnalyticsPage() {
   const workspace = useStudioWorkspace();
@@ -97,6 +98,11 @@ export function AnalyticsPage() {
               <option value={30}>Last 30 days</option>
               <option value={90}>Last 90 days</option>
             </select>
+          </div>
+        )}
+        {workspace.id && (
+          <div className="mt-6">
+            <DailyReportCard />
           </div>
         )}
         {workspace.id && !data && !error && (
