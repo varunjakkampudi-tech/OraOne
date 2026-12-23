@@ -468,13 +468,13 @@ def test_model_and_migration_carry_double_opt_in_state():
     assert migration.down_revision == "0081_rls_force"
 
     path = (
-        BACKEND / "alembic/versions/20261223_0086_newsletter_confirmation_cooldown.py"
+        BACKEND / "alembic/versions/20261223_0086_newsletter_cooldown.py"
     )
     spec = importlib.util.spec_from_file_location("newsletter_0085", path)
     assert spec is not None and spec.loader is not None
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.revision == "0086_newsletter_confirmation_cooldown"
+    assert migration.revision == "0086_newsletter_cooldown"
     assert migration.down_revision == "0085_booking_requests"
     # Pending rows with a live link are backfilled from the link expiry
     # minus its 48-hour lifetime, so deploy opens no fresh resend window.
