@@ -467,9 +467,7 @@ def test_model_and_migration_carry_double_opt_in_state():
     assert migration.revision == "0082_newsletter_double_opt_in"
     assert migration.down_revision == "0081_rls_force"
 
-    path = (
-        BACKEND / "alembic/versions/20261223_0086_newsletter_cooldown.py"
-    )
+    path = BACKEND / "alembic/versions/20261223_0086_newsletter_cooldown.py"
     spec = importlib.util.spec_from_file_location("newsletter_0085", path)
     assert spec is not None and spec.loader is not None
     migration = importlib.util.module_from_spec(spec)
