@@ -183,9 +183,7 @@ test.describe("OraOne OS hub and channel setup", () => {
         await expect(page.getByRole("heading", { level: 2, name: "What is done" })).toBeVisible();
         await expect(page.getByRole("heading", { level: 2, name: "What is next" })).toBeVisible();
       } else {
-        await expect(
-          page.getByRole("heading", { level: 1, name: channel.title }),
-        ).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: channel.title })).toBeVisible();
         await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
         await expect(
           page.getByRole("heading", { level: 2, name: "What you will need when it launches" }),
