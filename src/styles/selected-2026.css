@@ -1129,7 +1129,7 @@ a:hover .ora-logo-mark {
   color: #eaf4f1;
 }
 .studio-sidebar p {
-  color: #8fb8ae;
+  color: #bfe3d8;
 }
 .studio-sidebar .text-muted-foreground {
   color: #a9cdc4;
@@ -1201,10 +1201,10 @@ a:hover .ora-logo-mark {
   border-right: 0;
 }
 .workspace-shell .sidebar-heading {
-  color: #8fb8ae;
+  color: #bfe3d8;
 }
 .workspace-shell .sidebar .section-label {
-  color: #8fb8ae;
+  color: #bfe3d8;
 }
 .workspace-shell .sidebar .nav-item {
   color: #d7e9e4;
@@ -1265,7 +1265,7 @@ a:hover .ora-logo-mark {
   background: rgb(255 255 255 / 0.06);
 }
 .workspace-shell .sidebar .system-status small {
-  color: #7fd6a8;
+  color: #a7e8c5;
 }
 .workspace-shell .sidebar .support-link {
   color: #cfe5df;
