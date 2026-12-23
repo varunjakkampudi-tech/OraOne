@@ -39,6 +39,9 @@ const SCOPED_CSS = `
 .ora-growth .page-tabs a{border:1px solid var(--g-line);background:#fff;color:var(--g-ink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
 .ora-growth .page-tabs a.tab-active{background:var(--g-teal);border-color:var(--g-teal);color:#fff}
 .ora-growth .detail-section,.ora-growth .feature-item,.ora-growth .product-card,.ora-growth .integration-card,.ora-growth .settings-form,.ora-growth .billing-overview,.ora-growth .analytics-bars,.ora-growth .empty-state,.ora-growth .data-table,.ora-growth .activity-feed,.ora-growth .search-results{background:#fff!important;border:1px solid var(--g-line)!important;border-radius:16px!important;box-shadow:0 1px 2px rgba(28,36,32,.05),0 4px 14px rgba(28,36,32,.04)}
+.ora-growth .detail-section,.ora-growth .feature-item,.ora-growth .settings-form,.ora-growth .billing-overview,.ora-growth .analytics-bars{padding:20px!important}
+.ora-growth .detail-section>h2:first-child,.ora-growth .settings-form>h2{margin-top:0}
+@media(max-width:640px){.ora-growth .detail-section,.ora-growth .feature-item,.ora-growth .settings-form,.ora-growth .billing-overview,.ora-growth .analytics-bars{padding:16px!important}}
 .ora-growth .analytics-metrics>*{background:#fff;border:1px solid var(--g-line);border-radius:16px}
 .ora-growth .bar-pair i:first-child,.ora-growth .legend-blue{background:var(--g-teal)!important}
 .ora-growth .bar-pair i:last-child,.ora-growth .legend-cyan{background:var(--g-marigold)!important}
@@ -56,7 +59,7 @@ const SCOPED_CSS = `
 
 export function GrowthPage({ children }: { children: ReactNode }) {
   return (
-    <div className="ora-growth -mx-1 rounded-2xl bg-[#FAF7F2] px-3 py-4 sm:px-5 sm:py-5">
+    <div className="ora-growth rounded-2xl bg-[#FAF7F2] px-3 py-4 sm:px-5 sm:py-5">
       <style>{SCOPED_CSS}</style>
       <div className="grid gap-4">{children}</div>
     </div>

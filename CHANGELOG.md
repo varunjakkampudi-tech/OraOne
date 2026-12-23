@@ -5,6 +5,37 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Admin, settings and system states polish (23 December 2026)
+
+- Admin console, account/business settings, team and billing pages now use
+  the approved design's names and subtitles (Admin Overview, Organisations,
+  Support Queue, Billing Overview, Hours & Holidays, API Keys and similar),
+  with channel status shown honestly: website chat live, WhatsApp and voice
+  calls coming soon, billing off during Early Access with plans by features
+  only.
+- Fixed the signed-in sidebar rendering white with washed-out text instead
+  of deep teal, a 4px horizontal overflow on settings pages, and settings
+  cards whose text touched the card edges.
+
+### Public site fixes (23 December 2026)
+
+- Product page hero buttons no longer stretch into tall blocks on phones;
+  they sit side by side like the home page.
+- Documentation pages now say website AI Chat is live in free beta, with
+  WhatsApp, voice calls and Telugu coming soon.
+
+### Lead follow-up queue (23 December 2026)
+
+- Leads now carry a next-action state: who to contact next and by when.
+  Hot new leads are due within 4 hours, qualified leads within 24 hours,
+  and staff can set or clear their own follow-up time on any lead. The
+  new `GET /api/leads/follow-ups` endpoint returns open, contactable
+  leads most-urgent first; it only reports the queue and never messages
+  a customer.
+- Lead scoring now recognises buying intent in Tenglish, Hinglish,
+  Telugu and Hindi, not only English, and a reachable phone number plus
+  clear buying intent counts as hot.
+
 ### New look across the whole product (23 December 2026)
 
 - The approved deep-teal and marigold design now covers every surface:

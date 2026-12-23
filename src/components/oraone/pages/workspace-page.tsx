@@ -158,10 +158,13 @@ function descriptionFor(path: string) {
     return "Understand your conversations, customers and assistant performance.";
   if (path.includes("/integrations"))
     return "Connect your workspace to the tools your business relies on.";
-  if (path.includes("/team")) return "The people and permissions behind your workspace.";
-  if (path.includes("/billing")) return "Free access and workspace consumption in one place.";
-  if (path.includes("/settings") || path.includes("/account"))
-    return "Manage your preferences and workspace configuration.";
+  if (path.includes("/team")) return "Members, roles, invitations and team activity.";
+  if (path.includes("/billing"))
+    return "Billing opens at launch, no card needed today. Plans are by features only.";
+  if (path.startsWith("/app/account"))
+    return "Manage your identity, sign-in security and active reception channels.";
+  if (path.includes("/settings"))
+    return "Manage your business profile, branding, hours and active projects.";
   return "Your business, connected through OraOne.";
 }
 

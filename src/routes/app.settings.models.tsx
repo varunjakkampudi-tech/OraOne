@@ -7,13 +7,13 @@ const WorkspacePage = lazy(() =>
   import("@/components/oraone/pages").then((m) => ({ default: m.WorkspacePage })),
 );
 export const Route = createFileRoute("/app/settings/models")({
-  head: () => pageHead("Models \u00b7 App / Settings", "/app/settings/models"),
+  head: () => pageHead("Assistant Reply Style \u00b7 App / Settings", "/app/settings/models"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <WorkspacePage title="Models" pagePath="/app/settings/models" />
+      <WorkspacePage title="Assistant Reply Style" pagePath="/app/settings/models" />
     </Suspense>
   );
 }

@@ -469,3 +469,29 @@ def test_confirmation_template_renders_both_links():
     assert "https://example.test/api/newsletter/confirm?token=a" in html
     assert "https://example.test/api/newsletter/unsubscribe?token=b" in html
     assert "48 hours" in html
+
+
+# ── abuse guard (known gap) ───────────────────────────────────────────────
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Known gap: request_subscription has no per-address send cooldown, "
+        "so repeat subscribe requests each rotate the token and email the "
+        "address again (email-bombing / provider-quota abuse), unlike the "
+        "sign-in code flow which has RESEND_COOLDOWN_SECONDS. Remove this "
+        "marker when a cooldown lands; strict xfail fails the suite then "
+        "until the marker is removed."
+    ),
+)
+def test_repeat_subscribe_within_cooldown_sends_only_one_email(harness):
+    first = _subscribe(harness)
+    second = _subscribe(harness)
+    # Same generic response either way (no subscription-status leak) ...
+    assert first.status_code == 202, first.text
+    assert second.status_code == 202, second.text
+    assert second.json() == first.json()
+    # ... but the second request inside the cooldown must not email again,
+    # and must not rotate away the confirmation link already delivered.
+    assert len(harness.sent) == 1

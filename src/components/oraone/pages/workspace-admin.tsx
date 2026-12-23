@@ -244,7 +244,8 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
         <Notice>
           Invitations require a connected identity service. No invitation emails will be sent.
         </Notice>
-        <h2>Bring your team together</h2>
+        <h2>Invite by email</h2>
+        <p className="muted-copy">Passwordless email invite. No password is ever set.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -256,7 +257,7 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
             <input
               type="email"
               required
-              placeholder="teammate@company.com"
+              placeholder="colleague@yourbusiness.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -264,9 +265,9 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
           <label>
             Workspace role
             <select>
-              <option>Member</option>
-              <option>Viewer</option>
-              <option>Admin</option>
+              <option>Staff</option>
+              <option>Manager</option>
+              <option>Owner</option>
             </select>
           </label>
           <Button type="submit" variant="outline">
@@ -288,23 +289,41 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
           Permissions displayed here are a design specification, not an active authorization system.
         </Notice>
         <div className="feature-grid">
-          {["Owner", "Admin", "Member", "Viewer"].map((r, i) => (
+          {["Owner", "Manager", "Staff"].map((r, i) => (
             <section key={r} className="feature-item">
               <ShieldCheck />
               <h2>{r}</h2>
               <p>
                 {
                   [
-                    "Manages the organization and workspace access.",
-                    "Manages workspace settings and team access.",
-                    "Works with permitted assistants and customer data.",
-                    "Reads explicitly authorized workspace information.",
+                    "Full control of business, settings and team.",
+                    "Reply to leads, update knowledge and invite staff.",
+                    "View Front Desk Inbox and reply to website chat.",
                   ][i]
                 }
               </p>
             </section>
           ))}
         </div>
+        <section className="detail-section">
+          <h2>Permissions</h2>
+          <div className="usage-line">
+            <span>Reply to website chat</span>
+            <strong>Owner · Manager · Staff</strong>
+          </div>
+          <div className="usage-line">
+            <span>Edit business hours</span>
+            <strong>Owner · Manager</strong>
+          </div>
+          <div className="usage-line">
+            <span>Invite team members</span>
+            <strong>Owner · Manager</strong>
+          </div>
+          <div className="usage-line">
+            <span>Manage settings</span>
+            <strong>Owner</strong>
+          </div>
+        </section>
       </>
     );
   return (
@@ -318,9 +337,9 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
           <span>Joined</span>
         </div>
         {[
-          ["Sample admin", "AM", "Admin"],
-          ["Sarah Wilson", "SW", "Admin"],
-          ["James Chen", "JC", "Member"],
+          ["Meera Nair (Sample)", "MN", "Owner"],
+          ["Priya Sharma (Sample)", "PS", "Manager"],
+          ["Karthik Reddy (Sample)", "KR", "Staff"],
         ].map((m) => (
           <div className="table-row" key={m[0]}>
             <span className="customer-name">
@@ -332,7 +351,7 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
             </span>
             <span>{m[2]}</span>
             <span className="status-pill planned">Sample</span>
-            <span>Demo record</span>
+            <span>Sample record</span>
           </div>
         ))}
       </div>
@@ -341,20 +360,94 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
 }
 
 export function Billing({ pagePath }: { pagePath: string }) {
+  const notice = (
+    <Notice>
+      Billing opens at launch, no card needed today. Website AI chat and lead capture are live
+      during Early Access.
+    </Notice>
+  );
+  if (pagePath.endsWith("/plans"))
+    return (
+      <>
+        {notice}
+        <p className="muted-copy">
+          Compare features for local businesses. No prices or card needed today.
+        </p>
+        <div className="feature-grid">
+          {[
+            [
+              "Starter",
+              "Website AI chat & lead capture · 1 business workspace · 1 team member · Front Desk Inbox",
+            ],
+            [
+              "Growth",
+              "Website AI chat & lead capture · Up to 3 workspaces · Up to 5 team members · Custom greeting & tone · WhatsApp & voice calls (Coming soon)",
+            ],
+            [
+              "Pro",
+              "Website AI chat & lead capture · Unlimited workspaces · Unlimited team members · Priority onboarding · WhatsApp & voice calls (Coming soon)",
+            ],
+          ].map(([name, features]) => (
+            <section key={name} className="feature-item">
+              <h2>{name}</h2>
+              <p>{features}</p>
+              <span className="status-pill planned">Early Access</span>
+            </section>
+          ))}
+        </div>
+      </>
+    );
+  if (pagePath.endsWith("/subscription"))
+    return (
+      <>
+        {notice}
+        <section className="detail-section">
+          <h2>Free during launch preview</h2>
+          <p className="muted-copy">
+            Full access to early preview features. No subscription is active and nothing is charged.
+          </p>
+          <div className="usage-line">
+            <span>Active channels</span>
+            <strong>Website chat (Live)</strong>
+          </div>
+          <div className="usage-line">
+            <span>Roadmap</span>
+            <strong>WhatsApp & voice calls (Coming soon)</strong>
+          </div>
+        </section>
+      </>
+    );
+  if (pagePath.endsWith("/invoices"))
+    return (
+      <>
+        {notice}
+        <Empty
+          title="No invoices yet"
+          text="Billing is not open yet. Your invoices will appear here once launch plans begin."
+        />
+      </>
+    );
+  if (pagePath.endsWith("/payment-methods"))
+    return (
+      <>
+        {notice}
+        <Empty
+          title="No payment method needed today"
+          text="You do not need to add a card during Early Access. We will email you before billing opens."
+        />
+      </>
+    );
   return (
     <>
-      <Notice>
-        Access is free for everyone. No payment is required. Real consumption is unavailable until
-        metering is connected.
-      </Notice>
+      {notice}
       <div className="billing-overview">
         <div>
-          <span className="eyebrow">FREE ACCESS</span>
-          <h2>Free for everyone</h2>
-          <p>No paid plans, subscriptions or payment details are required.</p>
+          <span className="eyebrow">EARLY ACCESS</span>
+          <h2>Billing opens at launch</h2>
+          <p>No card needed today. No paid plans, subscriptions or payment details are required.</p>
           <Button asChild variant="outline">
-            <Link to="/pricing">
-              View free access
+            <Link to="/app/billing/plans">
+              View plans
               <ArrowRight />
             </Link>
           </Button>
@@ -362,94 +455,175 @@ export function Billing({ pagePath }: { pagePath: string }) {
         <Users />
       </div>
       <section className="detail-section">
-        <h2>Workspace usage</h2>
+        <h2>{pagePath.endsWith("/usage") ? "Usage this month" : "Workspace usage"}</h2>
         <p className="muted-copy">Actual consumption has not been measured in this preview.</p>
-        {["Conversations", "Knowledge storage", "AI model usage"].map((label) => (
+        {[
+          "Website chat conversations",
+          "Leads captured",
+          "Knowledge sources active",
+          "Team members",
+        ].map((label) => (
           <div className="usage-line" key={label}>
             <span>{label}</span>
             <strong>Not connected</strong>
           </div>
         ))}
+        <div className="usage-line">
+          <span>Website chat</span>
+          <strong>Live</strong>
+        </div>
+        <div className="usage-line">
+          <span>WhatsApp & voice calls</span>
+          <strong>Coming soon</strong>
+        </div>
       </section>
-      {(pagePath.endsWith("/invoices") || pagePath.endsWith("/payment-methods")) && (
-        <Notice>
-          Payments are not part of OraOne’s current offering. No payment information is collected.
-        </Notice>
-      )}
     </>
   );
 }
 
-const SETTINGS_SECTIONS: Record<string, { title: string; text: string; status: string }> = {
+const SETTINGS_SECTIONS: Record<
+  string,
+  { title: string; text: string; status: string; rows?: [string, string][] }
+> = {
   "/app/settings/audit": {
     title: "Audit log",
     text: "Workspace activity history appears here once a live workspace is connected. No sample events are invented.",
     status: "Not connected",
+    rows: [
+      ["Workspace activity", "Appears here once connected"],
+      ["No sample events", "Nothing is invented"],
+    ],
   },
   "/app/settings/branding": {
     title: "Branding",
     text: "Logo, colours and widget appearance are configured per assistant in your account. This preview cannot save branding.",
     status: "Preview only",
+    rows: [
+      ["Brand colour", "Deep Teal (#0F5C54)"],
+      ["Accent", "Marigold (#E8A33D)"],
+      ["Website chat greeting", "Set per assistant in your account"],
+    ],
   },
   "/app/settings/data": {
-    title: "Data controls",
+    title: "Data Export & Delete",
     text: "Export and deletion controls live in your signed-in account settings. No data is stored in this preview.",
     status: "Preview only",
+    rows: [
+      ["Workspace archive", "Leads, chat summaries and knowledge docs"],
+      ["Export format", "CSV or JSON"],
+      ["Delete workspace data", "Available in your signed-in account"],
+    ],
   },
   "/app/settings/developers": {
-    title: "Developers",
+    title: "Developers Overview",
     text: "API keys and webhooks are managed from your signed-in workspace. No credentials exist in this preview.",
     status: "Not connected",
+    rows: [
+      ["Website Chat", "Live"],
+      ["API Access", "Managed in your signed-in workspace"],
+      ["Webhooks", "Managed in your signed-in workspace"],
+      ["WhatsApp & Voice API", "Coming soon"],
+    ],
   },
   "/app/settings/members": {
     title: "Members",
     text: "Invite and manage workspace members from Team & Access in your signed-in workspace.",
     status: "Preview only",
+    rows: [
+      ["Owner", "Full control of business, settings and team"],
+      ["Manager", "Reply to leads, update knowledge, invite staff"],
+      ["Staff", "View Front Desk Inbox and reply to website chat"],
+    ],
   },
   "/app/settings/models": {
-    title: "Models",
+    title: "Assistant Reply Style",
     text: "Assistant model choice is set per assistant in your account. No model is connected in this preview.",
     status: "Not connected",
+    rows: [
+      ["Fast & Friendly", "Recommended — quick, warm replies"],
+      ["Detailed & Thorough", "Longer answers for services and FAQs"],
+      ["Short & Direct", "Brief replies for busy website visitors"],
+    ],
   },
   "/app/settings/notifications": {
-    title: "Workspace notifications",
+    title: "Notification Settings",
     text: "Choose which workspace events notify your team once notifications are connected.",
     status: "Not connected",
+    rows: [
+      ["Email alerts for new leads", "Choose in your signed-in account"],
+      ["Daily summary email", "Choose in your signed-in account"],
+      ["WhatsApp alerts", "Coming soon"],
+      ["Voice call alerts", "Coming soon"],
+    ],
   },
   "/app/settings/operations": {
-    title: "Operations",
+    title: "Hours & Holidays",
     text: "Service health and background jobs appear here for a live deployment. Nothing is running in this preview.",
     status: "Not connected",
+    rows: [
+      ["Mon – Sat", "Set your opening hours in your account"],
+      ["Sunday", "Set your opening hours in your account"],
+      ["Upcoming holiday", "Add holidays in your account"],
+    ],
   },
   "/app/settings/projects": {
     title: "Projects",
     text: "Projects group assistants and knowledge in a live workspace. This preview has no saved projects.",
     status: "Preview only",
+    rows: [
+      ["Projects", "Group assistants and knowledge"],
+      ["Saved projects", "None in this preview"],
+    ],
   },
   "/app/settings/tasks": {
-    title: "Tasks",
+    title: "Background Tasks Status",
     text: "Follow-up tasks from conversations appear here in a live workspace. No tasks exist in this preview.",
     status: "Preview only",
+    rows: [
+      ["Website pages sync", "Status appears for a live workspace"],
+      ["Knowledge indexing", "Status appears for a live workspace"],
+      ["Leads export", "Status appears for a live workspace"],
+    ],
   },
   "/app/settings/teams": {
     title: "Teams",
     text: "Teams and permissions are managed from Team & Access in your signed-in workspace.",
     status: "Preview only",
+    rows: [
+      ["Front Desk Team", "Website chat: Live"],
+      ["WhatsApp & Voice team", "Coming soon"],
+    ],
   },
   "/app/settings/webhooks": {
     title: "Webhooks",
     text: "Webhook endpoints are configured in your signed-in workspace. No endpoint receives events from this preview.",
     status: "Not connected",
+    rows: [
+      ["Endpoint", "Configured in your signed-in workspace"],
+      ["Events", "Lead captured · Slot confirmed"],
+      ["Recent delivery", "Appears once an endpoint is connected"],
+    ],
   },
   "/app/account/sessions": {
-    title: "Sessions",
+    title: "Active sessions",
     text: "Signed-in devices and session revocation live in your account. This sample identity has no sessions.",
     status: "Preview only",
+    rows: [
+      ["This device", "Sign-in uses a 6-digit email code"],
+      ["Other devices", "Listed in your signed-in account"],
+      ["Sign out other devices", "Available in your signed-in account"],
+    ],
   },
   "/app/account/notifications": {
-    title: "Your notifications",
+    title: "Notifications",
     text: "Personal notification choices apply to your signed-in account. Nothing is sent from this preview.",
     status: "Not connected",
+    rows: [
+      ["Email alerts for new leads", "Instant notification when a customer enquires"],
+      ["Daily summary email", "Choose in your signed-in account"],
+      ["WhatsApp alerts", "Coming soon"],
+      ["Voice call alerts", "Coming soon"],
+    ],
   },
   "/app/workspaces": {
     title: "Your workspaces",
@@ -467,9 +641,12 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
     return (
       <>
         <Notice>No API keys are generated or stored here.</Notice>
-        <h2>Workspace API keys</h2>
-        <p>Credentials require authorized issuance, workspace scopes and revocation.</p>
-        <Button disabled>Generate key unavailable</Button>
+        <h2>API Keys</h2>
+        <p>
+          Share masked keys only with your trusted web developer. No keys exist in this preview;
+          credentials require authorized issuance, workspace scopes and revocation.
+        </p>
+        <Button disabled>+ New API key unavailable in preview</Button>
       </>
     );
   const section = SETTINGS_SECTIONS[pagePath];
@@ -480,6 +657,12 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
         <section className="detail-section">
           <h2>{section.title}</h2>
           <p className="muted-copy">{section.text}</p>
+          {section.rows?.map(([label, value]) => (
+            <div className="usage-line" key={label}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
           <span className="status-pill planned">{section.status}</span>
         </section>
       </>
@@ -488,8 +671,23 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
     return (
       <>
         <Notice>This is a sample identity, not your signed-in account.</Notice>
-        <h2>Personal account access</h2>
-        <p>Email-code sign-in is also your recovery path; no password is used.</p>
+        <h2>Security</h2>
+        <p>
+          Your account uses passwordless email-code sign-in. There is no password to remember or
+          leak. Every sign-in sends a 6-digit code to your email.
+        </p>
+        <div className="usage-line">
+          <span>Passwordless email code</span>
+          <strong>Verified sign-in method</strong>
+        </div>
+        <div className="usage-line">
+          <span>Extra verification on new devices</span>
+          <strong>Set in your signed-in account</strong>
+        </div>
+        <div className="usage-line">
+          <span>Recent sign-ins</span>
+          <strong>Shown in your signed-in account</strong>
+        </div>
         <Button asChild>
           <Link to="/auth/sign-in">Open email-code sign-in</Link>
         </Button>
@@ -507,38 +705,76 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
         <Notice />
         <h2>
           {security
-            ? "Security configuration"
-            : pagePath.includes("/account")
-              ? "Personal information"
-              : "Workspace details"}
+            ? "Security Settings"
+            : pagePath === "/app/account"
+              ? "Account Overview"
+              : pagePath.endsWith("/profile")
+                ? "Profile"
+                : pagePath.endsWith("/preferences")
+                  ? "Preferences"
+                  : pagePath === "/app/settings"
+                    ? "Business Settings"
+                    : "General Details"}
         </h2>
-        <p className="muted-copy">Review the information and preferences for this workspace.</p>
+        <p className="muted-copy">
+          {pagePath.includes("/account")
+            ? "Manage your identity, sign-in security and active reception channels."
+            : "Manage your business profile, branding, hours and active projects."}
+        </p>
+        {pagePath === "/app/account" && (
+          <>
+            <div className="usage-line">
+              <span>Website chat</span>
+              <strong>Live</strong>
+            </div>
+            <div className="usage-line">
+              <span>WhatsApp</span>
+              <strong>Coming soon</strong>
+            </div>
+            <div className="usage-line">
+              <span>Voice calls</span>
+              <strong>Coming soon</strong>
+            </div>
+          </>
+        )}
+        {pagePath === "/app/settings" && (
+          <>
+            <div className="usage-line">
+              <span>Website chat</span>
+              <strong>Live</strong>
+            </div>
+            <div className="usage-line">
+              <span>WhatsApp & voice calls</span>
+              <strong>Coming soon</strong>
+            </div>
+          </>
+        )}
         {security ? (
           <>
             <div className="security-setting">
               <ShieldCheck />
               <div>
-                <h3>Multi-factor authentication</h3>
-                <p>Requires a connected identity provider.</p>
+                <h3>Passwordless email sign-in</h3>
+                <p>Every sign-in sends a 6-digit code to your email. No password is used.</p>
               </div>
-              <span className="status-pill planned">Not configured</span>
+              <span className="status-pill">Verified</span>
             </div>
             <div className="security-setting">
               <LockKeyhole />
               <div>
-                <h3>API credentials</h3>
-                <p>No keys have been generated in this preview.</p>
+                <h3>Extra verification on new browsers</h3>
+                <p>Confirm new devices via email code, in your signed-in account.</p>
               </div>
             </div>
           </>
         ) : (
           <>
             <label>
-              {pagePath.includes("/account") ? "Display name" : "Workspace name"}
+              {pagePath.includes("/account") ? "Full name" : "Business name"}
               <input required value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label>
-              {pagePath.includes("/account") ? "Email address" : "Workspace website"}
+              {pagePath.includes("/account") ? "Work email" : "Website URL"}
               <input
                 type={pagePath.includes("/account") ? "email" : "url"}
                 placeholder={
@@ -546,10 +782,37 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
                 }
               />
             </label>
+            {pagePath.includes("/account") ? (
+              <>
+                <label>
+                  Role
+                  <input placeholder="Owner" />
+                </label>
+                <label>
+                  Primary business
+                  <input placeholder="Your business name" />
+                </label>
+              </>
+            ) : (
+              <>
+                <label>
+                  Category
+                  <input placeholder="Salon & Beauty" />
+                </label>
+                <label>
+                  City
+                  <input placeholder="Hyderabad" />
+                </label>
+                <label>
+                  Area / Address
+                  <input placeholder="Your area and address" />
+                </label>
+              </>
+            )}
             <label>
-              Timezone
+              Time zone
               <select>
-                <option>Asia / Kolkata (UTC +05:30)</option>
+                <option>(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi</option>
                 <option>UTC</option>
                 <option>America / New York</option>
               </select>
@@ -558,12 +821,19 @@ export function SettingsPage({ pagePath }: { pagePath: string }) {
               Language
               <select>
                 <option>English</option>
-                <option>Hindi</option>
+                <option disabled>Telugu — Coming soon</option>
+              </select>
+            </label>
+            <label>
+              Date format
+              <select>
+                <option>DD/MM/YYYY</option>
+                <option>MM/DD/YYYY</option>
               </select>
             </label>
             <label className="checkbox-field">
               <input type="checkbox" defaultChecked />
-              Include workspace activity in notification previews
+              Email alerts for new leads (preview only)
             </label>
             <div className="form-actions">
               <Button

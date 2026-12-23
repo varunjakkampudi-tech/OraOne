@@ -7,13 +7,13 @@ const WorkspacePage = lazy(() =>
   import("@/components/oraone/pages").then((m) => ({ default: m.WorkspacePage })),
 );
 export const Route = createFileRoute("/app/settings/tasks")({
-  head: () => pageHead("Tasks \u00b7 App / Settings", "/app/settings/tasks"),
+  head: () => pageHead("Background Tasks \u00b7 App / Settings", "/app/settings/tasks"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <WorkspacePage title="Tasks" pagePath="/app/settings/tasks" />
+      <WorkspacePage title="Background Tasks" pagePath="/app/settings/tasks" />
     </Suspense>
   );
 }

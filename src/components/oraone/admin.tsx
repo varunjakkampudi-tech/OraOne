@@ -166,7 +166,7 @@ export function AdminPage({
             >
               {mobile ? <X /> : <Menu />}
             </Button>
-            <span>Platform administration</span>
+            <span>Admin Console</span>
             <ChevronRight />
             <strong>{title}</strong>
           </div>
@@ -177,20 +177,14 @@ export function AdminPage({
         </header>
         <main id="admin-content" tabIndex={-1}>
           <nav className="marketing-breadcrumb" aria-label="Breadcrumb">
-            <Link to="/admin">Platform</Link>
+            <Link to="/admin">Admin</Link>
             <span>/</span>
             <span>{title}</span>
           </nav>
           <div className="admin-page-heading">
             <div>
               <h1>{title}</h1>
-              <p>
-                {detail && !verified
-                  ? "Membership, access and activity details remain private until authorization is verified."
-                  : slug === "overview"
-                    ? "An operations view across identity, organizations, products and platform health."
-                    : `Review ${title.toLowerCase()} across the OraOne platform.`}
-              </p>
+              <p>{adminDescription(slug, detail, verified)}</p>
             </div>
             <Button asChild variant="outline">
               <Link to="/admin/monitoring">
@@ -228,10 +222,10 @@ export function AdminPage({
             />
           ) : ["billing", "subscriptions"].includes(slug) ? (
             <section className="admin-section">
-              <h2>Free access for everyone</h2>
+              <h2>Billing is off during Early Access</h2>
               <p>
-                No paid plans, invoices or payment collection are part of the current offering.
-                Actual consumption requires authorized metering.
+                No cards, prices or invoices are active today. Plans are organised by features only,
+                and no payment method is required. Actual consumption requires authorized metering.
               </p>
               {tableDefinitions["usage"] && <AdminTable definition={tableDefinitions["usage"]} />}
             </section>
@@ -262,6 +256,37 @@ export function AdminPage({
     </div>
   );
 }
+
+// Stitch board subtitles (seq 56-61), kept honest for the locked preview.
+function adminDescription(slug: string, detail: boolean, verified: boolean): string {
+  if (detail && !verified)
+    return "Membership, access and activity details remain private until authorization is verified.";
+  const map: Record<string, string> = {
+    overview: "Daily snapshot across Indian local business workspaces.",
+    organizations: "Local businesses using OraOne.",
+    users: "Owners and team members across workspaces.",
+    products: "Manage live and roadmap front desk channels.",
+    beta: "Approve local businesses for early access.",
+    entitlements: "What each workspace can use today.",
+    "feature-flags": "Platform-wide toggles and rollouts.",
+    billing: "Early Access — billing is off at launch.",
+    subscriptions: "Early access workspaces (no amounts).",
+    usage: "Sample website chat and lead activity by workspace.",
+    support: "Active requests from local business workspaces.",
+    errors: "Recent workspace and channel issues.",
+    "ai-models": "Active reply models for Website AI Chat.",
+    analytics: "Website chat and lead activity (sample).",
+    audit: "Recent operator and owner actions.",
+    config: "Core platform settings.",
+    infrastructure: "Core services.",
+    logs: "Recent platform events.",
+    monitoring: "Live channel checks.",
+    security: "Passwordless sign-in and access rules.",
+    settings: "Internal console preferences.",
+  };
+  return map[slug] ?? "Review this area across the OraOne platform.";
+}
+
 // Verified console body: live panels where the backend has a platform-admin
 // endpoint, an honest needs-setup state where it does not. Route-supplied
 // children (configuration, analytics, logs, beta flags) render as-is; those

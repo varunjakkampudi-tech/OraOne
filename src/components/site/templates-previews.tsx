@@ -97,7 +97,7 @@ export function Hero({
             )}
           </h1>
           <p className="lead mt-4 max-w-xl">{lead}</p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
           </div>

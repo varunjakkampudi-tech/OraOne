@@ -179,8 +179,8 @@ export function HubTemplate({ page }: { page: HubPage }) {
                 role="note"
                 className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground/85"
               >
-                AI Chat is in active development. Guides describe the intended setup; steps are not
-                yet verified for production use.
+                Website AI Chat is live in free beta. WhatsApp, voice calls and Telugu are coming
+                soon.
               </p>
             )}
           </div>

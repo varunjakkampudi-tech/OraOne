@@ -7,13 +7,13 @@ const WorkspacePage = lazy(() =>
   import("@/components/oraone/pages").then((m) => ({ default: m.WorkspacePage })),
 );
 export const Route = createFileRoute("/app/settings/general")({
-  head: () => pageHead("General \u00b7 App / Settings", "/app/settings/general"),
+  head: () => pageHead("General Details \u00b7 App / Settings", "/app/settings/general"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <WorkspacePage title="General" pagePath="/app/settings/general" />
+      <WorkspacePage title="General Details" pagePath="/app/settings/general" />
     </Suspense>
   );
 }

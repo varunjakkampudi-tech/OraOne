@@ -215,8 +215,7 @@ function DocsTemplate({ page }: { page: DocsPage }) {
           role="note"
           className="mt-5 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground/85"
         >
-          AI Chat is in free beta. Guides describe the intended setup; steps are not yet verified
-          for production use.
+          Website AI Chat is live in free beta. WhatsApp, voice calls and Telugu are coming soon.
         </p>
         <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
         <div className="mt-8 grid gap-7">

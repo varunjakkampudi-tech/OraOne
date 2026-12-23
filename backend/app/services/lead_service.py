@@ -25,6 +25,9 @@ from app.services import workflow_triggers
 
 
 # Intent keywords that signal buying interest → boost the score.
+# English plus the ways Indian customers actually ask: Tenglish/Hinglish
+# transliteration and Telugu/Hindi script. Phrases stay specific so a
+# casual "kavali" (want) alone does not read as ready to buy.
 _HOT_KEYWORDS = (
     "quote",
     "quotation",
@@ -44,6 +47,30 @@ _HOT_KEYWORDS = (
     "enterprise",
     "sales",
     "talk to",
+    # Tenglish / Hinglish buying intent.
+    "rate entha",
+    "entha avuthundi",
+    "booking cheyali",
+    "book cheyali",
+    "appointment kavali",
+    "konali",
+    "order cheyali",
+    "kitna hoga",
+    "kitna padega",
+    "book karna",
+    "booking karna",
+    "appointment chahiye",
+    "order karna",
+    "kharidna",
+    # Telugu / Hindi script buying intent.
+    "ధర ఎంత",
+    "బుకింగ్",
+    "అపాయింట్‌మెంట్ కావాలి",
+    "కొనాలి",
+    "कीमत कितनी",
+    "बुकिंग",
+    "अपॉइंटमेंट चाहिए",
+    "खरीदना",
 )
 _WARM_KEYWORDS = (
     "interested",
@@ -56,6 +83,19 @@ _WARM_KEYWORDS = (
     "feature",
     "support",
     "help",
+    # Tenglish / Hinglish interest.
+    "kavali",
+    "entha",
+    "details cheppandi",
+    "chahiye",
+    "kitna",
+    "batao",
+    # Telugu / Hindi script interest.
+    "కావాలి",
+    "ఎంత",
+    "विवरण",
+    "चाहिए",
+    "कितना",
 )
 
 
@@ -70,18 +110,21 @@ def score_lead(
     """Deterministic 0-100 lead score + temperature.
 
     Completeness of contact details + buying-intent keywords drive the score.
+    A reachable contact (phone or email) plus clear buying intent is hot:
+    for a local business the phone number is the sale, so phone-only
+    enquiries must not sit in the warm queue for a day.
     """
     score = 0
     if email:
         score += 30
     if phone:
-        score += 25
+        score += 30
     if company:
         score += 15
 
     blob = " ".join(filter(None, [intent or "", message or ""])).lower()
     if any(k in blob for k in _HOT_KEYWORDS):
-        score += 30
+        score += 40
     elif any(k in blob for k in _WARM_KEYWORDS):
         score += 12
 

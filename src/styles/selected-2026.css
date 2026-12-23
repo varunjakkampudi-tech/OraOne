@@ -380,7 +380,9 @@ footer {
 }
 .sidebar,
 .admin-sidebar {
-  background: #fff !important;
+  /* No !important: the Stitch teal sidebars below (.workspace-shell .sidebar,
+     .phase-admin .admin-sidebar in admin.css) must win over this base. */
+  background: #fff;
   border-right: 1px solid var(--border);
   padding: var(--space-4) var(--space-3);
 }
@@ -392,8 +394,8 @@ footer {
 }
 .nav-item.active,
 .sidebar a.active {
-  background: #e3f0ec !important;
-  color: var(--brand) !important;
+  background: #e3f0ec;
+  color: var(--brand);
   box-shadow: inset 3px 0 var(--brand);
   font-weight: 650;
 }
@@ -1253,6 +1255,8 @@ a:hover .ora-logo-mark {
   border-top-color: rgb(255 255 255 / 0.14);
 }
 .workspace-shell .sidebar-footer {
+  /* The generic light `footer` ground must not paint the teal sidebar footer. */
+  background: transparent;
   border-top-color: rgb(255 255 255 / 0.14);
 }
 .workspace-shell .sidebar .system-status {

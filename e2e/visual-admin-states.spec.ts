@@ -26,10 +26,10 @@ const VIEWPORTS = [
 ] as const;
 
 const ADMIN_ROUTES = [
-  { name: "admin-overview", path: "/admin?preview=design", heading: "Platform Overview" },
-  { name: "admin-organizations", path: "/admin/organizations", heading: "Organizations" },
-  { name: "admin-billing", path: "/admin/billing", heading: "Platform Billing" },
-  { name: "admin-support", path: "/admin/support", heading: "Support Cases" },
+  { name: "admin-overview", path: "/admin?preview=design", heading: "Admin Overview" },
+  { name: "admin-organizations", path: "/admin/organizations", heading: "Organisations" },
+  { name: "admin-billing", path: "/admin/billing", heading: "Billing Overview" },
+  { name: "admin-support", path: "/admin/support", heading: "Support Queue" },
   { name: "admin-monitoring", path: "/admin/monitoring", heading: "Monitoring" },
 ] as const;
 
