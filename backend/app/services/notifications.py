@@ -30,7 +30,7 @@ from app.database.models.organization_member import (
     MemberStatus,
     OrganizationMember,
 )
-from app.database.models.user import User
+from app.database.models.user import User, UserStatus
 from app.services import email_service
 from app.database.rls import service_session, stamp_org_context
 
@@ -45,7 +45,13 @@ _MESSAGE_CHARS = 1000
 async def org_admin_recipients(
     session: AsyncSession, organization_id: uuid.UUID
 ) -> list[str]:
-    """Active owner/admin email addresses for an organization, sorted."""
+    """Active owner/admin email addresses for an organization, sorted.
+
+    The user row itself must also be active and not soft-deleted: a
+    suspended or deleted account keeps its membership row, and must not
+    keep receiving lead contact details or daily reports. Addresses are
+    de-duplicated case-insensitively so one mailbox never gets two copies.
+    """
     rows = await session.execute(
         select(User.email)
         .join(OrganizationMember, OrganizationMember.user_id == User.id)
@@ -58,8 +64,14 @@ async def org_admin_recipients(
             )
         )
         .where(OrganizationMember.deleted_at.is_(None))
+        .where(User.status == UserStatus.active)
+        .where(User.deleted_at.is_(None))
     )
-    return sorted({email for (email,) in rows.all() if email})
+    by_lower: dict[str, str] = {}
+    for (email,) in rows.all():
+        if email and email.strip():
+            by_lower.setdefault(email.strip().lower(), email.strip())
+    return sorted(by_lower.values(), key=str.lower)
 
 
 def _contact_line(*parts: Optional[str]) -> str:

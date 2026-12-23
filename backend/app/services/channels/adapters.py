@@ -180,7 +180,9 @@ def _hmac_sha256_matches(secret: str, raw_body: bytes, header: Optional[str]) ->
     if not secret or not header or not header.startswith("sha256="):
         return False
     digest = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(f"sha256={digest}", header)
+    # Compare as bytes: compare_digest on str raises TypeError for
+    # non-ASCII attacker input, turning a bad signature into a 500.
+    return hmac.compare_digest(f"sha256={digest}".encode(), header.encode())
 
 
 def verify_meta_signature(

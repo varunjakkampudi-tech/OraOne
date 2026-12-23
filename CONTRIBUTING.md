@@ -29,7 +29,7 @@ For access or licensing questions, email founder@oraone.in.
 - Never mention the owner's name in UI copy, placeholders, examples or
   documentation; use generic wording.
 - Keep public claims truthful: website AI chat + lead capture is the product
-  today; WhatsApp, voice and Telugu are roadmap until live-tested. No invented
+  today; WhatsApp, voice calls and Instagram are roadmap and Telugu is experimental in the signed-in beta until live-tested. No invented
   prices, customers, testimonials or availability claims, in code or docs.
 - Follow the Theme v3 design system (white / ink / indigo, Inter everywhere;
   tokens in `src/styles.css` and `src/styles/design-system.css`, logo in

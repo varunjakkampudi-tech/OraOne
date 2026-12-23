@@ -1,8 +1,8 @@
 # Production deployment
 
-> **Current status (December 2026): OraOne is not deployed and there is no
-> production server yet.** This guide is the procedure to follow when a server is
-> provisioned; completing it is a release gate, not a description of a live system.
+> **Current status (December 2026): the free beta is live at oraone.in**,
+> deployed manually by the owner from `main`. Host and provider details are
+> kept out of this public repository.
 
 This guide deploys the production stack defined in
 [`docker-compose.prod.yml`](../../docker-compose.prod.yml) on one server. Every
@@ -21,8 +21,8 @@ never written in this document.
 | `oraone-prod-postgres` | `pgvector/pgvector:pg16`                                  | Database. Not published.                                                                                                                                          |
 | `oraone-prod-redis`    | `redis:7.4.11-alpine`                                     | Shared cache, rate limits, sign-in codes. Not published. Password required (`--requirepass`), AOF persistence on `oraone_redis_data`, `noeviction` memory policy. |
 
-The planned production host (Hostinger VPS, DNS, firewall, the `/opt/oraone` layout and rollback status)
-is described in [HOSTINGER-DEPLOYMENT](../HOSTINGER-DEPLOYMENT.md). The image tags above are
+The production host setup (DNS, firewall and rollback status) is described in
+[HOSTINGER-DEPLOYMENT](../HOSTINGER-DEPLOYMENT.md). The image tags above are
 those in `docker-compose.prod.yml`.
 
 Only Caddy publishes ports. The `scripts/` folder is excluded from the backend image
@@ -340,11 +340,9 @@ succeeded, run `scripts/restore-drill.sh` against it, and only then dispatch.
 
 ## Monitoring and alert hooks
 
-No monitoring account is created by this repository and no alert has ever
-fired from a production host, because none exists yet. The hooks below are
-therefore unproven until each one is wired up and test-fired on the real
-server; record that dated evidence here when it happens. Wire them up in
-order:
+No monitoring account is created by this repository. The hooks below are
+unproven until each one is wired up and test-fired against the live beta;
+record that dated evidence here when it happens. Wire them up in order:
 
 1. **Uptime/readiness:** point any external uptime checker (owner's choice of
    provider, or a cron on another host) at `https://oraone.in/api/health/ready`

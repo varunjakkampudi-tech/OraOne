@@ -47,16 +47,11 @@ the team instead of inventing an answer.
 > marketing site and Studio; it supersedes the earlier Ink & Amber theme. Tokens live
 > in `src/styles.css` and `src/styles/design-system.css`.
 >
-> **Paused gates to 100%** (outside the code, paused by the owner until all
-> projects are complete — not current blockers): a provisioned production
-> server and DNS; live sign-in mail sending proof and an OpenRouter key with
-> production limits; provider accounts, business verification and live
-> testing for WhatsApp, Instagram and voice (Twilio/ElevenLabs);
-> backup/restore and deployment
-> drills on the real host; and Telugu-language setup and testing with real
-> business documents. Sign-up is open in the application and becomes usable
-> for customers once the backend is deployed; those channels stay labelled
-> roadmap until each gate is actually done.
+> **Remaining gates to 100%** (outside the code): provider accounts,
+> business verification and live testing for WhatsApp, Instagram and voice
+> (Twilio/ElevenLabs), and Telugu-language testing with real business
+> documents. Those channels stay labelled roadmap until each gate is
+> actually done.
 > See the [product portfolio](docs/PRODUCT-PORTFOLIO.md) for the full gate list.
 
 ## What is built vs. what is roadmap
@@ -93,7 +88,7 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | `e2e/`                    | Playwright end-to-end suites                                                                                                                                          |
 | `docs/`                   | Architecture, guides and operations documentation                                                                                                                     |
 | `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis                                                                                                                                 |
-| `docker-compose.prod.yml` | Production stack behind Caddy (not currently deployed)                                                                                                                |
+| `docker-compose.prod.yml` | Production stack behind Caddy (serves the live free beta)                                                                                                             |
 
 The browser talks to one origin: the web app and `/api` share it, sessions are httpOnly
 cookies, and no token is stored in the browser. Every AI model call goes through
@@ -245,12 +240,12 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 | `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages. Preview only — no backend, no customer data; production is oraone.in from `main`.                                                                                                       |
 
 Nothing deploys to production on a push or a pull request; pushes to `develop` deploy only the static Pages preview, and image build/boot checks on a CI runner
-do not prove production readiness. **There is no production server yet**: the Compose
-production stack, Caddy edge and deploy workflow are ready in the repository, but no host
-is currently provisioned or serving traffic. When a server is provisioned, follow
-[docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and
-[docs/HOSTINGER-DEPLOYMENT.md](docs/HOSTINGER-DEPLOYMENT.md), then complete the
-[release checklist](docs/operations/RELEASE-CHECKLIST.md) before claiming anything is live.
+do not prove production readiness. **The free beta is live at
+[oraone.in](https://oraone.in)**, deployed manually by the owner from `main`;
+`deploy.yml` exists but is not yet the verified deployment path. Host and
+provider details are kept out of this public repository. For a release, follow
+[docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and the
+[release checklist](docs/operations/RELEASE-CHECKLIST.md).
 
 Development happens on the `develop` branch; `main` is updated only when a release is ready.
 

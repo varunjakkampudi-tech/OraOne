@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ──────────────── Theme / settings (shared shape) ────────────────
@@ -148,12 +148,28 @@ class WidgetSessionRead(BaseModel):
     session_token: Optional[str] = None
 
 
+def _bounded_public_dict(value: dict[str, Any]) -> dict[str, Any]:
+    """Small analytics/context payloads only — not an unauthenticated store."""
+    import json
+
+    if len(value) > 20:
+        raise ValueError("too many keys")
+    if len(json.dumps(value, default=str)) > 4096:
+        raise ValueError("payload is too large")
+    return value
+
+
 class WidgetChatRequest(BaseModel):
-    public_key: str
-    visitor_id: str
+    public_key: str = Field(max_length=128)
+    visitor_id: str = Field(max_length=80)
     message: str = Field(..., min_length=1, max_length=4000)
     session_id: Optional[uuid.UUID] = None
     user_context: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("user_context")
+    @classmethod
+    def _user_context_bounded(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return _bounded_public_dict(value)
 
 
 class WidgetChatSource(BaseModel):
@@ -183,40 +199,49 @@ class WidgetChatResponse(BaseModel):
 
 
 class WidgetLeadRequest(BaseModel):
-    public_key: str
-    visitor_id: str
+    # Length caps match the lead table columns (and bound the free-text
+    # message) so oversized public input is a 422, never a stored blob
+    # or a database error.
+    public_key: str = Field(max_length=128)
+    visitor_id: str = Field(max_length=80)
     session_id: Optional[uuid.UUID] = None
-    name: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    company: Optional[str] = None
-    message: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=160)
+    email: Optional[str] = Field(default=None, max_length=255)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    company: Optional[str] = Field(default=None, max_length=200)
+    message: Optional[str] = Field(default=None, max_length=4000)
 
 
 class WidgetEscalateRequest(BaseModel):
-    public_key: str
-    visitor_id: str
+    public_key: str = Field(max_length=128)
+    visitor_id: str = Field(max_length=80)
     session_id: Optional[uuid.UUID] = None
-    reason: Optional[str] = None
-    name: Optional[str] = None
-    email: Optional[str] = None
+    reason: Optional[str] = Field(default=None, max_length=2000)
+    name: Optional[str] = Field(default=None, max_length=160)
+    email: Optional[str] = Field(default=None, max_length=255)
 
 
 class WidgetFeedbackRequest(BaseModel):
-    public_key: str
-    visitor_id: str
+    public_key: str = Field(max_length=128)
+    visitor_id: str = Field(max_length=80)
     session_id: Optional[uuid.UUID] = None
     message_id: Optional[uuid.UUID] = None
     rating: int = Field(..., ge=1, le=5)
-    comment: Optional[str] = None
+    comment: Optional[str] = Field(default=None, max_length=2000)
 
 
 class WidgetEventRequest(BaseModel):
-    public_key: str
-    visitor_id: Optional[str] = None
+    public_key: str = Field(max_length=128)
+    visitor_id: Optional[str] = Field(default=None, max_length=80)
     session_id: Optional[uuid.UUID] = None
-    event: str
+    event: str = Field(max_length=80)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("metadata")
+    @classmethod
+    def _metadata_bounded(cls, value: dict[str, Any]) -> dict[str, Any]:
+        # Stored verbatim as JSONB; bounded like user_context above.
+        return _bounded_public_dict(value)
 
 
 class WidgetOk(BaseModel):

@@ -1,5 +1,7 @@
 # OraOne validation and handoff
 
+> **Historical snapshot (pre-launch); superseded.** The free beta is now live at oraone.in with open email-code sign-up — see [PRODUCT-PORTFOLIO](../PRODUCT-PORTFOLIO.md) for current status. Statements below about unconnected production authorization describe the state when this was written.
+
 ## Verified frontend scope
 
 272 specified content destinations plus the workspace home are implemented with direct file routes. All declared paths match in tests; parent layouts render their children. Each content route has page-specific metadata. The canonical sidebar, ten-product registry, labeled sample data, future-product previews and private-access unavailable pages are present.

@@ -1,10 +1,9 @@
 # Backup and restore
 
-> **Current status (December 2026): there is no production server yet**, so no
-> production backup exists. This document plus `scripts/backup.sh` and
-> `scripts/restore-drill.sh` are the procedure to enable at provisioning;
-> a proven production backup + drill is a release gate, not a description of
-> a live system.
+> **Current status (December 2026): the free beta is live at oraone.in.**
+> This document plus `scripts/backup.sh` and `scripts/restore-drill.sh` are
+> the backup and restore procedure for the production host; host details are
+> kept out of this public repository.
 
 ## What is backed up
 

@@ -136,10 +136,21 @@ async def daily_report(
     timezone_name: str = DEFAULT_TIMEZONE,
     project_id: uuid.UUID | None = None,
 ) -> dict:
-    """Results for ``day`` (default: yesterday in ``timezone_name``)."""
+    """Results for ``day`` (default: yesterday in ``timezone_name``).
+
+    Raises ``ValueError`` for a future day (a report of zeroes would read
+    as a real quiet day) and for implausibly old days, which also keeps
+    extreme dates (``0001-01-01``, ``9999-12-31``) from overflowing the
+    day-window arithmetic into a 500.
+    """
     tz = _resolve_timezone(timezone_name)
+    today = datetime.now(tz).date()
     if day is None:
-        day = datetime.now(tz).date() - timedelta(days=1)
+        day = today - timedelta(days=1)
+    if day > today:
+        raise ValueError("Report date cannot be in the future.")
+    if day < date(2000, 1, 1):
+        raise ValueError("Report date is too far in the past.")
     start, end = day_window(day, tz)
     prev_start, prev_end = day_window(day - timedelta(days=1), tz)
 

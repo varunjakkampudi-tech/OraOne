@@ -1,14 +1,11 @@
-# Hostinger production deployment (oraone.in)
+# Production deployment (oraone.in)
 
-> **Current status (December 2026): there is no production server yet.** No host is
-> currently provisioned for production; `oraone.in` currently serves only a static
-> frontend preview from GitHub Pages, with no production backend. The previous VPS is gone and a new
-> server will be provisioned when the product is ready to deploy. Everything below
-> is the deployment plan and checklist for that future server — read present-tense
-> statements about "the server" as "the server, once provisioned", and verify each
-> owner-stated fact on the new host before relying on it.
+> **Current status (December 2026): the free beta is live at oraone.in** with
+> open email-code sign-up, deployed manually by the owner from `main`. Host and
+> provider details are kept out of this public repository; verify each
+> owner-stated fact on the host before relying on it.
 
-This page describes the planned production host for `oraone.in`: a Hostinger VPS, the DNS records, the server hardening, the Docker Compose stack, and how to deploy, check and roll back. The generic stack steps (environment files, startup checks,
+This page describes the production setup for `oraone.in`: the DNS records, server hardening, the Docker Compose stack, and how to deploy, check and roll back. The hosting provider is not named here. The generic stack steps (environment files, startup checks,
 provider webhooks) are in [DEPLOYMENT](operations/DEPLOYMENT.md). This page does not repeat
 them.
 
@@ -28,7 +25,7 @@ Every fact has one of three sources:
 
 | Item                    | Value                                                                                                                              | Source                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Host                    | Hostinger VPS (region to confirm when provisioned; Mumbai was the earlier plan)                                                    | Owner. `blocker.txt` item 12 also refers to a Mumbai server                                                    |
+| Host                    | Production server (provider and region kept out of this public repository)                                                         | Owner. `blocker.txt` item 12 also refers to a Mumbai server                                                    |
 | Operating system        | Ubuntu 26.04                                                                                                                       | Owner                                                                                                          |
 | Public site             | `https://oraone.in`                                                                                                                | Repo: `CADDY_DOMAIN` is required by `docker-compose.prod.yml`; `VITE_SITE_URL` defaults to `https://oraone.in` |
 | Public entry point      | Caddy, ports 80 and 443 only                                                                                                       | Repo: `docker-compose.prod.yml` (`proxy`), `Caddyfile`                                                         |

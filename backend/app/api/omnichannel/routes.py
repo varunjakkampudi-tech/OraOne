@@ -162,7 +162,7 @@ async def _resolve_telegram_binding(db: AsyncSession, base, bot_token: str):
     ).all()
     for row in rows:
         stored = binding_secrets.read_secret(row.configuration, "bot_token")
-        if stored and hmac.compare_digest(stored, bot_token):
+        if stored and hmac.compare_digest(stored.encode(), bot_token.encode()):
             config = dict(row.configuration or {})
             config["bot_token_hash"] = token_hash
             row.configuration = config
@@ -347,7 +347,9 @@ async def meta_webhook_handshake(request: Request):
     if (
         expected
         and params.get("hub.mode") == "subscribe"
-        and hmac.compare_digest(params.get("hub.verify_token", ""), expected)
+        and hmac.compare_digest(
+            params.get("hub.verify_token", "").encode(), expected.encode()
+        )
     ):
         return Response(
             content=params.get("hub.challenge", ""), media_type="text/plain"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -79,3 +79,20 @@ async def test_daily_report_counts_change_and_no_personal_data() -> None:
     assert "@" not in str(report)
     for forbidden in ("email", "phone", "name", "question", "content"):
         assert forbidden not in report["counts"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad_day",
+    [date(9999, 12, 31), date(1, 1, 1), date(1999, 12, 31)],
+)
+async def test_implausible_report_dates_rejected_not_500(bad_day) -> None:
+    with pytest.raises(ValueError):
+        await daily_report(FakeSession([]), ORG_ID, day=bad_day)
+
+
+@pytest.mark.asyncio
+async def test_future_report_date_rejected() -> None:
+    tomorrow = datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=1)
+    with pytest.raises(ValueError):
+        await daily_report(FakeSession([]), ORG_ID, day=tomorrow)

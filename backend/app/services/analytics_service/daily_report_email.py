@@ -56,6 +56,9 @@ def public_settings(org: Organization) -> dict:
         "enabled": bool(current.get("enabled")),
         "timezone": current.get("timezone") or DEFAULT_TIMEZONE,
         "send_hour_local": SEND_HOUR_LOCAL,
+        # Honest state: enabled with no mail provider configured sends
+        # nothing, and the owner should be able to see that.
+        "delivery_configured": email_service.delivery_configured(),
     }
 
 
@@ -117,13 +120,92 @@ def _prune_sent(sent: dict, today: date) -> dict:
     return {day: addrs for day, addrs in sent.items() if day >= cutoff}
 
 
+async def _deliver_for_org(
+    session: AsyncSession, org: Organization, moment: datetime, counts: dict
+) -> None:
+    """One organization's due report; raises on unexpected failure."""
+    current = _settings(org)
+    if not current.get("enabled"):
+        return
+    timezone_name = current.get("timezone") or DEFAULT_TIMEZONE
+    try:
+        tz = _resolve_timezone(timezone_name)
+    except ValueError:
+        counts["failed"] += 1
+        log.warning("daily_report_email_bad_timezone org=%s", org.id)
+        return
+    report_day = due_report_date(moment, tz)
+    if report_day is None:
+        counts["skipped"] += 1
+        return
+
+    sent_map = dict(current.get("sent") or {})
+    already = set(sent_map.get(report_day.isoformat()) or [])
+    already_lower = {address.lower() for address in already}
+    recipients = await org_admin_recipients(session, org.id)
+    if not recipients:
+        counts["no_recipients"] += 1
+        return
+    pending = [
+        address for address in recipients if address.lower() not in already_lower
+    ]
+    if not pending:
+        counts["skipped"] += 1
+        return
+
+    report = await daily_report(
+        session, org.id, day=report_day, timezone_name=timezone_name
+    )
+    day_counts = report["counts"]
+    context = {
+        "business_name": org.name,
+        "date": report["date"],
+        "summary": report["summary"],
+        "conversations": day_counts["conversations"],
+        "answers_sent": day_counts["answers_sent"],
+        "qualified_conversations": day_counts["qualified_conversations"],
+        "leads_captured": day_counts["leads_captured"],
+        "needs_person": day_counts["needs_person"],
+        "open_needs_person": report["open_needs_person"],
+    }
+    for address in pending:
+        ok = await asyncio.to_thread(
+            email_service.send_email,
+            to=address,
+            subject=f"Your OraOne results for {report['date']}",
+            template="daily_report.html",
+            preheader=report["summary"],
+            context=context,
+            idempotency_key=(
+                f"daily-report:{org.id}:{report_day.isoformat()}:{address}"
+            ),
+        )
+        if ok:
+            already.add(address)
+            counts["sent"] += 1
+        else:
+            counts["failed"] += 1
+            log.warning(
+                "daily_report_email_failed org=%s to=%s",
+                org.id,
+                redact_email(address),
+            )
+    if already:
+        sent_map[report_day.isoformat()] = sorted(already)
+        current["sent"] = _prune_sent(sent_map, moment.astimezone(tz).date())
+        _store(org, current)
+
+
 async def deliver_due_daily_reports(
     session: AsyncSession, *, now: datetime | None = None
 ) -> dict:
     """One worker pass: email every opted-in org whose report is due.
 
     The caller commits. Counts say exactly what happened; ``sent`` is
-    provider acceptances only.
+    provider acceptances only. Each organization runs in its own
+    savepoint: one organization's failure (bad data, a provider error
+    raised instead of returned) is counted and logged, and never blocks
+    the remaining organizations or rolls back their send bookkeeping.
     """
     counts = {"sent": 0, "failed": 0, "skipped": 0, "no_recipients": 0}
     if not email_service.delivery_configured():
@@ -142,71 +224,10 @@ async def deliver_due_daily_reports(
         .all()
     )
     for org in orgs:
-        current = _settings(org)
-        if not current.get("enabled"):
-            continue
-        timezone_name = current.get("timezone") or DEFAULT_TIMEZONE
         try:
-            tz = _resolve_timezone(timezone_name)
-        except ValueError:
+            async with session.begin_nested():
+                await _deliver_for_org(session, org, moment, counts)
+        except Exception:  # noqa: BLE001 - one org must not block the rest
             counts["failed"] += 1
-            log.warning("daily_report_email_bad_timezone org=%s", org.id)
-            continue
-        report_day = due_report_date(moment, tz)
-        if report_day is None:
-            counts["skipped"] += 1
-            continue
-
-        sent_map = dict(current.get("sent") or {})
-        already = set(sent_map.get(report_day.isoformat()) or [])
-        recipients = await org_admin_recipients(session, org.id)
-        if not recipients:
-            counts["no_recipients"] += 1
-            continue
-        pending = [address for address in recipients if address not in already]
-        if not pending:
-            counts["skipped"] += 1
-            continue
-
-        report = await daily_report(
-            session, org.id, day=report_day, timezone_name=timezone_name
-        )
-        day_counts = report["counts"]
-        context = {
-            "business_name": org.name,
-            "date": report["date"],
-            "summary": report["summary"],
-            "conversations": day_counts["conversations"],
-            "answers_sent": day_counts["answers_sent"],
-            "qualified_conversations": day_counts["qualified_conversations"],
-            "leads_captured": day_counts["leads_captured"],
-            "needs_person": day_counts["needs_person"],
-            "open_needs_person": report["open_needs_person"],
-        }
-        for address in pending:
-            ok = await asyncio.to_thread(
-                email_service.send_email,
-                to=address,
-                subject=f"Your OraOne results for {report['date']}",
-                template="daily_report.html",
-                preheader=report["summary"],
-                context=context,
-                idempotency_key=(
-                    f"daily-report:{org.id}:{report_day.isoformat()}:{address}"
-                ),
-            )
-            if ok:
-                already.add(address)
-                counts["sent"] += 1
-            else:
-                counts["failed"] += 1
-                log.warning(
-                    "daily_report_email_failed org=%s to=%s",
-                    org.id,
-                    redact_email(address),
-                )
-        if already:
-            sent_map[report_day.isoformat()] = sorted(already)
-            current["sent"] = _prune_sent(sent_map, moment.astimezone(tz).date())
-            _store(org, current)
+            log.exception("daily_report_email_org_failed org=%s", org.id)
     return counts

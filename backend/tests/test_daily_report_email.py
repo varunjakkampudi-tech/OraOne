@@ -49,6 +49,18 @@ class FakeSession:
     async def commit(self) -> None:
         self.committed = True
 
+    def begin_nested(self):
+        session = self
+
+        class _Savepoint:
+            async def __aenter__(self):
+                return session
+
+            async def __aexit__(self, *exc):
+                return False
+
+        return _Savepoint()
+
 
 def _report_stub(*args, **kwargs):
     return {
@@ -159,5 +171,55 @@ async def test_update_settings_validates_timezone() -> None:
         "enabled": True,
         "timezone": "Asia/Kolkata",
         "send_hour_local": 8,
+        "delivery_configured": True,
     }
     assert session.committed
+
+
+@pytest.mark.asyncio
+async def test_one_org_failure_does_not_block_other_orgs(monkeypatch) -> None:
+    sent = []
+    monkeypatch.setattr(
+        dre.email_service, "send_email", lambda **kw: sent.append(kw) or True
+    )
+    bad_id = uuid.UUID("33333333-3333-4333-8333-333333333333")
+
+    async def recipients(session, org_id):
+        if org_id == bad_id:
+            raise RuntimeError("boom")
+        return ["owner@example.com"]
+
+    monkeypatch.setattr(dre, "org_admin_recipients", recipients)
+    settings = {"daily_report_email": {"enabled": True, "timezone": "Asia/Kolkata"}}
+    bad = FakeOrg(dict(settings))
+    bad.id = bad_id
+    good = FakeOrg({"daily_report_email": dict(settings["daily_report_email"])})
+    counts = await dre.deliver_due_daily_reports(FakeSession([bad, good]), now=DUE_NOW)
+    assert counts["sent"] == 1
+    assert counts["failed"] == 1
+    assert len(sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_already_sent_match_is_case_insensitive(monkeypatch) -> None:
+    sent = []
+    monkeypatch.setattr(
+        dre.email_service, "send_email", lambda **kw: sent.append(kw) or True
+    )
+
+    async def recipients(session, org_id):
+        return ["owner@example.com"]
+
+    monkeypatch.setattr(dre, "org_admin_recipients", recipients)
+    org = FakeOrg(
+        {
+            "daily_report_email": {
+                "enabled": True,
+                "timezone": "Asia/Kolkata",
+                "sent": {"2026-12-22": ["Owner@Example.com"]},
+            }
+        }
+    )
+    counts = await dre.deliver_due_daily_reports(FakeSession([org]), now=DUE_NOW)
+    assert counts["sent"] == 0
+    assert sent == []
