@@ -630,6 +630,16 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "General API requests allowed per client each minute. Default 120.",
     ),
     _key(
+        "RATE_LIMIT_EMAIL_CHANGE_PER_15_MINUTES",
+        "Limits",
+        "Email-change requests and verifications allowed per signed-in user each 15 minutes. Default 10.",
+    ),
+    _key(
+        "WIDGET_SESSION_TTL_DAYS",
+        "Widget",
+        "Days a widget visitor session stays valid without activity. Default 30, clamped to 1-365.",
+    ),
+    _key(
         "WIDGET_DAILY_AI_MESSAGE_CAP",
         "Limits",
         "AI messages one widget may answer per day. Default 100; a widget can set its own lower cap.",

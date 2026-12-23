@@ -32,9 +32,6 @@ from app.services.auth_service.common import (
 from app.services.auth_service.sessions import logout_all
 
 
-_EMAIL_CHANGE_UNUSABLE = "That email address cannot be used for this account."
-
-
 def _email_change_key(auth_subject: str) -> str:
     return f"email_change:{auth_subject}"
 
@@ -71,10 +68,15 @@ async def request_email_change(
     """Email a confirmation code to the requested new address.
 
     The caller is authenticated, so rate limits and the already-your-address
-    case are reported plainly. An address belonging to another account gets
-    only the generic refusal, and the attempt still counts against the
-    cooldown/send caps, so the endpoint cannot be used to enumerate which
-    addresses have accounts.
+    case (the caller's own address, which reveals nothing about anyone
+    else) are reported plainly. An address belonging to another account is
+    refused silently: the response, the stored pending record, the email
+    send and the cooldown/send accounting are exactly the same as for a
+    usable address, so neither the result nor the timing reveals whether
+    the address has an account. The code emailed in that case is not the
+    code whose digest is stored, so it can never verify; the mailbox
+    owner only learns that a change was requested, which the email itself
+    already tells them to ignore if it was not them.
     """
     from app.services.email_service import send_email_change_otp
 
@@ -106,15 +108,20 @@ async def request_email_change(
             detail="That is already your account email address.",
         )
     existing = await UserRepository(session).get_by_email(new_email)
-    if existing is not None and existing.auth_subject != auth_subject:
+    usable = existing is None or existing.auth_subject == auth_subject
+    if not usable:
         log.info("email_change_refused user=%s", auth_subject)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=_EMAIL_CHANGE_UNUSABLE
-        )
 
     code = generate_numeric_code()
+    # For an unusable address the stored digest is for a different,
+    # never-sent code: the pending record, the email and the response
+    # are indistinguishable from the usable case, but verification can
+    # never succeed — even if the address is freed in the meantime.
+    pending_code = code
+    while not usable and pending_code == code:
+        pending_code = generate_numeric_code()
     pending = {
-        "digest": _hash_email_change_code(auth_subject, new_email, code),
+        "digest": _hash_email_change_code(auth_subject, new_email, pending_code),
         "new_email": new_email,
     }
     with _guard_store():
@@ -192,13 +199,16 @@ async def verify_email_change(
                 detail="Incorrect or expired code.",
             )
 
-    # The address may have been claimed since the code was sent.
+    # The address may have been claimed since the code was sent. Refuse
+    # with the same response as a wrong code, so verification cannot be
+    # used to confirm that an address belongs to another account.
     existing = await UserRepository(session).get_by_email(str(new_email))
     if existing is not None and existing.auth_subject != auth_subject:
         with _guard_store():
             _cache().delete(_email_change_key(auth_subject))
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=_EMAIL_CHANGE_UNUSABLE
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect or expired code.",
         )
 
     with _guard_store() as guard:
@@ -223,7 +233,8 @@ async def verify_email_change(
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=_EMAIL_CHANGE_UNUSABLE
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect or expired code.",
         ) from exc
 
     logout_all(auth_subject)

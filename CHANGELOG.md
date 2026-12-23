@@ -5,6 +5,31 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Account, widget and newsletter hardening (23 December 2026)
+
+- Signing out now ends access immediately: revoked sessions stop working
+  straight away instead of remaining valid until the access token expires,
+  and signing out everywhere reliably reaches every session, including
+  sessions created at the same moment.
+- Changing the account email no longer reveals whether an address is
+  already registered; the response is the same either way, and
+  email-change requests have their own strict rate limit.
+- Rate limits now count each signed-in user separately even on a shared
+  connection, and forwarded client addresses are checked hop by hop so
+  they cannot be spoofed to dodge a limit.
+- Widget visitors who leave contact details or ask for a person without
+  chatting first no longer create duplicate leads or escalations on
+  repeat submissions. Widget visitor sessions expire after 30 idle days
+  by default, and the per-widget daily message cap behaves exactly as
+  configured (0 blocks, -1 disables).
+- Newsletter sign-up is double opt-in: subscribers confirm from an emailed
+  link (valid 48 hours, single use) before they count as subscribed, and
+  every confirmation email carries an unsubscribe link. When mail delivery
+  is not configured the sign-up says so instead of claiming success.
+- Background worker shutdown always completes its cleanup even if one
+  worker loop has stopped, and continuous integration now validates the
+  deployment configuration files and scripts on every change.
+
 ### Daily results report (23 December 2026)
 
 - New `GET /api/analytics/daily-report`: one day's conversations, answers

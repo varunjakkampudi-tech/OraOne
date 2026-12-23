@@ -210,7 +210,7 @@ async def logout(
 async def logout_all(
     response: Response, claims: dict = Depends(get_current_user_claims)
 ):
-    """Revoke every refresh token for the caller, signing out every device."""
+    """Revoke every session for the caller, signing out every device."""
     user_id = claims.get("sub")
     if not user_id:
         raise HTTPException(
@@ -291,8 +291,13 @@ async def email_change_request(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Confirmation codes cannot be sent right now. Please try again shortly.",
         ) from exc
+    # The same response whether or not the address can be used, so the
+    # endpoint cannot be used to check which addresses have accounts.
     return MessageResponse(
-        message="A confirmation code is on its way to the new email address."
+        message=(
+            "If that address can be used for this account, "
+            "a confirmation code is on its way to it."
+        )
     )
 
 

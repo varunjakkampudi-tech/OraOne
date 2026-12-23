@@ -67,7 +67,6 @@ from app.services.auth_service.email_code import (
     _dev_password_login_allowed,
 )
 from app.services.auth_service.email_change import (
-    _EMAIL_CHANGE_UNUSABLE,
     _email_change_key,
     _email_change_attempt_key,
     _email_change_send_key,
@@ -114,7 +113,6 @@ __all__ = [
     "_SESSIONS_UNAVAILABLE",
     "list_sessions",
     "revoke_session",
-    "_EMAIL_CHANGE_UNUSABLE",
     "_email_change_key",
     "_email_change_attempt_key",
     "_email_change_send_key",

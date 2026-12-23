@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import uuid
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +26,8 @@ from app.services import lead_service, widget_service
 
 ORG = uuid.uuid4()
 KEY = "pk_live_security_widget"
+# The env fixture stubs this out for route tests; cap tests call it directly.
+_REAL_PERSIST_AND_ANSWER = public_chat._persist_and_answer
 
 
 class _Rows:
@@ -42,11 +45,14 @@ class FakeSession:
         self.added: list = []
         self.messages: list = []
         self.scalar_value = None
+        self.scalar_queue: list = []
+        self.by_id: dict = {}
+        self.deleted: list = []
         self.commits = 0
 
     def add(self, obj):
         # The database assigns primary keys on flush; mirror that here.
-        if isinstance(obj, WidgetSession) and obj.id is None:
+        if getattr(obj, "id", None) is None and hasattr(obj, "id"):
             obj.id = uuid.uuid4()
         self.added.append(obj)
 
@@ -56,7 +62,15 @@ class FakeSession:
     async def commit(self):
         self.commits += 1
 
+    async def delete(self, obj):
+        self.deleted.append(obj)
+
+    async def get(self, model, key):
+        return self.by_id.get(key)
+
     async def scalar(self, *args, **kwargs):
+        if self.scalar_queue:
+            return self.scalar_queue.pop(0)
         return self.scalar_value
 
     async def scalars(self, *args, **kwargs):
@@ -116,7 +130,9 @@ def env(monkeypatch):
     logged: list = []
 
     async def log_event(session, *, widget, event, session_id=None, metadata=None):
-        logged.append(SimpleNamespace(event=event, session_id=session_id))
+        logged.append(
+            SimpleNamespace(event=event, session_id=session_id, metadata=metadata or {})
+        )
 
     leads: list = []
 
@@ -125,7 +141,7 @@ def env(monkeypatch):
 
     answered: list = []
 
-    async def persist(session, widget, ws, text):
+    async def persist(session, widget, ws, text, **kwargs):
         answered.append(text)
         return {
             "answer": "ok",
@@ -172,9 +188,12 @@ def env(monkeypatch):
     )
 
 
-def _seed(env, *, visitor_id, token=None, conversation_id=None, legacy=False):
+def _seed(
+    env, *, visitor_id, token=None, conversation_id=None, legacy=False, idle_days=0
+):
     """Add a visitor session row. Only the digest is stored, as in production."""
     digest = None if (legacy or token is None) else _sha(token)
+    last_active = datetime.now(timezone.utc) - timedelta(days=idle_days)
     ws = WidgetSession(
         id=uuid.uuid4(),
         widget_id=env.widget.id,
@@ -182,6 +201,8 @@ def _seed(env, *, visitor_id, token=None, conversation_id=None, legacy=False):
         visitor_id=visitor_id,
         user_context={},
         session_token_hash=digest,
+        started_at=last_active,
+        last_active_at=last_active,
     )
     ws.conversation_id = conversation_id
     env.session.added.append(ws)
@@ -477,3 +498,227 @@ def test_unknown_widget_key_is_rejected_before_any_write(env):
     )
     assert response.status_code == 404
     assert env.session.added == []
+
+
+# ── lead / escalation dedupe without a conversation ─────────────────────────
+
+
+def test_repeat_lead_without_conversation_dedupes_and_notifies_once(env, monkeypatch):
+    from app.database.models.lead import Lead
+    from app.services import notifications
+
+    token = "N" * 43
+    ws = _seed(env, visitor_id="visitor-a", token=token)
+    lead = Lead(
+        id=uuid.uuid4(),
+        organization_id=ORG,
+        widget_id=env.widget.id,
+        email="a@example.com",
+        extra={},
+        score=30,
+    )
+    notified: list = []
+
+    async def notify(lead_id):
+        notified.append(lead_id)
+
+    async def upsert(session, **kwargs):
+        env.leads.append(kwargs)
+        return lead
+
+    monkeypatch.setattr(notifications, "notify_lead_captured_by_id", notify)
+    monkeypatch.setattr(lead_service, "upsert_conversation_lead", upsert)
+
+    first = _lead(env, "visitor-a", token=token)
+    assert first.status_code == 200
+    assert lead.extra["widget_session_id"] == str(ws.id)
+    assert notified == [lead.id]
+
+    # The repeat submission finds the stamped lead and enriches it instead
+    # of creating (and announcing) a second one.
+    env.session.scalar_queue = [lead]
+    second = _lead(env, "visitor-a", token=token, phone="+919999999999")
+    assert second.status_code == 200
+    assert len(env.leads) == 1
+    assert notified == [lead.id]
+    assert lead.phone == "+919999999999"
+    assert env.logged[-1].metadata["deduped"] is True
+
+
+def test_repeat_escalation_without_conversation_reuses_open_item(env):
+    from app.database.models.escalation import Escalation
+
+    token = "O" * 43
+    _seed(env, visitor_id="visitor-a", token=token)
+    body = {
+        "public_key": KEY,
+        "visitor_id": "visitor-a",
+        "reason": "first request",
+        "email": "a@example.com",
+    }
+    headers = {"X-Widget-Session": token}
+
+    first = env.client.post("/api/widget/escalate", json=body, headers=headers)
+    assert first.status_code == 200
+    escalations = [o for o in env.session.added if isinstance(o, Escalation)]
+    assert len(escalations) == 1
+    escalation = escalations[0]
+    assert env.logged[-1].metadata["escalation_id"] == str(escalation.id)
+
+    env.session.scalar_queue = [
+        SimpleNamespace(event_metadata={"escalation_id": str(escalation.id)})
+    ]
+    env.session.by_id[escalation.id] = escalation
+    second = env.client.post(
+        "/api/widget/escalate",
+        json={**body, "reason": "second request"},
+        headers=headers,
+    )
+
+    assert second.status_code == 200
+    assert [o for o in env.session.added if isinstance(o, Escalation)] == [escalation]
+    assert escalation.question == "second request"
+    assert env.logged[-1].metadata["deduped"] is True
+
+
+# ── visitor session expiry ───────────────────────────────────────────────────
+
+
+def test_expired_session_token_is_rejected_and_restore_starts_fresh(env):
+    token = "P" * 43
+    _seed(
+        env,
+        visitor_id="visitor-a",
+        token=token,
+        conversation_id=uuid.uuid4(),
+        idle_days=31,
+    )
+    env.session.messages = [
+        SimpleNamespace(
+            sender=MessageSender.customer, message="old transcript", created_at=None
+        )
+    ]
+
+    assert _lead(env, "visitor-a", token=token).status_code == 403
+    assert env.leads == []
+    assert _chat(env, "visitor-a", token=token).status_code == 403
+    assert env.answered == []
+    poll = env.client.get(
+        "/api/widget/messages",
+        params={"key": KEY, "visitor_id": "visitor-a"},
+        headers={"X-Widget-Session": token},
+    )
+    assert poll.status_code == 403
+
+    restored = _start(env, visitor_id="visitor-a", token=token)
+    assert restored.status_code == 200
+    body = restored.json()
+    assert body["messages"] == []
+    assert body["visitor_id"] != "visitor-a"
+    assert body["session_token"]
+    assert "old transcript" not in restored.text
+
+
+def test_session_expiry_basis_and_ttl_configuration(monkeypatch):
+    now = datetime.now(timezone.utc)
+    fresh = SimpleNamespace(
+        session_token_hash=_sha("token"),
+        started_at=now,
+        last_active_at=now,
+        ended_at=None,
+    )
+    assert public_guards._session_token_matches(fresh, "token")
+
+    ended = SimpleNamespace(
+        session_token_hash=_sha("token"),
+        started_at=now,
+        last_active_at=now,
+        ended_at=now - timedelta(minutes=1),
+    )
+    assert not public_guards._session_token_matches(ended, "token")
+
+    # No timestamp basis at all fails closed.
+    unknown = SimpleNamespace(session_token_hash=_sha("token"))
+    assert not public_guards._session_token_matches(unknown, "token")
+
+    monkeypatch.setenv("WIDGET_SESSION_TTL_DAYS", "junk")
+    assert widget_service.widget_session_ttl() == timedelta(days=30)
+    monkeypatch.setenv("WIDGET_SESSION_TTL_DAYS", "7")
+    assert widget_service.widget_session_ttl() == timedelta(days=7)
+    monkeypatch.setenv("WIDGET_SESSION_TTL_DAYS", "0")
+    assert widget_service.widget_session_ttl() == timedelta(days=1)
+
+
+# ── per-widget daily cap ─────────────────────────────────────────────────────
+
+
+def test_widget_daily_cap_parsing_fails_closed(monkeypatch):
+    monkeypatch.delenv("WIDGET_DAILY_AI_MESSAGE_CAP", raising=False)
+    widget = SimpleNamespace(settings={})
+    assert widget_service.widget_daily_ai_cap(widget) == 100
+    widget.settings = {"daily_ai_message_cap": 0}
+    assert widget_service.widget_daily_ai_cap(widget) == 0
+    widget.settings = {"daily_ai_message_cap": -1}
+    assert widget_service.widget_daily_ai_cap(widget) == -1
+    widget.settings = {"daily_ai_message_cap": -5}
+    assert widget_service.widget_daily_ai_cap(widget) == 100
+    widget.settings = {"daily_ai_message_cap": True}
+    assert widget_service.widget_daily_ai_cap(widget) == 100
+
+    widget.settings = {}
+    monkeypatch.setenv("WIDGET_DAILY_AI_MESSAGE_CAP", "0")
+    assert widget_service.widget_daily_ai_cap(widget) == 0
+    monkeypatch.setenv("WIDGET_DAILY_AI_MESSAGE_CAP", "junk")
+    assert widget_service.widget_daily_ai_cap(widget) == 100
+
+
+def test_daily_cap_reset_is_next_utc_midnight():
+    late = datetime(2026, 12, 23, 23, 59, 30, tzinfo=timezone.utc)
+    assert widget_service.seconds_until_daily_cap_reset(late) == 30
+    midnight = datetime(2026, 12, 23, 0, 0, 0, tzinfo=timezone.utc)
+    assert widget_service.seconds_until_daily_cap_reset(midnight) == 86400
+
+
+async def test_capped_chat_is_honest_and_removes_the_new_session(env, monkeypatch):
+    from fastapi import HTTPException
+
+    async def capped(session, widget):
+        return False
+
+    monkeypatch.setattr(widget_service, "reserve_widget_daily_message", capped)
+    ws = SimpleNamespace(id=uuid.uuid4(), conversation_id=None)
+
+    with pytest.raises(HTTPException) as refused:
+        await _REAL_PERSIST_AND_ANSWER(
+            env.session, env.widget, ws, "hello", ws_is_new=True
+        )
+
+    assert refused.value.status_code == 429
+    assert "daily message limit" in refused.value.detail
+    retry_after = int(refused.value.headers["Retry-After"])
+    assert 1 <= retry_after <= 86400
+    # The caller never received this session's token, so it must not linger
+    # and lock the visitor id out.
+    assert env.session.deleted == [ws]
+
+
+async def test_paused_agent_does_not_burn_the_daily_cap(env, monkeypatch):
+    from app.database.models.agent import AgentStatus
+
+    reserved: list = []
+
+    async def reserve(session, widget):
+        reserved.append(widget.id)
+        return True
+
+    monkeypatch.setattr(widget_service, "reserve_widget_daily_message", reserve)
+    env.widget.agent_id = uuid.uuid4()
+    env.session.scalar_value = SimpleNamespace(
+        status=AgentStatus.paused, config=None, model=None
+    )
+    ws = SimpleNamespace(id=uuid.uuid4(), conversation_id=None)
+
+    out = await _REAL_PERSIST_AND_ANSWER(env.session, env.widget, ws, "hello")
+
+    assert "temporarily unavailable" in out["answer"]
+    assert reserved == []
