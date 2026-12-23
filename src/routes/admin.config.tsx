@@ -10,13 +10,13 @@ const AdminConfigPanel = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin/config")({
-  head: () => pageHead("Configuration · Admin", "/admin/config"),
+  head: () => pageHead("System Config · Admin", "/admin/config"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="Configuration" pagePath="/admin/config">
+      <AdminPage title="System Config" pagePath="/admin/config">
         <Suspense fallback={<RouteLoader />}>
           <AdminConfigPanel />
         </Suspense>

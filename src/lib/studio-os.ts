@@ -253,6 +253,26 @@ export const CHANNEL_SETUP: Record<ChannelPageKey, ChannelSetup> = {
 export type DeployFacts = Pick<DeployInfo, "widget_status" | "domains" | "verification">;
 
 /**
+ * A partial deploy record (older API, truncated response) must read as
+ * "not done yet", never crash the channel or getting-started screens.
+ */
+export function normalizeDeployFacts(info: Partial<DeployInfo> | null | undefined): DeployFacts {
+  const verification = info?.verification;
+  return {
+    widget_status: typeof info?.widget_status === "string" ? info.widget_status : "",
+    domains: Array.isArray(info?.domains)
+      ? info.domains.filter((d): d is string => typeof d === "string")
+      : [],
+    verification: {
+      installed: verification?.installed === true,
+      events_count: typeof verification?.events_count === "number" ? verification.events_count : 0,
+      loads_count: typeof verification?.loads_count === "number" ? verification.loads_count : 0,
+      last_seen: typeof verification?.last_seen === "string" ? verification.last_seen : null,
+    },
+  };
+}
+
+/**
  * Facts the setup pages read from data. `loading` until the first request settles.
  * `channels` and `deploy` are null when their request failed, which keeps those steps unknown.
  */
@@ -359,9 +379,9 @@ function websiteSteps(facts: SetupFacts): ChecklistStep[] {
     channelStep("website-chat", facts),
     {
       label: "Your website domain is allowed",
-      done: install((d) => d.domains.length > 0),
+      done: install((d) => (d.domains?.length ?? 0) > 0),
       detail: detail((d) =>
-        d.domains.length > 0
+        (d.domains?.length ?? 0) > 0
           ? `${d.domains.length} domain(s) allowed.`
           : "No domain is allowed yet.",
       ),
@@ -379,9 +399,9 @@ function websiteSteps(facts: SetupFacts): ChecklistStep[] {
     },
     {
       label: "A visit on your site is confirmed",
-      done: install((d) => d.verification.installed),
+      done: install((d) => d.verification?.installed === true),
       detail: detail((d) =>
-        d.verification.installed
+        d.verification?.installed
           ? "A visit from your website has been seen."
           : "No visit from your website has been seen yet.",
       ),

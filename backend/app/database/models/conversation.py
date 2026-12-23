@@ -152,6 +152,12 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     # ``None`` == not shared.
     share_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     shared_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # When the share link stops working. Set with ``shared_at`` whenever
+    # sharing is enabled; rows shared before expiry existed derive it
+    # from ``shared_at`` (see app.services.share_links).
+    share_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
 
     # Relationships
     agent: Mapped["Agent"] = relationship(back_populates="conversations")

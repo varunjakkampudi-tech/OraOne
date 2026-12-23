@@ -31,7 +31,7 @@ export function HeroVisual() {
         />
       )}
       {/* Overlay from sm up; on phones the card sits under the photo so it never covers faces. */}
-      <figcaption className="border-t border-border bg-background p-3 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
+      <figcaption className="border-t border-border bg-card p-3 sm:absolute sm:bottom-4 sm:left-4 sm:w-[340px] sm:rounded-xl sm:border sm:shadow-[0_18px_38px_-22px_rgb(15_23_43/0.35)]">
         <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
           <MessageSquare className="size-4 text-primary" aria-hidden="true" />
           Website chat
@@ -97,7 +97,7 @@ export function Hero({
             )}
           </h1>
           <p className="lead mt-4 max-w-xl">{lead}</p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <PrimaryLink link={primary} />
             {secondary && <SecondaryLink link={secondary} />}
           </div>
@@ -125,7 +125,7 @@ export function InboxPreview() {
   ];
   return (
     <figure
-      className="overflow-hidden rounded-xl border border-border bg-background shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_50px_-24px_rgb(10_14_26/0.25)]"
       aria-label="Example team inbox showing the booking conversation and the captured lead"
     >
       <div className="grid md:grid-cols-2 lg:grid-cols-12">

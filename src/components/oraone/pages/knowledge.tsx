@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { demoKnowledgeSources, sampleMetrics } from "@/lib/oraone";
 import { Notice } from "./shared";
+import "../studio-core.css";
 
 export function Knowledge({ pagePath }: { pagePath: string }) {
   const [query, setQuery] = useState("");

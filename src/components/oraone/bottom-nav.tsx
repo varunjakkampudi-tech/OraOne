@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Ellipsis, type LucideIcon } from "lucide-react";
 
 // Mobile 1 dashboard bottom navigation (selected design): white bar, hairline
-// top border, small muted icon + label, indigo active item. Mobile and tablet
+// top border, small muted icon + label, deep-teal active item with a marigold marker. Mobile and tablet
 // only (below lg); desktop keeps the sidebar with the same theme/icons/font.
 export type BottomNavItem = { label: string; to: string; icon: LucideIcon; exact?: boolean };
 
@@ -32,7 +32,7 @@ export function BottomNav({
   return (
     <nav
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_-16px_rgb(10_14_26/0.18)] sm:justify-center lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_-16px_rgb(10_14_26/0.18)] sm:justify-center lg:hidden"
     >
       {items.map((item) => {
         const active = item.exact ? path === item.to : path.startsWith(item.to);
@@ -49,6 +49,10 @@ export function BottomNav({
               <item.icon className="size-[22px] shrink-0" aria-hidden="true" />
             </span>
             <span className="max-w-full truncate">{item.label}</span>
+            <span
+              aria-hidden="true"
+              className={`h-0.5 w-4 rounded-full ${active ? "bg-marigold" : "bg-transparent"}`}
+            />
           </Link>
         );
       })}
@@ -65,6 +69,10 @@ export function BottomNav({
           <Ellipsis className="size-[22px] shrink-0" aria-hidden="true" />
         </span>
         <span className="max-w-full truncate">More</span>
+        <span
+          aria-hidden="true"
+          className={`h-0.5 w-4 rounded-full ${moreActive ? "bg-marigold" : "bg-transparent"}`}
+        />
       </button>
     </nav>
   );

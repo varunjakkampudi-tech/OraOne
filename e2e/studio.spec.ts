@@ -40,7 +40,9 @@ test.describe("OraOne OS hub and channel setup", () => {
     await page.goto("/studio");
     await waitForHydration(page);
 
-    await expect(page.getByRole("heading", { level: 1, name: "OraOne OS" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Product areas" })).toBeVisible();
     for (const name of HUB_AREAS) {
       await expect(page.getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
@@ -55,7 +57,9 @@ test.describe("OraOne OS hub and channel setup", () => {
     await page.goto("/studio");
     await waitForHydration(page);
 
-    const whatsapp = page.getByRole("article").filter({ hasText: "WhatsApp" }).first();
+    const whatsapp = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { level: 3, name: "WhatsApp", exact: true }) });
     await expect(whatsapp.getByText("Not connected yet", { exact: true })).toBeVisible();
     await expect(whatsapp.getByRole("link", { name: "Set up WhatsApp" })).toHaveAttribute(
       "href",
@@ -104,11 +108,15 @@ test.describe("OraOne OS hub and channel setup", () => {
     await page.goto("/studio");
     await waitForHydration(page);
 
-    const website = page.getByRole("article").filter({ hasText: "Website chat" }).first();
+    const website = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { level: 3, name: "Website chat", exact: true }) });
     await expect(website.getByText("Connected", { exact: true })).toBeVisible();
     await expect(website.getByRole("link", { name: "Open Website chat" })).toBeVisible();
     // Channels the API does not report stay not connected.
-    const voice = page.getByRole("article").filter({ hasText: "AI Voice" }).first();
+    const voice = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { level: 3, name: "AI Voice", exact: true }) });
     await expect(voice.getByText("Not connected yet", { exact: true })).toBeVisible();
   });
 
@@ -147,18 +155,32 @@ test.describe("OraOne OS hub and channel setup", () => {
     await expectNoHorizontalScroll(page);
   });
 
-  for (const channel of ["website-chat", "whatsapp", "instagram", "voice"]) {
-    test(`/studio/channels/${channel} shows its checklist without horizontal scroll`, async ({
+  for (const channel of [
+    { slug: "website-chat", title: "Website chat" },
+    { slug: "whatsapp", title: "WhatsApp" },
+    { slug: "instagram", title: "Instagram" },
+    { slug: "voice", title: "AI Voice" },
+  ]) {
+    test(`/studio/channels/${channel.slug} shows its setup state without horizontal scroll`, async ({
       page,
     }) => {
       const errors = trackPageErrors(page);
 
-      await page.goto(`/studio/channels/${channel}`);
+      await page.goto(`/studio/channels/${channel.slug}`);
       await waitForHydration(page);
 
-      await expect(page.getByRole("heading", { level: 2, name: "What you need" })).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2, name: "What is done" })).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2, name: "What is next" })).toBeVisible();
+      if (channel.slug === "website-chat") {
+        await expect(page.getByRole("heading", { level: 2, name: "What you need" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 2, name: "What is done" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 2, name: "What is next" })).toBeVisible();
+      } else {
+        await expect(
+          page.getByRole("heading", { level: 2, name: `${channel.title} is coming soon` }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { level: 2, name: "What you will need when it launches" }),
+        ).toBeVisible();
+      }
       await expectNoHorizontalScroll(page);
       expect(errors, "no uncaught page errors").toEqual([]);
     });
@@ -182,7 +204,7 @@ test.describe("studio with mocked API", () => {
 
   const PAGES: Array<{ path: string; heading: string }> = [
     { path: "/studio/assistants", heading: "Your assistants" },
-    { path: "/studio/inbox", heading: "Conversations" },
+    { path: "/studio/inbox", heading: "Front Desk Inbox" },
     { path: "/studio/leads", heading: "Leads" },
     { path: "/studio/team", heading: "Team" },
     { path: "/studio/billing", heading: "Billing" },
@@ -238,7 +260,9 @@ test.describe("studio with mocked API", () => {
     await page.goto("/studio/account");
     await waitForHydration(page);
 
-    await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Account", exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(/never includes secrets/)).toBeVisible();
     await expect(page.getByText(/not a claim that every copy is hard-erased/)).toBeVisible();
 

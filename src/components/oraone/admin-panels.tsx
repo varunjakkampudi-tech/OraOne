@@ -36,10 +36,26 @@ export function AdminOverview() {
     <>
       <div className="admin-metrics">
         {[
-          { title: "Registered users", text: "Identity directory required", icon: Users },
-          { title: "Organizations", text: "Organization service required", icon: Building2 },
-          { title: "Free access", text: "No payments required", icon: CreditCard },
-          { title: "AI usage", text: "Metering service required", icon: ChartNoAxesCombined },
+          {
+            title: "Workspaces (Sample)",
+            text: "Salons, clinics & retail — verified access required",
+            icon: Building2,
+          },
+          {
+            title: "Active assistants (Sample)",
+            text: "Website chat live — verified access required",
+            icon: Users,
+          },
+          {
+            title: "Enquiries today (Sample)",
+            text: "Handled by AI front desk — metering required",
+            icon: ChartNoAxesCombined,
+          },
+          {
+            title: "Open support (Sample)",
+            text: "Needs owner follow-up — verified access required",
+            icon: CreditCard,
+          },
         ].map((m) => (
           <article key={m.title}>
             <div>
@@ -52,25 +68,25 @@ export function AdminOverview() {
         ))}
       </div>
       <section className="admin-section">
-        <h2>Platform health</h2>
+        <h2>System Health</h2>
         <div className="admin-service-list">
           {[
-            "Identity & access",
-            "Workspace APIs",
-            "AI model providers",
-            "Knowledge ingestion",
-            "Channel delivery",
-          ].map((s) => (
-            <div key={s}>
+            ["Website AI Chat", "Live", false],
+            ["Front Desk Inbox", "Live", false],
+            ["Passwordless Email Sign-In", "Live", false],
+            ["WhatsApp & Voice Calls", "Coming soon", true],
+          ].map(([name, status, planned]) => (
+            <div key={name as string}>
               <Network />
-              <span>{s}</span>
-              <span className="status-pill planned">Not monitored</span>
+              <span>{name}</span>
+              <span className={`status-pill ${planned ? "planned" : ""}`}>{status}</span>
             </div>
           ))}
         </div>
+        <p>Channel availability only. Live telemetry needs verified platform access.</p>
       </section>
       <section className="admin-section">
-        <h2>Attention & recent activity</h2>
+        <h2>Alerts needing attention</h2>
         <div className="admin-summary-grid">
           {[
             {
@@ -203,10 +219,10 @@ export function AdminTable({
 export function AdminProducts() {
   return (
     <section className="admin-section">
-      <h2>Central product registry</h2>
+      <h2>Products & Channels</h2>
       <p>
-        Public portfolio labels only. Visibility, release management and entitlement changes require
-        authorized services.
+        Website AI Chat is live today. WhatsApp, voice calls and Telugu are roadmap and stay
+        labelled Coming soon. Release and entitlement changes require authorized services.
       </p>
       <div className="admin-table-scroll" tabIndex={0} aria-label="Product registry">
         <table>
@@ -247,15 +263,15 @@ export function AdminProducts() {
 export function AdminOperations({ slug }: { slug: string }) {
   const services =
     slug === "ai-models"
-      ? [
-          "Model provider configuration",
-          "Provider authorization",
-          "Model routing",
-          "Evaluation results",
-        ]
+      ? ["Fast & Friendly (Default)", "Detailed & Thorough", "Telugu Language Model"]
       : slug === "infrastructure"
-        ? ["API services", "Knowledge queues", "Storage services", "Background jobs"]
-        : ["API request volume", "Response latency", "Provider failures", "Queue health"];
+        ? [
+            "Website AI Chat Widget",
+            "Front Desk Inbox",
+            "Passwordless Email Auth",
+            "WhatsApp & Voice",
+          ]
+        : ["Website Chat Queue", "Email Code Delivery", "Knowledge Indexing"];
   return (
     <>
       <div className="admin-metrics">
@@ -271,24 +287,35 @@ export function AdminOperations({ slug }: { slug: string }) {
         ))}
       </div>
       <section className="admin-section">
-        <h2>{slug === "ai-models" ? "Provider configuration" : "Service observability"}</h2>
+        <h2>
+          {slug === "ai-models"
+            ? "Reply models"
+            : slug === "infrastructure"
+              ? "Core services"
+              : "Live channel checks"}
+        </h2>
         <div className="admin-service-list">
-          {services.map((s) => (
-            <div key={s}>
-              <Network />
-              <span>{s}</span>
-              <span className="status-pill planned">Not connected</span>
-            </div>
-          ))}
+          {services.map((s) => {
+            const roadmap = s.includes("Telugu") || s.includes("WhatsApp");
+            return (
+              <div key={s}>
+                <Network />
+                <span>{s}</span>
+                <span className={`status-pill ${roadmap ? "planned" : ""}`}>
+                  {roadmap ? "Coming soon" : "Live"}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </section>
       <section className="admin-section">
-        <h2>{slug === "ai-models" ? "Evaluation history" : "Incident timeline"}</h2>
+        <h2>{slug === "ai-models" ? "Model defaults" : "Health detail"}</h2>
         <div className="admin-telemetry-empty">
           <ChartNoAxesCombined />
           <p>
-            No verified telemetry available. Metrics and charts appear only after the monitoring
-            service is connected.
+            No verified telemetry is loaded in this preview. Metrics and charts appear only for
+            verified administrators once monitoring data is connected.
           </p>
         </div>
       </section>
@@ -299,7 +326,7 @@ export function AdminSecurity() {
   return (
     <>
       <section className="admin-section">
-        <h2>Separate authorization scopes</h2>
+        <h2>Security Controls</h2>
         <div className="admin-scope-grid">
           <div>
             <ShieldCheck />
@@ -343,7 +370,7 @@ export function AdminSecurity() {
 export function AdminControls({ entitlements }: { entitlements: boolean }) {
   return (
     <section className="admin-section">
-      <h2>{entitlements ? "Workspace product entitlements" : "Product feature configuration"}</h2>
+      <h2>{entitlements ? "Workspace Entitlements" : "Feature Flags"}</h2>
       <p>
         {entitlements
           ? "Entitlements must be read and enforced by authorized services, never inferred from a public product status."
@@ -472,19 +499,19 @@ export function AdminDetails({ organization }: { organization: boolean }) {
 export function AdminSettings() {
   return (
     <section className="admin-section">
-      <h2>Platform configuration</h2>
+      <h2>Admin Settings</h2>
       <p>
-        Settings are read-only unavailable states until an authorized configuration service is
-        connected.
+        Internal console preferences. Values are read-only here until an authorized configuration
+        service is connected.
       </p>
       <div className="admin-settings-grid">
         {[
-          "Identity configuration",
-          "Workspace defaults",
-          "Model routing",
-          "Notifications",
-          "Security policy",
-          "Environment settings",
+          "Operator alerts",
+          "Time zone: Asia / Kolkata (UTC +05:30)",
+          "Early access billing: Off",
+          "Passwordless email code sign-in",
+          "Extra verification on new browsers",
+          "Strict workspace isolation",
         ].map((s) => (
           <div key={s}>
             <Settings />

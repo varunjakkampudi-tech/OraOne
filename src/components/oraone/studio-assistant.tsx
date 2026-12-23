@@ -26,6 +26,7 @@ import {
 } from "./studio-assistant-shared";
 import { AssistantTestChat } from "./studio-assistant-test-chat";
 import { PURPOSES, type ChatTurn } from "./studio-shared";
+import { OraCore } from "./studio-core";
 
 export { ASSISTANT_STATUSES, GREETING_LIMIT, INSTRUCTIONS_LIMIT } from "./studio-assistant-shared";
 
@@ -227,90 +228,96 @@ export function StudioAssistant({ id }: { id: string }) {
   if (agent === undefined)
     return (
       <StudioFrame>
-        <p className="flex items-center gap-2" role="status">
-          <Loader2 className="animate-spin" aria-hidden="true" />
-          Loading…
-        </p>
+        <OraCore>
+          <p className="flex items-center gap-2" role="status">
+            <Loader2 className="animate-spin" aria-hidden="true" />
+            Loading…
+          </p>
+        </OraCore>
       </StudioFrame>
     );
   if (agent === null)
     return (
       <StudioFrame>
-        <Notice kind="error">
-          {loadError || "This assistant doesn't exist or you don't have access to it."}
-        </Notice>
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/studio/assistants">
-            <ArrowLeft aria-hidden="true" />
-            Back to assistants
-          </Link>
-        </Button>
+        <OraCore>
+          <Notice kind="error">
+            {loadError || "This assistant doesn't exist or you don't have access to it."}
+          </Notice>
+          <Button asChild variant="outline" className="mt-4">
+            <Link to="/studio/assistants">
+              <ArrowLeft aria-hidden="true" />
+              Back to assistants
+            </Link>
+          </Button>
+        </OraCore>
       </StudioFrame>
     );
 
   return (
     <StudioFrame>
-      <Link
-        to="/studio/assistants"
-        className="inline-flex items-center gap-1 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to assistants
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-          {agent.name}
-        </h1>
-        <Button asChild className="w-full sm:w-auto">
-          <Link to="/studio/assistants/$id/install" params={{ id }}>
-            Add to website
-          </Link>
-        </Button>
-      </div>
-      <p className="mt-1 text-muted-foreground">
-        Set how it replies, then test real answers before visitors see them.
-        {workspace.name ? (
-          <>
-            {" "}
-            Workspace: <strong className="text-foreground">{workspace.name}</strong>.
-          </>
-        ) : null}
-      </p>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <AssistantSettings
-          agentName={agent.name}
-          draft={draft}
-          setDraft={setDraft}
-          models={models}
-          modelsError={modelsError}
-          bases={bases}
-          basesError={basesError}
-          kbSelection={kbSelection}
-          setKbSelection={setKbSelection}
-          saved={saved}
-          saveError={saveError}
-          saving={saving}
-          instructionsOver={instructionsOver}
-          greetingOver={greetingOver}
-          confirmDelete={confirmDelete}
-          setConfirmDelete={setConfirmDelete}
-          deleting={deleting}
-          onSave={save}
-          onSettingsChange={() => {
-            if (saved) setSaved("Unsaved changes.");
-          }}
-          onRemove={remove}
-        />
-        <AssistantTestChat
-          messages={messages}
-          thinking={thinking}
-          chatError={chatError}
-          input={input}
-          setInput={setInput}
-          onSend={send}
-          endRef={endRef}
-        />
-      </div>
+      <OraCore>
+        <Link
+          to="/studio/assistants"
+          className="inline-flex items-center gap-1 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to assistants
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+            {agent.name}
+          </h1>
+          <Button asChild className="w-full sm:w-auto">
+            <Link to="/studio/assistants/$id/install" params={{ id }}>
+              Add to website
+            </Link>
+          </Button>
+        </div>
+        <p className="mt-1 text-muted-foreground">
+          Set how it replies, then test real answers before visitors see them.
+          {workspace.name ? (
+            <>
+              {" "}
+              Workspace: <strong className="text-foreground">{workspace.name}</strong>.
+            </>
+          ) : null}
+        </p>
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+          <AssistantSettings
+            agentName={agent.name}
+            draft={draft}
+            setDraft={setDraft}
+            models={models}
+            modelsError={modelsError}
+            bases={bases}
+            basesError={basesError}
+            kbSelection={kbSelection}
+            setKbSelection={setKbSelection}
+            saved={saved}
+            saveError={saveError}
+            saving={saving}
+            instructionsOver={instructionsOver}
+            greetingOver={greetingOver}
+            confirmDelete={confirmDelete}
+            setConfirmDelete={setConfirmDelete}
+            deleting={deleting}
+            onSave={save}
+            onSettingsChange={() => {
+              if (saved) setSaved("Unsaved changes.");
+            }}
+            onRemove={remove}
+          />
+          <AssistantTestChat
+            messages={messages}
+            thinking={thinking}
+            chatError={chatError}
+            input={input}
+            setInput={setInput}
+            onSend={send}
+            endRef={endRef}
+          />
+        </div>
+      </OraCore>
     </StudioFrame>
   );
 }

@@ -17,7 +17,7 @@ import enum
 import uuid
 from typing import Any, Optional
 
-from sqlalchemy import ForeignKey, Index, Integer, String, Text, Enum
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, Enum, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -54,6 +54,31 @@ class Lead(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         Index("ix_leads_created_at", "created_at"),
         Index("ix_leads_email", "email"),
         Index("ix_leads_conversation_id", "conversation_id"),
+        # One live lead per conversation, and one open lead per widget
+        # visitor session that has no conversation. These partial unique
+        # indexes are what make lead capture safe when repeat submissions
+        # arrive at the same moment; the service enriches the winning
+        # row instead of creating a duplicate.
+        Index(
+            "uq_leads_one_per_conversation",
+            "conversation_id",
+            unique=True,
+            postgresql_where=text("conversation_id IS NOT NULL AND deleted_at IS NULL"),
+            sqlite_where=text("conversation_id IS NOT NULL AND deleted_at IS NULL"),
+        ),
+        Index(
+            "uq_leads_one_open_per_widget_session",
+            "widget_session_id",
+            unique=True,
+            postgresql_where=text(
+                "widget_session_id IS NOT NULL AND conversation_id IS NULL "
+                "AND deleted_at IS NULL AND status NOT IN ('won', 'lost')"
+            ),
+            sqlite_where=text(
+                "widget_session_id IS NOT NULL AND conversation_id IS NULL "
+                "AND deleted_at IS NULL AND status NOT IN ('won', 'lost')"
+            ),
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -81,6 +106,15 @@ class Lead(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     widget_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("widgets.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Visitor session that captured this lead without a conversation.
+    # The dedupe key for repeat form submissions from one visitor; see
+    # the partial unique index above. Stamped only while the lead has
+    # no conversation.
+    widget_session_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("widget_sessions.id", ondelete="SET NULL"),
         nullable=True,
     )
     assigned_to: Mapped[Optional[uuid.UUID]] = mapped_column(

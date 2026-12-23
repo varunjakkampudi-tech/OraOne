@@ -48,7 +48,7 @@ from app.schemas.leads import (
     LeadStats,
     LeadUpdate,
 )
-from app.services import lead_import_service, lead_service
+from app.services import lead_followup, lead_import_service, lead_service
 from app.services.search_terms import ilike
 from app.services.audit import audit
 from app.services.lead_import_service import LeadImportError
@@ -107,7 +107,13 @@ def _to_read(lead: Lead) -> LeadRead:
     extra = lead.extra or {}
     raw_tags = extra.get("tags")
     tags = [str(t) for t in raw_tags] if isinstance(raw_tags, list) else []
+    follow_up = lead_followup.follow_up_for(lead)
     return LeadRead(
+        next_follow_up_at=follow_up.next_follow_up_at,
+        follow_up_due=follow_up.due,
+        follow_up_overdue_hours=follow_up.overdue_hours,
+        follow_up_action=follow_up.action,
+        follow_up_reason=follow_up.reason,
         **_consent_fields(extra),
         id=lead.id,
         organization_id=lead.organization_id,
@@ -306,6 +312,41 @@ async def create_lead(
     return _to_read(lead)
 
 
+@router.get(
+    "/follow-ups",
+    response_model=list[LeadRead],
+    summary="Leads to contact next, most urgent first",
+)
+async def lead_follow_ups(
+    due_only: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=500),
+    _: OrgContext = Depends(require_permission(Permission.LEADS_READ)),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+) -> list[LeadRead]:
+    """Open, contactable leads in follow-up order.
+
+    Due leads come first (most overdue, then hottest, then highest
+    score); ``due_only=true`` returns only leads whose follow-up time
+    has arrived. Closed leads and leads with no phone/email are not
+    in the queue — there is nobody to contact yet. This endpoint only
+    reports the queue; it never messages a customer.
+    """
+    rows = (
+        await session.scalars(
+            select(Lead)
+            .where(Lead.organization_id == pctx.organization_id)
+            .where(Lead.project_id == pctx.project_id)
+            .where(Lead.deleted_at.is_(None))
+            .where(Lead.status.notin_([LeadStatus.won, LeadStatus.lost]))
+            .order_by(Lead.created_at.asc(), Lead.id.asc())
+            .limit(1000)
+        )
+    ).all()
+    queue = lead_followup.follow_up_queue(list(rows), due_only=due_only, limit=limit)
+    return [_to_read(lead) for lead, _ in queue]
+
+
 @router.get("/{lead_id}", response_model=LeadRead, summary="Get a lead")
 async def get_lead(
     lead_id: uuid.UUID,
@@ -397,9 +438,21 @@ async def update_lead(
     if "assigned_to" in payload.model_fields_set:
         # Explicit null unassigns; omitting the field leaves it unchanged.
         lead.assigned_to = payload.assigned_to
-    if payload.notes is not None or payload.tags is not None:
+    if (
+        payload.notes is not None
+        or payload.tags is not None
+        or "next_follow_up_at" in payload.model_fields_set
+    ):
         # JSONB needs a fresh dict for SQLAlchemy to detect the change.
         extra = dict(lead.extra or {})
+        if "next_follow_up_at" in payload.model_fields_set:
+            # Explicit null clears the staff-set time; the derived
+            # response target applies again.
+            saved = lead_followup.saved_follow_up_value(payload.next_follow_up_at)
+            if saved is None:
+                extra.pop(lead_followup.EXTRA_KEY, None)
+            else:
+                extra[lead_followup.EXTRA_KEY] = saved
         if payload.notes is not None:
             note = payload.notes.strip()
             if note:

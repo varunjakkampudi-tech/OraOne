@@ -12,6 +12,27 @@ import { SearchPage, ActivityPage } from "./misc";
 import { ProductDirectory, PlannedProduct, ChatOverview, Templates } from "./products";
 import { type PageProps, Notice, Empty, PageHeader, SectionNavigation } from "./shared";
 import { AnalyticsPage, Integrations, TeamPage, Billing, SettingsPage } from "./workspace-admin";
+import { GrowthPage } from "../studio-growth-ui";
+
+// Stream D routes (growth + settings) get the Stitch teal/marigold layer;
+// dashboard, inbox, assistants and knowledge belong to other streams.
+function isGrowthPath(pagePath: string) {
+  return (
+    /^\/app\/(leads|customers|analytics|integrations|team|billing|settings|account|workspaces|search|notifications|activity)(\/|$)/.test(
+      pagePath,
+    ) ||
+    pagePath === "/app/products" ||
+    pagePath === "/app/products/chat" ||
+    pagePath === "/app/products/chat/templates" ||
+    pagePath === "/app/products/chat/settings" ||
+    (/^\/app\/products\/[^/]+(\/|$)/.test(pagePath) &&
+      !pagePath.includes("/assistants") &&
+      !pagePath.includes("/knowledge"))
+  );
+}
+function MaybeGrowth({ pagePath, children }: { pagePath: string; children: React.ReactNode }) {
+  return isGrowthPath(pagePath) ? <GrowthPage>{children}</GrowthPage> : <>{children}</>;
+}
 
 // Manifest paths are validated file routes. Runtime links use the generated registry.
 export function WorkspacePage(props: PageProps) {
@@ -23,27 +44,33 @@ function WorkspaceContent({ title, pagePath }: PageProps) {
   const { sample } = useWorkspace();
   if (pagePath === "/app/workspaces/new")
     return (
-      <div className="page-content">
-        <PageHeader
-          title="Create workspace"
-          description="Create a saved workspace in your account."
-        />
-        <Notice>
-          This sample workspace cannot save new workspaces. Use your account to create one.
-        </Notice>
-        <Button asChild>
-          <Link to="/studio">
-            Create workspace in your account
-            <ArrowRight />
-          </Link>
-        </Button>
-      </div>
+      <MaybeGrowth pagePath={pagePath}>
+        <div className="page-content">
+          <PageHeader
+            title="Create workspace"
+            description="Create a saved workspace in your account."
+          />
+          <Notice>
+            This sample workspace cannot save new workspaces. Use your account to create one.
+          </Notice>
+          <Button asChild>
+            <Link to="/studio">
+              Create workspace in your account
+              <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      </MaybeGrowth>
     );
   if (pagePath === "/app") return <Dashboard />;
   const slug = pagePath.split("/")[3];
   const product = products.find((p) => p.slug === slug);
   if (product && product.slug !== "chat")
-    return <PlannedProduct product={product} pagePath={pagePath} />;
+    return (
+      <MaybeGrowth pagePath={pagePath}>
+        <PlannedProduct product={product} pagePath={pagePath} />
+      </MaybeGrowth>
+    );
   if (
     !sample &&
     !pagePath.startsWith("/app/settings") &&
@@ -51,67 +78,71 @@ function WorkspaceContent({ title, pagePath }: PageProps) {
     pagePath !== "/app/products"
   )
     return (
-      <div className="page-content">
-        <PageHeader title={title} description={descriptionFor(pagePath)} />
-        <Empty
-          title="Your workspace is ready"
-          text="This workspace has no connected services or records. Acme sample data is not shown here."
-        />
-      </div>
+      <MaybeGrowth pagePath={pagePath}>
+        <div className="page-content">
+          <PageHeader title={title} description={descriptionFor(pagePath)} />
+          <Empty
+            title="Your workspace is ready"
+            text="This workspace has no connected services or records. Acme sample data is not shown here."
+          />
+        </div>
+      </MaybeGrowth>
     );
   const inbox = pagePath.startsWith("/app/inbox") || pagePath.endsWith("/conversations");
   return (
-    <div className={`page-content ${inbox ? "inbox-page" : ""}`}>
-      <PageHeader
-        title={title}
-        description={descriptionFor(pagePath)}
-        action={<PageAction pagePath={pagePath} />}
-      />
-      <SectionNavigation pagePath={pagePath} />
-      {pagePath === "/app/products" ? (
-        <ProductDirectory />
-      ) : inbox ? (
-        <ConversationInbox pagePath={pagePath} />
-      ) : pagePath.startsWith("/app/customers") || pagePath.startsWith("/app/leads") ? (
-        <CustomersPage pagePath={pagePath} />
-      ) : pagePath === "/app/products/chat/assistants/new" ? (
-        <AssistantCreate />
-      ) : pagePath.startsWith("/app/products/chat/assistants/") ? (
-        <AssistantDetail pagePath={pagePath} />
-      ) : pagePath.endsWith("/assistants") ? (
-        <Assistants />
-      ) : pagePath.includes("/knowledge") ? (
-        <Knowledge pagePath={pagePath} />
-      ) : pagePath.includes("/analytics") ? (
-        <AnalyticsPage />
-      ) : pagePath.startsWith("/app/integrations") ? (
-        <Integrations pagePath={pagePath} />
-      ) : pagePath.startsWith("/app/team") ? (
-        <TeamPage pagePath={pagePath} />
-      ) : pagePath.startsWith("/app/billing") || pagePath === "/app/settings/billing" ? (
-        <Billing pagePath={pagePath} />
-      ) : pagePath.includes("/settings") ||
-        pagePath.includes("/account") ||
-        pagePath.includes("/workspaces") ? (
-        <SettingsPage pagePath={pagePath} />
-      ) : pagePath === "/app/products/chat" ? (
-        <ChatOverview />
-      ) : pagePath === "/app/search" ? (
-        <SearchPage />
-      ) : pagePath.endsWith("/templates") ? (
-        <Templates />
-      ) : pagePath === "/app/notifications" || pagePath === "/app/activity" ? (
-        <ActivityPage />
-      ) : (
-        <>
-          <Notice />
-          <Empty
-            title={sample ? "Ready when your workspace is" : "Start building your workspace"}
-            text="This page is ready for a connected service. No live records are available."
-          />
-        </>
-      )}
-    </div>
+    <MaybeGrowth pagePath={pagePath}>
+      <div className={`page-content ${inbox ? "inbox-page" : ""}`}>
+        <PageHeader
+          title={title}
+          description={descriptionFor(pagePath)}
+          action={<PageAction pagePath={pagePath} />}
+        />
+        <SectionNavigation pagePath={pagePath} />
+        {pagePath === "/app/products" ? (
+          <ProductDirectory />
+        ) : inbox ? (
+          <ConversationInbox pagePath={pagePath} />
+        ) : pagePath.startsWith("/app/customers") || pagePath.startsWith("/app/leads") ? (
+          <CustomersPage pagePath={pagePath} />
+        ) : pagePath === "/app/products/chat/assistants/new" ? (
+          <AssistantCreate />
+        ) : pagePath.startsWith("/app/products/chat/assistants/") ? (
+          <AssistantDetail pagePath={pagePath} />
+        ) : pagePath.endsWith("/assistants") ? (
+          <Assistants />
+        ) : pagePath.includes("/knowledge") ? (
+          <Knowledge pagePath={pagePath} />
+        ) : pagePath.includes("/analytics") ? (
+          <AnalyticsPage />
+        ) : pagePath.startsWith("/app/integrations") ? (
+          <Integrations pagePath={pagePath} />
+        ) : pagePath.startsWith("/app/team") ? (
+          <TeamPage pagePath={pagePath} />
+        ) : pagePath.startsWith("/app/billing") || pagePath === "/app/settings/billing" ? (
+          <Billing pagePath={pagePath} />
+        ) : pagePath.includes("/settings") ||
+          pagePath.includes("/account") ||
+          pagePath.includes("/workspaces") ? (
+          <SettingsPage pagePath={pagePath} />
+        ) : pagePath === "/app/products/chat" ? (
+          <ChatOverview />
+        ) : pagePath === "/app/search" ? (
+          <SearchPage />
+        ) : pagePath.endsWith("/templates") ? (
+          <Templates />
+        ) : pagePath === "/app/notifications" || pagePath === "/app/activity" ? (
+          <ActivityPage />
+        ) : (
+          <>
+            <Notice />
+            <Empty
+              title={sample ? "Ready when your workspace is" : "Start building your workspace"}
+              text="This page is ready for a connected service. No live records are available."
+            />
+          </>
+        )}
+      </div>
+    </MaybeGrowth>
   );
 }
 
@@ -127,10 +158,13 @@ function descriptionFor(path: string) {
     return "Understand your conversations, customers and assistant performance.";
   if (path.includes("/integrations"))
     return "Connect your workspace to the tools your business relies on.";
-  if (path.includes("/team")) return "The people and permissions behind your workspace.";
-  if (path.includes("/billing")) return "Free access and workspace consumption in one place.";
-  if (path.includes("/settings") || path.includes("/account"))
-    return "Manage your preferences and workspace configuration.";
+  if (path.includes("/team")) return "Members, roles, invitations and team activity.";
+  if (path.includes("/billing"))
+    return "Billing opens at launch, no card needed today. Plans are by features only.";
+  if (path.startsWith("/app/account"))
+    return "Manage your identity, sign-in security and active reception channels.";
+  if (path.includes("/settings"))
+    return "Manage your business profile, branding, hours and active projects.";
   return "Your business, connected through OraOne.";
 }
 

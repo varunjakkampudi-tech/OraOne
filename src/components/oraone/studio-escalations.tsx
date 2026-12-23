@@ -16,6 +16,7 @@ import {
 
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthPage } from "./studio-growth-ui";
 import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 
 const FILTERS: { value: EscalationFilter; label: string }[] = [
@@ -149,189 +150,194 @@ export function EscalationsPage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Escalations"
-        description="Questions the assistant could not answer, and requests for a person. Each one has an owner and a response target."
-        live={live}
-      />
+      <GrowthPage>
+        <PageHeader
+          title="Needs your reply"
+          description="Questions your assistant was unsure about, and customers who asked for a person. Reply here so no customer waits."
+          live={live}
+        />
 
-      {summary && (
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Escalation counts">
-          <div className="rounded-xl border border-border p-4">
-            <dt className="text-sm text-muted-foreground">Waiting for an owner</dt>
-            <dd className="text-2xl font-semibold">{summary.open ?? 0}</dd>
-          </div>
-          <div className="rounded-xl border border-border p-4">
-            <dt className="text-sm text-muted-foreground">Overdue</dt>
-            <dd className="text-2xl font-semibold">{summary.overdue ?? 0}</dd>
-          </div>
-          <div className="rounded-xl border border-border p-4">
-            <dt className="text-sm text-muted-foreground">Team email failed</dt>
-            <dd className="text-2xl font-semibold">
-              {(summary.notify_failed ?? 0) + (summary.dead_letter ?? 0)}
-            </dd>
-          </div>
-          <div className="rounded-xl border border-border p-4">
-            <dt className="text-sm text-muted-foreground">Resolved</dt>
-            <dd className="text-2xl font-semibold">{summary.resolved ?? 0}</dd>
-          </div>
-        </dl>
-      )}
+        {summary && (
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Escalation counts">
+            <div className="rounded-xl border border-border p-4">
+              <dt className="text-sm text-muted-foreground">Waiting for an owner</dt>
+              <dd className="text-2xl font-semibold">{summary.open ?? 0}</dd>
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <dt className="text-sm text-muted-foreground">Overdue</dt>
+              <dd className="text-2xl font-semibold">{summary.overdue ?? 0}</dd>
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <dt className="text-sm text-muted-foreground">Team email failed</dt>
+              <dd className="text-2xl font-semibold">
+                {(summary.notify_failed ?? 0) + (summary.dead_letter ?? 0)}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <dt className="text-sm text-muted-foreground">Resolved</dt>
+              <dd className="text-2xl font-semibold">{summary.resolved ?? 0}</dd>
+            </div>
+          </dl>
+        )}
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter escalations">
-        {FILTERS.map((option) => (
-          <Button
-            key={option.value}
-            size="sm"
-            variant={filter === option.value ? "default" : "outline"}
-            aria-pressed={filter === option.value}
-            onClick={() => {
-              setFilter(option.value);
-              setSelectedId(null);
-            }}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
-
-      {error && <ErrorNotice message={error} onRetry={() => setReloadKey((n) => n + 1)} />}
-
-      {items === null && !error && <ListSkeleton label="Loading escalations" />}
-
-      {items !== null && items.length === 0 && (
-        <EmptyState title="Nothing here">
-          When the assistant cannot answer a visitor, or a visitor asks for a person, the item
-          appears here.
-        </EmptyState>
-      )}
-
-      {items !== null && items.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <ul className="grid gap-2" aria-label="Escalation list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(item.id)}
-                  aria-current={selectedId === item.id ? "true" : undefined}
-                  className="grid w-full gap-1 rounded-xl border border-border p-4 text-left hover:bg-muted"
-                >
-                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {CHANNEL_NAMES[item.channel] ?? item.channel}
-                  </span>
-                  <span className="font-medium">{item.question}</span>
-                  <span
-                    className={`text-sm ${item.overdue ? "text-destructive" : "text-muted-foreground"}`}
-                  >
-                    {dueLabel(item)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {selected ? (
-            <section
-              className="grid content-start gap-4 rounded-xl border border-border p-5"
-              aria-label="Escalation detail"
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter escalations">
+          {FILTERS.map((option) => (
+            <Button
+              key={option.value}
+              size="sm"
+              variant={filter === option.value ? "default" : "outline"}
+              aria-pressed={filter === option.value}
+              onClick={() => {
+                setFilter(option.value);
+                setSelectedId(null);
+              }}
             >
-              <div className="grid gap-1">
-                <h2 className="text-lg font-semibold">{selected.question}</h2>
-                <p className="text-sm text-muted-foreground">{dueLabel(selected)}</p>
-              </div>
-
-              <div className="grid gap-1 text-sm">
-                <p>
-                  <strong>Contact:</strong> {contactLine(selected)}
-                </p>
-                <p className="text-muted-foreground">{notifyLabel(selected)}</p>
-                {selected.last_error && (
-                  <p className="text-muted-foreground">Last error: {selected.last_error}</p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {selected.status !== "resolved" && me && selected.assigned_user_id !== me && (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      act(
-                        () => assignEscalation(projectId, selected.id, me),
-                        "Couldn't assign this item.",
-                      )
-                    }
-                  >
-                    Take it
-                  </Button>
-                )}
-                {selected.status !== "resolved" ? (
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      act(
-                        () => resolveEscalation(projectId, selected.id),
-                        "Couldn't resolve this item.",
-                      )
-                    }
-                  >
-                    Mark resolved
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      act(
-                        () => reopenEscalation(projectId, selected.id),
-                        "Couldn't reopen this item.",
-                      )
-                    }
-                  >
-                    Reopen
-                  </Button>
-                )}
-              </div>
-
-              <div className="grid gap-2">
-                <h3 className="font-medium">Internal notes</h3>
-                <p className="text-xs text-muted-foreground">
-                  Visible to your team only. The visitor never sees these.
-                </p>
-                {selected.internal_notes.length === 0 && (
-                  <p className="text-sm text-muted-foreground">No notes yet.</p>
-                )}
-                <ul className="grid gap-2">
-                  {selected.internal_notes.map((note) => (
-                    <li key={`${note.at}-${note.text}`} className="rounded-lg bg-muted p-3 text-sm">
-                      {note.text}
-                      <span className="block text-xs text-muted-foreground">
-                        {new Date(note.at).toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <label className="grid gap-1 text-sm" htmlFor="escalation-note">
-                  Add a note
-                  <textarea
-                    id="escalation-note"
-                    className="min-h-20 rounded-lg border border-border bg-background p-2"
-                    value={draft}
-                    maxLength={1000}
-                    onChange={(event) => changeDraft(event.target.value)}
-                  />
-                </label>
-                <Button variant="outline" disabled={busy || !draft.trim()} onClick={addNote}>
-                  Save note
-                </Button>
-              </div>
-            </section>
-          ) : (
-            <Notice>Select an item to see the question, contact details and notes.</Notice>
-          )}
+              {option.label}
+            </Button>
+          ))}
         </div>
-      )}
+
+        {error && <ErrorNotice message={error} onRetry={() => setReloadKey((n) => n + 1)} />}
+
+        {items === null && !error && <ListSkeleton label="Loading escalations" />}
+
+        {items !== null && items.length === 0 && (
+          <EmptyState title="Nothing here">
+            When the assistant cannot answer a visitor, or a visitor asks for a person, the item
+            appears here.
+          </EmptyState>
+        )}
+
+        {items !== null && items.length > 0 && (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <ul className="grid gap-2" aria-label="Escalation list">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    aria-current={selectedId === item.id ? "true" : undefined}
+                    className="grid w-full gap-1 rounded-xl border border-border p-4 text-left hover:bg-muted"
+                  >
+                    <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {CHANNEL_NAMES[item.channel] ?? item.channel}
+                    </span>
+                    <span className="font-medium">{item.question}</span>
+                    <span
+                      className={`text-sm ${item.overdue ? "text-destructive" : "text-muted-foreground"}`}
+                    >
+                      {dueLabel(item)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {selected ? (
+              <section
+                className="grid content-start gap-4 rounded-xl border border-border p-5"
+                aria-label="Escalation detail"
+              >
+                <div className="grid gap-1">
+                  <h2 className="text-lg font-semibold">{selected.question}</h2>
+                  <p className="text-sm text-muted-foreground">{dueLabel(selected)}</p>
+                </div>
+
+                <div className="grid gap-1 text-sm">
+                  <p>
+                    <strong>Contact:</strong> {contactLine(selected)}
+                  </p>
+                  <p className="text-muted-foreground">{notifyLabel(selected)}</p>
+                  {selected.last_error && (
+                    <p className="text-muted-foreground">Last error: {selected.last_error}</p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {selected.status !== "resolved" && me && selected.assigned_user_id !== me && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        act(
+                          () => assignEscalation(projectId, selected.id, me),
+                          "Couldn't assign this item.",
+                        )
+                      }
+                    >
+                      Take it
+                    </Button>
+                  )}
+                  {selected.status !== "resolved" ? (
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        act(
+                          () => resolveEscalation(projectId, selected.id),
+                          "Couldn't resolve this item.",
+                        )
+                      }
+                    >
+                      Mark resolved
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        act(
+                          () => reopenEscalation(projectId, selected.id),
+                          "Couldn't reopen this item.",
+                        )
+                      }
+                    >
+                      Reopen
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid gap-2">
+                  <h3 className="font-medium">Internal notes</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Visible to your team only. The visitor never sees these.
+                  </p>
+                  {selected.internal_notes.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No notes yet.</p>
+                  )}
+                  <ul className="grid gap-2">
+                    {selected.internal_notes.map((note) => (
+                      <li
+                        key={`${note.at}-${note.text}`}
+                        className="rounded-lg bg-muted p-3 text-sm"
+                      >
+                        {note.text}
+                        <span className="block text-xs text-muted-foreground">
+                          {new Date(note.at).toLocaleString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="grid gap-1 text-sm" htmlFor="escalation-note">
+                    Add a note
+                    <textarea
+                      id="escalation-note"
+                      className="min-h-20 rounded-lg border border-border bg-background p-2"
+                      value={draft}
+                      maxLength={1000}
+                      onChange={(event) => changeDraft(event.target.value)}
+                    />
+                  </label>
+                  <Button variant="outline" disabled={busy || !draft.trim()} onClick={addNote}>
+                    Save note
+                  </Button>
+                </div>
+              </section>
+            ) : (
+              <Notice>Select an item to see the question, contact details and notes.</Notice>
+            )}
+          </div>
+        )}
+      </GrowthPage>
     </StudioFrame>
   );
 }

@@ -1,6 +1,5 @@
 import {
   Outlet,
-  Link,
   createRootRoute,
   useRouter,
   useRouterState,
@@ -10,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavigationProgress, PageSkeleton } from "@/components/oraone/loading";
+import { NotFoundState, OfflineBanner, ServerErrorState } from "@/components/oraone/system-states";
 import { SITE_TAGLINE } from "@/lib/site";
 
 // The workspace shell (sidebar, command dialog, Radix) is only needed under
@@ -21,25 +21,7 @@ const WorkspaceShell = lazy(() =>
 import appCss from "../styles/app.css?url";
 
 function NotFoundComponent() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+  return <NotFoundState />;
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -47,35 +29,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     console.error(error);
   }, [error]);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
+    <ServerErrorState
+      onRetry={() => {
+        router.invalidate();
+        reset();
+      }}
+    />
   );
 }
 
@@ -103,7 +63,7 @@ export const Route = createRootRoute({
           content: description,
         },
         { name: "author", content: "OraOne" },
-        { name: "theme-color", content: "#ffffff" },
+        { name: "theme-color", content: "#0f5c54" },
         { property: "og:site_name", content: "OraOne" },
         { property: "og:locale", content: "en_IN" },
         { property: "og:title", content: title },
@@ -223,22 +183,25 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const workspace = pathname === "/app" || pathname.startsWith("/app/");
-  const firstRender = useRef(true);
+  const previousPathname = useRef(pathname);
   const [announcement, setAnnouncement] = useState("");
 
   // Client-side navigation otherwise leaves keyboard and screen-reader
   // focus on the link that was activated, on a page that no longer exists.
   // Move focus to the new page heading and announce the new title.
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    // Never focus on initial load: only an actual pathname change counts
+    // as navigation. Comparing pathnames (instead of a first-render flag)
+    // also keeps effect re-runs for the same route — e.g. StrictMode's
+    // double-invoked mount effects — from stealing focus on first paint.
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
     // The new route may still be lazy-loading when the pathname changes,
     // so retry briefly until its heading exists instead of focusing once
     // and giving up (focus then stayed on <body>).
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout>;
+    let focused = false;
     // The previous page heading is still in the DOM when the pathname
     // changes; focusing it loses focus to <body> once the new route
     // renders. Wait for a different heading element (or give up after
@@ -246,12 +209,26 @@ function RootComponent() {
     const staleHeading = document.querySelector<HTMLElement>("main h1, h1");
     const tryFocus = () => {
       const heading = document.querySelector<HTMLElement>("main h1, h1");
-      if (heading && (heading !== staleHeading || attempts > 10)) {
+      const active = document.activeElement;
+      const focusLostToBody = !active || active === document.body;
+      // After the first focus, only reclaim focus if it fell back to
+      // <body> — never override a user who tabbed or clicked elsewhere
+      // while the route was still loading.
+      if (
+        heading &&
+        (heading !== staleHeading || attempts > 10) &&
+        (!focused || focusLostToBody) &&
+        active !== heading
+      ) {
         if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
         heading.focus({ preventScroll: true });
+        focused = true;
         setAnnouncement(document.title);
-        return;
       }
+      // Keep watching for the whole grace period even after focusing: a
+      // lazy route can swap its heading element after the first focus,
+      // dropping activeElement back to <body>. Re-focus the replacement
+      // heading instead of leaving keyboard focus at the top of nowhere.
       if (attempts++ < 40) timer = setTimeout(tryFocus, 50);
     };
     const frame = requestAnimationFrame(tryFocus);
@@ -267,6 +244,7 @@ function RootComponent() {
         {announcement}
       </div>
       <NavigationProgress />
+      <OfflineBanner />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {workspace ? (
         <Suspense fallback={<PageSkeleton />}>

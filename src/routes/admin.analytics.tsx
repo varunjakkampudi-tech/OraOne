@@ -10,13 +10,13 @@ const AdminAnalyticsPanel = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin/analytics")({
-  head: () => pageHead("Analytics · Admin", "/admin/analytics"),
+  head: () => pageHead("Platform Analytics · Admin", "/admin/analytics"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="Analytics" pagePath="/admin/analytics">
+      <AdminPage title="Platform Analytics" pagePath="/admin/analytics">
         <Suspense fallback={<RouteLoader />}>
           <AdminAnalyticsPanel />
         </Suspense>

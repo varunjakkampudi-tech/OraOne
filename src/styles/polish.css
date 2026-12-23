@@ -1,6 +1,6 @@
 /* Shared readability and page-family layout refinements.
    Colour/type tokens live once in styles.css :root (theme v3 white/ink/
-   indigo); this file only carries layout refinements, so the two sheets
+   deep teal); this file only carries layout refinements, so the two sheets
    cannot drift apart. The hero is light now: --hero-scrim is kept as a
    no-op token so older rules referencing it paint nothing. */
 :root {

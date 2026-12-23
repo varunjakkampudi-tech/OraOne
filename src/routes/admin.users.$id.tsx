@@ -10,14 +10,14 @@ const AdminNeedsSetup = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin/users/$id")({
-  head: () => pageHead("User Details · Admin / Users", "/admin/users/$id"),
+  head: () => pageHead("User Detail · Admin / Users", "/admin/users/$id"),
   component: Page,
 });
 function Page() {
   const { id } = Route.useParams();
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="User Details" pagePath="/admin/users/$id" recordId={id}>
+      <AdminPage title="User Detail" pagePath="/admin/users/$id" recordId={id}>
         <Suspense fallback={<RouteLoader />}>
           <AdminNeedsSetup
             title="User details"

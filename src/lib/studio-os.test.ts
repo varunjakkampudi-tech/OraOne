@@ -8,6 +8,7 @@ import {
   channelSteps,
   CHANNEL_SETUP,
   nextStep,
+  normalizeDeployFacts,
   OS_AREAS,
   type ChannelLoad,
   type SetupFacts,
@@ -189,6 +190,18 @@ describe("channelSteps", () => {
     const steps = channelSteps("website-chat", ready());
     expect(steps.map((s) => s.done)).toEqual([true, true, true, true, true]);
     expect(nextStep(steps)).toBeNull();
+  });
+
+  it("does not crash on a partial deploy record; missing fields read as not done", () => {
+    const deploy = normalizeDeployFacts({ widget_status: "published" });
+    expect(deploy).toEqual({
+      widget_status: "published",
+      domains: [],
+      verification: { installed: false, events_count: 0, loads_count: 0, last_seen: null },
+    });
+    expect(normalizeDeployFacts(null).domains).toEqual([]);
+    const steps = channelSteps("website-chat", ready({ deploy }));
+    expect(steps.map((step) => step.done)).toEqual([true, true, false, true, false]);
   });
 
   it("keeps install steps unknown, not done, when the deploy record could not load", () => {

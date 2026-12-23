@@ -38,12 +38,12 @@ test.describe("@regression multi-user isolation", () => {
     const secondId = await createTestAssistant(second.page, secondName);
     try {
       // The UI lists only the signed-in user's assistants.
-      await first.page.goto("/studio");
+      await first.page.goto("/studio/assistants");
       await waitForAppReady(first.page);
       await expect(first.page.getByRole("link", { name: firstName })).toBeVisible();
       await expect(first.page.getByText(secondName)).toHaveCount(0);
 
-      await second.page.goto("/studio");
+      await second.page.goto("/studio/assistants");
       await waitForAppReady(second.page);
       await expect(second.page.getByRole("link", { name: secondName })).toBeVisible();
       await expect(second.page.getByText(firstName)).toHaveCount(0);

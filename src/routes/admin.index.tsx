@@ -7,13 +7,13 @@ const AdminPage = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin/")({
-  head: () => pageHead("Platform Overview", "/admin"),
+  head: () => pageHead("Admin Overview", "/admin"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="Platform Overview" pagePath="/admin" />
+      <AdminPage title="Admin Overview" pagePath="/admin" />
     </Suspense>
   );
 }

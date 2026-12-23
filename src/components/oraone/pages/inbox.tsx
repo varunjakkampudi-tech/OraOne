@@ -12,6 +12,7 @@ import {
   sampleMetrics,
 } from "@/lib/oraone";
 import { Notice, Empty } from "./shared";
+import "../studio-core.css";
 
 export function ConversationInbox({ pagePath }: { pagePath: string }) {
   const { sample } = useWorkspace();

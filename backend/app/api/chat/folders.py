@@ -25,6 +25,7 @@ from app.schemas.chat import (
     PublicMessage,
 )
 from app.services.agent_runtime import sender_to_role
+from app.services import share_links
 from app.services.token_service import hash_token
 from app.services.audit import audit
 
@@ -189,6 +190,14 @@ async def public_conversation(
     )
     if conv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Shared conversation not found.")
+    if share_links.share_link_expired(conv):
+        # Honest expiry: the link existed but its lifetime has ended.
+        # The owner can share again to mint a fresh link.
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            "This share link has expired. Ask the owner to share the "
+            "conversation again for a new link.",
+        )
 
     agent_name = await session.scalar(
         select(Agent.name).where(Agent.id == conv.agent_id)
@@ -206,6 +215,7 @@ async def public_conversation(
         title=conv.title,
         agent_name=agent_name,
         shared_at=conv.shared_at,
+        share_expires_at=share_links.effective_share_expiry(conv),
         messages=[
             PublicMessage(
                 role=sender_to_role(m.sender),

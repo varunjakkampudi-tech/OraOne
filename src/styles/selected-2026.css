@@ -1,22 +1,28 @@
-/* Selected 2026-12-22: white / ink #0F172B / indigo #4F46E5.
+/* Stitch theme 2026-12-23: canvas #faf7f2 / charcoal #1c2420 / deep teal #0f5c54 / marigold #e8a33d.
    Visual contract from homepage, dashboard, mobile and pricing references.
    Content remains truthful: free beta, website chat today, channels roadmap. */
 :root {
-  --ink: #0f172b;
-  --brand: #4f46e5;
-  --primary: #4f46e5;
-  --brand-strong: #4338ca;
-  --brand-soft: #eef2ff;
-  --border: #e6e8ef;
-  --muted: #f6f7fb;
-  --background: #fff;
-  --foreground: #0f172b;
-  --muted-foreground: #5b6478;
+  --ink: #1c2420;
+  --brand: #0f5c54;
+  --primary: #0f5c54;
+  --brand-strong: #0b4a43;
+  --brand-soft: #e3f0ec;
+  --border: #e7e0d4;
+  --muted: #f6f1e7;
+  --background: #faf7f2;
+  --canvas: #faf7f2;
+  --mint: #e3f0ec;
+  --marigold: #e8a33d;
+  --marigold-soft: #fbeed3;
+  --marigold-ink: #8a5a12;
+  --card: #ffffff;
+  --foreground: #1c2420;
+  --muted-foreground: #5a655f;
   --radius: 14px;
   /* One container width everywhere: matches the shared page container
      (1240px) instead of the old 1200/1320 split. */
   --container: 1240px;
-  --shadow: 0 24px 60px -28px rgb(15 23 43/0.28);
+  --shadow: 0 24px 60px -28px rgb(28 36 32/0.28);
   /* Spacing system (Agent 2 audit 2026-12-22): 4px scale, tight premium
      rhythm. Sections were py-12/md:py-16 (48/64px each side, so
      96-128px of dead space between neighbouring sections); the tokens
@@ -45,7 +51,7 @@ html {
   scroll-behavior: smooth;
 }
 body {
-  background: #fff;
+  background: #faf7f2;
   color: var(--ink);
   font-family: Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -109,8 +115,8 @@ button:active {
 .marketing-announcement {
   border-radius: 999px !important;
   padding: 7px 13px !important;
-  background: #eef2ff !important;
-  color: #3730a3 !important;
+  background: #e3f0ec !important;
+  color: #0b4a43 !important;
   border: 0 !important;
   font-size: 13px;
 }
@@ -124,7 +130,7 @@ h3 {
 .selected-hero {
   position: relative;
   overflow: hidden;
-  background:#fff;
+  background: #fff;
   border-bottom: 1px solid var(--border);
 }
 .selected-hero:before {
@@ -132,8 +138,8 @@ h3 {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 88% 18%, rgb(99 102 241/0.22), transparent 34%),
-    repeating-radial-gradient(circle at 105% 30%, transparent 0 34px, rgb(79 70 229/0.07) 35px 36px);
+    radial-gradient(circle at 88% 18%, rgb(232 163 61/0.22), transparent 34%),
+    repeating-radial-gradient(circle at 105% 30%, transparent 0 34px, rgb(15 92 84/0.07) 35px 36px);
   pointer-events: none;
 }
 .selected-hero-grid {
@@ -152,22 +158,22 @@ h3 {
 .selected-hero h1 .accent {
   color: var(--brand);
   text-decoration: underline;
-  text-decoration-color: #a5b4fc;
+  text-decoration-color: #7fb8a6;
   text-decoration-thickness: 5px;
   text-underline-offset: 7px;
 }
 .selected-hero .lead {
   font-size: 18px;
   line-height: 1.55;
-  color: #475069;
+  color: #46524c;
   max-width: 560px;
 }
 .selected-panel {
   position: relative;
   background: #fff;
-  border: 1px solid #dfe3ee;
+  border: 1px solid #e7e0d4;
   border-radius: 18px;
-  box-shadow: 0 30px 70px -30px rgb(15 23 43/0.38);
+  box-shadow: 0 30px 70px -30px rgb(28 36 32/0.38);
   overflow: hidden;
   font-size: 12px;
 }
@@ -190,20 +196,20 @@ h3 {
   display: grid;
   align-content: start;
   gap: 4px;
-  color: #475069;
+  color: #46524c;
 }
 .selected-side span {
   padding: 8px 10px;
   border-radius: 8px;
 }
 .selected-side .active {
-  background: #eef2ff;
+  background: #e3f0ec;
   color: var(--brand);
   font-weight: 650;
 }
 .selected-main {
   padding: 16px;
-  background: #fbfcff;
+  background: #faf7f2;
 }
 .selected-stats {
   display: grid;
@@ -238,16 +244,16 @@ h3 {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 0;
-  border-bottom: 1px solid #eef0f5;
+  border-bottom: 1px solid #f3eee4;
 }
 .bubble {
   border-radius: 12px;
   padding: 9px 11px;
   margin: 8px 0;
-  background: #f1f5f9;
+  background: #f3eee4;
 }
 .bubble.me {
-  background: #e0e7ff;
+  background: #d3e7df;
   margin-left: 18%;
 }
 .selected-float {
@@ -258,7 +264,7 @@ h3 {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 22px 45px -20px rgb(15 23 43/0.35);
+  box-shadow: 0 22px 45px -20px rgb(28 36 32/0.35);
   padding: 14px;
   animation: ora-float 5s ease-in-out infinite;
   z-index: 2;
@@ -267,7 +273,7 @@ h3 {
   font-size: 13px;
 }
 .selected-float p {
-  color: #5b6478;
+  color: #5a655f;
   margin: 6px 0;
 }
 @media (min-width: 1024px) {
@@ -315,7 +321,7 @@ section {
   border-color: var(--border);
 }
 .shadow-sm {
-  box-shadow: 0 12px 32px -24px rgb(15 23 43/0.28);
+  box-shadow: 0 12px 32px -24px rgb(28 36 32/0.28);
 }
 .bg-primary {
   background: var(--brand) !important;
@@ -327,18 +333,18 @@ a[class*="bg-primary"],
 button[class*="bg-primary"] {
   border-radius: 9px;
   font-weight: 650;
-  box-shadow: 0 10px 24px -14px rgb(79 70 229/0.75);
+  box-shadow: 0 10px 24px -14px rgb(15 92 84/0.75);
 }
 a[class*="bg-primary"]:hover,
 button[class*="bg-primary"]:hover {
-  background: #4338ca !important;
+  background: #0b4a43 !important;
   transform: translateY(-1px);
 }
 footer {
-  background: #fff;
+  background: #faf7f2;
   border-top: 1px solid var(--border);
 }
-/* Pricing reference: centered display, three-card rhythm, indigo featured */
+/* Pricing: centered display, three-card rhythm, teal featured */
 .pricing-selected h1 {
   font-size: clamp(42px, 5vw, 68px);
   line-height: 1;
@@ -357,10 +363,10 @@ footer {
 .plan-card {
   border-radius: 18px;
   padding: var(--card-pad);
-  box-shadow: 0 24px 55px -36px rgb(15 23 43/0.35);
+  box-shadow: 0 24px 55px -36px rgb(28 36 32/0.35);
 }
 .plan-card.featured {
-  background: linear-gradient(160deg, #312e81, #4f46e5 65%, #6366f1);
+  background: linear-gradient(160deg, #083f39, #0f5c54 65%, #177a6e);
   color: #fff;
   transform: translateY(-8px);
 }
@@ -370,11 +376,13 @@ footer {
 /* Dashboard / studio / sample app */
 .workspace-shell,
 .studio-shell {
-  background: #f8f9fc;
+  background: #faf7f2;
 }
 .sidebar,
 .admin-sidebar {
-  background: #fff !important;
+  /* No !important: the Stitch teal sidebars below (.workspace-shell .sidebar,
+     .phase-admin .admin-sidebar in admin.css) must win over this base. */
+  background: #fff;
   border-right: 1px solid var(--border);
   padding: var(--space-4) var(--space-3);
 }
@@ -386,8 +394,8 @@ footer {
 }
 .nav-item.active,
 .sidebar a.active {
-  background: #eef2ff !important;
-  color: var(--brand) !important;
+  background: #e3f0ec;
+  color: var(--brand);
   box-shadow: inset 3px 0 var(--brand);
   font-weight: 650;
 }
@@ -398,20 +406,20 @@ footer {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 14px 36px -30px rgb(15 23 43/0.35);
+  box-shadow: 0 14px 36px -30px rgb(28 36 32/0.35);
 }
 input,
 textarea,
 select {
   border-radius: 9px !important;
-  border-color: #dfe3ee !important;
+  border-color: #e7e0d4 !important;
   background: #fff;
 }
 input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--brand) !important;
-  box-shadow: 0 0 0 3px #e0e7ff;
+  box-shadow: 0 0 0 3px #d3e7df;
   outline: none;
 }
 table {
@@ -427,7 +435,7 @@ th {
 td,
 th {
   padding: 11px var(--space-3);
-  border-bottom: 1px solid #eef0f5;
+  border-bottom: 1px solid #f3eee4;
 }
 /* Mobile reference bottom nav */
 @media (max-width: 1023px) {
@@ -439,7 +447,7 @@ th {
     backdrop-filter: blur(16px);
     background: rgb(255 255 255/0.94) !important;
     border-top: 1px solid var(--border);
-    box-shadow: 0 -14px 34px -24px rgb(15 23 43/0.4);
+    box-shadow: 0 -14px 34px -24px rgb(28 36 32/0.4);
   }
   nav[aria-label*="Mobile"] a {
     min-height: 56px;
@@ -447,7 +455,7 @@ th {
   }
   nav[aria-label*="Mobile"] a[aria-current="page"] {
     color: var(--brand);
-    background: #eef2ff;
+    background: #e3f0ec;
     border-radius: 12px;
   }
 }
@@ -467,7 +475,7 @@ h2[tabindex="-1"]:focus {
   box-shadow: none !important;
 }
 .marketing-home-hero {
-  background: linear-gradient(105deg, #fff 45%, #eef2ff 82%, #e0e7ff);
+  background: linear-gradient(105deg, #fff 45%, #e3f0ec 82%, #d3e7df);
 }
 .marketing-section {
   padding-block: var(--section-y);
@@ -494,13 +502,13 @@ h2[tabindex="-1"]:focus {
 .marketing-product-grid > *:hover,
 .marketing-solution-grid > *:hover {
   transform: translateY(-3px);
-  border-color: #c7d2fe;
-  box-shadow: 0 20px 44px -28px rgb(79 70 229/0.45);
+  border-color: #a9cfc2;
+  box-shadow: 0 20px 44px -28px rgb(15 92 84/0.45);
 }
 .marketing-header {
   box-shadow:
     0 1px 0 var(--border),
-    0 12px 32px -28px rgb(15 23 43/0.35);
+    0 12px 32px -28px rgb(28 36 32/0.35);
 }
 /* ---- Spacing system applied to every route family ----
    This sheet is unlayered and loads last, so these rules win over the
@@ -562,7 +570,7 @@ footer .grid.py-10 {
 /* ==========================================================================
    Agent 1 — hero banner + logo (2026-12-22). Scoped to .ora1-brand and
    .selected-hero only; no other route/section is restyled here.
-   Direction: flat white ground, ink type, one indigo action colour.
+   Direction: flat white ground, ink type, one deep-teal action colour.
    The lavender wash + concentric rings are removed — restraint, tight
    spacing and a real product panel read premium; decoration read generated.
    ========================================================================== */
@@ -579,17 +587,17 @@ footer .grid.py-10 {
   display: block;
   flex-shrink: 0;
   border-radius: 8px;
-  box-shadow: 0 6px 14px -8px rgb(79 70 229 / 0.65);
+
   transition: transform 0.18s ease;
 }
 a:hover .ora1-brand-mark {
   transform: translateY(-1px);
 }
 .ora1-brand-word {
+  color: #0f5c54;
   font-size: 21px;
   font-weight: 720;
   letter-spacing: -0.032em;
-  color: var(--ink);
 }
 .ora1-brand-word-accent {
   color: var(--brand);
@@ -597,7 +605,7 @@ a:hover .ora1-brand-mark {
 
 /* --- Hero ground: flat, no wash, no rings --- */
 .selected-hero {
-  background: #fff;
+  background: #faf7f2;
   border-bottom: 1px solid var(--border);
 }
 .selected-hero:before {
@@ -617,10 +625,10 @@ a:hover .ora1-brand-mark {
   gap: 7px;
   margin: 0;
   padding: 6px 11px;
-  border: 1px solid #e0e7ff;
+  border: 1px solid #d3e7df;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: #e3f0ec;
+  color: #0b4a43;
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: 0.01em;
@@ -639,7 +647,7 @@ a:hover .ora1-brand-mark {
 .selected-hero h1 .accent {
   color: var(--brand);
   text-decoration: underline;
-  text-decoration-color: #c7d2fe;
+  text-decoration-color: #a9cfc2;
   text-decoration-thickness: 4px;
   text-underline-offset: 6px;
   text-decoration-skip-ink: none;
@@ -651,7 +659,7 @@ a:hover .ora1-brand-mark {
   max-width: 500px;
   font-size: 16.5px;
   line-height: 1.62;
-  color: #475069;
+  color: #46524c;
 }
 /* CTA row */
 .selected-hero > div > div:first-child > div {
@@ -672,14 +680,14 @@ a:hover .ora1-brand-mark {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #d8dce8;
+  border: 1px solid #ddd3c2;
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 1px 2px rgb(15 23 43 / 0.05);
+  box-shadow: 0 1px 2px rgb(28 36 32 / 0.05);
 }
 .selected-hero > div > div:first-child > div > a:nth-child(2):hover {
-  border-color: #b9c2e8;
-  background: #f8f9ff;
+  border-color: #a9cfc2;
+  background: #faf7f2;
   color: var(--brand-strong);
 }
 /* Honest-status note under the CTAs */
@@ -709,7 +717,7 @@ a:hover .ora1-brand-mark {
 .selected-hero > div > div:first-child > ul > li > span:last-child {
   font-size: 14.5px;
   line-height: 1.5;
-  color: #475069;
+  color: #46524c;
 }
 .selected-hero > div > div:first-child > ul > li > span:last-child > span:first-child {
   font-size: 15px;
@@ -717,14 +725,14 @@ a:hover .ora1-brand-mark {
 }
 /* Product panel: one soft shadow, hairline border, no glow */
 .selected-hero figure {
-  border: 1px solid #e2e6f0;
+  border: 1px solid #e7e0d4;
   border-radius: 16px;
   box-shadow:
-    0 1px 2px rgb(15 23 43 / 0.05),
-    0 28px 56px -32px rgb(15 23 43 / 0.32);
+    0 1px 2px rgb(28 36 32 / 0.05),
+    0 28px 56px -32px rgb(28 36 32 / 0.32);
 }
 .selected-hero .selected-float {
-  box-shadow: 0 18px 38px -22px rgb(15 23 43 / 0.35);
+  box-shadow: 0 18px 38px -22px rgb(28 36 32 / 0.35);
 }
 
 @media (min-width: 1024px) {
@@ -785,9 +793,9 @@ a:hover .ora1-brand-mark {
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgb(15 23 43 / 0.06);
-  --shadow-md: 0 12px 32px -20px rgb(15 23 43 / 0.3);
-  --shadow-lg: 0 28px 56px -32px rgb(15 23 43 / 0.34);
+  --shadow-sm: 0 1px 2px rgb(28 36 32 / 0.06);
+  --shadow-md: 0 12px 32px -20px rgb(28 36 32 / 0.3);
+  --shadow-lg: 0 28px 56px -32px rgb(28 36 32 / 0.34);
   --leading-tight: 1.08;
   --leading-snug: 1.35;
   --leading-body: 1.62;
@@ -861,7 +869,7 @@ td,
   display: block;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  box-shadow: 0 6px 14px -8px rgb(79 70 229 / 0.65);
+
   transition: transform var(--dur-fast) var(--ease-out);
 }
 a:hover .ora-logo-mark {
@@ -870,7 +878,6 @@ a:hover .ora-logo-mark {
 .ora-logo-word {
   font-weight: 720;
   letter-spacing: -0.032em;
-  color: var(--ink);
 }
 .ora-logo-word-accent {
   color: var(--brand);
@@ -880,7 +887,7 @@ a:hover .ora-logo-mark {
   color: #fff;
 }
 .ora-logo[data-tone="light"] .ora-logo-word-accent {
-  color: #a5b4fc;
+  color: #7fb8a6;
 }
 .ora-logo[data-tone="mono"] .ora-logo-word,
 .ora-logo[data-tone="mono"] .ora-logo-word-accent {
@@ -946,7 +953,7 @@ a:hover .ora-logo-mark {
   isolation: isolate;
   overflow: hidden;
   margin: 0;
-  border: 1px solid #e2e6f0;
+  border: 1px solid #e7e0d4;
   border-radius: var(--radius-lg);
   background: var(--muted);
   box-shadow: var(--shadow-lg);
@@ -1000,7 +1007,7 @@ a:hover .ora-logo-mark {
   position: absolute;
   inset: auto 0 0;
   height: 45%;
-  background: linear-gradient(to top, rgb(15 23 43 / 0.52), transparent);
+  background: linear-gradient(to top, rgb(28 36 32 / 0.52), transparent);
   pointer-events: none;
 }
 .ora-hero-caption {
@@ -1065,13 +1072,213 @@ a:hover .ora-logo-mark {
 }
 
 /* Compact human scale (2026-12-22): FixHub24-like density, no AI gradient. */
-.selected-hero:before{display:none}
-.selected-hero-grid{gap:28px;padding-block:40px 48px}
-.selected-hero .lead{font-size:15px;line-height:1.6}
-.marketing-header .ora-logo svg{width:32px;height:32px}
-@media(max-width:640px){
- .selected-hero-grid{gap:20px;padding-block:28px 32px}
- .selected-hero h1{font-size:32px;line-height:1.1}
- main section{scroll-margin-top:64px}
+.selected-hero:before {
+  display: none;
 }
-@media(max-width:640px){.selected-hero>div>div:first-child>div>a{width:auto;flex:1 1 140px;justify-content:center}}
+.selected-hero-grid {
+  gap: 28px;
+  padding-block: 40px 48px;
+}
+.selected-hero .lead {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.marketing-header .ora-logo svg {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 640px) {
+  .selected-hero-grid {
+    gap: 20px;
+    padding-block: 28px 32px;
+  }
+  .selected-hero h1 {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  main section {
+    scroll-margin-top: 64px;
+  }
+}
+@media (max-width: 640px) {
+  .selected-hero > div > div:first-child > div > a {
+    width: auto;
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   Studio + workspace shell (Stitch, 2026-12-23): deep-teal #0F5C54 sidebar,
+   marigold #E8A33D active marker, warm canvas header/main. Mirrors the
+   admin console sidebar so every signed-in surface reads as one product.
+   ========================================================================== */
+.ora-logo-word {
+  color: #0f5c54;
+}
+.ora-logo[data-tone="light"] .ora-logo-word {
+  color: #fff;
+}
+.ora-logo[data-tone="mono"] .ora-logo-word {
+  color: currentColor;
+}
+
+/* Studio sidebar (desktop nav + mobile sheet share .studio-sidebar) */
+.studio-sidebar {
+  background: #0f5c54;
+  color: #eaf4f1;
+}
+.studio-sidebar p {
+  color: #bfe3d8;
+}
+.studio-sidebar .text-muted-foreground {
+  color: #a9cdc4;
+}
+.studio-sidebar a.group {
+  color: #d7e9e4;
+  border-radius: 10px;
+}
+.studio-sidebar a.group:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+.studio-sidebar a.group > span:first-child {
+  background: rgb(255 255 255 / 0.12);
+  color: #cfe5df;
+}
+.studio-sidebar a.group:hover > span:first-child {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.studio-sidebar a[aria-current="page"] {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  box-shadow: inset 3px 0 0 #e8a33d;
+}
+.studio-sidebar a[aria-current="page"] > span:first-child {
+  background: rgb(232 163 61 / 0.22);
+  color: #e8a33d;
+}
+.studio-sidebar select {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.25);
+}
+.studio-sidebar select option {
+  color: #1c2420;
+}
+.studio-sidebar button {
+  color: #eaf4f1;
+}
+
+/* Workspace (/app) shell: canvas topbar, teal sidebar */
+.workspace-shell {
+  background: #faf7f2;
+}
+.workspace-shell .topbar {
+  background: #faf7f2;
+  color: #1c2420;
+  border-bottom: 1px solid #e7e0d4;
+}
+.workspace-shell .top-divider {
+  background: #e7e0d4;
+}
+.workspace-shell .workspace-switcher > button,
+.workspace-shell .global-search {
+  background: #fff;
+  border-color: #e7e0d4;
+  color: #5a655f;
+}
+.workspace-shell .global-search kbd {
+  background: #f6f1e7;
+}
+.workspace-shell .profile-label small {
+  color: #5a655f;
+}
+.workspace-shell .sidebar {
+  background: #0f5c54;
+  color: #eaf4f1;
+  border-right: 0;
+}
+.workspace-shell .sidebar-heading {
+  color: #bfe3d8;
+}
+.workspace-shell .sidebar .section-label {
+  color: #bfe3d8;
+}
+.workspace-shell .sidebar .nav-item {
+  color: #d7e9e4;
+  border-radius: 10px;
+}
+.workspace-shell .sidebar .nav-item svg {
+  color: #9fc6bc;
+}
+.workspace-shell .sidebar .nav-item:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+.workspace-shell .sidebar .nav-item.active {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  box-shadow: inset 3px 0 0 #e8a33d;
+}
+.workspace-shell .sidebar .nav-item.active svg {
+  color: #e8a33d;
+}
+.workspace-shell .sidebar .nav-badge {
+  color: #a9cdc4;
+}
+.workspace-shell .sidebar .alert-badge {
+  color: #8a5a12;
+  background: #fbeed3;
+}
+.workspace-shell .sidebar .expand-chat {
+  color: #a9cdc4;
+}
+.workspace-shell .sidebar .chat-subnav {
+  border-left-color: rgb(255 255 255 / 0.2);
+}
+.workspace-shell .sidebar .subnav-item {
+  color: #cfe5df;
+  border-radius: 8px;
+}
+.workspace-shell .sidebar .subnav-item:hover,
+.workspace-shell .sidebar .subnav-item.selected {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  box-shadow: inset 3px 0 0 #e8a33d;
+}
+.workspace-shell .sidebar .subnav-item small {
+  color: #a9cdc4;
+}
+.workspace-shell .sidebar .nav-section + .nav-section {
+  border-top-color: rgb(255 255 255 / 0.14);
+}
+.workspace-shell .sidebar-footer {
+  /* The generic light `footer` ground must not paint the teal sidebar footer. */
+  background: transparent;
+  border-top-color: rgb(255 255 255 / 0.14);
+}
+.workspace-shell .sidebar .system-status {
+  border-color: rgb(255 255 255 / 0.18);
+  color: #eaf4f1;
+  background: rgb(255 255 255 / 0.06);
+}
+.workspace-shell .sidebar .system-status small {
+  color: #a7e8c5;
+}
+.workspace-shell .sidebar .support-link {
+  color: #cfe5df;
+}
+.workspace-shell .sidebar .support-link:hover {
+  color: #fff;
+}
+.workspace-shell .sidebar .support-link svg:last-child {
+  color: #e8a33d;
+}
+.workspace-shell .sidebar button {
+  color: #eaf4f1;
+}
+.workspace-main {
+  background: #faf7f2;
+}

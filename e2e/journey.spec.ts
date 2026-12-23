@@ -161,7 +161,9 @@ test.describe.serial("real-backend journey", () => {
     await page.getByRole("button", { name: "Email me a code" }).click();
     await page.getByLabel("Sign-in code").fill(await readSignInCode(page));
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "OraOne OS" })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible({
       timeout: 30_000,
     });
   });

@@ -165,3 +165,299 @@
     box-shadow: 0 1px 2px rgb(10 14 26 / 0.04);
   }
 }
+
+/* Stitch admin theme (seq 56-61): deep teal sidebar, warm off-white canvas,
+   white 16px cards, marigold accents. Scoped to .phase-admin only — global
+   tokens and other page families are untouched. */
+.phase-admin {
+  --ora-teal: #0f5c54;
+  --ora-teal-dark: #0a443e;
+  --ora-mint: #e3f2ee;
+  --ora-marigold: #e8a33d;
+  --ora-marigold-soft: #fdf0dc;
+  --ora-line: #e4e0d6;
+  background: #faf8f3;
+  color: #17211f;
+  font-size: 14px;
+}
+.phase-admin .admin-sidebar {
+  background: var(--ora-teal);
+  color: #eaf4f1;
+  border-right: 0;
+  width: 248px;
+  padding: 26px 18px 20px;
+}
+.phase-admin .admin-sidebar .brand,
+.phase-admin .admin-sidebar .brand * {
+  color: #fff !important;
+}
+.phase-admin .admin-label {
+  color: #a9cdc4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin: 14px 10px 6px;
+}
+.phase-admin .admin-environment {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin: 10px 0 6px;
+  color: #fff;
+}
+.phase-admin .admin-environment svg {
+  color: var(--ora-marigold);
+}
+.phase-admin .admin-environment small {
+  color: #bcd8d1;
+  overflow-wrap: anywhere;
+}
+.phase-admin .admin-sidebar nav h3 {
+  color: #bfe3d8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.phase-admin .admin-sidebar nav a {
+  color: #d7e9e4;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 11px 12px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.phase-admin .admin-sidebar nav svg {
+  color: #9fc6bc;
+  width: 18px;
+  height: 18px;
+}
+.phase-admin .admin-sidebar nav a:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+.phase-admin .admin-sidebar nav a.admin-nav-current {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--ora-marigold);
+}
+.phase-admin .admin-sidebar nav a.admin-nav-current svg {
+  color: var(--ora-marigold) !important;
+}
+.phase-admin .admin-sidebar > a:last-child,
+.phase-admin .admin-sidebar [data-slot="button"] {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 12px;
+  min-height: 46px;
+}
+.phase-admin .admin-sidebar-foot {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: #cfe5df;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.phase-admin .admin-sidebar-foot strong {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+}
+.phase-admin .admin-main {
+  margin-left: 248px;
+}
+.phase-admin .admin-main > header {
+  background: #fff;
+  border-bottom: 1px solid var(--ora-line);
+  padding: 16px clamp(20px, 3vw, 36px);
+  font-size: 13.5px;
+}
+.phase-admin .admin-access-state {
+  background: var(--ora-mint);
+  color: var(--ora-teal-dark);
+  border-radius: 99px;
+  padding: 7px 13px;
+  font-weight: 650;
+}
+.phase-admin .admin-main > main {
+  max-width: 1240px;
+  padding: clamp(20px, 3vw, 36px);
+}
+.phase-admin .marketing-breadcrumb {
+  color: #7a8783;
+  font-size: 13px;
+}
+.phase-admin .marketing-breadcrumb a {
+  color: var(--ora-teal);
+  font-weight: 650;
+}
+.phase-admin .admin-page-heading h1 {
+  font-size: clamp(28px, 3.4vw, 38px);
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+.phase-admin .admin-page-heading p {
+  font-size: 15px;
+  color: #5c6b68;
+  line-height: 1.6;
+}
+.phase-admin .admin-access-notice {
+  background: var(--ora-marigold-soft);
+  border: 1px solid #f0dcb4;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+.phase-admin .admin-access-notice > svg {
+  color: #9a6414;
+}
+.phase-admin .admin-metrics {
+  gap: 18px;
+}
+.phase-admin .admin-metrics article,
+.phase-admin .admin-section,
+.phase-admin .admin-service-list {
+  background: #fff;
+  border: 1px solid var(--ora-line);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgb(15 92 84 / 0.05);
+}
+.phase-admin .admin-metrics article {
+  padding: 22px;
+}
+.phase-admin .admin-metrics strong {
+  font-size: 34px;
+  letter-spacing: -0.03em;
+  color: var(--ora-teal-dark);
+}
+.phase-admin .admin-section {
+  padding: 26px;
+  margin-bottom: 20px;
+}
+.phase-admin .admin-section > h2 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.phase-admin .admin-table-scroll {
+  border: 1px solid var(--ora-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(15 92 84 / 0.05);
+}
+.phase-admin .admin-table-scroll thead th {
+  background: #f4f1e8;
+  color: #5c6b68;
+}
+.phase-admin .status-pill {
+  background: var(--ora-mint);
+  color: var(--ora-teal-dark);
+  border-radius: 99px;
+  font-weight: 650;
+}
+.phase-admin [data-slot="button"] {
+  border-radius: 11px;
+  min-height: 42px;
+}
+.phase-admin
+  .admin-main
+  [data-slot="button"]:not([data-variant="outline"]):not([data-variant="ghost"]):not(
+    [data-variant="topbar"]
+  ) {
+  background: var(--ora-teal);
+  color: #fff;
+}
+.phase-admin
+  .admin-main
+  [data-slot="button"]:not([data-variant="outline"]):not([data-variant="ghost"]):not(
+    [data-variant="topbar"]
+  ):hover {
+  background: var(--ora-teal-dark);
+}
+.phase-admin input,
+.phase-admin select,
+.phase-admin textarea {
+  border-radius: 11px;
+  border-color: var(--ora-line);
+  min-height: 44px;
+}
+.phase-admin :focus-visible {
+  outline: 3px solid var(--ora-marigold);
+  outline-offset: 2px;
+}
+.phase-admin .admin-main > footer {
+  color: #7a8783;
+  border-top: 1px solid var(--ora-line);
+  background: #fff;
+  padding: 18px clamp(20px, 3vw, 36px);
+  font-size: 13px;
+}
+@media (max-width: 767px) {
+  .phase-admin .admin-main {
+    margin-left: 0;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* Tablet keeps the fixed sidebar; the preview banner sits above it. */
+  .admin-preview-frame .phase-admin .admin-sidebar {
+    top: 96px;
+  }
+}
+@media (max-width: 639px) {
+  .phase-admin .admin-page-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .phase-admin .admin-access-notice {
+    flex-direction: column;
+  }
+  .phase-admin .admin-access-notice > a {
+    width: 100%;
+    justify-content: center;
+  }
+  .phase-admin .admin-section {
+    padding: 20px 16px;
+  }
+  .phase-admin .admin-metrics article {
+    padding: 18px;
+  }
+}
+
+/* The shared theme forces a white sidebar with !important; the Stitch admin
+   sidebar is deep teal, so these scoped rules must win that fight. */
+.phase-admin .admin-sidebar {
+  background: var(--ora-teal) !important;
+  border-right: 0 !important;
+}
+.phase-admin .admin-sidebar .ora-logo-word,
+.phase-admin .admin-sidebar .ora-logo-word-accent {
+  color: #fff !important;
+}
+.phase-admin .admin-sidebar nav a {
+  color: #d7e9e4 !important;
+}
+.phase-admin .admin-sidebar nav a:hover {
+  background: rgb(255 255 255 / 0.1) !important;
+  color: #fff !important;
+}
+.phase-admin .admin-sidebar nav a.admin-nav-current {
+  background: rgb(255 255 255 / 0.16) !important;
+  color: #fff !important;
+}
+.phase-admin .admin-label {
+  color: #a9cdc4 !important;
+}
+.phase-admin .admin-sidebar nav h3 {
+  color: #bfe3d8 !important;
+}
+.phase-admin .admin-environment {
+  color: #fff !important;
+}
+.phase-admin .admin-environment small {
+  color: #bcd8d1 !important;
+}
+.admin-navigation-dialog .admin-sidebar {
+  background: var(--ora-teal, #0f5c54) !important;
+}

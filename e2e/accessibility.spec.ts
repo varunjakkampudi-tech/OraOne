@@ -108,7 +108,20 @@ test.describe("@regression accessibility (WCAG 2.1 AA)", () => {
     // coverage that proves the indicator is really there.
     await page.goto("/");
     await waitForAppReady(page);
-    const navStops = await tabUntil(page, (stop) => stop.inHeader && stop.tag === "BUTTON", 12);
+    // Collect at least two header stops: tabUntil returns on the first
+    // match, so the match itself must count header stops and only accept
+    // once the second one is focused.
+    let headerSeen = 0;
+    const navStops = await tabUntil(
+      page,
+      (stop) => {
+        if (stop.inHeader && (stop.tag === "A" || stop.tag === "BUTTON")) {
+          headerSeen += 1;
+        }
+        return headerSeen >= 2;
+      },
+      12,
+    );
     const headerStops = navStops.filter((stop) => stop.inHeader);
     expect(
       headerStops.length,

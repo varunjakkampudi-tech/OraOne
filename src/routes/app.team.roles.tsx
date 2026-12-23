@@ -7,13 +7,13 @@ const WorkspacePage = lazy(() =>
   import("@/components/oraone/pages").then((m) => ({ default: m.WorkspacePage })),
 );
 export const Route = createFileRoute("/app/team/roles")({
-  head: () => pageHead("Roles \u00b7 App / Team", "/app/team/roles"),
+  head: () => pageHead("Roles & Permissions \u00b7 App / Team", "/app/team/roles"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <WorkspacePage title="Roles" pagePath="/app/team/roles" />
+      <WorkspacePage title="Roles & Permissions" pagePath="/app/team/roles" />
     </Suspense>
   );
 }

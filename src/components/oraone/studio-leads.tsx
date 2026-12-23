@@ -14,6 +14,8 @@ import {
 import { listMembers, type TeamMember } from "@/lib/api/team";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
+import { GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
+import { Link } from "@tanstack/react-router";
 import { LeadImportDialog } from "./studio-lead-import";
 import { ProductGuide } from "./product-guide";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
@@ -279,231 +281,253 @@ export function LeadsPage() {
 
   return (
     <StudioFrame>
-      <PageHeader
-        title="Leads"
-        description="Contacts captured by your assistants. Open a lead for contact details, notes and assignment."
-        live={live}
-        action={
-          workspace.id ? (
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              Import contacts
-            </Button>
-          ) : undefined
-        }
-      />
-      <ProductGuide
-        whatItDoes="Lists the contacts your assistants captured and lets you update each lead's status. You can also import contacts from a CSV or Excel file."
-        needs={[
-          "A .csv or .xlsx file of up to 5,000 rows and 5 MB. Macro-enabled .xlsm files are not accepted.",
-          "Columns named Name, Phone, Email, Company, Notes, and an optional Consent column (yes, no, or blank).",
-          "Each contact needs a phone number or an email address.",
-        ]}
-        terms={[
-          {
-            term: "Preview",
-            meaning:
-              "Nothing is saved until you confirm. The preview shows what would be saved and what would be skipped.",
-          },
-          {
-            term: "Ready to save",
-            meaning: "Valid contacts. Only these are saved when you confirm.",
-          },
-          {
-            term: "Already leads",
-            meaning: "This phone number or email is already in your leads, so the row is skipped.",
-          },
-          {
-            term: "Repeated in file",
-            meaning:
-              "The same phone number or email appears earlier in the file, so this repeat is skipped.",
-          },
-          {
-            term: "Needs fixing",
-            meaning: "This row is missing details or has a problem, so it is skipped.",
-          },
-        ]}
-        termsHeading="Import terms"
-      />
-      {workspace.id && (
-        <LeadImportDialog
-          projectId={workspace.id}
-          open={importOpen}
-          onOpenChange={setImportOpen}
-          onImported={() => setReloadKey((k) => k + 1)}
+      <GrowthPage>
+        <PageHeader
+          title="Leads"
+          description="Every enquiry captured, ready to follow up. Open a lead for contact details, notes and the next step."
+          live={live}
+          action={
+            workspace.id ? (
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                Import contacts
+              </Button>
+            ) : undefined
+          }
         />
-      )}
-      {workspace.error && (
-        <div className="mt-4">
-          <Notice kind="error">{workspace.error}</Notice>
-        </div>
-      )}
-      {error && (
-        <div className="mt-4">
-          <ErrorNotice
-            message={error}
-            onRetry={workspace.id ? () => setReloadKey((k) => k + 1) : undefined}
+        <ProductGuide
+          whatItDoes="Lists the contacts your assistants captured and lets you update each lead's status. You can also import contacts from a CSV or Excel file."
+          needs={[
+            "A .csv or .xlsx file of up to 5,000 rows and 5 MB. Macro-enabled .xlsm files are not accepted.",
+            "Columns named Name, Phone, Email, Company, Notes, and an optional Consent column (yes, no, or blank).",
+            "Each contact needs a phone number or an email address.",
+          ]}
+          terms={[
+            {
+              term: "Preview",
+              meaning:
+                "Nothing is saved until you confirm. The preview shows what would be saved and what would be skipped.",
+            },
+            {
+              term: "Ready to save",
+              meaning: "Valid contacts. Only these are saved when you confirm.",
+            },
+            {
+              term: "Already leads",
+              meaning:
+                "This phone number or email is already in your leads, so the row is skipped.",
+            },
+            {
+              term: "Repeated in file",
+              meaning:
+                "The same phone number or email appears earlier in the file, so this repeat is skipped.",
+            },
+            {
+              term: "Needs fixing",
+              meaning: "This row is missing details or has a problem, so it is skipped.",
+            },
+          ]}
+          termsHeading="Import terms"
+        />
+        {workspace.id && (
+          <LeadImportDialog
+            projectId={workspace.id}
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            onImported={() => setReloadKey((k) => k + 1)}
           />
-        </div>
-      )}
-      {workspace.loaded && !workspace.id && !workspace.error && (
-        <p className="mt-6 text-muted-foreground">Create a workspace to start capturing leads.</p>
-      )}
-      {stats && (
-        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Lead totals">
-          {(
-            [
-              ["Total", stats.total],
-              ["New", stats.new],
-              ["Qualified", stats.qualified],
-              ["Won", stats.won],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-2xl font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {workspace.id && (
-        <div className="mt-6 flex flex-wrap items-end gap-3">
-          <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
-            <label htmlFor="lead-search">Search leads</label>
-            <input
-              id="lead-search"
-              type="search"
-              className={FIELD_CLASS}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Name, email, phone or company"
+        )}
+        {workspace.error && (
+          <div className="mt-4">
+            <Notice kind="error">{workspace.error}</Notice>
+          </div>
+        )}
+        {error && (
+          <div className="mt-4">
+            <ErrorNotice
+              message={error}
+              onRetry={workspace.id ? () => setReloadKey((k) => k + 1) : undefined}
             />
           </div>
-          <div className="grid gap-1 text-sm">
-            <label htmlFor="lead-status">Filter by status</label>
-            <select
-              id="lead-status"
-              className={FIELD_CLASS}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+        )}
+        {workspace.loaded && !workspace.id && !workspace.error && (
+          <p className="mt-6 text-muted-foreground">Create a workspace to start capturing leads.</p>
+        )}
+        <GrowthCard className="!bg-[#E3F0EC]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <GrowthChip kind="live">Website chat live today</GrowthChip>
+              <p className="mt-2 font-semibold">Follow up fast, then bring them back</p>
+              <p className="text-sm text-[#5C665F]">
+                New leads need a reply first. After a visit, ask for a review and reward repeat
+                customers from Retention &amp; loyalty. WhatsApp follow-ups are coming soon.
+              </p>
+            </div>
+            <Link
+              to="/studio/marketing"
+              className="inline-flex min-h-11 items-center rounded-[10px] bg-[#0F5C54] px-4 text-sm font-semibold text-white hover:bg-[#0B4741]"
             >
-              <option value="">All statuses</option>
-              {LEAD_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {LEAD_STATUS_NAME[s]}
-                </option>
-              ))}
-            </select>
+              Retention &amp; loyalty
+            </Link>
           </div>
-        </div>
-      )}
-      <div className="mt-6">
-        {leads === null && !error && workspace.id ? (
-          <ListSkeleton rows={3} label="Loading leads…" />
-        ) : leads && leads.length === 0 ? (
-          <EmptyState
-            title="No leads yet."
-            action={
-              workspace.id ? (
-                <Button variant="outline" onClick={() => setImportOpen(true)}>
-                  Import contacts
-                </Button>
-              ) : undefined
-            }
-          >
-            Leads appear here when a visitor shares their contact details with an assistant. You can
-            also import a CSV or Excel file.
-          </EmptyState>
-        ) : leads && visibleLeads.length === 0 ? (
-          <EmptyState title="No leads match your search.">
-            Try a different name, email, phone or company.
-          </EmptyState>
-        ) : leads ? (
-          <ul className="grid gap-3" aria-label="Leads">
-            {visibleLeads.map((lead) => {
-              const statusKey = lead.status.toLowerCase() as (typeof LEAD_STATUSES)[number];
-              const who = lead.name || lead.email || "this lead";
-              const consent = importConsentLine({
-                consent_source: lead.consent_source,
-                consent_note: lead.consent_note,
-              });
-              const open = openId === lead.id;
-              return (
-                <li
-                  key={lead.id}
-                  className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-sm"
-                >
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{lead.name || "No name given"}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {[lead.email, lead.company].filter(Boolean).join(" · ") ||
-                          "No contact details"}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Score {lead.score} · {lead.temperature} · Captured {when(lead.created_at)}
-                      </p>
-                      {consent ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Consent {consent.value}. {consent.note}
+        </GrowthCard>
+        {stats && (
+          <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Lead totals">
+            {(
+              [
+                ["Total", stats.total],
+                ["New", stats.new],
+                ["Qualified", stats.qualified],
+                ["Won", stats.won],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="rounded-lg border border-border bg-card p-4 shadow-sm">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-2xl font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {workspace.id && (
+          <div className="mt-6 flex flex-wrap items-end gap-3">
+            <div className="grid min-w-0 basis-full gap-1 text-sm sm:max-w-sm sm:flex-1 sm:basis-auto">
+              <label htmlFor="lead-search">Search leads</label>
+              <input
+                id="lead-search"
+                type="search"
+                className={FIELD_CLASS}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Name, email, phone or company"
+              />
+            </div>
+            <div className="grid gap-1 text-sm">
+              <label htmlFor="lead-status">Filter by status</label>
+              <select
+                id="lead-status"
+                className={FIELD_CLASS}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">All statuses</option>
+                {LEAD_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {LEAD_STATUS_NAME[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+        <div className="mt-6">
+          {leads === null && !error && workspace.id ? (
+            <ListSkeleton rows={3} label="Loading leads…" />
+          ) : leads && leads.length === 0 ? (
+            <EmptyState
+              title="No leads yet."
+              action={
+                workspace.id ? (
+                  <Button variant="outline" onClick={() => setImportOpen(true)}>
+                    Import contacts
+                  </Button>
+                ) : undefined
+              }
+            >
+              Leads appear here when a visitor shares their contact details with an assistant. You
+              can also import a CSV or Excel file.
+            </EmptyState>
+          ) : leads && visibleLeads.length === 0 ? (
+            <EmptyState title="No leads match your search.">
+              Try a different name, email, phone or company.
+            </EmptyState>
+          ) : leads ? (
+            <ul className="grid gap-3" aria-label="Leads">
+              {visibleLeads.map((lead) => {
+                const statusKey = lead.status.toLowerCase() as (typeof LEAD_STATUSES)[number];
+                const who = lead.name || lead.email || "this lead";
+                const consent = importConsentLine({
+                  consent_source: lead.consent_source,
+                  consent_note: lead.consent_note,
+                });
+                const open = openId === lead.id;
+                return (
+                  <li
+                    key={lead.id}
+                    className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-sm"
+                  >
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{lead.name || "No name given"}</p>
+                        <p className="truncate text-sm text-muted-foreground">
+                          {[lead.email, lead.company].filter(Boolean).join(" · ") ||
+                            "No contact details"}
                         </p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap items-end gap-3">
-                      <div className="grid gap-1 text-sm">
-                        <label htmlFor={`status-${lead.id}`} className="text-muted-foreground">
-                          Status for {who}
-                        </label>
-                        <select
-                          id={`status-${lead.id}`}
-                          className={`${FIELD_CLASS} sm:w-44`}
-                          value={statusKey}
-                          disabled={savingId === lead.id}
-                          onChange={(e) => changeStatus(lead, e.target.value)}
-                        >
-                          {LEAD_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {LEAD_STATUS_NAME[s]}
-                            </option>
-                          ))}
-                        </select>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Score {lead.score} · {lead.temperature} · Captured {when(lead.created_at)}
+                        </p>
+                        {consent ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Consent {consent.value}. {consent.note}
+                          </p>
+                        ) : null}
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-expanded={open}
-                        aria-controls={`lead-detail-${lead.id}`}
-                        onClick={() => setOpenId(open ? null : lead.id)}
-                      >
-                        {open ? "Hide details" : "View details"}
-                        <ChevronDown
-                          className={`transition-transform ${open ? "rotate-180" : ""}`}
-                          aria-hidden="true"
+                      <div className="flex flex-wrap items-end gap-3">
+                        <div className="grid gap-1 text-sm">
+                          <label htmlFor={`status-${lead.id}`} className="text-muted-foreground">
+                            Status for {who}
+                          </label>
+                          <select
+                            id={`status-${lead.id}`}
+                            className={`${FIELD_CLASS} sm:w-44`}
+                            value={statusKey}
+                            disabled={savingId === lead.id}
+                            onChange={(e) => changeStatus(lead, e.target.value)}
+                          >
+                            {LEAD_STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {LEAD_STATUS_NAME[s]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-expanded={open}
+                          aria-controls={`lead-detail-${lead.id}`}
+                          onClick={() => setOpenId(open ? null : lead.id)}
+                        >
+                          {open ? "Hide details" : "View details"}
+                          <ChevronDown
+                            className={`transition-transform ${open ? "rotate-180" : ""}`}
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </div>
+                    </div>
+                    {open && (
+                      <div id={`lead-detail-${lead.id}`}>
+                        <LeadDetail
+                          lead={lead}
+                          members={members}
+                          membersError={membersError}
+                          onSaved={(updated) =>
+                            setLeads(
+                              (rows) =>
+                                rows?.map((r) =>
+                                  r.id === updated.id ? { ...r, ...updated } : r,
+                                ) ?? rows,
+                            )
+                          }
                         />
-                      </Button>
-                    </div>
-                  </div>
-                  {open && (
-                    <div id={`lead-detail-${lead.id}`}>
-                      <LeadDetail
-                        lead={lead}
-                        members={members}
-                        membersError={membersError}
-                        onSaved={(updated) =>
-                          setLeads(
-                            (rows) =>
-                              rows?.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)) ??
-                              rows,
-                          )
-                        }
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      </GrowthPage>
     </StudioFrame>
   );
 }

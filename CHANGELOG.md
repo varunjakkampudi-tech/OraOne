@@ -5,6 +5,65 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Studio dashboard and inbox polish (23 December 2026)
+
+- The Studio home now opens with the approved design's stat row (new
+  enquiries, leads captured, needs your reply, website chats), latest
+  conversations, and weekly enquiry bars counted from real conversations;
+  a failed read shows a dash instead of a made-up number.
+- The inbox is now the Front Desk Inbox with All / Needs reply / Lead
+  captured / Completed filter chips, and the plain-language screen guide
+  collapses behind "About this screen" so each screen's own content comes
+  first. The phone header fits on one row, coming-soon channel pages link
+  straight to website chat, and a partial deploy record no longer crashes
+  the website-chat setup or getting-started screens.
+
+### Admin, settings and system states polish (23 December 2026)
+
+- Admin console, account/business settings, team and billing pages now use
+  the approved design's names and subtitles (Admin Overview, Organisations,
+  Support Queue, Billing Overview, Hours & Holidays, API Keys and similar),
+  with channel status shown honestly: website chat live, WhatsApp and voice
+  calls coming soon, billing off during Early Access with plans by features
+  only.
+- Fixed the signed-in sidebar rendering white with washed-out text instead
+  of deep teal, a 4px horizontal overflow on settings pages, and settings
+  cards whose text touched the card edges.
+
+### Public site fixes (23 December 2026)
+
+- Product page hero buttons no longer stretch into tall blocks on phones;
+  they sit side by side like the home page.
+- Documentation pages now say website AI Chat is live in free beta, with
+  WhatsApp, voice calls and Telugu coming soon.
+
+### Lead follow-up queue (23 December 2026)
+
+- Leads now carry a next-action state: who to contact next and by when.
+  Hot new leads are due within 4 hours, qualified leads within 24 hours,
+  and staff can set or clear their own follow-up time on any lead. The
+  new `GET /api/leads/follow-ups` endpoint returns open, contactable
+  leads most-urgent first; it only reports the queue and never messages
+  a customer.
+- Lead scoring now recognises buying intent in Tenglish, Hinglish,
+  Telugu and Hindi, not only English, and a reachable phone number plus
+  clear buying intent counts as hot.
+
+### New look across the whole product (23 December 2026)
+
+- The approved deep-teal and marigold design now covers every surface:
+  public site, sign-in and onboarding, the studio (dashboard, inbox,
+  leads, channels, growth and settings), the sample workspace and the
+  admin console. Signed-in areas get a deep-teal sidebar with a marigold
+  marker on the current section, a warm off-white canvas and white cards.
+- New OraOne mark everywhere — a teal ring with a marigold dot — in the
+  header, studio, favicon and link-share image. The website widget now
+  defaults to the same teal; colours a business already saved are kept.
+- Behind the scenes, the account, widget and newsletter hardening below
+  ships with this release: sessions end immediately on sign-out, widget
+  leads and escalations no longer duplicate, conversation share links
+  expire after 30 days, and newsletter sign-up is confirmed by email.
+
 ### Account, widget and newsletter hardening (23 December 2026)
 
 - Signing out now ends access immediately: revoked sessions stop working
@@ -29,6 +88,25 @@ All notable changes to OraOne are recorded here. The format follows
 - Background worker shutdown always completes its cleanup even if one
   worker loop has stopped, and continuous integration now validates the
   deployment configuration files and scripts on every change.
+- Conversation share links now expire 30 days after they are created by
+  default (`CONVERSATION_SHARE_TTL_DAYS`, clamped to 1-365). Expired
+  links return a clear expired response instead of the transcript;
+  sharing again mints a fresh link. Links shared before this change get
+  the same lifetime measured from when they were shared.
+- Widget lead and escalation dedupe is now enforced by the database:
+  simultaneous repeat submissions from one visitor produce one lead and
+  one escalation, enriched in place, with a single owner notification.
+
+### Stitch UI — foundation and public site (23 December 2026)
+
+- Applied the approved Stitch design to the public site: deep teal
+  `#0F5C54` / marigold / off-white canvas tokens (`docs/stitch-ui-tokens.md`),
+  O-ring logo, photo-led landing (hero, local-business cards, three steps,
+  sample inbox), flat Product / Use cases / How it works / Pricing / Login
+  header, and a Stitch-layout pricing page with honest free-beta wording
+  ("Get started — free beta", price announced at launch, no invented tiers).
+  Website chat live today; WhatsApp, voice calls and Telugu marked
+  "Coming soon".
 
 ### Daily results report (23 December 2026)
 

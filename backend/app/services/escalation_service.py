@@ -72,26 +72,77 @@ async def create_escalation(
     channel: str,
     question: str,
     conversation_id: Optional[uuid.UUID] = None,
+    widget_session_id: Optional[uuid.UUID] = None,
     name: Optional[str] = None,
     email: Optional[str] = None,
     phone: Optional[str] = None,
 ) -> Escalation:
-    """Store one open handoff. The team is notified by the worker, not here.
+    """Store one open handoff. The team is notified by the worker, not here."""
+    row, _created = await create_escalation_outcome(
+        session,
+        organization_id=organization_id,
+        project_id=project_id,
+        channel=channel,
+        question=question,
+        conversation_id=conversation_id,
+        widget_session_id=widget_session_id,
+        name=name,
+        email=email,
+        phone=phone,
+    )
+    return row
 
-    One conversation has at most one unresolved escalation. A repeat handoff, or
-    a manual request from the same chat, refreshes that item instead of adding a
-    second one, so the team sees one queue entry per conversation.
+
+async def create_escalation_outcome(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    project_id: uuid.UUID,
+    channel: str,
+    question: str,
+    conversation_id: Optional[uuid.UUID] = None,
+    widget_session_id: Optional[uuid.UUID] = None,
+    name: Optional[str] = None,
+    email: Optional[str] = None,
+    phone: Optional[str] = None,
+) -> tuple[Escalation, bool]:
+    """Store one open handoff; returns ``(row, created)``.
+
+    One conversation has at most one unresolved escalation, and one
+    widget visitor session without a conversation has at most one open
+    escalation. A repeat handoff, or a manual request from the same
+    chat or session, refreshes that item instead of adding a second
+    one, so the team sees one queue entry per visitor. Both rules are
+    enforced by partial unique indexes, so simultaneous repeats that
+    both miss the look-up still produce exactly one row: the loser
+    refreshes the winner and reports ``created=False``.
     """
+    # The session stamp is only the dedupe key while there is no
+    # conversation; a conversation item dedupes on the conversation.
+    session_key = widget_session_id if conversation_id is None else None
     if conversation_id is not None:
         existing = await _open_for_conversation(session, conversation_id)
         if existing is not None:
-            return _refresh(
-                existing, question=question, name=name, email=email, phone=phone
+            return (
+                _refresh(
+                    existing, question=question, name=name, email=email, phone=phone
+                ),
+                False,
+            )
+    elif session_key is not None:
+        existing = await _open_for_widget_session(session, session_key)
+        if existing is not None:
+            return (
+                _refresh(
+                    existing, question=question, name=name, email=email, phone=phone
+                ),
+                False,
             )
     row = Escalation(
         organization_id=organization_id,
         project_id=project_id,
         conversation_id=conversation_id,
+        widget_session_id=session_key,
         channel=(channel or "chat")[:40],
         question=scrub_text(question or "", limit=QUESTION_CHARS),
         contact_name=(name or "").strip()[:160] or None,
@@ -104,25 +155,45 @@ async def create_escalation(
         next_attempt_at=_now(),
         due_at=_now() + RESPONSE_TARGET,
     )
-    if conversation_id is None:
+    if conversation_id is None and session_key is None:
         session.add(row)
         await session.flush()
         log.info("escalation_created id=%s channel=%s", row.id, row.channel)
-        return row
+        return row, True
     try:
         # The savepoint keeps a lost race from aborting the caller's transaction.
         async with session.begin_nested():
             session.add(row)
             await session.flush()
     except IntegrityError:
-        # A concurrent request created the open item first. The database rule
-        # guarantees exactly one, so reuse it.
-        winner = await _open_for_conversation(session, conversation_id)
+        # A concurrent request created the open item first. The database
+        # rule guarantees exactly one, so reuse it.
+        if conversation_id is not None:
+            winner = await _open_for_conversation(session, conversation_id)
+        else:
+            assert session_key is not None  # only deduped paths reach here
+            winner = await _open_for_widget_session(session, session_key)
         if winner is None:
             raise
-        return _refresh(winner, question=question, name=name, email=email, phone=phone)
+        return (
+            _refresh(winner, question=question, name=name, email=email, phone=phone),
+            False,
+        )
     log.info("escalation_created id=%s channel=%s", row.id, row.channel)
-    return row
+    return row, True
+
+
+async def _open_for_widget_session(
+    session: AsyncSession, widget_session_id: uuid.UUID
+) -> Optional[Escalation]:
+    return await session.scalar(
+        select(Escalation)
+        .where(Escalation.widget_session_id == widget_session_id)
+        .where(Escalation.conversation_id.is_(None))
+        .where(Escalation.status != EscalationStatus.resolved)
+        .order_by(Escalation.created_at.desc())
+        .limit(1)
+    )
 
 
 async def _open_for_conversation(

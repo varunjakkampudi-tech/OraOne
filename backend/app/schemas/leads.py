@@ -52,6 +52,9 @@ class LeadUpdate(BaseModel):
     assigned_to: Optional[uuid.UUID] = None
     notes: Optional[str] = Field(default=None, max_length=4000)
     tags: Optional[list[str]] = Field(default=None, max_length=20)
+    # Staff-set next follow-up time. Explicit null clears it and the
+    # derived response target applies again; omitting leaves it unchanged.
+    next_follow_up_at: Optional[datetime] = None
 
 
 class LeadRead(BaseModel):
@@ -81,6 +84,17 @@ class LeadRead(BaseModel):
     # CRM annotations, persisted in the lead's ``extra`` JSONB blob.
     notes: Optional[str] = None
     tags: list[str] = []
+
+    # Follow-up queue state, computed by app.services.lead_followup.
+    # next_follow_up_at is the staff-set time when one exists, otherwise
+    # the derived response target; it is null for closed leads and for
+    # leads with no phone/email to contact yet.
+    next_follow_up_at: Optional[datetime] = None
+    follow_up_due: bool = False
+    follow_up_overdue_hours: float = 0.0
+    # call_now | follow_up | ask_contact | none
+    follow_up_action: str = "none"
+    follow_up_reason: str = "closed"
 
     # Read-only consent provenance, derived from ``extra``. Not in LeadCreate or
     # LeadUpdate, so the API cannot write them.

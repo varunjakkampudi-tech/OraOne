@@ -16,7 +16,7 @@ export function CapabilityGrid({ items }: { items: Capability[] }) {
       {items.map((item) => (
         <li
           key={item.title}
-          className="flex h-full flex-col rounded-2xl border border-border bg-background p-5 transition-colors hover:border-primary/30"
+          className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/30"
         >
           <div className="flex items-start justify-between gap-3">
             <IconTile icon={capabilityIcon(item.title)} />
@@ -36,7 +36,7 @@ export function Steps({ steps }: { steps: Step[] }) {
       {steps.map((step, index) => (
         <li
           key={step.title}
-          className="relative flex h-full flex-col rounded-2xl border border-border bg-background p-5"
+          className="relative flex h-full flex-col rounded-2xl border border-border bg-card p-5"
         >
           <div className="flex items-center gap-3">
             <IconTile icon={stepIcon(index)} tone="muted" />
@@ -60,7 +60,7 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
         return (
           <li
             key={item.industry}
-            className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-background ${items.length > 1 && items.length % 2 === 1 ? "md:last:col-span-2 lg:last:col-span-1" : ""}`}
+            className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card ${items.length > 1 && items.length % 2 === 1 ? "md:last:col-span-2 lg:last:col-span-1" : ""}`}
           >
             {photo && (
               <img
@@ -118,7 +118,7 @@ export function Faqs({ items }: { items: Faq[] }) {
 /** Today vs roadmap, one row per capability, with an honest status on each. */
 export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean }) {
   const muted = "text-muted-foreground";
-  const box = "border-border bg-background";
+  const box = "border-border bg-card";
   const groups: { title: string; note: string; items: typeof PORTFOLIO }[] = [
     {
       title: "Available today",
@@ -154,7 +154,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
             </p>
           </div>
           <img
-            src="/media/photos/india-market-merchant.webp"
+            src="/media/photos/shop-owner-customer.webp"
             alt="Small shop owner talking with a customer in the shop"
             width={960}
             height={640}

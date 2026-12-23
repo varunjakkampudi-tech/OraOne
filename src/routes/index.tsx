@@ -15,13 +15,14 @@ import {
   Search,
   Settings,
   Sparkles,
+  Store,
+  Zap,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
-import { photoForUseCase } from "@/components/site/images";
-import { HeroVisual } from "@/components/site/templates-previews";
+import { LANDING_PHOTOS, photoForUseCase } from "@/components/site/images";
 import { CONTAINER, TYPE } from "@/components/site/layout";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
@@ -30,8 +31,8 @@ import type { Status } from "@/content/site/types";
 import { pageHead } from "@/lib/oraone";
 import { SITE_TAGLINE } from "@/lib/site";
 
-// Theme v3 homepage: white ground, ink type, indigo actions, and a built
-// product panel (inbox + cited answer + lead details) instead of a photo.
+// Stitch homepage (2026-12-23): canvas ground, deep-teal actions, marigold
+// accents, photo-led hero and cards.
 // Copy stays data-driven from src/content/site so the truthful status
 // wording (free beta, billing off, channels planned) cannot drift.
 
@@ -87,42 +88,231 @@ export function HomePage() {
 
   return (
     <SiteLayout>
-      {/* Hero */}
-      <section className="selected-hero">
+      {/* Hero — Stitch landing: copy left, photo right (photo first on mobile) */}
+      <section>
         <div
-          className={`${CONTAINER} grid items-start gap-6 py-8 md:py-12 lg:grid-cols-[minmax(0,356px)_minmax(0,1fr)] lg:gap-8 lg:py-12`}
+          className={`${CONTAINER} flex flex-col gap-6 py-6 md:py-10 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10 lg:py-14`}
         >
-          <div className="min-w-0">
-            <p className={`inline-flex items-center gap-2 ${TYPE.eyebrow} text-brand-strong`}>
-              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-              {home.eyebrow}
-            </p>
-            <h1 className={`mt-4 ${TYPE.display}`}>
-              Your <span className="accent">AI front desk</span> for Indian small businesses.
+          <div className="order-2 min-w-0 lg:order-1">
+            <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px] lg:text-[52px]">
+              {hero.title}
             </h1>
-            <p className={`mt-4 ${TYPE.lead} text-muted-foreground`}>{hero.lead}</p>
-            <div className="mt-5 flex flex-row flex-wrap gap-2.5 sm:flex-wrap sm:items-center">
-              <Button asChild size="lg" className="h-11 rounded-lg px-5 text-sm font-semibold">
+            <p className={`mt-4 max-w-xl ${TYPE.lead} text-muted-foreground`}>{hero.lead}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Button asChild size="lg" className="h-12 rounded-xl px-6 text-[15px] font-semibold">
                 <Link to={hero.primary.to}>
                   {hero.primary.label}
                   <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
               {hero.secondary ? (
-                <Link
-                  to={hero.secondary.to}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-4 text-sm font-semibold underline decoration-border underline-offset-4 transition-colors hover:text-brand-strong hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-12 rounded-xl bg-card px-6 text-[15px] font-semibold"
                 >
-                  {hero.secondary.label}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
+                  <Link to={hero.secondary.to}>{hero.secondary.label}</Link>
+                </Button>
               ) : null}
             </div>
             {hero.note ? (
-              <p className={`mt-4 max-w-md ${TYPE.small} text-muted-foreground`}>{hero.note}</p>
+              <p className={`mt-3 ${TYPE.small} text-muted-foreground`}>{hero.note}</p>
             ) : null}
+            <ul className="mt-6 grid grid-cols-3 gap-2 text-center sm:gap-3 lg:flex lg:flex-wrap lg:gap-x-6 lg:gap-y-2 lg:text-left">
+              {[
+                { icon: MessageSquare, label: "Website chat live today" },
+                { icon: Zap, label: "Setup in minutes" },
+                { icon: Languages, label: "WhatsApp, voice & Telugu — Coming soon" },
+              ].map((item) => (
+                <li
+                  key={item.label}
+                  className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-2 py-3 text-[13px] font-medium leading-snug lg:flex-row lg:border-0 lg:bg-transparent lg:p-0 lg:text-sm"
+                >
+                  <item.icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
+                  {item.label}
+                </li>
+              ))}
+            </ul>
           </div>
-          <HeroVisual />
+          <img
+            src={LANDING_PHOTOS.hero.src}
+            alt={LANDING_PHOTOS.hero.alt}
+            width={960}
+            height={640}
+            fetchPriority="high"
+            decoding="async"
+            className="order-1 aspect-[4/3] w-full rounded-2xl border border-border object-cover shadow-[var(--shadow)] sm:aspect-[16/10] lg:order-2 lg:aspect-[16/11]"
+          />
+        </div>
+      </section>
+
+      {/* Built for local businesses — photo cards */}
+      <section className="pb-10 md:pb-14">
+        <div className={CONTAINER}>
+          <h2 className={TYPE.sectionTitle}>Built for local businesses</h2>
+          <ul className="mt-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+            {[
+              {
+                title: "Salons & Studios",
+                text: "Take booking requests while you work.",
+                img: LANDING_PHOTOS.salons.src,
+                alt: LANDING_PHOTOS.salons.alt,
+                to: "/solutions/small-business",
+              },
+              {
+                title: "Clinics & Doctors",
+                text: "Answer timings and visit questions fast.",
+                img: LANDING_PHOTOS.clinics.src,
+                alt: LANDING_PHOTOS.clinics.alt,
+                to: "/solutions/customer-support",
+              },
+              {
+                title: "Retail & Boutiques",
+                text: "Answer stock and price questions instantly.",
+                img: LANDING_PHOTOS.retail.src,
+                alt: LANDING_PHOTOS.retail.alt,
+                to: "/solutions/lead-generation",
+              },
+              {
+                title: "Home Services",
+                text: "Capture every repair lead, day or night.",
+                img: LANDING_PHOTOS.homeServices.src,
+                alt: LANDING_PHOTOS.homeServices.alt,
+                to: "/solutions/sales",
+              },
+            ].map((card) => (
+              <li key={card.title}>
+                <Link
+                  to={card.to}
+                  className="group block overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <img
+                    src={card.img}
+                    alt={card.alt}
+                    width={960}
+                    height={640}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <span className="block p-4">
+                    <span className={`block ${TYPE.cardTitle}`}>{card.title}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                      {card.text}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Three steps strip */}
+          <ol className="mt-4 grid gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow)] md:grid-cols-3 md:p-6">
+            {[
+              {
+                icon: Store,
+                title: "1. Add your business",
+                text: "Share your services, timings and location once.",
+              },
+              {
+                icon: MessageSquare,
+                title: "2. OraOne answers customers",
+                text: "Replies on your website chat and captures the lead.",
+              },
+              {
+                icon: Inbox,
+                title: "3. You get leads",
+                text: "Enquiries and summaries land in your inbox.",
+              },
+            ].map((step) => (
+              <li key={step.title} className="flex gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-brand">
+                  <step.icon className="size-5" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className={`block ${TYPE.cardTitle}`}>{step.title}</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                    {step.text}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          {/* Sample inbox preview + photo */}
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow)]">
+              <div className="flex items-center justify-between border-b border-border px-5 py-3">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex gap-1.5" aria-hidden="true">
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                  </span>
+                  Front Desk Inbox
+                </p>
+                <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
+                  Sample
+                </span>
+              </div>
+              <ul className="divide-y divide-border">
+                {[
+                  {
+                    name: "Priya Sharma",
+                    meta: "Website chat · 2m ago",
+                    text: "Booked haircut & blow-dry for tomorrow, 11:30 AM.",
+                    chip: "Today",
+                  },
+                  {
+                    name: "Karthik Reddy",
+                    meta: "Website chat · 14m ago",
+                    text: "Asked about AC servicing slot for Friday afternoon.",
+                    chip: "Lead captured",
+                  },
+                  {
+                    name: "Ananya Rao",
+                    meta: "Website chat · 28m ago",
+                    text: "Confirmed dental check-up visit for today, 5:00 PM.",
+                    chip: "Today",
+                  },
+                ].map((row) => (
+                  <li key={row.name} className="flex items-start justify-between gap-3 px-5 py-4">
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">
+                        {row.name}{" "}
+                        <span className="font-normal text-muted-foreground">{row.meta}</span>
+                      </span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">{row.text}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${row.chip === "Today" ? "bg-mint text-brand-strong" : "bg-marigold-soft text-marigold-ink"}`}
+                    >
+                      {row.chip}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
+                Example enquiries from the sample workspace — not real customers.{" "}
+                <Link
+                  to="/demo"
+                  className="font-semibold text-brand-strong underline-offset-4 hover:underline"
+                >
+                  View sample demo
+                </Link>
+              </p>
+            </div>
+            <img
+              src={LANDING_PHOTOS.inbox.src}
+              alt={LANDING_PHOTOS.inbox.alt}
+              width={960}
+              height={640}
+              loading="lazy"
+              decoding="async"
+              className="h-full min-h-64 w-full rounded-2xl border border-border object-cover shadow-[var(--shadow)]"
+            />
+          </div>
         </div>
       </section>
 
@@ -136,7 +326,7 @@ export function HomePage() {
           />
           <ol className="mt-6 grid gap-3 md:grid-cols-3">
             {home.steps.map((step, index) => (
-              <li key={step.title} className="rounded-xl border border-border bg-background p-4">
+              <li key={step.title} className="rounded-xl border border-border bg-card p-4">
                 <span className="grid size-9 place-items-center rounded-full bg-brand-soft font-bold text-brand-strong">
                   {index + 1}
                 </span>
@@ -162,7 +352,7 @@ export function HomePage() {
               return (
                 <li
                   key={item.title}
-                  className="flex flex-col rounded-xl border border-border bg-background p-4"
+                  className="flex flex-col rounded-xl border border-border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <IconTile icon={Icon} />
@@ -193,7 +383,7 @@ export function HomePage() {
               return (
                 <li
                   key={item.industry}
-                  className="overflow-hidden rounded-xl border border-border bg-background"
+                  className="overflow-hidden rounded-xl border border-border bg-card"
                 >
                   <img
                     src={photo.src}

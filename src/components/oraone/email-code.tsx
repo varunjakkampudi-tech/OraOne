@@ -12,6 +12,7 @@ import {
   type LegalVersions,
 } from "@/lib/api/auth";
 import { useTurnstile } from "./use-turnstile";
+import { FIELD, LABEL, TEAL_BUTTON } from "./auth-onboarding-brand";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -146,8 +147,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   const signupClosed = signingUp && legal !== null && !legal.approved;
   const signupChecking = signingUp && legal === null && !legalError;
-  const fieldClass =
-    "h-11 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60";
+  const fieldClass = FIELD;
   return (
     <form
       noValidate
@@ -161,10 +161,10 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       {signupClosed && (
         <div
           role="status"
-          className="grid gap-1 rounded-xl border border-border bg-accent px-4 py-3 text-sm"
+          className="grid gap-1 rounded-[10px] bg-[#FFDCBC]/60 px-4 py-3 text-sm text-[#1B1C1A]"
         >
           <strong>Sign-ups are closed for now.</strong>
-          <span className="text-muted-foreground">
+          <span className="text-[#3F4947]">
             New accounts open once our Terms of Service and Privacy Policy are finalised and
             approved. No account will be created from this page until then. If you already have an
             account, sign in instead.
@@ -172,7 +172,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </div>
       )}
       {signupChecking && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-sm text-[#3F4947]">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           Checking whether sign-ups are open…
         </p>
@@ -180,7 +180,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       {signingUp && legalError && (
         <p
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          className="rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-2.5 text-sm font-medium text-[#93000A]"
         >
           {legalError}
         </p>
@@ -189,8 +189,8 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         <>
           {signingUp && (
             <div className="grid gap-1.5">
-              <label htmlFor="auth-name" className="text-sm font-medium">
-                Full name
+              <label htmlFor="auth-name" className={LABEL}>
+                Your name
               </label>
               <input
                 id="auth-name"
@@ -204,7 +204,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             </div>
           )}
           <div className="grid gap-1.5">
-            <label htmlFor="auth-email" className="text-sm font-medium">
+            <label htmlFor="auth-email" className={LABEL}>
               Email address
             </label>
             <input
@@ -218,7 +218,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                 setEmail(e.target.value);
                 if (error) setError("");
               }}
-              placeholder="you@company.com"
+              placeholder="you@yourbusiness.in"
               disabled={signupClosed}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "auth-error" : undefined}
@@ -230,7 +230,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
+                  className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"
                   checked={termsOk}
                   onChange={(e) => setTermsOk(e.target.checked)}
                   disabled={signupClosed}
@@ -242,7 +242,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     href="/terms"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-semibold text-[#0F5C54] underline-offset-4 hover:underline"
                   >
                     Terms of Service
                   </a>{" "}
@@ -252,7 +252,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
+                  className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"
                   checked={privacyOk}
                   onChange={(e) => setPrivacyOk(e.target.checked)}
                   disabled={signupClosed}
@@ -264,7 +264,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     href="/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-semibold text-[#0F5C54] underline-offset-4 hover:underline"
                   >
                     Privacy Policy
                   </a>{" "}
@@ -274,7 +274,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               <label className="flex items-start gap-2.5 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-0.5 size-4 shrink-0 accent-(--primary)"
+                  className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"
                   checked={marketingOk}
                   onChange={(e) => setMarketingOk(e.target.checked)}
                   disabled={signupClosed}
@@ -283,30 +283,31 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               </label>
             </fieldset>
           )}
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-[#3F4947]">
             {signingUp
               ? signupClosed
                 ? "Sign-up is temporarily unavailable. Please try again shortly."
-                : "We'll email you a one-time code to create your account."
-              : "We'll email you a one-time sign-in code. No password needed."}
+                : "No password needed. We email you a 6-digit code to create your account."
+              : "No password needed. We email you a 6-digit code."}
           </p>
         </>
       ) : (
         <>
-          <div
-            className="rounded-xl border border-border bg-accent px-4 py-3 text-sm"
-            role="status"
-          >
-            If <strong>{email}</strong> can receive mail, a code is on its way. Enter the code from
-            that email to sign in.
+          <div className="grid gap-1 rounded-[10px] bg-[#E6F4EF] px-4 py-3 text-sm" role="status">
+            <strong className="text-[#1B1C1A]">Check your email</strong>
+            <span className="text-[#3F4947]">
+              If <strong className="text-[#1B1C1A]">{email}</strong> can receive mail, a 6-digit
+              code is on its way. Enter it below to {signingUp ? "create your account" : "sign in"}.
+              Can’t find it? Check your spam or promotions folder.
+            </span>
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="auth-code" className="text-sm font-medium">
+            <label htmlFor="auth-code" className={LABEL}>
               Sign-in code
             </label>
             <input
               id="auth-code"
-              className={`${fieldClass} text-center text-lg font-semibold tracking-[0.35em]`}
+              className={`${fieldClass} h-14 text-center text-xl font-semibold tracking-[0.45em] ${error ? "border-[#BA1A1A]" : ""}`}
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
@@ -327,13 +328,13 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       {error && (
         <p
           id="auth-error"
-          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          className="rounded-[10px] border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 px-3.5 py-2.5 text-sm font-medium text-[#93000A]"
           role="alert"
         >
           {error}
         </p>
       )}
-      <Button type="submit" className="h-11 w-full text-[15px]" disabled={busy || !acceptanceReady}>
+      <Button type="submit" className={`w-full ${TEAL_BUTTON}`} disabled={busy || !acceptanceReady}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         {step === "email" ? "Email me a code" : "Sign in"}
         <ArrowRight />
@@ -343,15 +344,18 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <Button
             type="button"
             variant="ghost"
-            className="text-primary"
+            className="font-semibold text-[#0F5C54] hover:bg-[#E6F4EF] hover:text-[#00433D]"
             disabled={cooldown > 0 || busy}
             onClick={sendCode}
           >
-            {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+            {cooldown > 0
+              ? `Resend code in 00:${String(cooldown).padStart(2, "0")}`
+              : "Resend code"}
           </Button>
           <Button
             type="button"
             variant="ghost"
+            className="text-[#3F4947] hover:bg-[#E6F4EF]"
             onClick={() => {
               setStep("email");
               setCode("");

@@ -1,5 +1,5 @@
 /* OraOne design system layer — loaded after styles.css and polish.css.
-   Theme v3: white ground, ink text, indigo actions, hairline borders,
+   Theme v3: white ground, ink text, deep teal actions, hairline borders,
    Inter everywhere. Fonts, focus/selection/scrollbar, light surfaces, and
    the shared ora-* primitives marketing and studio build on. Colour and
    type tokens live in styles.css :root; this file consumes them, never
@@ -40,7 +40,7 @@ html {
   background: transparent;
 }
 
-/* One visible focus treatment everywhere: indigo ring, never removed. */
+/* One visible focus treatment everywhere: deep teal ring, never removed. */
 :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
@@ -71,7 +71,7 @@ html {
   --foreground: var(--ink);
   --card: var(--surface-dark-raised);
   --muted-foreground: var(--header-muted);
-  --border: #e6e8ef;
+  --border: #e7e0d4;
   background: var(--surface-dark);
   color: var(--ink);
   color-scheme: light;
