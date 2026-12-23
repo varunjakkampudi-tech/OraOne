@@ -183,22 +183,25 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const workspace = pathname === "/app" || pathname.startsWith("/app/");
-  const firstRender = useRef(true);
+  const previousPathname = useRef(pathname);
   const [announcement, setAnnouncement] = useState("");
 
   // Client-side navigation otherwise leaves keyboard and screen-reader
   // focus on the link that was activated, on a page that no longer exists.
   // Move focus to the new page heading and announce the new title.
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    // Never focus on initial load: only an actual pathname change counts
+    // as navigation. Comparing pathnames (instead of a first-render flag)
+    // also keeps effect re-runs for the same route — e.g. StrictMode's
+    // double-invoked mount effects — from stealing focus on first paint.
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
     // The new route may still be lazy-loading when the pathname changes,
     // so retry briefly until its heading exists instead of focusing once
     // and giving up (focus then stayed on <body>).
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout>;
+    let focused = false;
     // The previous page heading is still in the DOM when the pathname
     // changes; focusing it loses focus to <body> once the new route
     // renders. Wait for a different heading element (or give up after
@@ -206,12 +209,26 @@ function RootComponent() {
     const staleHeading = document.querySelector<HTMLElement>("main h1, h1");
     const tryFocus = () => {
       const heading = document.querySelector<HTMLElement>("main h1, h1");
-      if (heading && (heading !== staleHeading || attempts > 10)) {
+      const active = document.activeElement;
+      const focusLostToBody = !active || active === document.body;
+      // After the first focus, only reclaim focus if it fell back to
+      // <body> — never override a user who tabbed or clicked elsewhere
+      // while the route was still loading.
+      if (
+        heading &&
+        (heading !== staleHeading || attempts > 10) &&
+        (!focused || focusLostToBody) &&
+        active !== heading
+      ) {
         if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
         heading.focus({ preventScroll: true });
+        focused = true;
         setAnnouncement(document.title);
-        return;
       }
+      // Keep watching for the whole grace period even after focusing: a
+      // lazy route can swap its heading element after the first focus,
+      // dropping activeElement back to <body>. Re-focus the replacement
+      // heading instead of leaving keyboard focus at the top of nowhere.
       if (attempts++ < 40) timer = setTimeout(tryFocus, 50);
     };
     const frame = requestAnimationFrame(tryFocus);

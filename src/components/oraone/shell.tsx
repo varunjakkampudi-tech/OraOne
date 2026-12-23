@@ -155,7 +155,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const allLinks = [...workspaceLinks, ...productLinks, ...managementLinks];
   const active = (to: string) => isWorkspaceDestinationActive(path, to);
   const sidebar = (
-    <aside className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
+    <aside className={`sidebar bg-[#0f5c54] ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="sidebar-heading">
         <span>WORKSPACE</span>
         <Button
