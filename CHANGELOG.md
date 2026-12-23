@@ -52,6 +52,7 @@ All notable changes to OraOne are recorded here. The format follows
 - Widget lead and escalation dedupe is now enforced by the database:
   simultaneous repeat submissions from one visitor produce one lead and
   one escalation, enriched in place, with a single owner notification.
+
 ### Stitch UI — foundation and public site (23 December 2026)
 
 - Applied the approved Stitch design to the public site: deep teal

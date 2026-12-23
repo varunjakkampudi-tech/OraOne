@@ -54,7 +54,10 @@ export function SiteHeader() {
             <Link
               key={item.to}
               to={item.to}
-              activeProps={{ className: "font-semibold text-brand-strong underline decoration-2 underline-offset-8" }}
+              activeProps={{
+                className:
+                  "font-semibold text-brand-strong underline decoration-2 underline-offset-8",
+              }}
               className={`flex min-h-11 items-center rounded-lg px-3 py-2 ${TYPE.small} font-medium text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
             >
               {item.label}
@@ -65,10 +68,7 @@ export function SiteHeader() {
           <Button asChild variant="ghost" className="hidden h-10 sm:inline-flex">
             <Link to={SIGN_IN_CTA.to}>{SIGN_IN_CTA.label}</Link>
           </Button>
-          <Button
-            asChild
-            className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex"
-          >
+          <Button asChild className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex">
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>
           <MobileMenuButton />

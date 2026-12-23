@@ -130,7 +130,7 @@ h3 {
 .selected-hero {
   position: relative;
   overflow: hidden;
-  background:#fff;
+  background: #fff;
   border-bottom: 1px solid var(--border);
 }
 .selected-hero:before {
@@ -585,7 +585,7 @@ footer .grid.py-10 {
   display: block;
   flex-shrink: 0;
   border-radius: 8px;
-  
+
   transition: transform 0.18s ease;
 }
 a:hover .ora1-brand-mark {
@@ -867,7 +867,7 @@ td,
   display: block;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  
+
   transition: transform var(--dur-fast) var(--ease-out);
 }
 a:hover .ora-logo-mark {
@@ -1070,103 +1070,211 @@ a:hover .ora-logo-mark {
 }
 
 /* Compact human scale (2026-12-22): FixHub24-like density, no AI gradient. */
-.selected-hero:before{display:none}
-.selected-hero-grid{gap:28px;padding-block:40px 48px}
-.selected-hero .lead{font-size:15px;line-height:1.6}
-.marketing-header .ora-logo svg{width:32px;height:32px}
-@media(max-width:640px){
- .selected-hero-grid{gap:20px;padding-block:28px 32px}
- .selected-hero h1{font-size:32px;line-height:1.1}
- main section{scroll-margin-top:64px}
+.selected-hero:before {
+  display: none;
 }
-@media(max-width:640px){.selected-hero>div>div:first-child>div>a{width:auto;flex:1 1 140px;justify-content:center}}
+.selected-hero-grid {
+  gap: 28px;
+  padding-block: 40px 48px;
+}
+.selected-hero .lead {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.marketing-header .ora-logo svg {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 640px) {
+  .selected-hero-grid {
+    gap: 20px;
+    padding-block: 28px 32px;
+  }
+  .selected-hero h1 {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  main section {
+    scroll-margin-top: 64px;
+  }
+}
+@media (max-width: 640px) {
+  .selected-hero > div > div:first-child > div > a {
+    width: auto;
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}
 
 /* ==========================================================================
    Studio + workspace shell (Stitch, 2026-12-23): deep-teal #0F5C54 sidebar,
    marigold #E8A33D active marker, warm canvas header/main. Mirrors the
    admin console sidebar so every signed-in surface reads as one product.
    ========================================================================== */
-.ora-logo-word { color: #0f5c54; }
-.ora-logo[data-tone="light"] .ora-logo-word { color: #fff; }
-.ora-logo[data-tone="mono"] .ora-logo-word { color: currentColor; }
+.ora-logo-word {
+  color: #0f5c54;
+}
+.ora-logo[data-tone="light"] .ora-logo-word {
+  color: #fff;
+}
+.ora-logo[data-tone="mono"] .ora-logo-word {
+  color: currentColor;
+}
 
 /* Studio sidebar (desktop nav + mobile sheet share .studio-sidebar) */
-.studio-sidebar { background: #0f5c54; color: #eaf4f1; }
-.studio-sidebar p { color: #8fb8ae; }
-.studio-sidebar .text-muted-foreground { color: #a9cdc4; }
-.studio-sidebar a.group { color: #d7e9e4; border-radius: 10px; }
-.studio-sidebar a.group:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+.studio-sidebar {
+  background: #0f5c54;
+  color: #eaf4f1;
+}
+.studio-sidebar p {
+  color: #8fb8ae;
+}
+.studio-sidebar .text-muted-foreground {
+  color: #a9cdc4;
+}
+.studio-sidebar a.group {
+  color: #d7e9e4;
+  border-radius: 10px;
+}
+.studio-sidebar a.group:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
 .studio-sidebar a.group > span:first-child {
-  background: rgb(255 255 255 / 0.12); color: #cfe5df;
+  background: rgb(255 255 255 / 0.12);
+  color: #cfe5df;
 }
 .studio-sidebar a.group:hover > span:first-child {
-  background: rgb(255 255 255 / 0.18); color: #fff;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
 }
 .studio-sidebar a[aria-current="page"] {
-  background: rgb(255 255 255 / 0.16); color: #fff;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
   box-shadow: inset 3px 0 0 #e8a33d;
 }
 .studio-sidebar a[aria-current="page"] > span:first-child {
-  background: rgb(232 163 61 / 0.22); color: #e8a33d;
+  background: rgb(232 163 61 / 0.22);
+  color: #e8a33d;
 }
 .studio-sidebar select {
-  background: rgb(255 255 255 / 0.1); color: #fff;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
   border-color: rgb(255 255 255 / 0.25);
 }
-.studio-sidebar select option { color: #1c2420; }
-.studio-sidebar button { color: #eaf4f1; }
+.studio-sidebar select option {
+  color: #1c2420;
+}
+.studio-sidebar button {
+  color: #eaf4f1;
+}
 
 /* Workspace (/app) shell: canvas topbar, teal sidebar */
-.workspace-shell { background: #faf7f2; }
-.workspace-shell .topbar {
-  background: #faf7f2; color: #1c2420; border-bottom: 1px solid #e7e0d4;
+.workspace-shell {
+  background: #faf7f2;
 }
-.workspace-shell .top-divider { background: #e7e0d4; }
+.workspace-shell .topbar {
+  background: #faf7f2;
+  color: #1c2420;
+  border-bottom: 1px solid #e7e0d4;
+}
+.workspace-shell .top-divider {
+  background: #e7e0d4;
+}
 .workspace-shell .workspace-switcher > button,
 .workspace-shell .global-search {
-  background: #fff; border-color: #e7e0d4; color: #5a655f;
+  background: #fff;
+  border-color: #e7e0d4;
+  color: #5a655f;
 }
-.workspace-shell .global-search kbd { background: #f6f1e7; }
-.workspace-shell .profile-label small { color: #5a655f; }
+.workspace-shell .global-search kbd {
+  background: #f6f1e7;
+}
+.workspace-shell .profile-label small {
+  color: #5a655f;
+}
 .workspace-shell .sidebar {
-  background: #0f5c54; color: #eaf4f1; border-right: 0;
+  background: #0f5c54;
+  color: #eaf4f1;
+  border-right: 0;
 }
-.workspace-shell .sidebar-heading { color: #8fb8ae; }
-.workspace-shell .sidebar .section-label { color: #8fb8ae; }
-.workspace-shell .sidebar .nav-item { color: #d7e9e4; border-radius: 10px; }
-.workspace-shell .sidebar .nav-item svg { color: #9fc6bc; }
+.workspace-shell .sidebar-heading {
+  color: #8fb8ae;
+}
+.workspace-shell .sidebar .section-label {
+  color: #8fb8ae;
+}
+.workspace-shell .sidebar .nav-item {
+  color: #d7e9e4;
+  border-radius: 10px;
+}
+.workspace-shell .sidebar .nav-item svg {
+  color: #9fc6bc;
+}
 .workspace-shell .sidebar .nav-item:hover {
-  background: rgb(255 255 255 / 0.1); color: #fff;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
 }
 .workspace-shell .sidebar .nav-item.active {
-  background: rgb(255 255 255 / 0.16); color: #fff;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
   box-shadow: inset 3px 0 0 #e8a33d;
 }
-.workspace-shell .sidebar .nav-item.active svg { color: #e8a33d; }
-.workspace-shell .sidebar .nav-badge { color: #a9cdc4; }
-.workspace-shell .sidebar .alert-badge {
-  color: #8a5a12; background: #fbeed3;
+.workspace-shell .sidebar .nav-item.active svg {
+  color: #e8a33d;
 }
-.workspace-shell .sidebar .expand-chat { color: #a9cdc4; }
-.workspace-shell .sidebar .chat-subnav { border-left-color: rgb(255 255 255 / 0.2); }
-.workspace-shell .sidebar .subnav-item { color: #cfe5df; border-radius: 8px; }
+.workspace-shell .sidebar .nav-badge {
+  color: #a9cdc4;
+}
+.workspace-shell .sidebar .alert-badge {
+  color: #8a5a12;
+  background: #fbeed3;
+}
+.workspace-shell .sidebar .expand-chat {
+  color: #a9cdc4;
+}
+.workspace-shell .sidebar .chat-subnav {
+  border-left-color: rgb(255 255 255 / 0.2);
+}
+.workspace-shell .sidebar .subnav-item {
+  color: #cfe5df;
+  border-radius: 8px;
+}
 .workspace-shell .sidebar .subnav-item:hover,
 .workspace-shell .sidebar .subnav-item.selected {
-  background: rgb(255 255 255 / 0.14); color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
   box-shadow: inset 3px 0 0 #e8a33d;
 }
-.workspace-shell .sidebar .subnav-item small { color: #a9cdc4; }
+.workspace-shell .sidebar .subnav-item small {
+  color: #a9cdc4;
+}
 .workspace-shell .sidebar .nav-section + .nav-section {
   border-top-color: rgb(255 255 255 / 0.14);
 }
-.workspace-shell .sidebar-footer { border-top-color: rgb(255 255 255 / 0.14); }
+.workspace-shell .sidebar-footer {
+  border-top-color: rgb(255 255 255 / 0.14);
+}
 .workspace-shell .sidebar .system-status {
-  border-color: rgb(255 255 255 / 0.18); color: #eaf4f1;
+  border-color: rgb(255 255 255 / 0.18);
+  color: #eaf4f1;
   background: rgb(255 255 255 / 0.06);
 }
-.workspace-shell .sidebar .system-status small { color: #7fd6a8; }
-.workspace-shell .sidebar .support-link { color: #cfe5df; }
-.workspace-shell .sidebar .support-link:hover { color: #fff; }
-.workspace-shell .sidebar .support-link svg:last-child { color: #e8a33d; }
-.workspace-shell .sidebar button { color: #eaf4f1; }
-.workspace-main { background: #faf7f2; }
+.workspace-shell .sidebar .system-status small {
+  color: #7fd6a8;
+}
+.workspace-shell .sidebar .support-link {
+  color: #cfe5df;
+}
+.workspace-shell .sidebar .support-link:hover {
+  color: #fff;
+}
+.workspace-shell .sidebar .support-link svg:last-child {
+  color: #e8a33d;
+}
+.workspace-shell .sidebar button {
+  color: #eaf4f1;
+}
+.workspace-main {
+  background: #faf7f2;
+}
