@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional, Protocol
+from typing import Any, Optional, Protocol, TypeVar
 
 EXTRA_KEY = "next_follow_up_at"
 
@@ -48,14 +48,24 @@ _CLOSED = ("won", "lost")
 _TEMPERATURE_RANK = {"hot": 0, "warm": 1, "cold": 2}
 
 
+LeadT = TypeVar("LeadT", bound="LeadLike")
+
+
 class LeadLike(Protocol):
-    status: Any
-    temperature: Any
-    score: int
-    email: Optional[str]
-    phone: Optional[str]
-    created_at: Optional[datetime]
-    extra: Optional[dict[str, Any]]
+    @property
+    def status(self) -> Any: ...
+    @property
+    def temperature(self) -> Any: ...
+    @property
+    def score(self) -> int: ...
+    @property
+    def email(self) -> Optional[str]: ...
+    @property
+    def phone(self) -> Optional[str]: ...
+    @property
+    def created_at(self) -> Optional[datetime]: ...
+    @property
+    def extra(self) -> Optional[dict[str, Any]]: ...
 
 
 @dataclass(frozen=True)
@@ -156,12 +166,12 @@ def queue_sort_key(lead: LeadLike, follow_up: FollowUp) -> tuple:
 
 
 def follow_up_queue(
-    leads: list[LeadLike],
+    leads: list[LeadT],
     *,
     now: Optional[datetime] = None,
     due_only: bool = False,
     limit: int = 100,
-) -> list[tuple[LeadLike, FollowUp]]:
+) -> list[tuple[LeadT, FollowUp]]:
     """Open, contactable leads in the order the team should work them."""
     moment = _aware(now or datetime.now(timezone.utc))
     rows = [(lead, follow_up_for(lead, now=moment)) for lead in leads]
