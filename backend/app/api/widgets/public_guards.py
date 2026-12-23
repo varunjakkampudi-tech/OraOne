@@ -136,14 +136,20 @@ def _hash_session_token(token: str) -> str:
 
 
 def _session_token_matches(ws: WidgetSession, presented: Optional[str]) -> bool:
-    """True only when the presented token hashes to the visitor's stored digest.
+    """True only for a live session whose token hashes to the stored digest.
 
     Rows without a digest (created before the token rollout) never match, so
-    legacy visitors fail closed.
+    legacy visitors fail closed. An expired session never matches either:
+    the token stops working after the idle lifetime in
+    ``widget_service.widget_session_ttl`` (or once ``ended_at`` passes), on
+    every route that checks it — restore, chat, lead, escalate, messages,
+    feedback and event linking.
     """
     if not ws.session_token_hash or not presented:
         return False
-    return hmac.compare_digest(ws.session_token_hash, _hash_session_token(presented))
+    if not hmac.compare_digest(ws.session_token_hash, _hash_session_token(presented)):
+        return False
+    return not widget_service.widget_session_expired(ws)
 
 
 def _presented_token(request: Request) -> Optional[str]:
@@ -218,6 +224,9 @@ async def _create_visitor_session(
 ) -> tuple[WidgetSession, str]:
     """Create a visitor session and return it with its token (shown once)."""
     token = secrets.token_urlsafe(32)
+    # Expiry is anchored here: started_at/last_active_at are set explicitly
+    # (aware UTC) so the idle lifetime always has a basis to measure from.
+    started_at = widget_service.now_utc()
     ws = WidgetSession(
         widget_id=widget.id,
         organization_id=widget.organization_id,
@@ -225,7 +234,8 @@ async def _create_visitor_session(
         user_context=_sanitize_context(user_context),
         referer=(referer or "")[:2048] or None,
         user_agent=(user_agent or "")[:512] or None,
-        last_active_at=widget_service.now_utc(),
+        started_at=started_at,
+        last_active_at=started_at,
         session_token_hash=_hash_session_token(token),
     )
     session.add(ws)

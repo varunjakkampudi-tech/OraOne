@@ -192,10 +192,19 @@ async def main() -> None:
         )
     finally:
         stop_event.set()
-        await prune_task
-        await escalation_task
-        await sweep_task
-        await daily_report_task
+        # Gather with return_exceptions: a loop that died (the case
+        # _stop_if_a_loop_dies stops for) must not re-raise here and skip
+        # the scheduler/outbox/engine cleanup below.
+        results = await asyncio.gather(
+            prune_task,
+            escalation_task,
+            sweep_task,
+            daily_report_task,
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, Exception):
+                logging.getLogger("app.worker").error("worker loop failed: %r", result)
         await stop_scheduler()
         await stop_outbox_worker()
         await dispose_engine()

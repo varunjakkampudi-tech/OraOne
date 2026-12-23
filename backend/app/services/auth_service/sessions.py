@@ -50,9 +50,9 @@ async def refresh_tokens(
 ) -> TokensResponse:
     """Rotate a refresh token and return a new token pair.
 
-    The account must still be active: a disabled user's refresh family is
-    revoked and rotation is refused, so disabling an account cuts access
-    even though already-issued access tokens live out their short TTL.
+    The account must still be active: a disabled user's sessions are
+    revoked (refresh tokens and already-issued access tokens alike) and
+    rotation is refused, so disabling an account cuts access at once.
     ``session`` is injectable for tests; otherwise a short-lived session is
     opened for the status check. If the account store cannot be reached the
     refresh fails closed (503) without consuming the presented token.
@@ -129,7 +129,7 @@ def logout(refresh_token: str | None) -> None:
 
 
 def logout_all(user_id: str) -> None:
-    """Revoke every refresh token for ``user_id`` on every device."""
+    """Revoke every session for ``user_id`` on every device, access tokens included."""
     try:
         token_service.revoke_all_for_user(user_id)
     except Exception:  # noqa: BLE001 - best effort

@@ -7,22 +7,25 @@ via app.services.cache.get_shared_cache("ratelimit") — Redis when
 REDIS_URL is set, so limits are correctly shared across every worker
 process, not just per-worker.
 
-Tiers (override any of them via env vars — see the *_PER_MINUTE constants):
+Tiers (override any of them via env vars — see the RATE_LIMIT_* constants):
 
+    email_change  — email-address change request/verify   10 / 15 min
     auth          — login/signup/etc.                    10 / min
-    password      — forgot/reset-password                 5 / 15 min
     ai            — chat/document/crawl endpoints         20 / min
     webhook       — provider inbound deliveries (per IP)  600 / min
     api           — everything else under /api            120 / min
 
 Unauthenticated callers are keyed by client IP; authenticated callers are
-keyed by their JWT subject so one noisy IP (NAT, office network) can't
-throttle everyone behind it. Webhook callers are always keyed by IP.
+keyed by their verified JWT subject — whether the access token arrives as a
+bearer header or in the session cookie — so one noisy IP (NAT, office
+network) can't throttle everyone behind it. Webhook callers are always
+keyed by IP.
 
-Failure policy when the shared store is unreachable: the ``auth`` and ``ai``
-tiers FAIL CLOSED (503, retryable). The ``webhook`` and ``api`` tiers FAIL
-OPEN as a documented best-effort choice, so a cache outage does not drop
-provider deliveries or block ordinary dashboard traffic.
+Failure policy when the shared store is unreachable: the ``email_change``,
+``auth`` and ``ai`` tiers FAIL CLOSED (503, retryable). The ``webhook`` and
+``api`` tiers FAIL OPEN as a documented best-effort choice, so a cache
+outage does not drop provider deliveries or block ordinary dashboard
+traffic.
 """
 
 from __future__ import annotations
@@ -67,26 +70,74 @@ def _is_trusted_proxy(peer: str) -> bool:
     return any(address in network for network in _trusted_proxy_networks())
 
 
+def _normalized_ip(value: str) -> str | None:
+    """Canonical text form of an IP address, or None when it is not one.
+
+    Canonicalising keeps equivalent spellings (expanded IPv6, IPv4-mapped
+    IPv6) in one bucket instead of letting representation variants split it.
+    """
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    return str(address)
+
+
 def _client_ip(request: Request) -> str:
-    peer = request.client.host if request.client else "unknown"
+    peer_raw = request.client.host if request.client else "unknown"
+    peer = _normalized_ip(peer_raw) or peer_raw
     fwd = request.headers.get("x-forwarded-for")
-    if fwd and _is_trusted_proxy(peer):
-        return fwd.split(",")[0].strip()
-    return peer
+    if not fwd or not _is_trusted_proxy(peer):
+        # Forwarded headers from any other peer are caller-controlled and
+        # must never select the bucket.
+        return peer
+    entries = [entry.strip() for entry in fwd.split(",") if entry.strip()]
+    if not entries:
+        return peer
+    # Walk the chain from the nearest hop outwards, skipping configured
+    # trusted proxies. The first untrusted hop is the client; anything to
+    # its left was supplied by that client (or further out) and is not
+    # trusted, so a forged leftmost entry cannot rotate buckets. A
+    # malformed hop breaks the chain of trust: fall back to the peer.
+    for entry in reversed(entries):
+        normalized = _normalized_ip(entry)
+        if normalized is None:
+            return peer
+        if _is_trusted_proxy(normalized):
+            continue
+        return normalized
+    # Every hop is a trusted proxy: the leftmost entry is the client the
+    # first trusted proxy saw (already validated by the walk above).
+    return _normalized_ip(entries[0]) or peer
 
 
 def _caller_id(request: Request) -> str:
     """Only verified local access tokens may select a per-user bucket.
 
-    Other credentials remain IP-scoped at this pre-authentication boundary.
-    Unverified subjects would let an attacker rotate fabricated identities.
+    The token may arrive as a bearer header or, for browser sessions, in
+    the httpOnly access-token cookie — the same two carriers the auth
+    dependency accepts, with the same precedence (a present Authorization
+    header wins and the cookie is ignored). Other credentials remain
+    IP-scoped at this pre-authentication boundary: unverified subjects or
+    credential digests would let an attacker rotate fabricated identities
+    to escape the IP bucket.
     """
     auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer "):
+    token = ""
+    if auth:
+        if auth.lower().startswith("bearer "):
+            token = auth[7:].strip()
+    else:
+        from app.core.cookies import ACCESS_COOKIE_NAME
+
+        token = request.cookies.get(ACCESS_COOKIE_NAME, "").strip()
+    if token:
         try:
             from app.core.security import decode_access_token
 
-            claims = decode_access_token(auth[7:].strip())
+            claims = decode_access_token(token)
             sub = claims.get("sub")
             if sub:
                 return f"user:{sub}"
@@ -96,7 +147,7 @@ def _caller_id(request: Request) -> str:
 
 
 #: Tiers that must not run unthrottled when the shared store is down, in every environment.
-FAIL_CLOSED_TIERS = frozenset({"auth", "ai"})
+FAIL_CLOSED_TIERS = frozenset({"email_change", "auth", "ai"})
 #: In production the general API tier also fails closed, so a Redis outage cannot
 #: remove the request limits. Webhooks stay fail-open: provider deliveries are
 #: signed and retried by the provider, and a limit outage must not drop them.
@@ -192,6 +243,20 @@ def _int_env(key: str, default: int) -> int:
 
 # Order matters — first match wins, so put the most specific prefixes first.
 TIERS: list[RateLimitTier] = [
+    # Changing the account email moves sign-in to a new address and revokes
+    # every session, and its request leg sends a confirmation code. It gets
+    # a dedicated strict tier (combined request + verify, per verified
+    # user) instead of the general API allowance; the service-level send
+    # cooldown and attempt caps still apply underneath.
+    RateLimitTier(
+        "email_change",
+        (
+            "/api/auth/email-change/request",
+            "/api/auth/email-change/verify",
+        ),
+        _int_env("RATE_LIMIT_EMAIL_CHANGE_PER_15_MINUTES", 10),
+        15 * 60,
+    ),
     RateLimitTier(
         "auth",
         (

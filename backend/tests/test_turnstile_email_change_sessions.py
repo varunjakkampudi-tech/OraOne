@@ -378,15 +378,24 @@ async def test_email_change_same_and_taken_addresses_refused(
     # Cooldown from the first request would mask this; clear it to isolate
     # the taken-address refusal.
     stores.guard.clear()
+    # Silently refused: the request succeeds exactly as it would for a
+    # usable address (same pending record, same email send), so the
+    # response cannot be used to check which addresses have accounts.
+    await auth_service.request_email_change(
+        session, auth_subject=SUBJECT, new_email="taken@example.com"
+    )
+    assert "taken@example.com" in sent_change_codes
+    pending = stores.codes.get(auth_service._email_change_key(SUBJECT))
+    assert pending["new_email"] == "taken@example.com"
+    # But the emailed code is not the stored one, so it can never verify,
+    # and the refusal reads exactly like a wrong code.
     with pytest.raises(HTTPException) as exc:
-        await auth_service.request_email_change(
-            session, auth_subject=SUBJECT, new_email="taken@example.com"
+        await auth_service.verify_email_change(
+            session, auth_subject=SUBJECT, code=sent_change_codes["taken@example.com"]
         )
     assert exc.value.status_code == 400
-    # Generic: does not reveal that the address belongs to an account.
-    assert "taken" not in exc.value.detail
-    assert "exists" not in exc.value.detail
-    assert sent_change_codes == {}
+    assert exc.value.detail == "Incorrect or expired code."
+    assert users.by_subject[SUBJECT].email == CURRENT_EMAIL
 
 
 @pytest.mark.asyncio

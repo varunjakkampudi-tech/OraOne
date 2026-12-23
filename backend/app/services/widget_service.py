@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -221,12 +221,71 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# ─────────────────────── visitor session expiry ───────────────────────
+
+#: Default idle lifetime of a public widget visitor session, in days.
+#: The session token stops working once the visitor has been inactive for
+#: this long; activity (restore, chat) slides the window. Override per
+#: deployment with WIDGET_SESSION_TTL_DAYS. Invalid values fall back to
+#: the default, so a typo can never make sessions permanent.
+DEFAULT_WIDGET_SESSION_TTL_DAYS = 30
+
+
+def widget_session_ttl() -> timedelta:
+    """Effective idle lifetime for one visitor session."""
+    raw = os.environ.get("WIDGET_SESSION_TTL_DAYS", "")
+    try:
+        days = int(raw) if str(raw).strip() != "" else DEFAULT_WIDGET_SESSION_TTL_DAYS
+    except (TypeError, ValueError):
+        days = DEFAULT_WIDGET_SESSION_TTL_DAYS
+    return timedelta(days=max(1, min(days, 365)))
+
+
+def widget_session_expires_at(ws) -> Optional[datetime]:
+    """When this visitor session stops being accepted, or None if unknown.
+
+    The window runs from the last activity (set when the session is
+    created and refreshed on restore/chat), falling back to the start
+    time for rows that predate activity tracking. An explicit
+    ``ended_at`` in the past ends the session immediately.
+    """
+    ended_at = getattr(ws, "ended_at", None)
+    if isinstance(ended_at, datetime):
+        return _as_utc(ended_at)
+    basis = getattr(ws, "last_active_at", None) or getattr(ws, "started_at", None)
+    if not isinstance(basis, datetime):
+        basis = getattr(ws, "created_at", None)
+    if not isinstance(basis, datetime):
+        return None
+    return _as_utc(basis) + widget_session_ttl()
+
+
+def widget_session_expired(ws, now: Optional[datetime] = None) -> bool:
+    """True when the visitor session must no longer be accepted.
+
+    Fails closed when no expiry can be established from the row: a
+    session whose age cannot be proven is not a live session.
+    """
+    expires_at = widget_session_expires_at(ws)
+    if expires_at is None:
+        return True
+    moment = _as_utc(now) if isinstance(now, datetime) else now_utc()
+    return moment >= expires_at
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Treat naive stored timestamps as UTC (the column is timestamptz)."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
 # ─────────────────────────── per-widget AI cap ───────────────────────────
 
 #: Default daily AI-message cap for one public widget (denial-of-wallet).
 #: Override per deployment with WIDGET_DAILY_AI_MESSAGE_CAP, or per widget
-#: with settings["daily_ai_message_cap"]. -1 disables the per-widget cap
-#: (the org-wide daily cap still applies).
+#: with settings["daily_ai_message_cap"]. Exactly -1 disables the
+#: per-widget cap (the org-wide daily cap still applies) and 0 blocks AI
+#: messages entirely; any other negative or unparsable value is a
+#: misconfiguration and falls back to the default, never to unlimited.
 DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP = 100
 
 
@@ -235,15 +294,33 @@ def widget_daily_ai_cap(widget: Widget) -> int:
     raw = (getattr(widget, "settings", None) or {}).get("daily_ai_message_cap")
     if raw is None:
         raw = os.environ.get("WIDGET_DAILY_AI_MESSAGE_CAP", "")
+    if isinstance(raw, bool) or str(raw).strip() == "":
+        return DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
     try:
-        cap = (
-            int(raw) if str(raw).strip() != "" else DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
-        )
+        cap = int(raw)
     except (TypeError, ValueError):
-        cap = DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
-    if cap < 0:
+        return DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
+    if cap == -1:
         return -1
-    return max(1, min(cap, 1_000_000))
+    if cap < 0:
+        return DEFAULT_WIDGET_DAILY_AI_MESSAGE_CAP
+    return min(cap, 1_000_000)
+
+
+def seconds_until_daily_cap_reset(now: Optional[datetime] = None) -> int:
+    """Seconds until the daily cap window resets (next UTC midnight).
+
+    The counter bucket is the UTC calendar day, so this is the honest
+    ``Retry-After`` for a capped widget: at least one second, never more
+    than a day.
+    """
+    moment = now or now_utc()
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    tomorrow = (moment + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return max(1, int((tomorrow - moment).total_seconds()))
 
 
 async def reserve_widget_daily_message(session: AsyncSession, widget: Widget) -> bool:

@@ -34,7 +34,11 @@ def _unauthorized(reason: str, *, request: Request | None = None) -> HTTPExcepti
 def verify_access_token(token: str, request: Request | None = None) -> Dict[str, Any]:
     """Verify a self-issued access token and return its claims.
 
-    Raises a 401 HTTPException when the signature, expiry or issuer is invalid.
+    Raises a 401 HTTPException when the signature, expiry or issuer is
+    invalid, or when the session the token belongs to has been revoked
+    (logout, session revoke, logout-everywhere). If the revocation store
+    cannot be reached the request fails closed with a retryable 503
+    rather than accepting a token that may have been revoked.
     """
     try:
         claims = decode_access_token(token)
@@ -42,6 +46,21 @@ def verify_access_token(token: str, request: Request | None = None) -> Dict[str,
         raise _unauthorized(
             f"invalid_token: {type(exc).__name__}: {exc}", request=request
         ) from exc
+
+    # Imported here, not at module level: app.services imports modules
+    # that depend on this one, so a top-level import would be circular.
+    from app.services import token_service
+
+    try:
+        revoked = token_service.is_access_token_revoked(claims)
+    except Exception as exc:  # noqa: BLE001 - fail closed on store errors
+        log.error("AUTH revocation check unavailable err=%s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Sign-in is temporarily unavailable. Please try again shortly.",
+        ) from exc
+    if revoked:
+        raise _unauthorized("access_token_revoked", request=request)
 
     log.info(
         "AUTH OK sub_hash=%s route=%s",

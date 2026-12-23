@@ -7,9 +7,10 @@ see app/api/contact/routes.py.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, Text
+from sqlalchemy import CheckConstraint, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -28,6 +29,33 @@ class ContactSubmission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class NewsletterSubscriber(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One newsletter address and its double opt-in state.
+
+    ``status`` is authoritative: ``pending`` (subscribe requested, not yet
+    confirmed — never treated as subscribed), ``confirmed`` (confirmation
+    link opened), or ``unsubscribed``. Only SHA-256 hashes of the
+    confirmation/unsubscribe tokens are stored; see
+    ``app/services/newsletter.py``.
+    """
+
     __tablename__ = "newsletter_subscribers"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'unsubscribed')",
+            name="ck_newsletter_subscribers_status",
+        ),
+    )
 
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="pending", server_default="pending"
+    )
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    unsubscribed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    confirm_token_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    confirm_token_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
+    unsubscribe_token_hash: Mapped[Optional[str]] = mapped_column(
+        String(64), index=True
+    )

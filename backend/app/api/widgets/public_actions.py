@@ -1,6 +1,7 @@
 """Public widget lead, escalation, feedback and event endpoints."""
 
 from __future__ import annotations
+import uuid
 from typing import Optional
 from fastapi import (
     BackgroundTasks,
@@ -9,13 +10,17 @@ from fastapi import (
     HTTPException,
     Request,
 )
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.log_redaction import scrub_text
 from app.database.models.conversation import (
     Conversation,
     ConversationStatus,
 )
-from app.database.models.widget_event import WidgetEventType
+from app.database.models.escalation import Escalation, EscalationStatus
+from app.database.models.lead import Lead, LeadStatus
+from app.database.models.widget import Widget
+from app.database.models.widget_event import WidgetEvent, WidgetEventType
 from app.database.models.widget_session import WidgetSession
 from app.database.session import get_db
 from app.schemas.widget import (
@@ -29,6 +34,7 @@ from app.services import widget_service
 from app.services import escalation_service
 from app.services import lead_service
 from app.services import notifications
+from app.services.visitor_service import normalize_email, normalize_phone
 from fastapi import APIRouter
 from app.api.widgets.public_guards import (
     _load_live_widget,
@@ -41,6 +47,142 @@ from app.api.widgets.public_guards import (
 )
 
 router = APIRouter(tags=["widget-public"])
+
+
+async def _existing_widget_lead(
+    session: AsyncSession,
+    widget: Widget,
+    ws: WidgetSession,
+    payload: WidgetLeadRequest,
+) -> Optional[Lead]:
+    """The lead this visitor already captured, if any.
+
+    With a conversation the lead is deduped on it. Without one (the visitor
+    submitted the form before ever chatting) there is no conversation to
+    dedupe on, so the lead created for this visitor session is stamped with
+    the session id in ``extra`` and matched on that. Leads captured before
+    the stamp existed are matched on widget + submitted contact details.
+    """
+    base = (
+        select(Lead)
+        .where(Lead.organization_id == widget.organization_id)
+        .where(Lead.deleted_at.is_(None))
+        .order_by(Lead.created_at.desc())
+        .limit(1)
+    )
+    if ws.conversation_id is not None:
+        return await session.scalar(
+            base.where(Lead.conversation_id == ws.conversation_id)
+        )
+    # A won/lost lead is closed history: a new submission is a new enquiry.
+    open_lead = Lead.status.notin_([LeadStatus.won, LeadStatus.lost])
+    stamped = await session.scalar(
+        base.where(Lead.widget_id == widget.id)
+        .where(Lead.conversation_id.is_(None))
+        .where(open_lead)
+        .where(Lead.extra["widget_session_id"].astext == str(ws.id))
+    )
+    if stamped is not None:
+        return stamped
+    contact = []
+    if payload.email:
+        contact.append(func.lower(Lead.email) == payload.email.strip().lower())
+    if payload.phone:
+        phones = {payload.phone.strip(), normalize_phone(payload.phone)}
+        contact.append(Lead.phone.in_([p for p in phones if p]))
+    if not contact:
+        return None
+    return await session.scalar(
+        base.where(Lead.widget_id == widget.id)
+        .where(Lead.conversation_id.is_(None))
+        .where(Lead.source == "widget")
+        .where(open_lead)
+        .where(or_(*contact))
+    )
+
+
+def _enrich_session_lead(
+    lead: Lead, ws: WidgetSession, payload: WidgetLeadRequest
+) -> None:
+    """Fold a repeat form submission into the existing lead, in place."""
+    if payload.name and not lead.name:
+        lead.name = payload.name
+    if payload.email and not lead.email:
+        lead.email = payload.email
+    if payload.phone and not lead.phone:
+        lead.phone = payload.phone
+    if payload.company and not lead.company:
+        lead.company = payload.company
+    if payload.message and not lead.message:
+        lead.message = payload.message
+    lead.extra = {**(lead.extra or {}), "widget_session_id": str(ws.id)}
+    new_score, new_temp = lead_service.score_lead(
+        email=lead.email,
+        phone=lead.phone,
+        company=lead.company,
+        intent=lead.intent,
+        message=payload.message or lead.message,
+    )
+    if new_score >= (lead.score or 0):
+        lead.score = new_score
+        lead.temperature = new_temp
+
+
+async def _open_session_escalation(
+    session: AsyncSession,
+    widget: Widget,
+    ws: WidgetSession,
+    *,
+    project_id: uuid.UUID,
+    email: Optional[str],
+    was_escalated: bool,
+) -> Optional[Escalation]:
+    """The open escalation this visitor session already raised, if any.
+
+    Escalations carry no session column, so the escalation event logged for
+    the session records the escalation id and a repeat request resolves it
+    from there. A resolved item returns None so a fresh request is raised.
+    Sessions escalated before the id was recorded fall back to the open
+    item for the same project and contact email.
+    """
+    event = await session.scalar(
+        select(WidgetEvent)
+        .where(WidgetEvent.widget_id == widget.id)
+        .where(WidgetEvent.session_id == ws.id)
+        .where(WidgetEvent.event == WidgetEventType.escalation)
+        .order_by(WidgetEvent.created_at.desc())
+        .limit(1)
+    )
+    raw_id = (getattr(event, "event_metadata", None) or {}).get("escalation_id")
+    if raw_id:
+        try:
+            escalation_id = uuid.UUID(str(raw_id))
+        except (TypeError, ValueError):
+            escalation_id = None
+        if escalation_id is not None:
+            existing = await session.get(Escalation, escalation_id)
+            if (
+                existing is not None
+                and existing.organization_id == widget.organization_id
+                and existing.project_id == project_id
+                and existing.conversation_id is None
+            ):
+                if existing.status == EscalationStatus.resolved:
+                    return None
+                return existing
+    contact_email = normalize_email(email)
+    if was_escalated and contact_email:
+        return await session.scalar(
+            select(Escalation)
+            .where(Escalation.organization_id == widget.organization_id)
+            .where(Escalation.project_id == project_id)
+            .where(Escalation.conversation_id.is_(None))
+            .where(Escalation.contact_email == contact_email)
+            .where(Escalation.status != EscalationStatus.resolved)
+            .order_by(Escalation.created_at.desc())
+            .limit(1)
+        )
+    return None
 
 
 @router.post("/lead", response_model=WidgetOk, summary="Capture a lead")
@@ -65,6 +207,7 @@ async def widget_lead(
     ws = await _authorized_visitor_session(
         session, widget, payload.visitor_id, _presented_token(request)
     )
+    ws.last_active_at = widget_service.now_utc()
     conversation_id = ws.conversation_id
     if ws.conversation_id is not None:
         conv = await session.get(Conversation, ws.conversation_id)
@@ -74,23 +217,36 @@ async def widget_lead(
             conv.customer_phone = payload.phone or conv.customer_phone
             conv.status = ConversationStatus.qualified
 
-    # Enrich the conversation's lead with the submitted contact details (or
-    # create one if the visitor never chatted first). Deduped on the
-    # conversation so we never end up with two leads for one visitor.
-    lead = await lead_service.upsert_conversation_lead(
-        session,
-        organization_id=widget.organization_id,
-        project_id=widget.project_id,
-        conversation_id=conversation_id,
-        agent_id=widget.agent_id,
-        widget_id=widget.id,
-        name=payload.name,
-        email=payload.email,
-        phone=payload.phone,
-        company=payload.company,
-        message=payload.message,
-        source="widget",
-    )
+    # Enrich the visitor's lead with the submitted contact details (or
+    # create one if this is the first submission). Deduped on the
+    # conversation when there is one, and on the visitor session when the
+    # visitor never chatted first, so repeat submissions never create a
+    # second lead — or a second owner notification — for one visitor.
+    existing_lead = await _existing_widget_lead(session, widget, ws, payload)
+    is_new_lead = existing_lead is None
+    if existing_lead is not None and conversation_id is None:
+        _enrich_session_lead(existing_lead, ws, payload)
+        lead = existing_lead
+        await session.flush()
+    else:
+        lead = await lead_service.upsert_conversation_lead(
+            session,
+            organization_id=widget.organization_id,
+            project_id=widget.project_id,
+            conversation_id=conversation_id,
+            agent_id=widget.agent_id,
+            widget_id=widget.id,
+            name=payload.name,
+            email=payload.email,
+            phone=payload.phone,
+            company=payload.company,
+            message=payload.message,
+            source="widget",
+        )
+        if lead is not None and conversation_id is None:
+            # Stamp the session so the next submission dedupes on it even
+            # if the visitor edits their contact details.
+            lead.extra = {**(lead.extra or {}), "widget_session_id": str(ws.id)}
 
     await widget_service.log_event(
         session,
@@ -103,12 +259,15 @@ async def widget_lead(
             "phone": payload.phone,
             "company": payload.company,
             "message": (payload.message or "")[:500],
+            "lead_id": str(lead.id) if getattr(lead, "id", None) else None,
+            "deduped": not is_new_lead,
         },
     )
     await session.commit()
-    # Announce after the commit, off the response path. The helper is an
-    # honest no-op (logged) when mail is not configured.
-    if lead is not None and getattr(lead, "id", None) is not None:
+    # Announce after the commit, off the response path, and only for a
+    # newly captured lead. The helper is an honest no-op (logged) when
+    # mail is not configured.
+    if is_new_lead and lead is not None and getattr(lead, "id", None) is not None:
         background_tasks.add_task(notifications.notify_lead_captured_by_id, lead.id)
     return WidgetOk(detail="Lead captured.")
 
@@ -129,12 +288,61 @@ async def widget_escalate(
     ws = await _authorized_visitor_session(
         session, widget, payload.visitor_id, _presented_token(request)
     )
+    ws.last_active_at = widget_service.now_utc()
+    was_escalated = bool(ws.escalated)
     ws.escalated = True
     if ws.conversation_id is not None:
         conv = await session.get(Conversation, ws.conversation_id)
         if conv is not None:
             conv.status = ConversationStatus.active
             conv.extra = {**(conv.extra or {}), "escalated": True}
+    # The manual request joins the same queue as automatic handoffs, so the team
+    # works one list whichever way the visitor reached a person.
+    from app.services.project_scope import resolve_project_id
+
+    project_id = await resolve_project_id(
+        session, widget.organization_id, widget.project_id
+    )
+    question = (payload.reason or "").strip() or "Visitor asked to speak to a person."
+    # With a conversation, create_escalation dedupes on it. Without one, a
+    # repeat request refreshes this session's open item instead of adding
+    # a second queue entry for the same visitor.
+    existing = None
+    if ws.conversation_id is None:
+        existing = await _open_session_escalation(
+            session,
+            widget,
+            ws,
+            project_id=project_id,
+            email=payload.email,
+            was_escalated=was_escalated,
+        )
+    if existing is not None:
+        existing.question = scrub_text(
+            question, limit=escalation_service.QUESTION_CHARS
+        )
+        existing.contact_name = (payload.name or "").strip()[
+            :160
+        ] or existing.contact_name
+        existing.contact_email = (
+            normalize_email(payload.email) or existing.contact_email
+        )
+        existing.has_contact = existing.has_contact or escalation_service.has_contact(
+            payload.email, None
+        )
+        escalation = existing
+        await session.flush()
+    else:
+        escalation = await escalation_service.create_escalation(
+            session,
+            organization_id=widget.organization_id,
+            project_id=project_id,
+            channel="chat",
+            question=question,
+            conversation_id=ws.conversation_id,
+            name=payload.name,
+            email=payload.email,
+        )
     await widget_service.log_event(
         session,
         widget=widget,
@@ -144,25 +352,11 @@ async def widget_escalate(
             "reason": (payload.reason or "")[:500],
             "name": payload.name,
             "email": payload.email,
+            "escalation_id": str(escalation.id)
+            if getattr(escalation, "id", None)
+            else None,
+            "deduped": existing is not None,
         },
-    )
-    # The manual request joins the same queue as automatic handoffs, so the team
-    # works one list whichever way the visitor reached a person.
-    from app.services.project_scope import resolve_project_id
-
-    project_id = await resolve_project_id(
-        session, widget.organization_id, widget.project_id
-    )
-    await escalation_service.create_escalation(
-        session,
-        organization_id=widget.organization_id,
-        project_id=project_id,
-        channel="chat",
-        question=(payload.reason or "").strip()
-        or "Visitor asked to speak to a person.",
-        conversation_id=ws.conversation_id,
-        name=payload.name,
-        email=payload.email,
     )
     await session.commit()
     return WidgetOk(detail="Escalation requested.")

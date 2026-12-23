@@ -62,16 +62,10 @@ async def _persist_and_answer(
     widget: Widget,
     ws: WidgetSession,
     text: str,
+    *,
+    ws_is_new: bool = False,
 ) -> dict:
     """Persist the user message, run RAG, persist the answer. Returns payload."""
-    # Per-widget daily AI cap (denial-of-wallet): refuse before persisting
-    # anything or calling the model once today's allowance is used.
-    if not await widget_service.reserve_widget_daily_message(session, widget):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "This assistant has reached its daily message limit. "
-            "Please try again tomorrow or contact the business directly.",
-        )
     agent_id = await widget_service.resolve_agent_id(session, widget)
 
     # Cloud-service behaviour: a widget can stay published while its agent is
@@ -106,6 +100,28 @@ async def _persist_and_answer(
             cfg_extras = cfg.config if cfg else None
             agent_profile = assistant_profiles.resolve_profile(cfg_extras, "chat")
             agent_contact = assistant_profiles.contact_hint(cfg_extras)
+
+    # Per-widget daily AI cap (denial-of-wallet): refuse before persisting
+    # anything or calling the model once today's allowance is used. The
+    # check runs after the agent-availability check so a paused agent does
+    # not burn the day's allowance on replies that never reach the model.
+    # The window is the UTC calendar day; Retry-After says when it resets.
+    if not await widget_service.reserve_widget_daily_message(session, widget):
+        if ws_is_new:
+            # The reservation commits, which would otherwise leave a visitor
+            # session whose token the caller never received — locking that
+            # visitor id out. Remove the just-created session so the caller
+            # can start cleanly once the cap resets.
+            await session.delete(ws)
+            await session.commit()
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "This assistant has reached its daily message limit. "
+            "Please try again tomorrow or contact the business directly.",
+            headers={
+                "Retry-After": str(widget_service.seconds_until_daily_cap_reset())
+            },
+        )
 
     conversation: Optional[Conversation] = None
     conversation_is_new = False
@@ -340,7 +356,9 @@ async def widget_chat(
         referer=referer,
         user_agent=request.headers.get("user-agent"),
     )
-    out = await _persist_and_answer(session, widget, ws, text)
+    out = await _persist_and_answer(
+        session, widget, ws, text, ws_is_new=session_token is not None
+    )
     await session.commit()
     return WidgetChatResponse(
         answer=out["answer"],
@@ -385,7 +403,9 @@ async def widget_stream(
         referer=referer,
         user_agent=request.headers.get("user-agent"),
     )
-    out = await _persist_and_answer(session, widget, ws, text)
+    out = await _persist_and_answer(
+        session, widget, ws, text, ws_is_new=session_token is not None
+    )
     await session.commit()
 
     async def event_stream():
