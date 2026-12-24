@@ -12,4 +12,4 @@ export const SITE_TAGLINE = "OraOne — AI front desk for Indian small businesse
 // Last date public page content materially changed; used as sitemap
 // <lastmod>. Update it with content changes — never auto-stamp builds,
 // which would claim freshness that did not happen.
-export const SITE_CONTENT_UPDATED = "2026-12-21";
+export const SITE_CONTENT_UPDATED = "2026-12-24";

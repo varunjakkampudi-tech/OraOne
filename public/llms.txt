@@ -38,3 +38,8 @@
 - [Sales](https://oraone.in/solutions/sales): answer product questions and record what each prospect needs
 - [Small business](https://oraone.in/solutions/small-business): an AI front desk for Indian small businesses, open outside working hours
 - [Status](https://oraone.in/status): beta status, and what is not published yet
+- [Privacy](https://oraone.in/privacy): what information OraOne collects, why it is used, and how to export or delete it
+- [Terms](https://oraone.in/terms): the rules for using OraOne during the free beta
+- [Cookies](https://oraone.in/cookies): the essential session and preference cookies OraOne uses
+- [Acceptable use](https://oraone.in/acceptable-use): what you may and may not do with OraOne and assistants built with it
+- [Refund policy](https://oraone.in/refund-policy): nothing is charged during free beta; refund terms will be published before any paid plan

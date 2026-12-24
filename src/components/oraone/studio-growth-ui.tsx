@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, BellRing, Clock3, type LucideIcon } from "lucide-react";
+import { ArrowRight, Clock3, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 // Stream D (Studio growth + settings) design layer, matching the approved
@@ -142,11 +142,11 @@ export function GrowthStat({
 export function ComingSoonCard({
   title,
   description,
-  waitlistTo,
+  roadmapTo,
 }: {
   title: string;
   description: string;
-  waitlistTo?: string;
+  roadmapTo?: string;
 }) {
   return (
     <GrowthCard>
@@ -159,12 +159,12 @@ export function ComingSoonCard({
         <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>Currently on our roadmap. Website AI chat and lead capture are live today.</span>
       </p>
-      {waitlistTo && (
+      {roadmapTo && (
         <Link
-          to={waitlistTo as never}
+          to={roadmapTo as never}
           className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#0F5C54] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B4741] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54]"
         >
-          <BellRing className="size-4" aria-hidden="true" /> Join waitlist
+          <ArrowRight className="size-4" aria-hidden="true" /> See channel roadmap
         </Link>
       )}
     </GrowthCard>

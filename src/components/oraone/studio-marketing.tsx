@@ -295,7 +295,7 @@ export function MarketingPage() {
         <ComingSoonCard
           title="WhatsApp reminders"
           description="Send booking updates, follow-ups and review requests on WhatsApp once the channel launches. Your leads and consent choices stay ready here."
-          waitlistTo="/studio/channels/whatsapp"
+          roadmapTo="/studio/channels/whatsapp"
         />
         {workspace.error && (
           <div className="mt-4">

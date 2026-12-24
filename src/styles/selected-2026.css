@@ -126,48 +126,7 @@ h3 {
   letter-spacing: -0.04em;
   color: var(--ink);
 }
-/* Homepage hero exactly: left copy, right dense product panel, lavender fade */
-.selected-hero {
-  position: relative;
-  overflow: hidden;
-  background: #fff;
-  border-bottom: 1px solid var(--border);
-}
-.selected-hero:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 88% 18%, rgb(232 163 61/0.22), transparent 34%),
-    repeating-radial-gradient(circle at 105% 30%, transparent 0 34px, rgb(15 92 84/0.07) 35px 36px);
-  pointer-events: none;
-}
-.selected-hero-grid {
-  position: relative;
-  display: grid;
-  gap: 36px;
-  align-items: center;
-  padding-block: 54px 64px;
-}
-.selected-hero h1 {
-  font-size: clamp(32px, 4vw, 48px);
-  line-height: 0.98;
-  font-weight: 760;
-  max-width: 620px;
-}
-.selected-hero h1 .accent {
-  color: var(--brand);
-  text-decoration: underline;
-  text-decoration-color: #7fb8a6;
-  text-decoration-thickness: 5px;
-  text-underline-offset: 7px;
-}
-.selected-hero .lead {
-  font-size: 18px;
-  line-height: 1.55;
-  color: #46524c;
-  max-width: 560px;
-}
+/* Product panel (legacy selected theme) */
 .selected-panel {
   position: relative;
   background: #fff;
@@ -277,21 +236,11 @@ h3 {
   margin: 6px 0;
 }
 @media (min-width: 1024px) {
-  .selected-hero-grid {
-    grid-template-columns: 5fr 7fr;
-    padding-block: 64px 76px;
-  }
   .selected-panel {
     margin-right: 18px;
   }
 }
 @media (max-width: 767px) {
-  .selected-hero-grid {
-    padding-block: 34px 44px;
-  }
-  .selected-hero h1 {
-    font-size: 46px;
-  }
   .selected-panel-body {
     grid-template-columns: 1fr;
   }
@@ -568,11 +517,8 @@ footer .grid.py-10 {
 }
 
 /* ==========================================================================
-   Agent 1 — hero banner + logo (2026-12-22). Scoped to .ora1-brand and
-   .selected-hero only; no other route/section is restyled here.
+   Logo lockup (2026-12-22). Scoped to .ora1-brand only.
    Direction: flat white ground, ink type, one deep-teal action colour.
-   The lavender wash + concentric rings are removed — restraint, tight
-   spacing and a real product panel read premium; decoration read generated.
    ========================================================================== */
 
 /* --- Logo lockup (Brand.tsx) --- */
@@ -601,182 +547,6 @@ a:hover .ora1-brand-mark {
 }
 .ora1-brand-word-accent {
   color: var(--brand);
-}
-
-/* --- Hero ground: flat, no wash, no rings --- */
-.selected-hero {
-  background: #faf7f2;
-  border-bottom: 1px solid var(--border);
-}
-.selected-hero:before {
-  content: none;
-}
-
-/* --- Hero layout + tight vertical rhythm --- */
-.selected-hero > div {
-  position: relative;
-  align-items: center;
-  gap: 34px;
-  padding-block: 38px 44px;
-}
-.selected-hero > div > div:first-child > p:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  padding: 6px 11px;
-  border: 1px solid #d3e7df;
-  border-radius: 999px;
-  background: #e3f0ec;
-  color: #0b4a43;
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  line-height: 1.35;
-}
-.selected-hero h1 {
-  margin-top: 20px;
-  max-width: 540px;
-  font-size: clamp(40px, 4.4vw, 54px);
-  line-height: 1.03;
-  font-weight: 730;
-  letter-spacing: -0.036em;
-  text-wrap: balance;
-}
-.selected-hero h1 .accent {
-  color: var(--brand);
-  text-decoration: underline;
-  text-decoration-color: #a9cfc2;
-  text-decoration-thickness: 4px;
-  text-underline-offset: 6px;
-  text-decoration-skip-ink: none;
-}
-/* Lead: homepage <p> after h1 and landing-template .lead */
-.selected-hero h1 + p,
-.selected-hero .lead {
-  margin-top: 18px;
-  max-width: 500px;
-  font-size: 16.5px;
-  line-height: 1.62;
-  color: #46524c;
-}
-/* CTA row */
-.selected-hero > div > div:first-child > div {
-  margin-top: 26px;
-  gap: 12px;
-}
-.selected-hero > div > div:first-child > div > a {
-  min-height: 48px;
-  border-radius: 10px;
-  padding-inline: 22px;
-  font-size: 15.5px;
-  font-weight: 650;
-  text-decoration: none;
-}
-/* Secondary action: quiet outline button, not an underlined text link */
-.selected-hero > div > div:first-child > div > a:nth-child(2) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid #ddd3c2;
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(28 36 32 / 0.05);
-}
-.selected-hero > div > div:first-child > div > a:nth-child(2):hover {
-  border-color: #a9cfc2;
-  background: #faf7f2;
-  color: var(--brand-strong);
-}
-/* Honest-status note under the CTAs */
-.selected-hero > div > div:first-child > div + p {
-  margin-top: 14px;
-  max-width: 460px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #667085;
-}
-/* Feature list (homepage hero) */
-.selected-hero > div > div:first-child > ul {
-  margin-top: 26px;
-  padding-top: 22px;
-  gap: 15px;
-  border-top: 1px solid var(--border);
-}
-.selected-hero > div > div:first-child > ul > li {
-  gap: 12px;
-  align-items: flex-start;
-}
-.selected-hero > div > div:first-child > ul > li > span:first-child {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-}
-.selected-hero > div > div:first-child > ul > li > span:last-child {
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: #46524c;
-}
-.selected-hero > div > div:first-child > ul > li > span:last-child > span:first-child {
-  font-size: 15px;
-  color: var(--ink);
-}
-/* Product panel: one soft shadow, hairline border, no glow */
-.selected-hero figure {
-  border: 1px solid #e7e0d4;
-  border-radius: 16px;
-  box-shadow:
-    0 1px 2px rgb(28 36 32 / 0.05),
-    0 28px 56px -32px rgb(28 36 32 / 0.32);
-}
-.selected-hero .selected-float {
-  box-shadow: 0 18px 38px -22px rgb(28 36 32 / 0.35);
-}
-
-@media (min-width: 1024px) {
-  .selected-hero > div {
-    grid-template-columns: minmax(0, 462px) minmax(0, 1fr);
-    gap: 52px;
-    padding-block: 48px 56px;
-  }
-}
-@media (min-width: 768px) and (max-width: 1023px) {
-  .selected-hero > div {
-    padding-block: 46px 52px;
-  }
-  .selected-hero h1 {
-    font-size: 50px;
-  }
-}
-@media (max-width: 767px) {
-  .selected-hero > div {
-    gap: 32px;
-    padding-block: 34px 40px;
-  }
-  .selected-hero h1 {
-    margin-top: 18px;
-    font-size: 40px;
-    line-height: 1.05;
-  }
-  .selected-hero h1 + p,
-  .selected-hero .lead {
-    margin-top: 16px;
-    font-size: 16px;
-  }
-  .selected-hero > div > div:first-child > div {
-    margin-top: 24px;
-  }
-  .selected-hero > div > div:first-child > div > a {
-    width: 100%;
-    justify-content: center;
-  }
-  .selected-hero > div > div:first-child > ul {
-    margin-top: 24px;
-    padding-top: 20px;
-    gap: 14px;
-  }
 }
 
 /* ==========================================================================
@@ -1072,39 +842,13 @@ a:hover .ora-logo-mark {
 }
 
 /* Compact human scale (2026-12-22): FixHub24-like density, no AI gradient. */
-.selected-hero:before {
-  display: none;
-}
-.selected-hero-grid {
-  gap: 28px;
-  padding-block: 40px 48px;
-}
-.selected-hero .lead {
-  font-size: 15px;
-  line-height: 1.6;
-}
 .marketing-header .ora-logo svg {
   width: 32px;
   height: 32px;
 }
 @media (max-width: 640px) {
-  .selected-hero-grid {
-    gap: 20px;
-    padding-block: 28px 32px;
-  }
-  .selected-hero h1 {
-    font-size: 32px;
-    line-height: 1.1;
-  }
   main section {
     scroll-margin-top: 64px;
-  }
-}
-@media (max-width: 640px) {
-  .selected-hero > div > div:first-child > div > a {
-    width: auto;
-    flex: 1 1 140px;
-    justify-content: center;
   }
 }
 

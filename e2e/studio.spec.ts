@@ -262,6 +262,73 @@ test.describe("studio with mocked API", () => {
     await expect(page.getByRole("option", { name: "All channels" })).toBeAttached();
   });
 
+  test("inbox thread is three-pane on desktop and stacks without overflow", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await page.unroute("**/api/**");
+    await mockStudioApi(page, {
+      conversations: [
+        {
+          id: MOCK_CONVERSATION_ID,
+          agent_id: MOCK_AGENT_ID,
+          channel: "chat",
+          title: "Mock visitor question",
+          status: "open",
+          created_at: "2026-10-01T00:00:00Z",
+          updated_at: "2026-10-01T00:00:00Z",
+          last_message_at: "2026-10-01T00:00:00Z",
+          is_archived: false,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000c2",
+          agent_id: MOCK_AGENT_ID,
+          channel: "chat",
+          title: "Mock price question",
+          status: "qualified",
+          created_at: "2026-09-30T00:00:00Z",
+          updated_at: "2026-09-30T00:00:00Z",
+          last_message_at: "2026-09-30T00:00:00Z",
+          is_archived: false,
+        },
+      ],
+    });
+    const width = page.viewportSize()?.width ?? 1280;
+
+    await page.goto("/studio/inbox");
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { level: 1, name: "Front Desk Inbox" })).toBeVisible();
+    if (width >= 1280) {
+      const rail = page.getByRole("complementary", { name: "Inbox summary" });
+      await expect(rail).toBeVisible();
+      await expect(rail.getByText("Waiting longest")).toBeVisible();
+    }
+    await expectNoHorizontalScroll(page);
+
+    await page.goto(`/studio/inbox/${MOCK_CONVERSATION_ID}`);
+    await waitForHydration(page);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Mock visitor question" }),
+    ).toBeVisible();
+    await expect(page.getByText("Do you deliver on Sunday?")).toBeVisible();
+    const details = page.getByRole("complementary", { name: "Conversation details" });
+    await expect(details).toBeVisible();
+    await expect(details.getByRole("heading", { name: "Details" })).toBeVisible();
+    if (width >= 1280) {
+      const nav = page.getByRole("navigation", { name: "Conversations" });
+      await expect(nav).toBeVisible();
+      await expect(nav.getByText("Mock price question")).toBeVisible();
+      const current = nav.locator('a[aria-current="page"]');
+      await expect(current).toContainText("Mock visitor question");
+      const box = await current.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    for (const name of [/close conversation/i, /export markdown/i, /send reply/i]) {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      expect(box?.height ?? 0, `${name} touch target`).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoHorizontalScroll(page);
+    expect(errors, "no uncaught page errors").toEqual([]);
+  });
+
   test("account page downloads the data export and gates account deletion", async ({ page }) => {
     const errors = trackPageErrors(page);
 

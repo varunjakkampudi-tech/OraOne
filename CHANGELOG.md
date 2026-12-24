@@ -24,6 +24,28 @@ All notable changes to OraOne are recorded here. The format follows
   on/off toggle and timezone, saved through the API, with an honest note
   when email delivery is not configured yet.
 
+### Studio inbox three-pane and admin support reply (24 December 2026)
+
+- A conversation now opens in a three-pane desktop layout: recent
+  conversations on the left (current one marked), the thread and reply box
+  in the middle, and details, assignment and actions on the right. Phone
+  and tablet keep the stacked layout with the same routes.
+- The Front Desk Inbox list gains a desktop summary rail with real counts
+  (needs reply, lead captured, completed), the conversation waiting
+  longest, and a by-channel breakdown from the loaded list.
+- Admin support inbox rows keep the mailto reply and add a Copy email
+  button with a copied confirmation, so replying no longer depends on a
+  configured mail client alone.
+
+### Public home truth-copy and FAQ pass (24 December 2026)
+
+- Home hero headline and cards no longer make absolute claims ("never
+  miss", "every lead", "instantly"); the sample inbox now shows booking
+  requests awaiting confirmation, matching how the assistant works.
+- Home FAQ deepened: what the free beta includes, unknown answers,
+  documents/customer data, and pausing or removing the chat.
+- Hero photo is preloaded; unused legacy hero styles removed.
+
 ### Approved design, exact pass (23 December 2026)
 
 - Public site: pricing now uses the approved Starter / Growth / Pro cards

@@ -59,8 +59,8 @@ export const homePage: LandingPage = {
   title: "OraOne — AI front desk for Indian small businesses.",
   eyebrow: "AI front desk for Indian businesses · Free beta",
   hero: {
-    title: "Never miss a customer again",
-    lead: "Your AI front desk answers customer questions on your website and captures every lead, day and night.",
+    title: "An AI front desk for your website",
+    lead: "It answers customer questions from your own documents and captures leads for your team — including after hours, when nobody is at the desk.",
     primary: SIGNUP,
     secondary: SAMPLE,
     note: "Free beta — no payment details. Passwordless email-code sign-up.",
@@ -142,6 +142,22 @@ export const homePage: LandingPage = {
     {
       q: "Can my team reply from the inbox?",
       a: "Yes, for website chat: your team replies in the inbox and the visitor reads it in the chat thread. Replying on WhatsApp, Instagram or email needs that channel set up first.",
+    },
+    {
+      q: "What is included in the free beta?",
+      a: "Everything built so far: website chat, document uploads with cited answers, lead capture, team inbox, analytics, REST API and webhooks. WhatsApp, voice calls and Telugu are not included yet — they are planned and will be labelled Coming soon until they are tested and released.",
+    },
+    {
+      q: "What happens when the assistant does not know?",
+      a: "It says so instead of guessing, and the question still lands in your inbox so a person can follow up. Adding the missing answer to your documents fixes it for the next visitor.",
+    },
+    {
+      q: "What happens to my documents and customer data?",
+      a: "Your documents and conversations stay in your workspace while your account is active, and personal information is not sold. To generate an answer, the conversation text and the relevant parts of your documents are sent to the AI model provider for your assistant. You can delete documents, assistants and conversations, or export and delete your account, from the studio — the privacy notice has the full detail.",
+    },
+    {
+      q: "Can I pause or remove the chat from my site?",
+      a: "Yes. The chat is added with one line of code, so removing that line takes it off your site. Your documents, conversations and leads stay in OraOne until you delete them.",
     },
   ],
   showcase: true,

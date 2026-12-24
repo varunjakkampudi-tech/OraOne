@@ -320,6 +320,36 @@ describe("support inbox", () => {
     expect(screen.getByText("Showing 1–1 of 1 requests.")).toBeInTheDocument();
   });
 
+  it("copies the sender email and confirms it", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
+      items: [
+        {
+          id: "sub-1",
+          name: "Example Visitor",
+          email: "visitor@example.test",
+          company: null,
+          message: "Please show me a demo.",
+          type: "demo",
+          created_at: "2026-12-18T00:00:00+00:00",
+        },
+      ],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    });
+    render(<AdminLiveSupport />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /copy email address for example visitor/i }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("visitor@example.test"));
+    expect(await screen.findByText("Email copied.")).toBeInTheDocument();
+  });
+
   it("says plainly when no requests have been received", async () => {
     vi.mocked(listAdminContactSubmissions).mockResolvedValue({
       items: [],
