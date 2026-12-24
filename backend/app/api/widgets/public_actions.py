@@ -287,6 +287,7 @@ async def widget_booking_request(
     payload: WidgetBookingRequest,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     origin: Optional[str] = Header(default=None),
     referer: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
@@ -382,6 +383,14 @@ async def widget_booking_request(
         },
     )
     await session.commit()
+    # Announce after the commit, off the response path, and only for a
+    # newly created request: a deduped repeat never re-emails the team.
+    # The helper is an honest no-op (logged) when mail is not configured,
+    # and its failure can never break the visitor's submission.
+    if created:
+        background_tasks.add_task(
+            notifications.notify_booking_request_created_by_id, row.id
+        )
     response.status_code = 201 if created else 200
     return WidgetBookingResponse(
         booking_request_id=row.id,

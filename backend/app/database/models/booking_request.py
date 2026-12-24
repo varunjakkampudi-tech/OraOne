@@ -34,6 +34,7 @@ from sqlalchemy import (
     Text,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -165,6 +166,14 @@ class BookingRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status_changed_by: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
+    )
+
+    # Owner-notification bookkeeping, internal only (never in any API
+    # schema): {event_key: {"addresses": [...], "at": isoformat}} for the
+    # "created" event and each status transition, so a retried or repeated
+    # notification never re-emails an address that already received it.
+    notification_log: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
     )
 
     source: Mapped[str] = mapped_column(
