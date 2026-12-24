@@ -176,7 +176,9 @@ describe("BookingRequestsPage", () => {
       await screen.findByText("Another confirmed booking already uses this time."),
     ).toBeInTheDocument();
     expect(updateBookingRequest).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(updateBookingRequest).mock.calls[0]?.[2]).not.toHaveProperty("override_slot_conflict");
+    expect(vi.mocked(updateBookingRequest).mock.calls[0]?.[2]).not.toHaveProperty(
+      "override_slot_conflict",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm booking anyway" }));
 
