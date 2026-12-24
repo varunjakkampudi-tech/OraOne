@@ -5,6 +5,19 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Retention & Loyalty (24 December 2026)
+
+- Retention & Loyalty now shows the customers to bring back, built from
+  the leads, conversations and booking requests already recorded: all,
+  gone-quiet (60+ days), repeat and recent groups with counts, last
+  activity, visit count and a plain-language suggested next step.
+  Customers who asked not to be contacted are flagged and never given a
+  reach-out suggestion, and nobody is messaged from the list.
+- The loyalty stamp card preview fills from a real repeat customer's
+  recorded visits, quick actions open a reviewable campaign preset
+  (repeat visit, review, referral), and WhatsApp reminders stay marked
+  coming soon.
+
 ### Booking requests (23 December 2026)
 
 - Visitors on a published widget can now request a booking (service,
@@ -19,6 +32,7 @@ All notable changes to OraOne are recorded here. The format follows
   declined, cancelled or reopened. Alerts go out after the request is
   saved, once per address per event; repeat submissions and same-status
   retries send nothing, and a mail failure never blocks the booking.
+
 ### Lead follow-ups and daily report email (23 December 2026)
 
 - Leads now has an All leads / Follow-ups due view with a due-count badge,
