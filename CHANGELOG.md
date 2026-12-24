@@ -34,6 +34,16 @@ All notable changes to OraOne are recorded here. The format follows
   duplicate entries, canonical domain only) and check robots.txt against
   the private areas.
 
+### Detailed-review fixes (24 December 2026)
+
+- Knowledge chunks now always carry their organization: existing rows
+  were backfilled from their document or website page and the column
+  is required, so tenant isolation can never hide a chunk from its
+  own business.
+- Production deploys now verify the server against a pinned host key
+  and refuse to run if CI has not passed for the exact commit being
+  deployed.
+
 ### Webhook outbox drills (24 December 2026)
 
 - Webhook delivery hardening: dead-lettered rows are now terminal-stamped

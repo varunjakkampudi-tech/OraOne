@@ -222,8 +222,13 @@ In order, each step verified before the next:
    run the token lookup in scoped service context, restore the
    caller's pin, and stamp the joined organization for audit/commit
    (`backend/tests/test_rls_worker_webhook_identity_stamps.py`).
-2. Backfill `document_chunks.organization_id` NULLs; add a
-   `NOT NULL` migration if the column can be tightened.
+2. ~~Backfill `document_chunks.organization_id` NULLs; add a
+   `NOT NULL` migration if the column can be tightened.~~ Done
+   24 December 2026 (migration `0088_document_chunks_org_not_null`):
+   NULLs are backfilled from `documents` / `website_pages`, chunks
+   with no reachable parent are deleted, and the column is
+   `NOT NULL` in the migration and the ORM model. Both chunk
+   creation sites already stamped the organization.
 3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`
    (not `ALEMBIC_DATABASE_URL`, which stays on the owner role) to
    `oraone_app`, and run the full backend suite + tenant-isolation
