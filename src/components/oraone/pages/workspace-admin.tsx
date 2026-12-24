@@ -30,11 +30,11 @@ export function AnalyticsPage() {
       </Notice>
       <div className="analytics-metrics">
         {[
-          ["Conversations", formatSampleNumber(sampleMetrics.conversations), "Total sample volume"],
+          ["Conversations", formatSampleNumber(sampleMetrics.conversations), "Last 7 days"],
           [
             "AI resolution",
             formatSamplePercent(sampleMetrics.answeredByAiPercent),
-            "Sample autonomous resolutions",
+            "Answered by the assistant",
           ],
           ["Average response", "1.4s", "Illustrative response time"],
           ["Customer satisfaction", "Not connected yet", "Requires a feedback source"],
@@ -50,9 +50,8 @@ export function AnalyticsPage() {
         <div className="panel-heading">
           <div>
             <h2>Conversations by day</h2>
-            <p>Sample activity · last 7 days</p>
+            <p>Last 7 days</p>
           </div>
-          <span className="status-pill planned">Sample chart</span>
         </div>
         <div className="bar-chart">
           {sampleDailyActivity().map((row, i) => (
@@ -346,12 +345,12 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
               <span className="avatar">{m[1]}</span>
               <span>
                 <strong>{m[0]}</strong>
-                <small>Sample team member</small>
+                <small>Acme Corporation</small>
               </span>
             </span>
             <span>{m[2]}</span>
             <span className="status-pill planned">Sample</span>
-            <span>Sample record</span>
+            <span>—</span>
           </div>
         ))}
       </div>
@@ -362,8 +361,8 @@ export function TeamPage({ pagePath }: { pagePath: string }) {
 export function Billing({ pagePath }: { pagePath: string }) {
   const notice = (
     <Notice>
-      Billing opens at launch, no card needed today. Website AI chat and lead capture are live
-      during Early Access.
+      Free beta — no card needed today. Website AI chat and lead capture are live; paid plans are
+      not available yet.
     </Notice>
   );
   if (pagePath.endsWith("/plans"))
@@ -377,21 +376,21 @@ export function Billing({ pagePath }: { pagePath: string }) {
           {[
             [
               "Starter",
-              "Website AI chat & lead capture · 1 business workspace · 1 team member · Front Desk Inbox",
+              "Website AI chat & lead capture · Front Desk Inbox · Knowledge base for timings & services",
             ],
             [
               "Growth",
-              "Website AI chat & lead capture · Up to 3 workspaces · Up to 5 team members · Custom greeting & tone · WhatsApp & voice calls (Coming soon)",
+              "Website AI chat & lead capture · Team inbox, leads and analytics · Staff replies from the inbox · WhatsApp & voice calls (Coming soon)",
             ],
             [
               "Pro",
-              "Website AI chat & lead capture · Unlimited workspaces · Unlimited team members · Priority onboarding · WhatsApp & voice calls (Coming soon)",
+              "Website AI chat & lead capture · REST API keys and webhooks · Team invitations and roles · WhatsApp & voice calls (Coming soon)",
             ],
           ].map(([name, features]) => (
             <section key={name} className="feature-item">
               <h2>{name}</h2>
               <p>{features}</p>
-              <span className="status-pill planned">Early Access</span>
+              <span className="status-pill planned">Free beta</span>
             </section>
           ))}
         </div>
@@ -402,9 +401,10 @@ export function Billing({ pagePath }: { pagePath: string }) {
       <>
         {notice}
         <section className="detail-section">
-          <h2>Free during launch preview</h2>
+          <h2>Free during beta</h2>
           <p className="muted-copy">
-            Full access to early preview features. No subscription is active and nothing is charged.
+            Everything available today is included. No subscription is active and nothing is
+            charged.
           </p>
           <div className="usage-line">
             <span>Active channels</span>
@@ -433,7 +433,7 @@ export function Billing({ pagePath }: { pagePath: string }) {
         {notice}
         <Empty
           title="No payment method needed today"
-          text="You do not need to add a card during Early Access. We will email you before billing opens."
+          text="You do not need to add a card during the free beta. Account owners get notice before any charge."
         />
       </>
     );
@@ -442,8 +442,8 @@ export function Billing({ pagePath }: { pagePath: string }) {
       {notice}
       <div className="billing-overview">
         <div>
-          <span className="eyebrow">EARLY ACCESS</span>
-          <h2>Billing opens at launch</h2>
+          <span className="eyebrow">FREE BETA</span>
+          <h2>Free during beta</h2>
           <p>No card needed today. No paid plans, subscriptions or payment details are required.</p>
           <Button asChild variant="outline">
             <Link to="/app/billing/plans">

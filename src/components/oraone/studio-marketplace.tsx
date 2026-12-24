@@ -272,7 +272,7 @@ export function MarketplacePage() {
       <GrowthPage>
         <PageHeader
           title="Marketplace"
-          description="Ready-made helpers for salons, clinics, shops and home services. Installing creates a draft you review before it goes live. Paid add-ons open soon — no prices today."
+          description="Ready-made helpers for salons, clinics, shops and home services. Installing creates a draft you review before it goes live. Paid add-ons are not available yet — nothing to buy today."
         />
         {workspace.error ? (
           <div className="mt-6">

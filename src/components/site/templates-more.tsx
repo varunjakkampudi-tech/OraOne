@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Bell, Check, CircleCheck, Clock } from "lucide-react";
+import { useTurnstile } from "@/components/oraone/use-turnstile";
 import { DOCS_TREE } from "@/content/site/navigation";
+import { messageOf } from "@/lib/api/client";
+import { subscribeNewsletter } from "@/lib/api/contact";
 import type { DocsPage, PricingPage, SitePage } from "@/content/site/types";
 import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, SECONDARY_CTA, TYPE } from "./layout";
 import { Eyebrow } from "./templates-primitives";
@@ -71,7 +74,9 @@ function PricingTemplate({ page }: { page: PricingPage }) {
             <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
             Free beta is live today
           </p>
-          <h1 className={`mx-auto mt-5 max-w-3xl ${TYPE.display}`}>Simple pricing, opening soon</h1>
+          <h1 className={`mx-auto mt-5 max-w-3xl ${TYPE.display}`}>
+            Simple pricing, free during beta
+          </h1>
           <p className={`mx-auto mt-4 max-w-2xl ${TYPE.lead} text-muted-foreground`}>{page.lead}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-mint px-3 py-1.5 text-[13px] font-semibold text-brand-strong">
@@ -134,7 +139,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
                     : "border border-border bg-card hover:border-brand/40 hover:bg-muted/60"
                 }`}
               >
-                {PRIMARY_CTA.label} — free beta
+                {PRIMARY_CTA.label}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </article>
@@ -163,8 +168,8 @@ function PricingTemplate({ page }: { page: PricingPage }) {
             <p className="mt-1 text-sm text-muted-foreground">Available today in the free beta.</p>
             <ul className="mt-5 grid gap-4 sm:grid-cols-2">
               {[
-                "Instant website chat widget",
-                "Automatic lead capture (name, service, preferred time)",
+                "Website chat widget for your site",
+                "Lead capture (name, service, preferred time)",
                 "Front Desk Inbox for your team",
                 "Knowledge base for timings & services",
                 "Passwordless email sign-in",
@@ -186,7 +191,7 @@ function PricingTemplate({ page }: { page: PricingPage }) {
           </div>
           <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)]">
             <h2 className={TYPE.subTitle}>Frequently asked questions</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Quick answers about early access.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Quick answers about the free beta.</p>
             <div className="mt-4">
               <Faqs items={page.faqs} />
             </div>
@@ -199,53 +204,109 @@ function PricingTemplate({ page }: { page: PricingPage }) {
 
 function PricingNotifyBand() {
   const [email, setEmail] = useState("");
-  const subject = encodeURIComponent("Notify me when OraOne pricing launches");
-  const body = encodeURIComponent(
-    `Please notify ${email.trim() || "me"} when OraOne paid pricing launches.`,
-  );
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState("");
+  const [formError, setFormError] = useState("");
+  const turnstile = useTurnstile("pricing-notify");
   return (
     <section className="pb-4 md:pb-6">
       <div className={CONTAINER}>
         <div className="grid items-center gap-5 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow)] md:grid-cols-2 md:p-7">
           <div>
             <p className="inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-brand-strong">
-              <Bell className="size-3.5" aria-hidden="true" /> Early access
+              <Bell className="size-3.5" aria-hidden="true" /> Pricing updates
             </p>
             <h2 className={`mt-3 ${TYPE.subTitle}`}>Get notified when pricing launches</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              Paid plans are not yet available. Email us and we will send launch plan details — no
-              spam, no payment details.
+              Paid plans are not yet available. Join the OraOne updates list and we will email
+              launch plan details — no spam, no payment details.
             </p>
           </div>
           <form
-            className="flex flex-row gap-2.5"
-            onSubmit={(event) => {
+            className="grid gap-2.5"
+            onSubmit={async (event) => {
               event.preventDefault();
-              window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+              setFormError("");
+              setSentTo("");
+              if (turnstile.guardMessage) {
+                setFormError(turnstile.guardMessage);
+                return;
+              }
+              const address = email.trim();
+              setSending(true);
+              try {
+                await subscribeNewsletter({
+                  email: address,
+                  ...(turnstile.token ? { turnstile_token: turnstile.token } : {}),
+                });
+                setSentTo(address);
+                setEmail("");
+                turnstile.reset();
+              } catch (err) {
+                turnstile.reset();
+                setFormError(
+                  messageOf(err, "We couldn't add that address right now. Please try again."),
+                );
+              } finally {
+                setSending(false);
+              }
             }}
           >
-            <label className="sr-only" htmlFor="pricing-notify-email">
-              Work email
-            </label>
-            <input
-              id="pricing-notify-email"
-              type="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@yourbusiness.in"
-              className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-ring/40"
-            />
-            <button
-              type="submit"
-              className="h-12 shrink-0 whitespace-nowrap rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Notify me
-            </button>
+            <div className="flex flex-row gap-2.5">
+              <label className="sr-only" htmlFor="pricing-notify-email">
+                Work email
+              </label>
+              <input
+                id="pricing-notify-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@yourbusiness.in"
+                aria-describedby="pricing-notify-note"
+                className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-[15px] outline-none transition placeholder:text-muted-foreground hover:border-brand/40 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-ring/40"
+              />
+              <button
+                type="submit"
+                disabled={sending}
+                className="h-12 shrink-0 whitespace-nowrap rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {sending ? "Sending…" : "Notify me"}
+              </button>
+            </div>
+            {turnstile.element}
+            {sentTo && (
+              <p
+                role="status"
+                className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm leading-relaxed"
+              >
+                Almost done — if {sentTo} is not already subscribed, a confirmation email is on its
+                way. Open the confirmation link within 48 hours to complete your subscription.
+              </p>
+            )}
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm leading-relaxed text-destructive"
+              >
+                {formError} You can also email{" "}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium underline underline-offset-4"
+                >
+                  {CONTACT_EMAIL}
+                </a>{" "}
+                directly.
+              </p>
+            )}
           </form>
-          <p className="text-[13px] leading-snug text-muted-foreground md:col-span-2">
-            Opens your email app addressed to {CONTACT_EMAIL} — this page does not collect or store
-            your address.
+          <p
+            id="pricing-notify-note"
+            className="text-[13px] leading-snug text-muted-foreground md:col-span-2"
+          >
+            We email a confirmation link first; you are only subscribed once you open it.
+            Unsubscribe any time from the link in our emails.
           </p>
         </div>
       </div>

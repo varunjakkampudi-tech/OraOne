@@ -12,7 +12,7 @@ export const marketingProductPages: SitePage[] = [
     path: "/products",
     title: "Capabilities | OraOne",
     eyebrow: "Platform",
-    lead: "One product is built so far: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its real status.",
+    lead: "One product is available today: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its status.",
     cards: [],
   },
   {
@@ -29,7 +29,7 @@ export const marketingProductPages: SitePage[] = [
     problem:
       "Customers ask the same questions again and again. Enquiries arrive when nobody is free, and good leads go cold.",
     outcomes: [
-      "Visitors get an answer straight away",
+      "Visitors can ask outside working hours",
       "Each enquiry is saved with its conversation",
       "Your team sees who needs a reply",
     ],
@@ -77,7 +77,7 @@ export const marketingProductPages: SitePage[] = [
     faqs: [
       {
         q: "Which AI models are used?",
-        a: "Models are hosted through OpenRouter. Your plan decides which models are available.",
+        a: "Models are hosted through OpenRouter. During the free beta there are no paid plans to choose between; free-beta usage caps apply.",
       },
       {
         q: "Can I see what the assistant said?",
@@ -96,7 +96,7 @@ export const marketingProductPages: SitePage[] = [
     path: "/features",
     title: "Features | OraOne",
     eyebrow: "Features",
-    lead: "What the website chat assistant does today, what is still being built, and what is only on the roadmap. Every feature carries its real status.",
+    lead: "What the website chat assistant does today, and what is coming soon. Every feature carries its status.",
     items: [
       {
         id: "f1",
@@ -172,9 +172,9 @@ export const marketingProductPages: SitePage[] = [
       },
       {
         id: "f12",
-        title: "Meeting booking",
-        text: "Book a meeting from a conversation.",
-        status: "planned",
+        title: "Booking requests",
+        text: "Visitors request a service and preferred time; your team confirms before anything is booked.",
+        status: "available",
       },
     ],
   },
@@ -211,7 +211,7 @@ export const marketingProductPages: SitePage[] = [
     path: "/integrations",
     title: "Integrations | OraOne",
     eyebrow: "Integrations",
-    lead: "What connects today and what is only planned. Nothing here is a live integration unless it is labelled as available.",
+    lead: "What connects today, and what is coming soon.",
     updated: "December 2026",
     sections: [
       {

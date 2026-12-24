@@ -24,8 +24,7 @@ export { WebhooksPage } from "./studio-integrations-webhooks";
 // real OAuth flow; nothing is marked connected unless the API says so.
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
-  not_configured:
-    "This integration is not configured yet. An administrator must add its OAuth app credentials on the server. Nothing was connected.",
+  not_configured: "This integration is not available to connect yet. Nothing was connected.",
   provider_denied: "The provider did not grant access. Nothing was connected.",
   invalid_state: "This connection link expired or was already used. Start the connection again.",
   token_exchange_failed: "The provider rejected the connection. Nothing was connected; try again.",

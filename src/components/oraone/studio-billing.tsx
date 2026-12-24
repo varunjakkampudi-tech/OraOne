@@ -68,7 +68,7 @@ export function BillingPage() {
       <GrowthPage>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Billing</h1>
         <p className="mt-2 text-muted-foreground">
-          Billing opens at launch — no card needed today. Your plan and usage this period are below.
+          Free beta — no card needed today. Your plan and usage this period are below.
         </p>
         <div className="mt-4">
           <Notice>
@@ -210,9 +210,6 @@ export function BillingPage() {
               <Loading label="Loading plans…" />
             )}
           </div>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Plan changes are not available in the studio yet.
-          </p>
         </section>
         <div className="grid gap-3 md:grid-cols-2">
           <GrowthCard>

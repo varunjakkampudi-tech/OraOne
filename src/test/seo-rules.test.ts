@@ -1,7 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isIndexablePath, PAGE_DESCRIPTIONS, pageHead } from "@/lib/oraone";
 import { SITE_CONTENT_UPDATED, SITE_TAGLINE } from "@/lib/site";
+import {
+  DOCS_TREE,
+  FOOTER_GROUPS,
+  LEGAL_LINKS,
+  PRODUCT_LINKS,
+  SOLUTION_LINKS,
+  TOP_LINKS,
+} from "@/content/site/navigation";
+import { Route as RootRoute } from "@/routes/__root";
 
 describe("OraOne indexing boundaries", () => {
   it.each([
@@ -118,5 +127,124 @@ describe("wedge and discovery files", () => {
       expect(description.length).toBeGreaterThanOrEqual(60);
       expect(description.length).toBeLessThanOrEqual(170);
     }
+  });
+});
+
+describe("public page metadata exactness", () => {
+  const sitemapPaths = [
+    ...readFileSync("public/sitemap.xml", "utf8").matchAll(
+      /<loc>https:\/\/oraone\.in([^<]*)<\/loc>/g,
+    ),
+  ].map((match) => match[1] || "/");
+
+  it("gives every sitemap page a unique title, canonical and og:url", () => {
+    const titles = new Set<string>();
+    for (const path of sitemapPaths) {
+      const head = pageHead(path === "/" ? SITE_TAGLINE : "Placeholder", path);
+      const meta = new Map(
+        head.meta.map((entry) => [
+          "title" in entry ? "title" : "name" in entry ? entry.name : entry.property,
+          "title" in entry ? entry.title : entry.content,
+        ]),
+      );
+      const title = meta.get("title") ?? "";
+      expect(title.length, path).toBeGreaterThan(10);
+      expect(title.length, path).toBeLessThanOrEqual(70);
+      expect(title, path).not.toContain("· Docs ·");
+      expect(title, path).not.toContain("if applicable");
+      titles.add(title);
+      expect(meta.get("description"), path).toBe(PAGE_DESCRIPTIONS[path]);
+      expect(meta.get("og:title"), path).toBe(title);
+      expect(meta.get("twitter:title"), path).toBe(title);
+      expect(meta.get("og:description"), path).toBe(PAGE_DESCRIPTIONS[path]);
+      expect(meta.get("robots"), path).toBe("index, follow");
+      const url = `https://oraone.in${path}`;
+      expect(meta.get("og:url"), path).toBe(url);
+      expect(head.links, path).toEqual([{ rel: "canonical", href: url }]);
+    }
+    expect(titles.size).toBe(sitemapPaths.length);
+  });
+
+  it("breadcrumbs nested pages through their parent level", () => {
+    const crumbs = (path: string) =>
+      JSON.parse(pageHead("Placeholder", path).scripts[0]?.children ?? "{}").itemListElement;
+    expect(crumbs("/docs/api")).toEqual([
+      { "@type": "ListItem", position: 1, name: "OraOne", item: "https://oraone.in/" },
+      { "@type": "ListItem", position: 2, name: "Documentation", item: "https://oraone.in/docs" },
+      { "@type": "ListItem", position: 3, name: "REST API", item: "https://oraone.in/docs/api" },
+    ]);
+    expect(crumbs("/solutions/sales").map((c: { name: string }) => c.name)).toEqual([
+      "OraOne",
+      "Solutions",
+      "Sales",
+    ]);
+    expect(crumbs("/products/ai-chat").map((c: { name: string }) => c.name)).toEqual([
+      "OraOne",
+      "Capabilities",
+      "AI Chat",
+    ]);
+    expect(crumbs("/help/contact").map((c: { name: string }) => c.name)).toEqual([
+      "OraOne",
+      "Help centre",
+      "Contact support",
+    ]);
+    expect(crumbs("/pricing")).toHaveLength(2);
+  });
+
+  it("lists exactly the sitemap pages in llms.txt", () => {
+    const llms = readFileSync("public/llms.txt", "utf8");
+    const listed = [...llms.matchAll(/\(https:\/\/oraone\.in([^)]*)\)/g)].map(
+      (match) => match[1] || "/",
+    );
+    expect([...listed].sort()).toEqual([...sitemapPaths].sort());
+  });
+
+  it("links every sitemap page from the header, footer or docs navigation", () => {
+    const linked = new Set<string>([
+      "/",
+      ...TOP_LINKS.map((link) => link.to),
+      ...PRODUCT_LINKS.map((link) => link.to),
+      ...SOLUTION_LINKS.map((link) => link.to),
+      ...FOOTER_GROUPS.flatMap((group) => group.links.map((link) => link.to)),
+      ...LEGAL_LINKS.map((link) => link.to),
+      ...DOCS_TREE.flatMap((group) => group.links.map((link) => link.to)),
+    ]);
+    expect(sitemapPaths.filter((path) => !linked.has(path))).toEqual([]);
+  });
+
+  it("keeps the manifest icons real and correctly sized", () => {
+    const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+    expect(manifest.name).toBe("OraOne");
+    expect(manifest.start_url).toBe("/");
+    for (const icon of manifest.icons) {
+      expect(existsSync(`public${icon.src}`), icon.src).toBe(true);
+      // The 512 icon is a full-bleed circle, not maskable-safe artwork.
+      expect(icon.purpose, icon.src).not.toContain("maskable");
+      if (icon.type === "image/png") {
+        const png = readFileSync(`public${icon.src}`);
+        const size = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
+        expect(icon.sizes, icon.src).toBe(size);
+      }
+    }
+  });
+
+  it("serves a private noindex head for the client-rendered studio", async () => {
+    const head = await RootRoute.options.head?.({
+      matches: [{ routeId: "/_authenticated/studio/", status: "success" }],
+    } as never);
+    const meta = new Map(
+      ((head?.meta ?? []) as Array<Record<string, string>>).map((entry) => [
+        entry["title"] !== undefined ? "title" : (entry["name"] ?? entry["property"]),
+        entry["title"] ?? entry["content"],
+      ]),
+    );
+    expect(meta.get("title")).toBe("OraOne Studio · OraOne");
+    expect(meta.get("description")).toBe("Sign in to OraOne.");
+    expect(meta.get("robots")).toBe("noindex, follow");
+    expect(head?.scripts).toEqual([]);
+    const publicHead = await RootRoute.options.head?.({
+      matches: [{ routeId: "/", status: "success" }],
+    } as never);
+    expect(publicHead?.scripts).toHaveLength(1);
   });
 });

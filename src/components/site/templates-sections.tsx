@@ -66,8 +66,8 @@ export function UseCaseGrid({ items }: { items: UseCase[] }) {
               <img
                 src={photo.src}
                 alt={photo.alt}
-                width={960}
-                height={640}
+                width={photo.width}
+                height={photo.height}
                 loading="lazy"
                 decoding="async"
                 className="aspect-[16/9] w-full bg-muted object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
@@ -99,11 +99,11 @@ export function Faqs({ items }: { items: Faq[] }) {
     <div className="border-t border-border">
       {items.map((item) => (
         <details key={item.q} className="group border-b border-border">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-6 rounded-md py-3 text-[15px] font-semibold leading-snug tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-6 rounded-md py-3 text-[15px] font-semibold leading-snug tracking-tight transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base [&::-webkit-details-marker]:hidden">
             {item.q}
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-xl font-normal leading-none text-muted-foreground transition-transform group-open:rotate-45"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-xl font-normal leading-none text-muted-foreground transition group-hover:border-primary/40 group-hover:text-primary group-open:rotate-45"
             >
               +
             </span>
@@ -127,7 +127,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
     },
     {
       title: "Roadmap — not live yet",
-      note: "Planned — no promised order or dates. WhatsApp and voice need setup and testing; Telugu is experimental.",
+      note: "Coming soon — no promised order or dates. WhatsApp, voice calls and Telugu need setup and testing before release.",
       items: PORTFOLIO.filter((p) => p.status === "planned"),
     },
     {
@@ -150,7 +150,7 @@ export function ProductFamily({ id = "roadmap" }: { id?: string; dark?: boolean 
               What works today — and what is only planned
             </h2>
             <p className={`mt-3 ${TYPE.lead} ${muted}`}>
-              Honest labels, not a sold roadmap. Anything unavailable says so.
+              Anything that is not live yet is labelled Coming soon.
             </p>
           </div>
           <img

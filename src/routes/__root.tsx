@@ -48,16 +48,37 @@ export const Route = createRootRoute({
     // (see pageHead), and this root head deliberately sets no og:url for
     // them to inherit — public leaves supply their own.
     const notFound = matches.some((match) => match.status === "notFound" || match._notFound);
-    const title = notFound ? "Page not found · OraOne" : SITE_TAGLINE;
+    // The signed-in studio is client-rendered (ssr: false on its layout
+    // route), so its leaf head never reaches the server HTML. Without a
+    // private default here, /studio and every studio page would serve the
+    // homepage title and description with no robots tag. Leaf studio heads
+    // still override title/description/robots after client navigation.
+    const privateStudio = matches.some((match) => match.routeId.startsWith("/_authenticated"));
+    const privateArea =
+      privateStudio ||
+      matches.some((match) =>
+        /^\/(app|admin|auth|onboarding|reset-password)(\/|$)/.test(match.routeId),
+      );
+    const title = notFound
+      ? "Page not found · OraOne"
+      : privateStudio
+        ? "OraOne Studio · OraOne"
+        : SITE_TAGLINE;
     const description = notFound
       ? "The page you are looking for does not exist or has been moved."
-      : "OraOne is an AI front desk for Indian small businesses and startups: website chat that answers from your documents, cites sources and captures leads.";
+      : privateStudio
+        ? "Sign in to OraOne."
+        : "OraOne is an AI front desk for Indian small businesses and startups: website chat that answers from your documents, cites sources and captures leads.";
+    const socialDescription =
+      notFound || privateStudio
+        ? description
+        : "An AI front desk for Indian small businesses: answers website visitors from your documents and captures leads into one inbox.";
     return {
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         { title },
-        ...(notFound ? [{ name: "robots", content: "noindex, follow" }] : []),
+        ...(notFound || privateStudio ? [{ name: "robots", content: "noindex, follow" }] : []),
         {
           name: "description",
           content: description,
@@ -67,14 +88,10 @@ export const Route = createRootRoute({
         { property: "og:site_name", content: "OraOne" },
         { property: "og:locale", content: "en_IN" },
         { property: "og:title", content: title },
-        {
-          property: "og:description",
-          content: notFound
-            ? description
-            : "An AI front desk for Indian small businesses: answers website visitors from your documents and captures leads into one inbox.",
-        },
+        { property: "og:description", content: socialDescription },
         { property: "og:type", content: "website" },
         { property: "og:image", content: "https://oraone.in/og-image.png" },
+        { property: "og:image:type", content: "image/png" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         {
@@ -83,12 +100,7 @@ export const Route = createRootRoute({
         },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
-        {
-          name: "twitter:description",
-          content: notFound
-            ? description
-            : "An AI front desk for Indian small businesses: answers website visitors from your documents and captures leads into one inbox.",
-        },
+        { name: "twitter:description", content: socialDescription },
         { name: "twitter:image", content: "https://oraone.in/og-image.png" },
         { name: "twitter:image:alt", content: SITE_TAGLINE },
       ],
@@ -106,58 +118,63 @@ export const Route = createRootRoute({
         { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
         { rel: "manifest", href: "/manifest.webmanifest" },
       ],
-      scripts: [
-        {
-          type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@graph": [
+      // Public structured data belongs on public pages only — never on
+      // sign-in, studio, sample workspace, admin or the 404 page.
+      scripts:
+        notFound || privateArea
+          ? []
+          : [
               {
-                "@type": "Organization",
-                "@id": "https://oraone.in/#organization",
-                name: "OraOne",
-                url: "https://oraone.in/",
-                logo: "https://oraone.in/favicon.svg",
-                email: "founder@oraone.in",
-                areaServed: "IN",
-                knowsLanguage: "en-IN",
-                contactPoint: {
-                  "@type": "ContactPoint",
-                  email: "founder@oraone.in",
-                  contactType: "customer support",
-                },
-              },
-              {
-                "@type": "WebSite",
-                "@id": "https://oraone.in/#website",
-                name: "OraOne",
-                url: "https://oraone.in/",
-                inLanguage: "en-IN",
-                publisher: { "@id": "https://oraone.in/#organization" },
-              },
-              {
-                "@type": "SoftwareApplication",
-                "@id": "https://oraone.in/#software",
-                name: "OraOne",
-                url: "https://oraone.in/",
-                applicationCategory: "BusinessApplication",
-                operatingSystem: "Web",
-                inLanguage: "en-IN",
-                description:
-                  "AI front desk for Indian small businesses and startups: website chat that answers from your own documents, cites its sources and captures leads into one team inbox. WhatsApp and voice are roadmap.",
-                offers: {
-                  "@type": "Offer",
-                  price: "0",
-                  priceCurrency: "INR",
-                  description:
-                    "Free beta. No payment details collected; paid pricing not yet announced.",
-                },
-                publisher: { "@id": "https://oraone.in/#organization" },
+                type: "application/ld+json",
+                children: JSON.stringify({
+                  "@context": "https://schema.org",
+                  "@graph": [
+                    {
+                      "@type": "Organization",
+                      "@id": "https://oraone.in/#organization",
+                      name: "OraOne",
+                      url: "https://oraone.in/",
+                      logo: "https://oraone.in/favicon.svg",
+                      email: "founder@oraone.in",
+                      areaServed: "IN",
+                      knowsLanguage: "en-IN",
+                      contactPoint: {
+                        "@type": "ContactPoint",
+                        email: "founder@oraone.in",
+                        contactType: "customer support",
+                      },
+                    },
+                    {
+                      "@type": "WebSite",
+                      "@id": "https://oraone.in/#website",
+                      name: "OraOne",
+                      url: "https://oraone.in/",
+                      inLanguage: "en-IN",
+                      publisher: { "@id": "https://oraone.in/#organization" },
+                    },
+                    {
+                      "@type": "SoftwareApplication",
+                      "@id": "https://oraone.in/#software",
+                      name: "OraOne",
+                      url: "https://oraone.in/",
+                      applicationCategory: "BusinessApplication",
+                      operatingSystem: "Web",
+                      inLanguage: "en-IN",
+                      description:
+                        "AI front desk for Indian small businesses and startups: website chat that answers from your own documents, cites its sources and captures leads into one team inbox. WhatsApp and voice are roadmap.",
+                      offers: {
+                        "@type": "Offer",
+                        price: "0",
+                        priceCurrency: "INR",
+                        description:
+                          "Free beta. No payment details collected; paid pricing not yet announced.",
+                      },
+                      publisher: { "@id": "https://oraone.in/#organization" },
+                    },
+                  ],
+                }),
               },
             ],
-          }),
-        },
-      ],
     };
   },
   shellComponent: RootShell,

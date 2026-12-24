@@ -8,7 +8,7 @@ describe("public CTA copy", () => {
   it("offers get-started sign-up", () => {
     expect(PRIMARY_CTA).toEqual({ label: "Get started", to: "/auth/sign-up" });
     expect(SECONDARY_CTA.label.toLowerCase()).toContain("sample");
-    expect(SIGN_IN_CTA).toEqual({ label: "Login", to: "/auth/sign-in" });
+    expect(SIGN_IN_CTA).toEqual({ label: "Sign in", to: "/auth/sign-in" });
   });
 
   it("keeps every page CTA consistent with the sign-up action", () => {

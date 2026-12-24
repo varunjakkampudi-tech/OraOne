@@ -295,7 +295,7 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
               <dt>Assistant</dt>
               <dd>{name}</dd>
               <dt>Knowledge</dt>
-              <dd>{assistant.sources} sample sources</dd>
+              <dd>{assistant.sources} sources</dd>
               <dt>Model</dt>
               <dd>Not connected</dd>
             </dl>
@@ -425,9 +425,9 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
           </div>
           <div className="table-row">
             <strong>Draft version</strong>
-            <span>Sample assistant configuration</span>
+            <span>Assistant configuration</span>
             <span className="status-pill planned">Not published</span>
-            <span>Sample record</span>
+            <span>—</span>
           </div>
         </div>
       </>
@@ -442,7 +442,7 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
           </span>
           <div>
             <h2>{name}</h2>
-            <p>Website assistant · Sample configuration</p>
+            <p>Website assistant</p>
           </div>
         </div>
         <label>

@@ -88,8 +88,8 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
               <img
                 src={LANDING_PHOTOS.cafe.src}
                 alt={LANDING_PHOTOS.cafe.alt}
-                width={960}
-                height={640}
+                width={LANDING_PHOTOS.cafe.width}
+                height={LANDING_PHOTOS.cafe.height}
                 loading="lazy"
                 decoding="async"
                 className="aspect-[16/9] w-full bg-muted object-cover"

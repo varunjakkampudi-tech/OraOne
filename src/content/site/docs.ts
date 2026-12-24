@@ -12,7 +12,7 @@ export const docsPages: SitePage[] = [
     cards: [
       {
         title: "Quick start",
-        text: "From requesting access to a live chat on your site.",
+        text: "From sign-up to a live chat on your site.",
         to: "/docs/getting-started",
       },
       {
@@ -39,7 +39,7 @@ export const docsPages: SitePage[] = [
     path: "/docs/getting-started",
     title: "Quick start | OraOne docs",
     group: "Get started",
-    lead: "Sign up free. In one short sitting you can test an assistant and put it on your site.",
+    lead: "Sign up free, test an assistant with your documents, then put it on your site.",
     sections: [
       {
         heading: "1. Sign in",
@@ -229,7 +229,7 @@ export const docsPages: SitePage[] = [
     cards: [
       {
         title: "Quick start",
-        text: "Set up an assistant in one short sitting.",
+        text: "Set up an assistant step by step.",
         to: "/docs/getting-started",
       },
       {

@@ -22,8 +22,8 @@ export function HeroVisual() {
         <img
           src={photo.src}
           alt={photo.alt}
-          width={960}
-          height={640}
+          width={photo.width}
+          height={photo.height}
           loading="eager"
           fetchPriority="high"
           decoding="async"

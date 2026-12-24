@@ -22,6 +22,7 @@ export const legalPages: SitePage[] = [
           "Business content: assistant instructions, uploaded documents and the conversations your assistants have.",
           "Visitor data from your website: the messages visitors send, the domain they used and details they choose to leave.",
           "Technical data: request logs and security events needed to run and protect the service.",
+          "Messages and updates: details you send through contact forms, and the email address you confirm for OraOne updates (such as pricing launch news) until you unsubscribe.",
         ],
       },
       {
@@ -180,7 +181,7 @@ export const legalPages: SitePage[] = [
     sections: [
       {
         heading: "Current position",
-        body: ["No payment details are collected and no charges are made during free access."],
+        body: ["No payment details are collected and no charges are made during the free beta."],
       },
       {
         heading: "Before paid plans",

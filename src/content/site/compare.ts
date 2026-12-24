@@ -73,5 +73,5 @@ export const SWITCHING_CHECKLIST = [
   "Remove outdated prices, offers and answers before adding documents to OraOne.",
   "Test with the 20 questions customers ask most, including questions OraOne should not answer.",
   "Check that every answer cites the right source and that complex enquiries reach your team.",
-  "Add the OraOne widget, keep the old tool available during the trial, then switch fully when ready.",
+  "Add the OraOne widget, keep the old tool available while you test in free beta, then switch fully when ready.",
 ] as const;

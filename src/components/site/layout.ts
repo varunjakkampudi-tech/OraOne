@@ -48,7 +48,7 @@ export const TYPE = {
  */
 export const PRIMARY_CTA = { label: "Get started", to: "/auth/sign-up" } as const;
 export const SECONDARY_CTA = { label: "View sample demo", to: "/demo" } as const;
-export const SIGN_IN_CTA = { label: "Login", to: "/auth/sign-in" } as const;
+export const SIGN_IN_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
 
 /**
  * founder@oraone.in is the only confirmed, monitored mailbox. Support, privacy

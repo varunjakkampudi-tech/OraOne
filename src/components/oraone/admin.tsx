@@ -222,7 +222,7 @@ export function AdminPage({
             />
           ) : ["billing", "subscriptions"].includes(slug) ? (
             <section className="admin-section">
-              <h2>Billing is off during Early Access</h2>
+              <h2>Billing is off during the free beta</h2>
               <p>
                 No cards, prices or invoices are active today. Plans are organised by features only,
                 and no payment method is required. Actual consumption requires authorized metering.
@@ -266,11 +266,11 @@ function adminDescription(slug: string, detail: boolean, verified: boolean): str
     organizations: "Local businesses using OraOne.",
     users: "Owners and team members across workspaces.",
     products: "Manage live and roadmap front desk channels.",
-    beta: "Approve local businesses for early access.",
+    beta: "Beta feature flags for organisations and testers. Sign-up is open — there is no approval queue.",
     entitlements: "What each workspace can use today.",
     "feature-flags": "Platform-wide toggles and rollouts.",
-    billing: "Early Access — billing is off at launch.",
-    subscriptions: "Early access workspaces (no amounts).",
+    billing: "Free beta — billing is off.",
+    subscriptions: "Free-beta workspaces (no amounts).",
     usage: "Sample website chat and lead activity by workspace.",
     support: "Active requests from local business workspaces.",
     errors: "Recent workspace and channel issues.",

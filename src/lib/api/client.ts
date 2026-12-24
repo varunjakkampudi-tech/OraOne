@@ -42,6 +42,7 @@ const NO_REFRESH_PATHS = [
   "/auth/refresh",
   "/auth/logout",
   "/contact",
+  "/newsletter",
 ];
 
 let refreshInFlight: Promise<boolean> | null = null;

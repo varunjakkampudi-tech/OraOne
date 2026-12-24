@@ -133,7 +133,7 @@ export function AssistantSettings({
           <p className="text-sm text-muted-foreground" role="status">
             {modelsError
               ? `${modelsError} The current model is shown and will not be changed.`
-              : "Loading the models your plan can use…"}
+              : "Loading available models…"}
           </p>
         </>
       )}

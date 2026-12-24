@@ -10,13 +10,13 @@ const AdminBetaPanel = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin/beta")({
-  head: () => pageHead("Beta Access Queue · Admin", "/admin/beta"),
+  head: () => pageHead("Beta Feature Flags · Admin", "/admin/beta"),
   component: Page,
 });
 function Page() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AdminPage title="Beta Access Queue" pagePath="/admin/beta">
+      <AdminPage title="Beta Feature Flags" pagePath="/admin/beta">
         <Suspense fallback={<RouteLoader />}>
           <AdminBetaPanel />
         </Suspense>

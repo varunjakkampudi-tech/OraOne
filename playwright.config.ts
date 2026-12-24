@@ -24,6 +24,7 @@ export default defineConfig({
     "install.spec.ts",
     "auth.spec.ts",
     "route-health.spec.ts",
+    "key-routes.spec.ts",
     "visual.spec.ts",
     "visual-admin-states.spec.ts",
     "accessibility.spec.ts",

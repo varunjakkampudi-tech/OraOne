@@ -284,11 +284,7 @@ export function RetentionSection({
           )}
         </div>
 
-        <div
-          className="mt-4 grid max-w-md grid-cols-8 gap-1.5 sm:gap-2"
-          role="tablist"
-          aria-label="Customer groups"
-        >
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Customer groups">
           {SEGMENT_TABS.map((tab) => {
             const active = segment === tab.key;
             const count = counts ? counts[tab.key] : null;
@@ -299,7 +295,7 @@ export function RetentionSection({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSegment(tab.key)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54] ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54] ${
                   active
                     ? "border-[#0F5C54] bg-[#0F5C54] text-white"
                     : "border-[#E7E0D4] bg-white text-[#1C2420] hover:bg-[#FAF7F2]"

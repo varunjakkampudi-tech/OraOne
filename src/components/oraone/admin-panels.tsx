@@ -508,7 +508,7 @@ export function AdminSettings() {
         {[
           "Operator alerts",
           "Time zone: Asia / Kolkata (UTC +05:30)",
-          "Early access billing: Off",
+          "Free-beta billing: Off",
           "Passwordless email code sign-in",
           "Extra verification on new browsers",
           "Strict workspace isolation",
