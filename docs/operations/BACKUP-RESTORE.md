@@ -260,7 +260,7 @@ Dated results. Each entry says what was run and what it does not prove.
   against the production backup (see the owner blocker list).
 - **Migration rollback is not proven for the current schema.** The October
   rehearsal below covered migrations up to 0063; the chain has since moved on
-  (head `0088_document_chunks_org_not_null` at the time of writing — always confirm with
+  (head `0088_chunks_org_not_null` at the time of writing — always confirm with
   `alembic heads`). No down-migration of the current head has been exercised
   against a restored database, so a release that includes a migration can
   only be rolled back by restoring a backup.

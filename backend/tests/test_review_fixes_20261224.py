@@ -24,8 +24,8 @@ def _load_migration(name: str):
 
 
 def test_migration_0088_backfills_then_tightens_document_chunks_org() -> None:
-    migration = _load_migration("20261224_0088_document_chunks_org_not_null.py")
-    assert migration.revision == "0088_document_chunks_org_not_null"
+    migration = _load_migration("20261224_0088_chunks_org_not_null.py")
+    assert migration.revision == "0088_chunks_org_not_null"
     assert migration.down_revision == "0087_booking_notification_log"
     # Both parents are backfilled before orphans are deleted, and the
     # delete only removes rows that are still unreachable.
@@ -33,14 +33,48 @@ def test_migration_0088_backfills_then_tightens_document_chunks_org() -> None:
     assert "FROM public.website_pages" in migration.BACKFILL_FROM_WEBSITES
     assert "organization_id IS NULL" in migration.DELETE_ORPHANS
     source = (
-        BACKEND
-        / "alembic"
-        / "versions"
-        / "20261224_0088_document_chunks_org_not_null.py"
+        BACKEND / "alembic" / "versions" / "20261224_0088_chunks_org_not_null.py"
     ).read_text()
     upgrade = source.split("def upgrade()")[1].split("def downgrade()")[0]
     assert upgrade.index("BACKFILL_FROM_DOCUMENTS") < upgrade.index("DELETE_ORPHANS")
     assert upgrade.index("DELETE_ORPHANS") < upgrade.index("nullable=False")
+
+
+def test_every_migration_revision_id_fits_alembic_version_column() -> None:
+    # alembic_version.version_num is VARCHAR(32): a longer revision id
+    # fails the upgrade when Alembic writes the version row (the first
+    # 0088 id was 33 characters and failed CI exactly that way).
+    import ast
+
+    versions = BACKEND / "alembic" / "versions"
+    for path in sorted(versions.glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for node in tree.body:
+            target = None
+            if isinstance(node, ast.AnnAssign):
+                target = node.target
+            elif isinstance(node, ast.Assign) and node.targets:
+                target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id == "revision":
+                revision = ast.literal_eval(node.value)
+                assert len(revision) <= 32, f"{path.name}: {revision!r} over 32 chars"
+
+
+def test_migration_0088_orphan_report_is_a_read_only_dry_run() -> None:
+    migration = _load_migration("20261224_0088_chunks_org_not_null.py")
+    import re
+
+    report = migration.ORPHAN_REPORT_SQL.strip().upper()
+    assert report.startswith("SELECT")
+    for keyword in ("UPDATE", "DELETE", "INSERT", "ALTER", "DROP"):
+        assert not re.search(rf"\b{keyword}\b", report)
+    for column in (
+        "null_organization_chunks",
+        "backfill_from_documents",
+        "backfill_from_websites",
+        "orphans_to_delete",
+    ):
+        assert column in migration.ORPHAN_REPORT_SQL
 
 
 def test_document_chunk_model_org_is_not_null() -> None:
