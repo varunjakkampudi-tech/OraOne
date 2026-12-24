@@ -31,7 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import redact_email, scrub_text
 from app.database.models.escalation import Escalation, EscalationStatus, NotifyStatus
-from app.services import email_service, notifications
+from app.database.models.webhook import WebhookEventType
+from app.services import email_service, notifications, webhook_outbox
 from app.services.visitor_service import normalize_email, normalize_phone
 
 log = logging.getLogger("app.escalations")
@@ -158,6 +159,7 @@ async def create_escalation_outcome(
     if conversation_id is None and session_key is None:
         session.add(row)
         await session.flush()
+        _enqueue_escalation(session, row)
         log.info("escalation_created id=%s channel=%s", row.id, row.channel)
         return row, True
     try:
@@ -179,8 +181,39 @@ async def create_escalation_outcome(
             _refresh(winner, question=question, name=name, email=email, phone=phone),
             False,
         )
+    # Outside the savepoint: only the request that actually created the
+    # row emits, in the caller's transaction. Refreshes of an existing
+    # open escalation (above) never emit.
+    _enqueue_escalation(session, row)
     log.info("escalation_created id=%s channel=%s", row.id, row.channel)
     return row, True
+
+
+def _enqueue_escalation(session: AsyncSession, row: Escalation) -> None:
+    """Queue ``widget.escalation`` for a newly created escalation.
+
+    Ids, channel and status only — never the question or the visitor's
+    contact details. ``channel`` lets receivers filter widget handoffs
+    from other channels.
+    """
+    webhook_outbox.enqueue(
+        session,
+        organization_id=row.organization_id,
+        event=WebhookEventType.WIDGET_ESCALATION,
+        data={
+            "escalation_id": str(row.id),
+            "project_id": str(row.project_id),
+            "conversation_id": (
+                str(row.conversation_id) if row.conversation_id else None
+            ),
+            "widget_session_id": (
+                str(row.widget_session_id) if row.widget_session_id else None
+            ),
+            "channel": row.channel,
+            "status": row.status,
+            "has_contact": bool(row.has_contact),
+        },
+    )
 
 
 async def _open_for_widget_session(

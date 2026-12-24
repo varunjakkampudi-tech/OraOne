@@ -16,12 +16,13 @@ from app.database.models.document import (
     DocumentStatus,
 )
 from app.database.models.document_chunk import DocumentChunk
+from app.database.models.webhook import WebhookEventType
 from app.database.session import (
     AsyncSessionLocal,
     init_engine,
 )
 from app.providers.embeddings import get_embedding_provider
-from app.services import storage
+from app.services import storage, webhook_outbox
 from app.database.rls import service_session
 
 from app.services.document_processing.extraction import (
@@ -175,6 +176,25 @@ async def _run_pipeline(session: AsyncSession, document_id: uuid.UUID) -> None:
 
         doc.status = DocumentStatus.processed
         doc.processing_completed_at = datetime.now(timezone.utc)
+        # Queue document.processed in this session so it commits (or
+        # rolls back) together with the processed status and chunks.
+        # Fires on every successful (re)processing; failures fire nothing.
+        webhook_outbox.enqueue(
+            session,
+            organization_id=doc.organization_id,
+            event=WebhookEventType.DOCUMENT_PROCESSED,
+            data={
+                "document_id": str(doc.id) if doc.id is not None else None,
+                "knowledge_base_id": (
+                    str(doc.knowledge_base_id)
+                    if doc.knowledge_base_id is not None
+                    else None
+                ),
+                "status": DocumentStatus.processed.value,
+                "source": doc.source,
+                "chunk_count": len(chunks),
+            },
+        )
         await session.commit()
 
         embedded = sum(1 for e in embeddings if e is not None)

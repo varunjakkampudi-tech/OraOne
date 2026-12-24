@@ -5,6 +5,35 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### All eleven webhook events now fire (24 December 2026)
+
+- Subscribed webhook endpoints now receive every event in the catalogue,
+  queued in the same transaction as the change it describes and carrying
+  ids, source, status and counts only — no contact details or message
+  text: `lead.generated` when a new lead is captured (chat, widget,
+  omnichannel or manual entry; bulk contact imports do not fire per row),
+  `conversation.finished` when a conversation is closed,
+  `document.uploaded` for new documents and new versions (including
+  website and text sources), `document.processed` when processing
+  completes, `workflow.finished` when a run completes, fails or is
+  cancelled, `website.crawled` when a crawl completes, `widget.installed`
+  when a widget is published, `widget.escalation` on a new human handoff,
+  and `integration.synced` when a sync completes — alongside the existing
+  `conversation.created` and `message.created`. Each fires once, on the
+  state transition.
+- The public webhooks guide now lists all eleven events, documents the
+  `X-OraOne-Event`, `X-OraOne-Delivery` and `X-OraOne-Signature` headers
+  with signature verification steps, and describes delivery retries
+  accurately (up to five rounds with growing delays, at-least-once).
+  Product documentation no longer says only two events are emitted, and
+  the studio integration guide's signature description now matches the
+  actual signing scheme.
+- The pricing updates band now states plainly that no launch date has
+  been announced.
+- Tests now pin the sitemap to the route manifest exactly (no stale or
+  duplicate entries, canonical domain only) and check robots.txt against
+  the private areas.
+
 ### Webhook outbox drills (24 December 2026)
 
 - Webhook delivery hardening: dead-lettered rows are now terminal-stamped

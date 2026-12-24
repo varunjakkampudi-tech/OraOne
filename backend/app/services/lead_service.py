@@ -21,7 +21,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.lead import Lead, LeadStatus, LeadTemperature
-from app.services import workflow_triggers
+from app.database.models.webhook import WebhookEventType
+from app.services import webhook_outbox, workflow_triggers
 
 
 # Intent keywords that signal buying interest → boost the score.
@@ -190,6 +191,31 @@ def _build_lead(
     )
 
 
+def _enqueue_lead_generated(session: AsyncSession, lead: Lead) -> None:
+    """Queue ``lead.generated`` in the caller's transaction.
+
+    Fires only for a genuinely new lead row (``create_lead`` and the
+    winning insert in ``_insert_or_winner``); enriching an existing lead
+    never re-fires, and a lost dedupe race fires only on the winner.
+    Bulk contact imports deliberately do not fire per row — see
+    ``lead_import_service.save_valid_rows``. The payload carries ids,
+    source and status only: no name, email, phone or message text.
+    """
+    webhook_outbox.enqueue(
+        session,
+        organization_id=lead.organization_id,
+        event=WebhookEventType.LEAD_GENERATED,
+        data={
+            "lead_id": str(lead.id) if lead.id is not None else None,
+            "conversation_id": (
+                str(lead.conversation_id) if lead.conversation_id is not None else None
+            ),
+            "source": lead.source,
+            "status": lead.status.value if lead.status is not None else None,
+        },
+    )
+
+
 async def create_lead(
     session: AsyncSession,
     *,
@@ -231,6 +257,7 @@ async def create_lead(
     )
     session.add(lead)
     await session.flush()
+    _enqueue_lead_generated(session, lead)
     await workflow_triggers.fire_lead_created(session, lead)
     return lead
 
@@ -341,6 +368,7 @@ async def _insert_or_winner(session: AsyncSession, lead: Lead, find_winner):
         if winner is None:
             raise
         return winner, False
+    _enqueue_lead_generated(session, lead)
     await workflow_triggers.fire_lead_created(session, lead)
     return lead, True
 

@@ -62,8 +62,10 @@ from app.services.workflow.common import (
     lead_lookup_stmt,
 )
 from app.services.workflow.outbound import _step_send_message, ensure_default_senders
-from app.services.workflow.webhook import _step_webhook
+from app.database.models.webhook import WebhookEventType
 from app.database.rls import service_session, stamp_org_context
+from app.services import webhook_outbox
+from app.services.workflow.webhook import _step_webhook
 
 log = logging.getLogger("app.workflow")
 
@@ -128,9 +130,11 @@ async def _start(session: AsyncSession, run_id: uuid.UUID) -> None:
         run.trigger == WorkflowTrigger.event
         and workflow.status != WorkflowStatus.active
     ):
+        prior_status = run.status
         run.status = RunStatus.cancelled
         run.error_message = "The workflow was paused before this event ran."
         run.finished_at = _utcnow()
+        _enqueue_run_finished(session, run, prior_status=prior_status)
         await session.commit()
         return
 
@@ -178,6 +182,7 @@ async def _resume(
             "text": "Rejected by reviewer.",
         }
         astep.finished_at = _utcnow()
+        prior_status = run.status
         run.status = RunStatus.cancelled
         run.error_message = (
             "Rejected at approval step." + (f" {note}" if note else "")
@@ -185,6 +190,7 @@ async def _resume(
         run.finished_at = _utcnow()
         workflow.run_count += 1
         workflow.last_run_at = run.finished_at
+        _enqueue_run_finished(session, run, prior_status=prior_status)
         await session.commit()
         _audit_run(workflow, run)
         return
@@ -322,6 +328,7 @@ async def _finalize(
     failed: bool,
     error: Optional[str],
 ) -> None:
+    prior_status = run.status
     run.status = RunStatus.failed if failed else RunStatus.completed
     run.error_message = error
     run.output = _safe_json(context)
@@ -331,6 +338,7 @@ async def _finalize(
     workflow.last_run_at = run.finished_at
     if not failed:
         workflow.success_count += 1
+    _enqueue_run_finished(session, run, prior_status=prior_status)
     await session.commit()
     _audit_run(workflow, run)
 
@@ -355,15 +363,49 @@ def _audit_run(
     )
 
 
+_TERMINAL_RUN_STATUSES = frozenset(
+    {RunStatus.completed, RunStatus.failed, RunStatus.cancelled}
+)
+
+
+def _enqueue_run_finished(
+    session: AsyncSession, run: WorkflowRun, *, prior_status: RunStatus
+) -> None:
+    """Queue ``workflow.finished`` in the caller's transaction.
+
+    Fires once, on the transition into a terminal state (completed,
+    failed or cancelled — the payload ``status`` says which), never on
+    a step and never again for a run that was already terminal.
+    """
+    if prior_status in _TERMINAL_RUN_STATUSES:
+        return
+    webhook_outbox.enqueue(
+        session,
+        organization_id=run.organization_id,
+        event=WebhookEventType.WORKFLOW_FINISHED,
+        data={
+            "workflow_id": str(run.workflow_id),
+            "run_id": str(run.id),
+            "status": run.status.value,
+            "steps_completed": run.steps_completed,
+            "steps_total": run.steps_total,
+        },
+    )
+
+
 async def _mark_run_failed(
     session: AsyncSession, run_id: uuid.UUID, message: str
 ) -> None:
     run = await session.get(WorkflowRun, run_id)
-    if run is None:
+    if run is None or run.status in _TERMINAL_RUN_STATUSES:
+        # Already finished (e.g. the crash came after the terminal
+        # commit): keep the recorded outcome and do not fire twice.
         return
+    prior_status = run.status
     run.status = RunStatus.failed
     run.error_message = message[:2000]
     run.finished_at = _utcnow()
+    _enqueue_run_finished(session, run, prior_status=prior_status)
     await session.commit()
 
 

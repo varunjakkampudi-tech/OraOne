@@ -583,6 +583,11 @@ async def save_valid_rows(
         )
     session.add_all(leads)
     await session.flush()
+    # No per-row ``lead.generated`` webhook for a bulk import: these are
+    # existing contacts being loaded (up to MAX_DATA_ROWS at once), not
+    # leads captured through chat or the widget, and one delivery per row
+    # would flood subscribed endpoints. Live capture paths fire it from
+    # lead_service instead.
     for lead in leads:
         await workflow_triggers.fire_lead_created(session, lead)
     return upload_id, len(leads)

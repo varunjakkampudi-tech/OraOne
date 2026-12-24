@@ -44,7 +44,7 @@ from app.schemas.channels import (
     VerificationCodeIn,
 )
 from app.middleware.project_context import ProjectContext, get_current_project
-from app.services import channels_service
+from app.services import channels_service, widget_service
 from app.services.audit import audit
 from app.services.channels import binding_secrets
 
@@ -373,11 +373,17 @@ async def publish_deploy(
         project_id=pctx.project_id,
     )
     widget = await channels_service.ensure_widget(session, agent)
+    prior_status = widget.status
     if payload.publish:
         widget.status = WidgetStatus.published
         widget.published_at = channels_service.now_utc()
         # Make sure the embeddable channels are on when going live.
+        # The widget is already published here, so update_channel does
+        # not emit widget.installed again; this endpoint emits it below.
         await channels_service.update_channel(session, agent, "widget", enabled=True)
+        widget_service.enqueue_widget_installed(
+            session, widget, prior_status=prior_status
+        )
     else:
         widget.status = WidgetStatus.paused
     audit(

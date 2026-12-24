@@ -229,7 +229,7 @@ def dashboard(monkeypatch):
         role="owner",
         org=ORG,
         widget=None,
-        session=SimpleNamespace(commit=_async, refresh=_async),
+        session=SimpleNamespace(commit=_async, refresh=_async, add=lambda row: None),
     )
 
     async def _org():

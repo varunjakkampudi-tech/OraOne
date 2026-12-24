@@ -218,8 +218,9 @@ function PricingNotifyBand() {
             </p>
             <h2 className={`mt-3 ${TYPE.subTitle}`}>Get notified when pricing launches</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              Paid plans are not yet available. Join the OraOne updates list and we will email
-              launch plan details — no spam, no payment details.
+              Paid plans are not yet available and no launch date has been announced. Join the
+              OraOne updates list to be emailed the plan details when pricing is announced — no
+              spam, no payment details.
             </p>
           </div>
           <form
