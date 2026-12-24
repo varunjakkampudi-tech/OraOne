@@ -170,14 +170,14 @@ export function HomePage() {
               },
               {
                 title: "Retail & Boutiques",
-                text: "Answer stock and price questions instantly.",
+                text: "Answer stock and price questions from your price list.",
                 img: LANDING_PHOTOS.retail.src,
                 alt: LANDING_PHOTOS.retail.alt,
                 to: "/solutions/lead-generation",
               },
               {
                 title: "Home Services",
-                text: "Capture every repair lead, day or night.",
+                text: "Capture repair enquiries, day or night.",
                 img: LANDING_PHOTOS.homeServices.src,
                 alt: LANDING_PHOTOS.homeServices.alt,
                 to: "/solutions/sales",
@@ -262,7 +262,7 @@ export function HomePage() {
                   {
                     name: "Priya Sharma",
                     meta: "Website chat · 2m ago",
-                    text: "Booked haircut & blow-dry for tomorrow, 11:30 AM.",
+                    text: "Asked to book a haircut & blow-dry tomorrow, 11:30 AM — awaiting your confirmation.",
                     chip: "Today",
                   },
                   {
@@ -274,7 +274,7 @@ export function HomePage() {
                   {
                     name: "Ananya Rao",
                     meta: "Website chat · 28m ago",
-                    text: "Confirmed dental check-up visit for today, 5:00 PM.",
+                    text: "Asked for a dental check-up today, 5:00 PM — awaiting your confirmation.",
                     chip: "Today",
                   },
                 ].map((row) => (
@@ -476,6 +476,17 @@ export function HomePage() {
 }
 
 export const Route = createFileRoute("/")({
-  head: () => pageHead(SITE_TAGLINE, "/"),
+  head: () => {
+    const head = pageHead(SITE_TAGLINE, "/");
+    return {
+      ...head,
+      // The hero photo is the LCP element; preload it alongside the
+      // fetchPriority="high" <img> so it starts before body parsing.
+      links: [
+        ...head.links,
+        { rel: "preload", href: LANDING_PHOTOS.hero.src, as: "image", fetchPriority: "high" },
+      ],
+    };
+  },
   component: HomePage,
 });

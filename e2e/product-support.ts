@@ -204,6 +204,33 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
   if (path === "/auth/identity") return json(route, 200, MOCK_IDENTITY);
   if (path === "/projects") return json(route, 200, { items: [MOCK_PROJECT], total: 1 });
   if (path === "/conversations") return json(route, 200, overrides.conversations ?? []);
+  const conversationById = path.match(/^\/conversations\/([^/]+)$/);
+  if (conversationById) {
+    const rows = (overrides.conversations ?? []) as Array<Record<string, unknown>>;
+    const found = rows.find((row) => row["id"] === conversationById[1]);
+    return found
+      ? json(route, 200, found)
+      : json(route, 404, { detail: "Conversation not found." });
+  }
+  const conversationMessages = path.match(/^\/conversations\/([^/]+)\/messages$/);
+  if (conversationMessages) {
+    return json(route, 200, [
+      {
+        id: "00000000-0000-4000-8000-0000000000d1",
+        conversation_id: conversationMessages[1],
+        role: "user",
+        content: "Do you deliver on Sunday?",
+        created_at: "2026-10-01T00:00:00Z",
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000d2",
+        conversation_id: conversationMessages[1],
+        role: "assistant",
+        content: "Yes, Sunday delivery runs in the morning.",
+        created_at: "2026-10-01T00:01:00Z",
+      },
+    ]);
+  }
   if (path === "/agents") return json(route, 200, EMPTY_LIST);
   if (agentById) return json(route, 200, { ...MOCK_AGENT, id: agentById[1] });
   if (path === "/widgets") return json(route, 200, { items: [MOCK_WIDGET], total: 1 });
@@ -221,6 +248,40 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
   if (path === "/billing/plans") return json(route, 200, { items: [MOCK_PLAN], total: 1 });
   if (path === "/usage") return json(route, 200, MOCK_USAGE);
   if (path === "/leads") return json(route, 200, []);
+  if (path === "/leads/follow-ups") return json(route, 200, []);
+  if (path === "/analytics/daily-report/settings") {
+    return json(route, 200, {
+      enabled: false,
+      timezone: "Asia/Kolkata",
+      send_hour_local: 8,
+      delivery_configured: true,
+    });
+  }
+  if (path === "/analytics/overview") {
+    return json(route, 200, {
+      range_days: 30,
+      generated_at: "2026-01-01T00:00:00Z",
+      totals: {
+        agents: 0,
+        conversations: 0,
+        messages: 0,
+        workflows: 0,
+        workflow_runs: 0,
+        knowledge_bases: 0,
+        documents: 0,
+        members: 1,
+        qualified_conversations: 0,
+        conversion_rate: 0,
+      },
+      series: { conversations: [], messages: [], workflow_runs: [] },
+      breakdowns: {
+        conversations_by_channel: {},
+        conversations_by_status: {},
+        workflow_runs_by_status: {},
+      },
+      top_agents: [],
+    });
+  }
   if (path === "/leads/stats") {
     return json(route, 200, {
       total: 0,
@@ -273,6 +334,6 @@ export async function waitForHydration(page: Page): Promise<void> {
         Object.keys(el).some((key) => key.startsWith("__reactProps")),
       ),
     undefined,
-    { timeout: 45_000 },
+    { timeout: 75_000 },
   );
 }

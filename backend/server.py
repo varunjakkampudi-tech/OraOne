@@ -348,6 +348,10 @@ from app.api.escalations import router as escalations_router  # noqa: E402
 
 app.include_router(leads_router)
 app.include_router(escalations_router)
+# Booking requests — visitor capture via the widget, team confirms here
+from app.api.booking_requests import router as booking_requests_router  # noqa: E402
+
+app.include_router(booking_requests_router)
 from app.api.inbox import router as inbox_router  # noqa: E402
 
 app.include_router(inbox_router)

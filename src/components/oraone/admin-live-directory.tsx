@@ -133,6 +133,8 @@ const SUPPORT_TYPES = [
  * team's mailbox (the mailto link), and no ticket state is invented here.
  */
 export function AdminLiveSupport() {
+  const [copiedId, setCopiedId] = useState("");
+  const [copyFailedId, setCopyFailedId] = useState("");
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
@@ -223,9 +225,43 @@ export function AdminLiveSupport() {
                 s.type,
                 s.company ? `${s.name} (${s.email}, ${s.company})` : `${s.name} (${s.email})`,
                 s.message,
-                <a key="reply" href={`mailto:${s.email}`}>
-                  Reply by email
-                </a>,
+                <span key="reply" className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`mailto:${s.email}`}
+                    className="inline-flex min-h-11 items-center underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Reply by email
+                  </a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11"
+                    aria-label={`Copy email address for ${s.name}`}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(s.email);
+                        setCopiedId(s.id);
+                        setCopyFailedId("");
+                      } catch {
+                        setCopiedId("");
+                        setCopyFailedId(s.id);
+                      }
+                    }}
+                  >
+                    Copy email
+                  </Button>
+                  {copiedId === s.id && (
+                    <span role="status" className="text-sm">
+                      Email copied.
+                    </span>
+                  )}
+                  {copyFailedId === s.id && (
+                    <span role="status" className="text-sm">
+                      Copy failed — the address is in the From column.
+                    </span>
+                  )}
+                </span>,
               ],
             }))}
           />

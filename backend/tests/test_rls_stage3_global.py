@@ -27,6 +27,9 @@ VERSIONS = BACKEND / "alembic" / "versions"
 STAGE1_PATH = VERSIONS / "20261219_0078_rls_stage01.py"
 STAGE2_PATH = VERSIONS / "20261219_0079_rls_stage2.py"
 STAGE3_PATH = VERSIONS / "20261220_0080_rls_stage3_global.py"
+# Tenant tables created after the RLS stages carry the same policy in
+# their own migration; each such migration names them in TENANT_TABLES.
+LATER_TENANT_MIGRATIONS = (VERSIONS / "20261223_0085_booking_requests.py",)
 
 EXPECTED_TABLES = {
     "admin_config_drafts",
@@ -75,11 +78,15 @@ def test_every_orm_table_now_carries_a_policy_exactly_once():
     core = set(stage1.CORE_TENANT_TABLES)
     tenant = set(stage2.stage2_tables())
     global_tables = set(stage3.stage3_tables())
+    later: set[str] = set()
+    for path in LATER_TENANT_MIGRATIONS:
+        later |= set(_load(path, path.stem).TENANT_TABLES)
     assert global_tables == EXPECTED_TABLES
     assert not (core & tenant)
     assert not (core & global_tables)
     assert not (tenant & global_tables)
-    assert core | tenant | global_tables == set(_all_orm_tables())
+    assert not (later & (core | tenant | global_tables))
+    assert core | tenant | global_tables | later == set(_all_orm_tables())
 
 
 def test_global_tables_have_no_org_column_to_scope_by():

@@ -35,7 +35,10 @@ class NewsletterSubscriber(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     confirmed — never treated as subscribed), ``confirmed`` (confirmation
     link opened), or ``unsubscribed``. Only SHA-256 hashes of the
     confirmation/unsubscribe tokens are stored; see
-    ``app/services/newsletter.py``.
+    ``app/services/newsletter.py``. ``confirmation_email_sent_at`` is the
+    per-address resend-cooldown claim for the current pending cycle:
+    stamped when the cycle starts, cleared if the provider refuses the
+    confirmation email.
     """
 
     __tablename__ = "newsletter_subscribers"
@@ -58,4 +61,7 @@ class NewsletterSubscriber(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     unsubscribe_token_hash: Mapped[Optional[str]] = mapped_column(
         String(64), index=True
+    )
+    confirmation_email_sent_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
     )

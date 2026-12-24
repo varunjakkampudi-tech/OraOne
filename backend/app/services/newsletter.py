@@ -16,6 +16,15 @@ stays valid for the current subscription cycle so the link in the
 confirmation email keeps working after confirming; a new subscribe cycle
 rotates it, which retires links from earlier cycles.
 
+Repeat subscribe requests for an address that is already pending are
+held back by a per-address cooldown (:data:`CONFIRMATION_RESEND_COOLDOWN`):
+while a live confirmation link was sent inside the window, a repeat
+request sends no new email and does not rotate the tokens, so it can
+neither bomb the address (or burn provider quota) nor invalidate the
+link already delivered. The response is the same generic 202 either
+way. A provider refusal clears the cooldown claim, so a genuine retry
+after a failed send is never held back by a mail that never left.
+
 Honesty rules:
 
 - The subscribe response is identical whether the address is new, already
@@ -61,6 +70,12 @@ STATUS_UNSUBSCRIBED = "unsubscribed"
 #: How long a confirmation link stays valid.
 CONFIRM_TOKEN_TTL = timedelta(hours=48)
 
+#: Minimum gap between two confirmation emails to the same address.
+#: The link stays valid for 48 hours, so an hour between resends still
+#: leaves a wide window to confirm while capping one address at one
+#: confirmation email per hour however often subscribe is requested.
+CONFIRMATION_RESEND_COOLDOWN = timedelta(hours=1)
+
 _PENDING_MESSAGE = (
     "If this address is not already subscribed, a confirmation email is "
     "on its way. Please open the confirmation link within 48 hours to "
@@ -102,6 +117,14 @@ def _start_pending_cycle(row: NewsletterSubscriber, now: datetime) -> tuple[str,
     Rotating both tokens retires every link from any earlier cycle.
     ``confirmed_at`` is cleared so a pending row never looks confirmed;
     ``status`` is the authoritative field either way.
+
+    ``confirmation_email_sent_at`` is stamped here, before the email is
+    sent, as the cooldown claim: it is committed with the tokens, so a
+    repeat request that arrives while the send is still in flight is
+    already inside the cooldown. ``request_subscription`` clears the
+    claim again if the provider refuses the email; a crash between the
+    commit and the send leaves the claim in place, which holds resends
+    back for at most the cooldown window.
     """
     confirm_token = secrets.token_urlsafe(32)
     unsubscribe_token = secrets.token_urlsafe(32)
@@ -111,15 +134,44 @@ def _start_pending_cycle(row: NewsletterSubscriber, now: datetime) -> tuple[str,
     row.confirm_token_hash = _hash_token(confirm_token)
     row.confirm_token_expires_at = now + CONFIRM_TOKEN_TTL
     row.unsubscribe_token_hash = _hash_token(unsubscribe_token)
+    row.confirmation_email_sent_at = now
     return confirm_token, unsubscribe_token
 
 
 async def _by_email(
-    session: AsyncSession, email: str
+    session: AsyncSession, email: str, *, for_update: bool = False
 ) -> Optional[NewsletterSubscriber]:
-    return await session.scalar(
-        select(NewsletterSubscriber).where(NewsletterSubscriber.email == email)
-    )
+    stmt = select(NewsletterSubscriber).where(NewsletterSubscriber.email == email)
+    if for_update:
+        # Serialise concurrent subscribe requests for one address: the
+        # second waits for the first to commit its cooldown claim, then
+        # re-reads the row and is held back instead of rotating the
+        # tokens and emailing again.
+        stmt = stmt.with_for_update()
+    return await session.scalar(stmt)
+
+
+def _in_resend_cooldown(row: NewsletterSubscriber, now: datetime) -> bool:
+    """True when a repeat subscribe must send nothing and rotate nothing.
+
+    Only a pending row with a live confirmation link can be held back:
+    a confirmed row already sends nothing, an unsubscribed row starts a
+    fresh cycle (reaching that state took the emailed unsubscribe
+    token, so it is not an unauthenticated reset), and a pending row
+    whose link has expired or been retired needs a new email, not a
+    cooldown. A missing claim stamp means no confirmation email was
+    accepted for the current cycle, so nothing is held back either.
+    """
+    if row.status != STATUS_PENDING or not row.confirm_token_hash:
+        return False
+    if _is_expired(row.confirm_token_expires_at, now):
+        return False
+    sent_at = row.confirmation_email_sent_at
+    if sent_at is None:
+        return False
+    if sent_at.tzinfo is None:
+        sent_at = sent_at.replace(tzinfo=timezone.utc)
+    return sent_at + CONFIRMATION_RESEND_COOLDOWN > now
 
 
 async def _send_confirmation_email(
@@ -163,7 +215,10 @@ async def request_subscription(session: AsyncSession, email: str) -> dict:
     Returns the generic pending response (see module docstring). Raises
     503 when the confirmation email cannot be sent; a pending row left
     behind by a provider refusal is harmless because it is not treated
-    as subscribed and a retry rotates the token and resends.
+    as subscribed, its cooldown claim is cleared, and a retry rotates
+    the token and resends straight away. A repeat request inside the
+    resend cooldown returns the same response but sends nothing and
+    leaves the delivered link valid.
     """
     base_url = _public_base_url()
     if not base_url or not email_service.delivery_configured():
@@ -181,10 +236,16 @@ async def request_subscription(session: AsyncSession, email: str) -> dict:
         )
 
     now = datetime.now(timezone.utc)
-    row = await _by_email(session, email)
-    if row is not None and row.status == STATUS_CONFIRMED:
-        # Already subscribed: no state change, no email, and the same
-        # response as everyone else so subscription status is not leaked.
+    row = await _by_email(session, email, for_update=True)
+    if row is not None and (
+        row.status == STATUS_CONFIRMED or _in_resend_cooldown(row, now)
+    ):
+        # Already subscribed, or a confirmation email for this address
+        # went out inside the cooldown: no state change, no email, no
+        # token rotation, and the same response as everyone else so
+        # subscription status is not leaked. Roll back to release the
+        # row lock without writing anything.
+        await session.rollback()
         return {"status": "pending_confirmation", "message": _PENDING_MESSAGE}
 
     if row is None:
@@ -197,13 +258,17 @@ async def request_subscription(session: AsyncSession, email: str) -> dict:
             # A concurrent subscribe for the same address won the insert;
             # fall through to the existing-row path with that row.
             await session.rollback()
-            row = await _by_email(session, email)
+            row = await _by_email(session, email, for_update=True)
             if row is None:
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     detail=_SEND_FAILED_DETAIL,
                 ) from None
-            if row.status == STATUS_CONFIRMED:
+            if row.status == STATUS_CONFIRMED or _in_resend_cooldown(row, now):
+                # The winning request already subscribed the address or
+                # claimed the cooldown and is emailing the link; this
+                # request must not rotate it away or email again.
+                await session.rollback()
                 return {
                     "status": "pending_confirmation",
                     "message": _PENDING_MESSAGE,
@@ -211,7 +276,8 @@ async def request_subscription(session: AsyncSession, email: str) -> dict:
             confirm_token, unsubscribe_token = _start_pending_cycle(row, now)
             await session.commit()
     else:
-        # Pending or previously unsubscribed: fresh cycle, fresh links.
+        # Pending outside the cooldown, or previously unsubscribed:
+        # fresh cycle, fresh links.
         confirm_token, unsubscribe_token = _start_pending_cycle(row, now)
         await session.commit()
 
@@ -222,6 +288,12 @@ async def request_subscription(session: AsyncSession, email: str) -> dict:
         unsubscribe_token=unsubscribe_token,
     )
     if not sent:
+        # The provider refused the email, so nothing was delivered:
+        # clear the cooldown claim stamped with the tokens, or the
+        # address would be held back for a mail that never left and a
+        # retry could not resend until the window passed.
+        row.confirmation_email_sent_at = None
+        await session.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=_SEND_FAILED_DETAIL,

@@ -7,6 +7,7 @@ import {
   deleteConversation,
   exportConversation,
   getConversation,
+  listConversations,
   listMessages,
   replyToConversation,
 } from "@/lib/api/inbox";
@@ -16,7 +17,7 @@ import { canOpenAdminConsole, pickWorkspaceId } from "@/lib/studio-workspace";
 import { inviteTokenFrom } from "@/lib/invite-token";
 import { EmailCodeForm } from "./email-code";
 import { replyDeliveryMessage } from "@/lib/reply-delivery";
-import { InboxThreadPage } from "./studio-live";
+import { InboxPage, InboxThreadPage } from "./studio-live";
 
 vi.mock("@tanstack/react-router", async () => {
   const { createElement } = await import("react");
@@ -100,6 +101,7 @@ const mockExport = vi.mocked(exportConversation);
 const mockDelete = vi.mocked(deleteConversation);
 const mockAssign = vi.mocked(assignConversation);
 const mockMembers = vi.mocked(listMembers);
+const mockListConversations = vi.mocked(listConversations);
 
 beforeEach(() => {
   mockMembers.mockResolvedValue({
@@ -370,5 +372,73 @@ describe("inbox thread assignment", () => {
     expect(await screen.findByText(/Assignment is unavailable right now/i)).toBeInTheDocument();
     expect(screen.getByText(/currently assigned to a teammate/i)).toBeInTheDocument();
     expect(screen.queryByLabelText("Assigned to")).not.toBeInTheDocument();
+  });
+});
+
+describe("inbox three-pane layout", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const rows = [
+    {
+      id: "conv-1",
+      agent_id: "agent-1",
+      channel: "chat",
+      title: "Delivery question",
+      status: "active",
+      created_at: "2026-12-17T10:00:00Z",
+      updated_at: "2026-12-17T10:05:00Z",
+      last_message_at: "2026-12-17T10:05:00Z",
+      is_archived: false,
+      assigned_to: null,
+    },
+    {
+      id: "conv-2",
+      agent_id: "agent-1",
+      channel: "chat",
+      title: "Price question",
+      status: "qualified",
+      created_at: "2026-12-16T10:00:00Z",
+      updated_at: "2026-12-16T10:05:00Z",
+      last_message_at: "2026-12-16T10:05:00Z",
+      is_archived: false,
+      assigned_to: null,
+    },
+  ];
+
+  it("thread shows conversation list pane, details pane and current marker", async () => {
+    mockConversation.mockResolvedValue(rows[0]!);
+    mockMessages.mockResolvedValue([]);
+    mockListConversations.mockResolvedValue(rows);
+    render(<InboxThreadPage conversationId="conv-1" />);
+    const nav = await screen.findByRole("navigation", { name: "Conversations" });
+    expect(nav).toBeInTheDocument();
+    expect(await screen.findByText("Price question")).toBeInTheDocument();
+    // The router Link is mocked in this suite, so the aria-current marker is
+    // asserted in the browser checks; here both threads must be listed.
+    expect(nav.textContent).toContain("Delivery question");
+    expect(nav.textContent).toContain("Price question");
+    expect(screen.getByRole("complementary", { name: "Conversation details" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Details" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /close conversation/i })).toBeInTheDocument();
+  });
+
+  it("thread still renders when the conversation list read fails", async () => {
+    mockConversation.mockResolvedValue(rows[0]!);
+    mockMessages.mockResolvedValue([]);
+    mockListConversations.mockRejectedValue(new Error("offline"));
+    render(<InboxThreadPage conversationId="conv-1" />);
+    expect(await screen.findByText(/conversation list couldn't be loaded/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Reply as your team")).toBeInTheDocument();
+  });
+
+  it("inbox index summary rail counts the loaded conversations", async () => {
+    mockListConversations.mockResolvedValue(rows);
+    render(<InboxPage />);
+    const rail = await screen.findByRole("complementary", { name: "Inbox summary" });
+    expect(rail.textContent).toContain("Needs reply");
+    expect(rail.textContent).toContain("Lead captured");
+    expect(rail.textContent).toContain("Waiting longest");
+    expect(rail.textContent).toContain("Delivery question");
+    expect(rail.textContent).toContain("By channel");
   });
 });

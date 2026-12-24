@@ -137,6 +137,10 @@ from app.database.models.operations import (
     DeploymentStatus,
 )
 from app.database.models.lead import Lead, LeadStatus, LeadTemperature
+from app.database.models.booking_request import (
+    BookingRequest,
+    BookingRequestStatus,
+)
 from app.database.models.call_campaign import CallAttempt, CallCampaign
 from app.database.models.do_not_contact import ContactScope, ContactSource, DoNotContact
 from app.database.models.visitor_profile import VisitorProfile
@@ -301,6 +305,9 @@ __all__ = [
     "ContactSource",
     "LeadStatus",
     "LeadTemperature",
+    # Booking requests (visitor asks, team confirms)
+    "BookingRequest",
+    "BookingRequestStatus",
     # Unified cross-channel visitor identity
     "VisitorProfile",
     # Feature requests / feedback board

@@ -79,6 +79,34 @@ export function InboxPage() {
   const live = conversations !== null && error === "";
   const filtering = channelFilter !== "" || statusFilter !== "" || submittedQuery !== "";
 
+  // Desktop summary rail counts, always from the full loaded list (never the
+  // filtered view) so the numbers stay stable while filtering.
+  const all = conversations ?? [];
+  const needsReply = all.filter((c) => ["active", "open"].includes(c.status.toLowerCase()));
+  const waitingLongest = [...needsReply].sort((a, b) =>
+    (a.last_message_at ?? a.updated_at).localeCompare(b.last_message_at ?? b.updated_at),
+  )[0];
+  const summaryCounts = [
+    { label: "Needs reply", value: needsReply.length, marker: true },
+    {
+      label: "Lead captured",
+      value: all.filter((c) => c.status.toLowerCase() === "qualified").length,
+      marker: false,
+    },
+    {
+      label: "Completed",
+      value: all.filter((c) => ["completed", "closed"].includes(c.status.toLowerCase())).length,
+      marker: false,
+    },
+  ];
+  const channelCounts = [...new Set(all.map((c) => channelKey(c.channel)))]
+    .map((key) => ({
+      key,
+      label: channelLabel(key),
+      value: all.filter((c) => channelKey(c.channel) === key).length,
+    }))
+    .sort((a, b) => b.value - a.value);
+
   return (
     <StudioFrame>
       <OraCore>
@@ -133,14 +161,14 @@ export function InboxPage() {
             <input
               id="inbox-search"
               type="search"
-              className={FIELD_CLASS}
+              className={`${FIELD_CLASS} min-h-11`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search conversations…"
               maxLength={200}
             />
           </div>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="min-h-11">
             <Search aria-hidden="true" />
             Search
           </Button>
@@ -148,7 +176,7 @@ export function InboxPage() {
             <label htmlFor="inbox-channel">Filter by channel</label>
             <select
               id="inbox-channel"
-              className={FIELD_CLASS}
+              className={`${FIELD_CLASS} min-h-11`}
               value={channelFilter}
               onChange={(e) => setChannelFilter(e.target.value)}
             >
@@ -164,6 +192,7 @@ export function InboxPage() {
             <Button
               type="button"
               variant="ghost"
+              className="min-h-11"
               onClick={() => {
                 setQuery("");
                 setSubmittedQuery("");
@@ -231,54 +260,121 @@ export function InboxPage() {
               Try different search words, or clear the search and filters to see every conversation.
             </EmptyState>
           ) : conversations ? (
-            <>
-              <p className="mb-3 text-sm text-muted-foreground" role="status">
-                {visibleConversations.length} conversation
-                {visibleConversations.length === 1 ? "" : "s"}
-                {submittedQuery ? ` matching “${submittedQuery}”` : ""}
-                {conversations.length >= 100
-                  ? " · showing the 100 most recent — search to find older ones"
-                  : ""}
-              </p>
-              <ul className="grid grid-cols-1 gap-2" aria-label="Conversations">
-                {visibleConversations.map((c) => (
-                  <li key={c.id}>
+            <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+              <div className="min-w-0">
+                <p className="mb-3 text-sm text-muted-foreground" role="status">
+                  {visibleConversations.length} conversation
+                  {visibleConversations.length === 1 ? "" : "s"}
+                  {submittedQuery ? ` matching “${submittedQuery}”` : ""}
+                  {conversations.length >= 100
+                    ? " · showing the 100 most recent — search to find older ones"
+                    : ""}
+                </p>
+                <ul className="grid grid-cols-1 gap-2" aria-label="Conversations">
+                  {visibleConversations.map((c) => (
+                    <li key={c.id}>
+                      <Link
+                        to="/studio/inbox/$conversationId"
+                        params={{ conversationId: c.id }}
+                        className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary"
+                        >
+                          {(c.title || "U").trim().charAt(0).toUpperCase() || "U"}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {c.title || "Untitled conversation"}
+                          </span>
+                          <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                            <span className="rounded-full bg-muted px-2 py-0.5">
+                              {channelLabel(c.channel)}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 ${
+                                ["active", "open"].includes(c.status.toLowerCase())
+                                  ? "bg-(--marigold-soft) text-(--marigold-ink)"
+                                  : "bg-muted"
+                              }`}
+                            >
+                              {statusLabel(c.status)}
+                            </span>
+                            <time dateTime={c.last_message_at ?? c.updated_at}>
+                              {when(c.last_message_at ?? c.updated_at)}
+                            </time>
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="size-5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {/* Desktop summary rail: real counts from the loaded list. */}
+              <aside
+                aria-label="Inbox summary"
+                className="hidden min-w-0 rounded-xl border border-border bg-card p-5 shadow-sm xl:block"
+              >
+                <h2 className="text-base font-semibold">Inbox summary</h2>
+                <dl className="mt-3 grid gap-2.5 text-sm">
+                  {summaryCounts.map((row) => (
+                    <div key={row.label} className="flex items-center justify-between gap-3">
+                      <dt className="flex items-center gap-2 text-muted-foreground">
+                        {row.marker && row.value > 0 && (
+                          <span
+                            className="size-2 shrink-0 rounded-full bg-(--marigold)"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {row.label}
+                      </dt>
+                      <dd className="font-semibold">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {waitingLongest && (
+                  <div className="mt-4 border-t border-border pt-4">
+                    <h3 className="text-sm font-semibold">Waiting longest</h3>
                     <Link
                       to="/studio/inbox/$conversationId"
-                      params={{ conversationId: c.id }}
-                      className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring shadow-sm"
+                      params={{ conversationId: waitingLongest.id }}
+                      className="mt-1 flex min-h-11 min-w-0 flex-col justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">
-                          {c.title || "Untitled conversation"}
-                        </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                          <span className="rounded-full bg-muted px-2 py-0.5">
-                            {channelLabel(c.channel)}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 ${
-                              ["active", "open"].includes(c.status.toLowerCase())
-                                ? "bg-(--marigold-soft) text-(--marigold-ink)"
-                                : "bg-muted"
-                            }`}
-                          >
-                            {statusLabel(c.status)}
-                          </span>
-                          <time dateTime={c.last_message_at ?? c.updated_at}>
-                            {when(c.last_message_at ?? c.updated_at)}
-                          </time>
-                        </span>
+                      <span className="truncate text-sm font-medium text-primary hover:underline">
+                        {waitingLongest.title || "Untitled conversation"}
                       </span>
-                      <ChevronRight
-                        className="size-5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                      <span className="text-xs text-muted-foreground">
+                        {channelLabel(waitingLongest.channel)} ·{" "}
+                        {when(waitingLongest.last_message_at ?? waitingLongest.updated_at)}
+                      </span>
                     </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
+                  </div>
+                )}
+                {channelCounts.length > 0 && (
+                  <div className="mt-4 border-t border-border pt-4">
+                    <h3 className="text-sm font-semibold">By channel</h3>
+                    <dl className="mt-2 grid gap-2 text-sm">
+                      {channelCounts.map((row) => (
+                        <div key={row.key} className="flex items-center justify-between gap-3">
+                          <dt className="text-muted-foreground">{row.label}</dt>
+                          <dd className="font-medium">{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+                {conversations.length >= 100 && (
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    Counts cover the 100 most recent conversations.
+                  </p>
+                )}
+              </aside>
+            </div>
           ) : null}
         </div>
       </OraCore>
