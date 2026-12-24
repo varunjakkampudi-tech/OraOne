@@ -174,6 +174,7 @@ import { Route as AuthenticatedStudioApiKeysIndexRouteImport } from './routes/_a
 import { Route as AuthenticatedStudioAssistantsIndexRouteImport } from './routes/_authenticated/studio.assistants.index'
 import { Route as AuthenticatedStudioAssistantsIdRouteImport } from './routes/_authenticated/studio.assistants.$id'
 import { Route as AuthenticatedStudioBillingIndexRouteImport } from './routes/_authenticated/studio.billing.index'
+import { Route as AuthenticatedStudioBookingRequestsIndexRouteImport } from './routes/_authenticated/studio.booking-requests.index'
 import { Route as AuthenticatedStudioCallsIndexRouteImport } from './routes/_authenticated/studio.calls.index'
 import { Route as AuthenticatedStudioChannelsChannelRouteImport } from './routes/_authenticated/studio.channels.$channel'
 import { Route as AuthenticatedStudioEscalationsIndexRouteImport } from './routes/_authenticated/studio.escalations.index'
@@ -1058,6 +1059,12 @@ const AuthenticatedStudioBillingIndexRoute =
     path: '/studio/billing/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedStudioBookingRequestsIndexRoute =
+  AuthenticatedStudioBookingRequestsIndexRouteImport.update({
+    id: '/studio/booking-requests/',
+    path: '/studio/booking-requests/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedStudioCallsIndexRoute =
   AuthenticatedStudioCallsIndexRouteImport.update({
     id: '/studio/calls/',
@@ -1511,6 +1518,7 @@ export interface FileRoutesByFullPath {
   '/studio/api-keys/': typeof AuthenticatedStudioApiKeysIndexRoute
   '/studio/assistants/': typeof AuthenticatedStudioAssistantsIndexRoute
   '/studio/billing/': typeof AuthenticatedStudioBillingIndexRoute
+  '/studio/booking-requests/': typeof AuthenticatedStudioBookingRequestsIndexRoute
   '/studio/calls/': typeof AuthenticatedStudioCallsIndexRoute
   '/studio/escalations/': typeof AuthenticatedStudioEscalationsIndexRoute
   '/studio/getting-started/': typeof AuthenticatedStudioGettingStartedIndexRoute
@@ -1699,6 +1707,7 @@ export interface FileRoutesByTo {
   '/studio/api-keys': typeof AuthenticatedStudioApiKeysIndexRoute
   '/studio/assistants': typeof AuthenticatedStudioAssistantsIndexRoute
   '/studio/billing': typeof AuthenticatedStudioBillingIndexRoute
+  '/studio/booking-requests': typeof AuthenticatedStudioBookingRequestsIndexRoute
   '/studio/calls': typeof AuthenticatedStudioCallsIndexRoute
   '/studio/escalations': typeof AuthenticatedStudioEscalationsIndexRoute
   '/studio/getting-started': typeof AuthenticatedStudioGettingStartedIndexRoute
@@ -1912,6 +1921,7 @@ export interface FileRoutesById {
   '/_authenticated/studio/api-keys/': typeof AuthenticatedStudioApiKeysIndexRoute
   '/_authenticated/studio/assistants/': typeof AuthenticatedStudioAssistantsIndexRoute
   '/_authenticated/studio/billing/': typeof AuthenticatedStudioBillingIndexRoute
+  '/_authenticated/studio/booking-requests/': typeof AuthenticatedStudioBookingRequestsIndexRoute
   '/_authenticated/studio/calls/': typeof AuthenticatedStudioCallsIndexRoute
   '/_authenticated/studio/escalations/': typeof AuthenticatedStudioEscalationsIndexRoute
   '/_authenticated/studio/getting-started/': typeof AuthenticatedStudioGettingStartedIndexRoute
@@ -2127,6 +2137,7 @@ export interface FileRouteTypes {
     | '/studio/api-keys/'
     | '/studio/assistants/'
     | '/studio/billing/'
+    | '/studio/booking-requests/'
     | '/studio/calls/'
     | '/studio/escalations/'
     | '/studio/getting-started/'
@@ -2315,6 +2326,7 @@ export interface FileRouteTypes {
     | '/studio/api-keys'
     | '/studio/assistants'
     | '/studio/billing'
+    | '/studio/booking-requests'
     | '/studio/calls'
     | '/studio/escalations'
     | '/studio/getting-started'
@@ -2527,6 +2539,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio/api-keys/'
     | '/_authenticated/studio/assistants/'
     | '/_authenticated/studio/billing/'
+    | '/_authenticated/studio/booking-requests/'
     | '/_authenticated/studio/calls/'
     | '/_authenticated/studio/escalations/'
     | '/_authenticated/studio/getting-started/'
@@ -3755,6 +3768,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioBillingIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/studio/booking-requests/': {
+      id: '/_authenticated/studio/booking-requests/'
+      path: '/studio/booking-requests'
+      fullPath: '/studio/booking-requests/'
+      preLoaderRoute: typeof AuthenticatedStudioBookingRequestsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/studio/calls/': {
       id: '/_authenticated/studio/calls/'
       path: '/studio/calls'
@@ -4097,6 +4117,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioApiKeysIndexRoute: typeof AuthenticatedStudioApiKeysIndexRoute
   AuthenticatedStudioAssistantsIndexRoute: typeof AuthenticatedStudioAssistantsIndexRoute
   AuthenticatedStudioBillingIndexRoute: typeof AuthenticatedStudioBillingIndexRoute
+  AuthenticatedStudioBookingRequestsIndexRoute: typeof AuthenticatedStudioBookingRequestsIndexRoute
   AuthenticatedStudioCallsIndexRoute: typeof AuthenticatedStudioCallsIndexRoute
   AuthenticatedStudioEscalationsIndexRoute: typeof AuthenticatedStudioEscalationsIndexRoute
   AuthenticatedStudioGettingStartedIndexRoute: typeof AuthenticatedStudioGettingStartedIndexRoute
@@ -4126,6 +4147,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStudioAssistantsIndexRoute:
     AuthenticatedStudioAssistantsIndexRoute,
   AuthenticatedStudioBillingIndexRoute: AuthenticatedStudioBillingIndexRoute,
+  AuthenticatedStudioBookingRequestsIndexRoute:
+    AuthenticatedStudioBookingRequestsIndexRoute,
   AuthenticatedStudioCallsIndexRoute: AuthenticatedStudioCallsIndexRoute,
   AuthenticatedStudioEscalationsIndexRoute:
     AuthenticatedStudioEscalationsIndexRoute,

@@ -25,6 +25,7 @@ from app.database.models.widget_event import WidgetEvent, WidgetEventType
 from app.database.models.widget_session import WidgetSession
 from app.database.session import get_db
 from app.schemas.booking_requests import (
+    WidgetBookingCancelRequest,
     WidgetBookingRequest,
     WidgetBookingResponse,
 )
@@ -37,6 +38,7 @@ from app.schemas.widget import (
 )
 from app.services import widget_service
 from app.services import booking_request_service
+from app.services.audit import audit
 from app.services import escalation_service
 from app.services import lead_service
 from app.services import notifications
@@ -401,6 +403,122 @@ async def widget_booking_request(
         preferred_text=row.preferred_text,
         scheduled_at=row.scheduled_at,
         detail=booking_request_service.status_detail(row.status),
+    )
+
+
+@router.post(
+    "/booking-request/{booking_request_id}/cancel",
+    response_model=WidgetBookingResponse,
+    summary="Cancel your own booking request (before it is confirmed)",
+)
+async def widget_booking_request_cancel(
+    booking_request_id: uuid.UUID,
+    payload: WidgetBookingCancelRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    origin: Optional[str] = Header(default=None),
+    referer: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> WidgetBookingResponse:
+    """Cancel the visitor's own still-requested booking.
+
+    Same guards as creating a request: live widget, domain check, rate
+    limits, and the visitor session token. Only a booking created by
+    this exact visitor session can be cancelled; another visitor's
+    booking is indistinguishable from a missing one (404). A confirmed
+    booking cannot be cancelled here (409) — the visitor is told to
+    contact the business. Repeating a cancel is idempotent: 200 with
+    ``already_cancelled=true`` and no second owner notification.
+    """
+    widget = await _load_live_widget(
+        session, payload.public_key, origin=origin, referer=referer
+    )
+    _check_ip_rate(request, widget, "booking-request-cancel")
+    _check_rate(widget, payload.visitor_id)
+    ws = await _authorized_visitor_session(
+        session, widget, payload.visitor_id, _presented_token(request)
+    )
+    ws.last_active_at = widget_service.now_utc()
+
+    from app.services.project_scope import ProjectScopeError, resolve_project_id
+
+    try:
+        project_id = await resolve_project_id(
+            session, widget.organization_id, widget.project_id
+        )
+    except ProjectScopeError:
+        raise HTTPException(
+            503, "Booking requests are not available for this business yet."
+        ) from None
+
+    try:
+        row, changed = await booking_request_service.cancel_booking_request_by_visitor(
+            session,
+            organization_id=widget.organization_id,
+            project_id=project_id,
+            widget_id=widget.id,
+            widget_session_id=ws.id,
+            booking_request_id=booking_request_id,
+        )
+    except booking_request_service.BookingRequestNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except booking_request_service.BookingRequestConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+    if changed:
+        await widget_service.log_event(
+            session,
+            widget=widget,
+            event=WidgetEventType.booking,
+            session_id=ws.id,
+            metadata={
+                "booking_request_id": str(row.id),
+                "status": row.status,
+                "visitor_cancelled": True,
+            },
+        )
+    await session.commit()
+    if changed:
+        # Announce after the commit, off the response path. The helper
+        # is an honest no-op (logged) when mail is not configured, and
+        # its failure can never undo the cancellation.
+        background_tasks.add_task(
+            notifications.notify_booking_request_status_changed_by_id,
+            row.id,
+            previous_status="requested",
+            new_status=row.status,
+            changed_at=row.status_changed_at,
+            scheduled_at=row.scheduled_at,
+            actor_user_id=None,
+            changed_by_visitor=True,
+        )
+        audit(
+            "update",
+            resource="booking_request",
+            organization_id=str(widget.organization_id),
+            user_id=None,
+            meta={
+                "booking_request_id": str(row.id),
+                "from_status": "requested",
+                "to_status": row.status,
+                "actor": "visitor",
+                "widget_session_id": str(ws.id),
+            },
+        )
+    return WidgetBookingResponse(
+        booking_request_id=row.id,
+        status=row.status,
+        deduped=False,
+        already_cancelled=not changed,
+        service=row.service_name,
+        preferred_at=row.preferred_at,
+        preferred_text=row.preferred_text,
+        scheduled_at=row.scheduled_at,
+        detail=(
+            "This booking request was already cancelled."
+            if not changed
+            else "Your booking request has been cancelled."
+        ),
     )
 
 

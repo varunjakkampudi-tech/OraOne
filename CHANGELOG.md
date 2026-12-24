@@ -14,6 +14,22 @@ All notable changes to OraOne are recorded here. The format follows
   dead-letter, send-once, signature, timeout, and non-2xx behaviour are
   covered by database-free drill tests.
 
+### Booking requests studio screen and double-booking guard (24 December 2026)
+
+- Studio gains a Booking requests screen under Customers: requested,
+  confirmed, declined and cancelled tabs with real counts, visitor
+  contact, service, preferred or booked time and notes. Confirm,
+  decline, cancel and reopen each ask first in plain language; a
+  request is never shown as confirmed until the team confirms it.
+- Confirming a booking that would double-book an already confirmed
+  time now stops with a plain explanation and only goes ahead if the
+  owner explicitly chooses to confirm anyway.
+- Visitors can cancel their own still-requested booking from the
+  website chat; the team is emailed, and a confirmed booking honestly
+  asks the visitor to contact the business instead.
+- Search descriptions, llms.txt and product docs no longer carry stale
+  wording the pages had already fixed.
+
 ### SEO exactness (24 December 2026)
 
 - The signed-in studio now serves a private `noindex` head with a neutral
@@ -26,6 +42,7 @@ All notable changes to OraOne are recorded here. The format follows
   sitemap page is orphaned from site navigation.
 - Photo width/height attributes now match the intrinsic file dimensions,
   and the web app manifest no longer claims maskable icon artwork.
+
 ### Premium wording and pricing updates capture (24 December 2026)
 
 - Pricing "Notify me" now captures the address through the newsletter
@@ -51,6 +68,7 @@ All notable changes to OraOne are recorded here. The format follows
   internal process detail. Shared buttons get a stronger focus ring,
   FAQ rows get hover feedback, and skeletons/spinners respect
   reduced-motion preferences.
+
 ### Key-route layout and touch targets (24 December 2026)
 
 - Retention customer-group tabs (All customers, Gone quiet, Repeat,

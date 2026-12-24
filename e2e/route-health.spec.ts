@@ -120,6 +120,8 @@ const EMPTY_SHAPES: Array<{ pattern: RegExp; body: unknown }> = [
   { pattern: /^\/api\/api-keys$/, body: { keys: [], scopes: [] } },
   { pattern: /^\/api\/webhooks$/, body: { webhooks: [], events: [] } },
   { pattern: /^\/api\/marketplace\/listings$/, body: [] },
+  // Booking requests answer with a bare list, like the real API.
+  { pattern: /^\/api\/booking-requests$/, body: [] },
   { pattern: /^\/api\/conversations\/[^/]+\/messages$/, body: [] },
   {
     pattern: /^\/api\/conversations\/[^/]+$/,

@@ -3,7 +3,8 @@
 > OraOne is an AI front desk for Indian small businesses and startups. Today
 > it works as website chat: it answers visitor questions from a business's
 > own documents, cites its sources, captures leads and puts every conversation
-> in one team inbox. It is in free beta — sign up free with a one-time email
+> in one team inbox. Booking requests, a customer retention list and a
+> daily report are live in Studio. It is in free beta — sign up free with a one-time email
 > code, no payment details. WhatsApp, voice calls and Telugu chat are
 > roadmap, not live features. Billing is off — no paid pricing has been
 > announced.
@@ -12,7 +13,7 @@
 
 - [Home](https://oraone.in/): what OraOne does today
 - [About](https://oraone.in/about): the current product, and what is roadmap
-- [Changelog](https://oraone.in/changelog): what has changed, release by release; no public release yet
+- [Changelog](https://oraone.in/changelog): what has changed, release by release, starting with the live free beta
 - [Compare](https://oraone.in/compare): OraOne compared with AI helpdesk, live chat, agent builder and WhatsApp tools, with honest fit and switching checklist
 - [Contact](https://oraone.in/contact): ask a question, or sign up free with an email code
 - [Sample demo](https://oraone.in/demo): how the assistant, inbox and lead capture fit together, with example data
@@ -22,14 +23,14 @@
 - [Quick start](https://oraone.in/docs/getting-started): from free sign-up to a chat on your website
 - [Add to your website](https://oraone.in/docs/integrations): script tag, browser SDK or React component
 - [Webhooks](https://oraone.in/docs/webhooks): receive OraOne events at your own HTTPS endpoint
-- [Features](https://oraone.in/features): built, building and roadmap, each labelled
+- [Features](https://oraone.in/features): available today, coming soon and roadmap, each labelled
 - [Help centre](https://oraone.in/help): answers to common questions and how to get support
 - [Contact support](https://oraone.in/help/contact): tell the team what went wrong
 - [Integrations](https://oraone.in/integrations): what connects today and what is only planned
 - [Platform](https://oraone.in/platform): how the assistant, inbox and team handover fit together
 - [Pricing](https://oraone.in/pricing): free beta, no paid checkout, no payment details collected
-- [Products](https://oraone.in/products): the one product built so far, with everything else labelled by status
-- [AI Chat](https://oraone.in/products/ai-chat): the current product — answers from your documents, lead capture, team inbox
+- [Products](https://oraone.in/products): the product available today, with everything else labelled by status
+- [AI Chat](https://oraone.in/products/ai-chat): the current product — answers from your documents, lead capture, booking requests, team inbox
 - [Roadmap](https://oraone.in/roadmap): in development, planned and long-term vision; no dates promised
 - [Security](https://oraone.in/security): how accounts and business information are protected today
 - [Solutions](https://oraone.in/solutions): how businesses use an assistant day to day
