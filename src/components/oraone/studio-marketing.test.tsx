@@ -62,6 +62,41 @@ vi.mock("@/lib/api/leads", () => ({
   listLeads: vi.fn(),
 }));
 
+vi.mock("@/lib/api/retention", () => ({
+  listRetentionCustomers: vi.fn(async () => ({
+    segment: null,
+    total: 1,
+    counts: { all: 1, inactive: 0, repeat: 1, recent: 1 },
+    truncated: false,
+    customers: [
+      {
+        customer_key: "email:customer@example.com",
+        name: "Repeat Customer",
+        email: "customer@example.com",
+        phone: null,
+        segments: ["repeat", "recent"],
+        first_seen_at: "2026-10-01T10:00:00Z",
+        last_activity_at: "2026-10-17T10:00:00Z",
+        days_since_last_activity: 0,
+        visit_count: 3,
+        lead_count: 1,
+        conversation_count: 2,
+        booking_request_count: 0,
+        confirmed_booking_count: 0,
+        open_booking_request_count: 0,
+        last_service_name: null,
+        next_action: "ask_review",
+        next_action_text: "Ask for a review after the latest visit.",
+        do_not_contact: false,
+        do_not_contact_channels: [],
+        lead_ids: [],
+        conversation_ids: [],
+        booking_request_ids: [],
+      },
+    ],
+  })),
+}));
+
 const campaign: MarketingCampaign = {
   id: "camp-1",
   project_id: "ws-1",
@@ -216,5 +251,33 @@ describe("marketing cancel confirmation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm cancel" }));
     await waitFor(() => expect(cancelMarketingCampaign).toHaveBeenCalledWith("ws-1", "camp-1"));
+  });
+});
+
+describe("retention and loyalty section", () => {
+  it("shows the stamp card and customer list from real retention records", async () => {
+    render(<MarketingPage />);
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Loyalty Stamp Card Preview" },
+        { timeout: 10_000 },
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText("3 visits so far", {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Customers to bring back" })).toBeTruthy();
+    expect(screen.getByText(/Next step: Ask for a review/)).toBeTruthy();
+    expect(screen.getByText("WhatsApp reminders — Coming soon")).toBeTruthy();
+  });
+
+  it("opens a review campaign preset from the quick action without sending", async () => {
+    render(<MarketingPage />);
+    const action = await screen.findByRole(
+      "button",
+      { name: /Review request/ },
+      { timeout: 10_000 },
+    );
+    fireEvent.click(action);
+    expect(await screen.findByDisplayValue("Post-visit review request")).toBeTruthy();
   });
 });

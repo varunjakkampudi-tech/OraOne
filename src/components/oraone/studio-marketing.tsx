@@ -16,8 +16,9 @@ import { listLeads, type Lead } from "@/lib/api/leads";
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
-import { ComingSoonCard, GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
-import { Link } from "@tanstack/react-router";
+import { GrowthCard, GrowthChip, GrowthPage } from "./studio-growth-ui";
+import { RetentionSection, type RetentionQuickAction } from "./studio-retention";
+import { Plus } from "lucide-react";
 import { ProductGuide } from "./product-guide";
 import { CampaignDetail } from "./studio-marketing-detail";
 import { CampaignForm } from "./studio-marketing-form";
@@ -185,6 +186,34 @@ export function MarketingPage() {
     });
   }
 
+  function openQuickAction(kind: RetentionQuickAction) {
+    if (!workspace.id) return;
+    const presets: Record<RetentionQuickAction, { name: string; subject: string; body: string }> = {
+      repeat: {
+        name: "Repeat visit reminder",
+        subject: "Time for your next visit?",
+        body: "Hello, it has been a while since your last visit. We would love to see you again — reply to this message to book your next visit.",
+      },
+      review: {
+        name: "Post-visit review request",
+        subject: "How was your visit?",
+        body: "Hello, thank you for visiting us. If you were happy with our service, a short review would mean a lot to our small business.",
+      },
+      referral: {
+        name: "Referral invitation",
+        subject: "Bring a friend along",
+        body: "Hello, thank you for being a regular customer. If a friend or family member needs our service, please feel free to share our details with them.",
+      },
+    };
+    const preset = presets[kind];
+    setName(preset.name);
+    setSubject(preset.subject);
+    setBody(preset.body);
+    setChannel("email");
+    setCreateError("");
+    setCreating(true);
+  }
+
   const live = campaigns !== null && listError === "";
   const selectedSummary = campaigns?.find((c) => c.id === selectedId) ?? null;
   const formReady =
@@ -197,105 +226,34 @@ export function MarketingPage() {
     <StudioFrame>
       <GrowthPage>
         <PageHeader
-          title="Retention & loyalty"
+          title="Retention & Loyalty"
           description="Bring customers back: follow up new leads, ask happy customers for a review, and reward repeat visits."
           live={live}
           action={
             workspace.id ? (
               <Button
-                variant="outline"
                 aria-expanded={creating}
                 onClick={() => {
                   setCreating((open) => !open);
                   setCreateError("");
                 }}
               >
-                {creating ? "Close campaign form" : "New campaign"}
+                {creating ? (
+                  "Close campaign form"
+                ) : (
+                  <>
+                    <Plus className="size-4" aria-hidden="true" /> New campaign
+                  </>
+                )}
               </Button>
             ) : undefined
           }
         />
 
-        <ProductGuide
-          whatItDoes="Sends one message to each lead you choose, by email or SMS today. WhatsApp messaging is coming soon. Each lead is checked first: a lead is messaged only when they have said yes to marketing, and only when they are not on your do-not-contact list."
-          needs={[
-            "Consent set to granted on each lead. Leads with no consent or a withdrawn consent are skipped.",
-            "A connected email or SMS provider. Until one is connected, a send is recorded as not sent, with the reason. WhatsApp is coming soon and cannot be selected yet.",
-            "For email, a public API address on the server so the unsubscribe link works.",
-          ]}
-          terms={[
-            {
-              term: "Will receive",
-              meaning: "The lead passed every check. The message is waiting to be sent.",
-            },
-            { term: "Sent", meaning: "The provider accepted the message." },
-            {
-              term: "Not sent",
-              meaning:
-                "The provider refused the message, or no provider is connected. The reason is shown.",
-            },
-            {
-              term: "Skipped",
-              meaning:
-                "The lead was not messaged: no consent, on the do-not-contact list, asked not to be contacted, outside messaging hours, at the daily limit, or missing a valid address.",
-            },
-          ]}
-          termsHeading="Why a recipient is skipped"
-        />
-
-        <div className="grid gap-3 md:grid-cols-3">
-          <GrowthCard>
-            <GrowthChip kind="live">Live today</GrowthChip>
-            <h2 className="mt-2 text-base font-bold">Follow up new leads</h2>
-            <p className="mt-1 text-sm text-[#5C665F]">
-              Reply while the enquiry is fresh. Open a lead, add a note and mark the next step.
-            </p>
-            <Link
-              to="/studio/leads"
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#0F5C54] underline-offset-2 hover:underline"
-            >
-              Open leads
-            </Link>
-          </GrowthCard>
-          <GrowthCard>
-            <GrowthChip kind="new">Reviews</GrowthChip>
-            <h2 className="mt-2 text-base font-bold">Ask for a review</h2>
-            <p className="mt-1 text-sm text-[#5C665F]">
-              Prepare a review-request campaign for customers who said yes to messages. Nothing
-              sends without consent and a connected provider.
-            </p>
-            <button
-              type="button"
-              onClick={() => workspace.id && setCreating(true)}
-              disabled={!workspace.id}
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#0F5C54] underline-offset-2 hover:underline disabled:opacity-50"
-            >
-              Start a campaign
-            </button>
-          </GrowthCard>
-          <GrowthCard>
-            <GrowthChip kind="neutral">Repeat visits</GrowthChip>
-            <h2 className="mt-2 text-base font-bold">Loyalty stamps</h2>
-            <p className="mt-1 text-sm text-[#5C665F]">
-              Stamp cards and repeat-visit rewards will appear here for your business once customers
-              are added. No stamps are shown until then.
-            </p>
-            <div className="mt-3 flex gap-1.5" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <span
-                  key={i}
-                  className="grid size-8 place-items-center rounded-full border border-dashed border-[#D8CFBE] text-[#E8A33D]"
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-          </GrowthCard>
-        </div>
-        <ComingSoonCard
-          title="WhatsApp reminders"
-          description="Send booking updates, follow-ups and review requests on WhatsApp once the channel launches. Your leads and consent choices stay ready here."
-          roadmapTo="/studio/channels/whatsapp"
+        <RetentionSection
+          workspaceId={workspace.id}
+          workspaceName={workspace.name}
+          onQuickAction={openQuickAction}
         />
         {workspace.error && (
           <div className="mt-4">
@@ -339,12 +297,15 @@ export function MarketingPage() {
           />
         )}
 
-        <div className="mt-5 grid gap-5">
-          <section aria-labelledby="campaigns-heading">
-            <h2 id="campaigns-heading" className="text-lg font-semibold">
+        <div className="grid gap-4">
+          <GrowthCard>
+            <h2 id="campaigns-heading" className="text-lg font-bold">
               Campaigns
             </h2>
-            <div className="mt-3">
+            <p className="mt-0.5 text-sm text-[#5C665F]">
+              Reminders and loyalty messages for {workspace.name || "your business"}
+            </p>
+            <div className="mt-2">
               {campaigns === null && !listError && workspace.id ? (
                 <ListSkeleton rows={3} label="Loading campaigns…" />
               ) : campaigns && campaigns.length === 0 ? (
@@ -362,7 +323,7 @@ export function MarketingPage() {
                   sent.
                 </EmptyState>
               ) : campaigns ? (
-                <ul className="grid gap-2" aria-label="Marketing campaigns">
+                <ul className="divide-y divide-[#E7E0D4]" aria-label="Marketing campaigns">
                   {campaigns.map((campaign) => {
                     const selected = campaign.id === selectedId;
                     return (
@@ -371,29 +332,38 @@ export function MarketingPage() {
                           type="button"
                           aria-pressed={selected}
                           onClick={() => setSelectedId(campaign.id)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}
+                          className={`flex w-full items-center justify-between gap-3 px-2 py-3.5 text-left transition-colors hover:bg-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54] ${selected ? "bg-[#E3F0EC]" : ""}`}
                         >
                           <span className="min-w-0">
-                            <span className="block truncate font-medium">{campaign.name}</span>
+                            <span className="block truncate font-bold">{campaign.name}</span>
                             <time
                               className="mt-1 block text-sm text-muted-foreground"
                               dateTime={campaign.created_at}
                             >
-                              {CHANNEL_LABELS[campaign.channel]} · Created{" "}
+                              Channel: {CHANNEL_LABELS[campaign.channel]} · Created{" "}
                               {when(campaign.created_at)}
                             </time>
                           </span>
-                          <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-sm">
+                          <GrowthChip kind={campaign.status === "draft" ? "neutral" : "live"}>
                             {statusLabel(campaign.status)}
-                          </span>
+                          </GrowthChip>
                         </button>
                       </li>
                     );
                   })}
                 </ul>
               ) : null}
+              <div className="flex items-center justify-between gap-3 border-t border-[#E7E0D4] px-2 py-3.5">
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">
+                    WhatsApp Loyalty &amp; Visit Reminders
+                  </span>
+                  <span className="mt-1 block text-sm text-[#5C665F]">Channel: WhatsApp</span>
+                </span>
+                <GrowthChip kind="soon">Coming soon</GrowthChip>
+              </div>
             </div>
-          </section>
+          </GrowthCard>
 
           {selectedId && (
             <CampaignDetail
@@ -410,6 +380,32 @@ export function MarketingPage() {
             />
           )}
         </div>
+        <ProductGuide
+          whatItDoes="Sends one message to each lead you choose, by email or SMS today. WhatsApp messaging is coming soon. Each lead is checked first: a lead is messaged only when they have said yes to marketing, and only when they are not on your do-not-contact list."
+          needs={[
+            "Consent set to granted on each lead. Leads with no consent or a withdrawn consent are skipped.",
+            "A connected email or SMS provider. Until one is connected, a send is recorded as not sent, with the reason. WhatsApp is coming soon and cannot be selected yet.",
+            "For email, a public API address on the server so the unsubscribe link works.",
+          ]}
+          terms={[
+            {
+              term: "Will receive",
+              meaning: "The lead passed every check. The message is waiting to be sent.",
+            },
+            { term: "Sent", meaning: "The provider accepted the message." },
+            {
+              term: "Not sent",
+              meaning:
+                "The provider refused the message, or no provider is connected. The reason is shown.",
+            },
+            {
+              term: "Skipped",
+              meaning:
+                "The lead was not messaged: no consent, on the do-not-contact list, asked not to be contacted, outside messaging hours, at the daily limit, or missing a valid address.",
+            },
+          ]}
+          termsHeading="Why a recipient is skipped"
+        />
       </GrowthPage>
     </StudioFrame>
   );
