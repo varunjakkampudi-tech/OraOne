@@ -22,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import BackgroundTasks, HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
@@ -41,6 +41,7 @@ from app.schemas.booking_requests import (
     WidgetBookingRequest,
 )
 from app.services import booking_request_service as service
+from app.services import email_service, notifications
 
 BACKEND = Path(__file__).resolve().parents[1]
 MIGRATION = BACKEND / "alembic" / "versions" / "20261223_0085_booking_requests.py"
@@ -511,6 +512,7 @@ async def test_owner_get_and_patch_foreign_row_is_404():
         await booking_routes.update_booking_request(
             foreign.id,
             BookingRequestUpdate(status="confirmed"),
+            background_tasks=BackgroundTasks(),
             _=None,
             pctx=PCTX,
             session=session,
@@ -525,6 +527,7 @@ async def test_owner_patch_confirms_and_rejects_illegal_move():
     read = await booking_routes.update_booking_request(
         row.id,
         BookingRequestUpdate(status="confirmed", owner_note="See you then"),
+        background_tasks=BackgroundTasks(),
         _=None,
         pctx=PCTX,
         session=session,
@@ -537,6 +540,7 @@ async def test_owner_patch_confirms_and_rejects_illegal_move():
         await booking_routes.update_booking_request(
             row.id,
             BookingRequestUpdate(status="declined"),
+            background_tasks=BackgroundTasks(),
             _=None,
             pctx=PCTX,
             session=session,
@@ -552,6 +556,7 @@ async def test_owner_reopen_colliding_with_newer_live_request_is_409():
         await booking_routes.update_booking_request(
             old.id,
             BookingRequestUpdate(status="requested"),
+            background_tasks=BackgroundTasks(),
             _=None,
             pctx=PCTX,
             session=session,
@@ -604,7 +609,7 @@ def _wire_public(monkeypatch, session: FakeSession) -> None:
 _SUBMIT_PREFERRED = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
 
 
-async def _submit(session: FakeSession, **overrides):
+async def _submit(session: FakeSession, background=None, **overrides):
     values = _payload(
         preferred_text=None,
         preferred_at=_SUBMIT_PREFERRED,
@@ -618,6 +623,7 @@ async def _submit(session: FakeSession, **overrides):
         payload,
         SimpleNamespace(headers={}),
         response,
+        background if background is not None else BackgroundTasks(),
         origin=None,
         referer=None,
         session=session,
@@ -653,6 +659,7 @@ async def test_public_repeat_after_team_confirms_reports_confirmed(monkeypatch):
     await booking_routes.update_booking_request(
         row.id,
         BookingRequestUpdate(status="confirmed"),
+        background_tasks=BackgroundTasks(),
         _=None,
         pctx=PCTX,
         session=session,
@@ -707,3 +714,286 @@ def test_migration_0085_contract():
     } <= model_indexes
     assert BookingRequest.__table__.c.organization_id.nullable is False
     assert BookingRequest.__table__.c.project_id.nullable is False
+
+
+# ─────────────────────────── owner notifications ───────────────────────────
+
+
+class NotifySession:
+    """Recipients + actor lookup + commit counting for notification tests."""
+
+    def __init__(self, recipients, actor_email=None):
+        self._recipients = recipients
+        self._actor_email = actor_email
+        self.commits = 0
+
+    async def execute(self, _stmt):
+        return SimpleNamespace(all=lambda: [(e,) for e in self._recipients])
+
+    async def scalar(self, _stmt):
+        return self._actor_email
+
+    async def commit(self):
+        self.commits += 1
+
+
+def _stub_mail(monkeypatch, sent, *, configured=True, result=True):
+    monkeypatch.setattr(
+        notifications.email_service, "delivery_configured", lambda: configured
+    )
+
+    def fake_send(**kwargs):
+        sent.append(kwargs)
+        return result(kwargs) if callable(result) else result
+
+    monkeypatch.setattr(notifications.email_service, "send_email", fake_send)
+
+
+async def test_created_notification_emails_owners_admins_once(monkeypatch):
+    sent = []
+    _stub_mail(monkeypatch, sent)
+    row = make_row(contact_name="Test Visitor", notes="Window seat please")
+    row.id = uuid.uuid4()
+    session = NotifySession(["owner@example.com", "admin@example.com"])
+
+    counts = await notifications.notify_booking_request_created(session, row)
+    assert counts == {"sent": 2, "failed": 0, "skipped": 0, "no_recipients": 0}
+    assert {call["to"] for call in sent} == {
+        "owner@example.com",
+        "admin@example.com",
+    }
+    for call in sent:
+        assert call["template"] == "booking_alert.html"
+        assert call["subject"] == "New booking request in OraOne"
+        assert "not confirmed" in call["context"]["status_line"]
+        assert "not confirmed until your team confirms" in call["context"]["intro"]
+        assert call["context"]["service"] == "Haircut"
+        assert "visitor@example.com" in call["context"]["contact"]
+        assert call["idempotency_key"] == (
+            f"booking-request:{row.id}:created:{call['to']}"
+        )
+    assert row.notification_log["created"]["addresses"] == [
+        "admin@example.com",
+        "owner@example.com",
+    ]
+    assert session.commits == 1
+
+    # A repeat call (retry / re-run background task) sends nothing again.
+    counts = await notifications.notify_booking_request_created(session, row)
+    assert counts == {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
+    assert len(sent) == 2
+
+
+async def test_created_notification_honest_noop_without_mail_or_recipients(
+    monkeypatch,
+):
+    sent = []
+    row = make_row()
+    row.id = uuid.uuid4()
+
+    _stub_mail(monkeypatch, sent, configured=False)
+    counts = await notifications.notify_booking_request_created(
+        NotifySession(["owner@example.com"]), row
+    )
+    assert counts["skipped"] == 1 and counts["sent"] == 0
+    assert sent == []
+    assert not row.notification_log
+
+    _stub_mail(monkeypatch, sent, configured=True)
+    counts = await notifications.notify_booking_request_created(NotifySession([]), row)
+    assert counts["no_recipients"] == 1 and counts["sent"] == 0
+    assert sent == []
+
+
+async def test_created_notification_failure_is_not_recorded_and_retries(
+    monkeypatch,
+):
+    sent = []
+    row = make_row()
+    row.id = uuid.uuid4()
+    session = NotifySession(["owner@example.com", "admin@example.com"])
+
+    _stub_mail(monkeypatch, sent, result=lambda kw: kw["to"] == "owner@example.com")
+    counts = await notifications.notify_booking_request_created(session, row)
+    assert counts["sent"] == 1 and counts["failed"] == 1
+    assert row.notification_log["created"]["addresses"] == ["owner@example.com"]
+
+    # The retry goes only to the address that failed before.
+    sent.clear()
+    _stub_mail(monkeypatch, sent, result=True)
+    counts = await notifications.notify_booking_request_created(session, row)
+    assert counts["sent"] == 1
+    assert [call["to"] for call in sent] == ["admin@example.com"]
+    assert row.notification_log["created"]["addresses"] == [
+        "admin@example.com",
+        "owner@example.com",
+    ]
+
+
+async def test_status_change_notification_excludes_actor_and_dedupes(monkeypatch):
+    sent = []
+    _stub_mail(monkeypatch, sent)
+    row = make_row(status="confirmed", scheduled_at=PREFERRED)
+    row.id = uuid.uuid4()
+    session = NotifySession(
+        ["owner@example.com", "admin@example.com"],
+        actor_email="Owner@Example.com",
+    )
+    kwargs = dict(
+        previous_status="requested",
+        new_status="confirmed",
+        changed_at=NOW,
+        scheduled_at=PREFERRED,
+        actor_user_id=USER,
+    )
+
+    counts = await notifications.notify_booking_request_status_changed(
+        session, row, **kwargs
+    )
+    assert counts["sent"] == 1
+    assert [call["to"] for call in sent] == ["admin@example.com"]
+    assert sent[0]["subject"] == "Booking request confirmed in OraOne"
+    assert sent[0]["context"]["status_line"].startswith("Confirmed for ")
+    assert "moved from requested to confirmed" in sent[0]["context"]["intro"]
+
+    # Retrying the same transition sends nothing; a later re-confirmation
+    # (different changed_at) is a new event and notifies again.
+    counts = await notifications.notify_booking_request_status_changed(
+        session, row, **kwargs
+    )
+    assert counts["skipped"] == 1 and len(sent) == 1
+    counts = await notifications.notify_booking_request_status_changed(
+        session, row, **{**kwargs, "changed_at": NOW + timedelta(days=1)}
+    )
+    assert counts["sent"] == 1 and len(sent) == 2
+
+    # A no-change call is a no-op.
+    counts = await notifications.notify_booking_request_status_changed(
+        session,
+        row,
+        previous_status="confirmed",
+        new_status="confirmed",
+        changed_at=NOW,
+        actor_user_id=USER,
+    )
+    assert counts["skipped"] == 1 and len(sent) == 2
+
+
+def test_booking_alert_template_renders_with_escaped_visitor_text():
+    html = email_service.render(
+        "booking_alert.html",
+        "New booking request in OraOne",
+        {
+            "eyebrow": "Booking request",
+            "heading": "New booking request",
+            "intro": "A visitor asked to book.",
+            "service": "<script>alert(1)</script>",
+            "preferred": "tomorrow evening",
+            "status_line": "Requested - not confirmed yet",
+            "contact": "visitor@example.com",
+            "notes": "No note was included.",
+        },
+    )
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in html
+    assert "tomorrow evening" in html
+    assert "not confirmed yet" in html
+
+
+async def test_public_capture_schedules_notification_only_when_created(
+    monkeypatch,
+):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    background = BackgroundTasks()
+    result, code = await _submit(
+        session, background=background, idempotency_key="form-notify-1"
+    )
+    assert code == 201
+    assert len(background.tasks) == 1
+    task = background.tasks[0]
+    assert task.func is notifications.notify_booking_request_created_by_id
+    assert task.args == (result.booking_request_id,)
+
+    # The deduped repeat schedules no second alert.
+    background = BackgroundTasks()
+    _again, code = await _submit(
+        session, background=background, idempotency_key="form-notify-1"
+    )
+    assert code == 200
+    assert background.tasks == []
+
+
+async def test_owner_patch_schedules_status_notification_only_on_change():
+    session = FakeSession()
+    row = session.seed(make_row())
+
+    background = BackgroundTasks()
+    await booking_routes.update_booking_request(
+        row.id,
+        BookingRequestUpdate(status="confirmed"),
+        background_tasks=background,
+        _=None,
+        pctx=PCTX,
+        session=session,
+    )
+    assert len(background.tasks) == 1
+    task = background.tasks[0]
+    assert task.func is notifications.notify_booking_request_status_changed_by_id
+    assert task.args == (row.id,)
+    assert task.kwargs["previous_status"] == "requested"
+    assert task.kwargs["new_status"] == "confirmed"
+    assert task.kwargs["actor_user_id"] == USER
+    assert task.kwargs["scheduled_at"] == PREFERRED
+
+    # Same-status retry and note-only edits schedule nothing.
+    for payload in (
+        BookingRequestUpdate(status="confirmed"),
+        BookingRequestUpdate(owner_note="Called the visitor"),
+    ):
+        background = BackgroundTasks()
+        await booking_routes.update_booking_request(
+            row.id,
+            payload,
+            background_tasks=background,
+            _=None,
+            pctx=PCTX,
+            session=session,
+        )
+        assert background.tasks == []
+
+
+async def test_booking_notification_by_id_never_raises(monkeypatch):
+    from app.database import session as db_session
+
+    monkeypatch.setattr(db_session, "AsyncSessionLocal", None)
+    counts = await notifications.notify_booking_request_created_by_id(uuid.uuid4())
+    assert counts["skipped"] == 1 and counts["sent"] == 0
+
+    def broken_factory():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(db_session, "AsyncSessionLocal", broken_factory)
+    counts = await notifications.notify_booking_request_status_changed_by_id(
+        uuid.uuid4(), previous_status="requested", new_status="confirmed"
+    )
+    assert counts["failed"] == 1 and counts["sent"] == 0
+
+
+def test_migration_0087_booking_notification_log_contract():
+    path = (
+        BACKEND / "alembic" / "versions" / "20261224_0087_booking_notification_log.py"
+    )
+    spec = importlib.util.spec_from_file_location("booking_0087", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == "0087_booking_notification_log"
+    assert migration.down_revision == "0086_newsletter_cooldown"
+
+    source = path.read_text()
+    assert '"notification_log"' in source
+    assert "postgresql.JSONB()" in source
+    assert 'op.drop_column("booking_requests", "notification_log")' in source
+    column = BookingRequest.__table__.c.notification_log
+    assert column.nullable is False

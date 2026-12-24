@@ -352,6 +352,10 @@ app.include_router(escalations_router)
 from app.api.booking_requests import router as booking_requests_router  # noqa: E402
 
 app.include_router(booking_requests_router)
+# Retention — customer list derived from leads/conversations/booking requests
+from app.api.retention import router as retention_router  # noqa: E402
+
+app.include_router(retention_router)
 from app.api.inbox import router as inbox_router  # noqa: E402
 
 app.include_router(inbox_router)

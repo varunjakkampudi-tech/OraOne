@@ -16,7 +16,14 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +40,7 @@ from app.schemas.booking_requests import (
     BookingRequestRead,
     BookingRequestUpdate,
 )
-from app.services import booking_request_service
+from app.services import booking_request_service, notifications
 from app.services.audit import audit
 from app.services.authorization import require_permission
 from app.services.search_terms import ilike
@@ -155,6 +162,7 @@ async def get_booking_request(
 async def update_booking_request(
     booking_request_id: uuid.UUID,
     payload: BookingRequestUpdate,
+    background_tasks: BackgroundTasks,
     _: OrgContext = Depends(require_permission(Permission.LEADS_WRITE)),
     pctx: ProjectContext = Depends(get_current_project),
     session: AsyncSession = Depends(get_db),
@@ -192,6 +200,18 @@ async def update_booking_request(
         ) from exc
     await session.refresh(row)
     if row.status != previous:
+        # Tell the other owners/admins after the commit, off the response
+        # path. A same-status retry reaches here with no change and sends
+        # nothing; a mail failure can never undo or break the update.
+        background_tasks.add_task(
+            notifications.notify_booking_request_status_changed_by_id,
+            row.id,
+            previous_status=previous,
+            new_status=row.status,
+            changed_at=row.status_changed_at,
+            scheduled_at=row.scheduled_at,
+            actor_user_id=pctx.user_id,
+        )
         audit(
             "update",
             resource="booking_request",

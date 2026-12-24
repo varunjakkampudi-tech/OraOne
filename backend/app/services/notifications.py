@@ -1,4 +1,4 @@
-"""Owner notifications for captured leads and website enquiries.
+"""Owner notifications for captured leads, booking requests and enquiries.
 
 Best-effort and honest: a notification is reported as sent only when a mail
 provider accepted it. When no provider is configured, or no recipient is
@@ -24,6 +24,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import redact_email, scrub_text
+from app.database.models.booking_request import BookingRequest
 from app.database.models.lead import Lead
 from app.database.models.organization_member import (
     MemberRole,
@@ -199,6 +200,320 @@ async def notify_contact_submission(
             redact_email(recipient),
         )
     return counts
+
+
+# ── booking requests ─────────────────────────────────────────────────────
+#
+# Like lead and escalation alerts (and unlike the opt-in daily report
+# digest), booking alerts are operational and on by default: a visitor is
+# waiting for the team to confirm or decline, so owners/admins are emailed
+# as soon as the request is stored. There is no separate opt-in setting;
+# when no mail provider is configured the alert is an honest logged no-op
+# and the request itself is already saved for the team to work.
+
+#: Cap on recorded notification events per booking request. Transitions
+#: are few; the cap only bounds a reopen/confirm loop's bookkeeping.
+_MAX_BOOKING_NOTIFICATION_EVENTS = 50
+
+_STATUS_HEADING = {
+    "confirmed": "Booking confirmed",
+    "declined": "Booking request declined",
+    "cancelled": "Booking request cancelled",
+    "requested": "Booking request reopened",
+}
+_STATUS_SUBJECT_LABEL = {
+    "confirmed": "confirmed",
+    "declined": "declined",
+    "cancelled": "cancelled",
+    "requested": "reopened",
+}
+
+
+def _format_moment(value: Optional[datetime]) -> Optional[str]:
+    """Stored instants are UTC; label them so nobody reads them as local."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    return value.strftime("%d %b %Y, %H:%M")
+
+
+def _booking_context(
+    row: BookingRequest,
+    *,
+    eyebrow: str,
+    heading: str,
+    intro: str,
+    status_line: str,
+) -> dict:
+    moment = _format_moment(row.preferred_at)
+    preferred_text = scrub_text(row.preferred_text or "", limit=200)
+    if preferred_text and moment:
+        preferred = f"{preferred_text} ({moment})"
+    else:
+        preferred = preferred_text or moment or "Not specified"
+    return {
+        "eyebrow": eyebrow,
+        "heading": heading,
+        "intro": intro,
+        "service": scrub_text(row.service_name or "", limit=200) or "Not specified",
+        "preferred": preferred,
+        "status_line": status_line,
+        "contact": _contact_line(row.contact_name, row.contact_email, row.contact_phone)
+        or "Contact details in the booking requests list.",
+        "notes": scrub_text(row.notes or "", limit=_MESSAGE_CHARS)
+        or "No note was included.",
+    }
+
+
+async def _notify_booking(
+    session: AsyncSession,
+    row: BookingRequest,
+    *,
+    event_key: str,
+    subject: str,
+    preheader: str,
+    context: dict,
+    exclude_user_id: Optional[uuid.UUID] = None,
+) -> dict:
+    """Email owners/admins about one booking event, once per address.
+
+    Addresses already recorded for ``event_key`` in
+    ``row.notification_log`` are skipped, and each send carries a stable
+    provider idempotency key, so a repeat submission, a same-status
+    retry, or a re-run of the background task never duplicates an alert.
+    Only provider acceptances are recorded and counted as ``sent``;
+    failures stay unrecorded so a later call can retry just those.
+    """
+    counts = {"sent": 0, "failed": 0, "skipped": 0, "no_recipients": 0}
+    if not email_service.delivery_configured():
+        counts["skipped"] = 1
+        log.info(
+            "booking_notify_skipped booking=%s event=%s reason=mail_not_configured",
+            row.id,
+            event_key,
+        )
+        return counts
+
+    recipients = await org_admin_recipients(session, row.organization_id)
+    if not recipients:
+        counts["no_recipients"] = 1
+        log.warning(
+            "booking_notify_no_recipients booking=%s event=%s", row.id, event_key
+        )
+        return counts
+
+    if exclude_user_id is not None:
+        # The team member who just made the change does not need an email
+        # telling them what they did; the other owners/admins do.
+        actor_email = await session.scalar(
+            select(User.email).where(User.id == exclude_user_id)
+        )
+        if actor_email:
+            recipients = [
+                address
+                for address in recipients
+                if address.lower() != actor_email.strip().lower()
+            ]
+        if not recipients:
+            counts["skipped"] = 1
+            log.info(
+                "booking_notify_skipped booking=%s event=%s reason=only_actor",
+                row.id,
+                event_key,
+            )
+            return counts
+
+    notification_log = dict(row.notification_log or {})
+    recorded = notification_log.get(event_key)
+    already = {
+        str(address).lower()
+        for address in (recorded.get("addresses") if isinstance(recorded, dict) else [])
+        or []
+    }
+    pending = [a for a in recipients if a.lower() not in already]
+    if not pending:
+        counts["skipped"] = 1
+        return counts
+
+    sent_addresses = set(already)
+    for address in pending:
+        ok = await asyncio.to_thread(
+            email_service.send_email,
+            to=address,
+            subject=subject,
+            template="booking_alert.html",
+            preheader=preheader,
+            context=context,
+            idempotency_key=f"booking-request:{row.id}:{event_key}:{address}",
+        )
+        if ok:
+            sent_addresses.add(address.lower())
+            counts["sent"] += 1
+        else:
+            counts["failed"] += 1
+            log.warning(
+                "booking_notify_failed booking=%s event=%s to=%s",
+                row.id,
+                event_key,
+                redact_email(address),
+            )
+
+    if counts["sent"]:
+        notification_log[event_key] = {
+            "addresses": sorted(sent_addresses),
+            "at": datetime.now(timezone.utc).isoformat(),
+        }
+        while len(notification_log) > _MAX_BOOKING_NOTIFICATION_EVENTS:
+            oldest = next(iter(notification_log))
+            if oldest == event_key:
+                break
+            del notification_log[oldest]
+        row.notification_log = notification_log
+        await session.commit()
+    return counts
+
+
+async def notify_booking_request_created(
+    session: AsyncSession, row: BookingRequest
+) -> dict:
+    """Email owners/admins that a visitor requested a booking.
+
+    Call only for a newly created row (never for a deduped repeat), after
+    the row is committed. The wording is honest: a request, not a
+    confirmed booking.
+    """
+    context = _booking_context(
+        row,
+        eyebrow="Booking request",
+        heading="New booking request",
+        intro=(
+            "A visitor asked to book through your website. This is a "
+            "request only; it is not confirmed until your team confirms "
+            "it in OraOne."
+        ),
+        status_line="Requested - not confirmed yet",
+    )
+    return await _notify_booking(
+        session,
+        row,
+        event_key="created",
+        subject="New booking request in OraOne",
+        preheader="A visitor requested a booking. It is not confirmed yet.",
+        context=context,
+    )
+
+
+async def notify_booking_request_status_changed(
+    session: AsyncSession,
+    row: BookingRequest,
+    *,
+    previous_status: str,
+    new_status: str,
+    changed_at: Optional[datetime] = None,
+    scheduled_at: Optional[datetime] = None,
+    actor_user_id: Optional[uuid.UUID] = None,
+) -> dict:
+    """Email the other owners/admins about a team status change.
+
+    ``changed_at`` identifies this one transition, so confirming again
+    after a reopen is a new alert while retrying the same change is not.
+    The actor is excluded. A no-change call is a skipped no-op.
+    """
+    if previous_status == new_status:
+        return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
+    heading = _STATUS_HEADING.get(new_status, "Booking request updated")
+    label = _STATUS_SUBJECT_LABEL.get(new_status, new_status)
+    agreed = _format_moment(
+        scheduled_at if scheduled_at is not None else row.scheduled_at
+    )
+    if new_status == "confirmed" and agreed:
+        status_line = f"Confirmed for {agreed}"
+    elif new_status == "requested":
+        status_line = "Requested again - not confirmed yet"
+    else:
+        status_line = new_status.capitalize()
+    context = _booking_context(
+        row,
+        eyebrow="Booking update",
+        heading=heading,
+        intro=(
+            f"A booking request moved from {previous_status} to {new_status} in OraOne."
+        ),
+        status_line=status_line,
+    )
+    event_key = (
+        f"status:{new_status}:"
+        f"{changed_at.isoformat() if changed_at is not None else 'unknown'}"
+    )
+    return await _notify_booking(
+        session,
+        row,
+        event_key=event_key,
+        subject=f"Booking request {label} in OraOne",
+        preheader=f"A booking request was {label}.",
+        context=context,
+        exclude_user_id=actor_user_id,
+    )
+
+
+async def _booking_by_id(booking_request_id: uuid.UUID, notify) -> dict:
+    """Shared background-task shell: own session, never raises."""
+    from app.database import session as db_session
+
+    if db_session.AsyncSessionLocal is None:
+        log.warning(
+            "booking_notify_skipped booking=%s reason=db_not_initialised",
+            booking_request_id,
+        )
+        return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
+    try:
+        async with service_session(
+            db_session.AsyncSessionLocal, reason="booking_notify_resolution"
+        ) as session:
+            row = await session.get(BookingRequest, booking_request_id)
+            if row is None:
+                log.info(
+                    "booking_notify_skipped booking=%s reason=missing",
+                    booking_request_id,
+                )
+                return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
+            await stamp_org_context(session, organization_id=row.organization_id)
+            return await notify(session, row)
+    except Exception:  # noqa: BLE001 - notification must not break booking
+        log.exception("booking_notify_error booking=%s", booking_request_id)
+        return {"sent": 0, "failed": 1, "skipped": 0, "no_recipients": 0}
+
+
+async def notify_booking_request_created_by_id(
+    booking_request_id: uuid.UUID,
+) -> dict:
+    """Background-task entry point for a newly created booking request."""
+    return await _booking_by_id(booking_request_id, notify_booking_request_created)
+
+
+async def notify_booking_request_status_changed_by_id(
+    booking_request_id: uuid.UUID,
+    *,
+    previous_status: str,
+    new_status: str,
+    changed_at: Optional[datetime] = None,
+    scheduled_at: Optional[datetime] = None,
+    actor_user_id: Optional[uuid.UUID] = None,
+) -> dict:
+    """Background-task entry point for a booking status change."""
+    return await _booking_by_id(
+        booking_request_id,
+        lambda session, row: notify_booking_request_status_changed(
+            session,
+            row,
+            previous_status=previous_status,
+            new_status=new_status,
+            changed_at=changed_at,
+            scheduled_at=scheduled_at,
+            actor_user_id=actor_user_id,
+        ),
+    )
 
 
 async def notify_lead_captured_by_id(lead_id: uuid.UUID) -> dict:

@@ -14,6 +14,11 @@ All notable changes to OraOne are recorded here. The format follows
   until the team confirms it through `GET`/`PATCH /api/booking-requests`.
   Repeat submissions of the same request return the existing one instead
   of creating duplicates.
+- Owners and admins are now emailed when a booking request arrives, and
+  the other owners/admins are emailed when a request is confirmed,
+  declined, cancelled or reopened. Alerts go out after the request is
+  saved, once per address per event; repeat submissions and same-status
+  retries send nothing, and a mail failure never blocks the booking.
 ### Lead follow-ups and daily report email (23 December 2026)
 
 - Leads now has an All leads / Follow-ups due view with a due-count badge,
