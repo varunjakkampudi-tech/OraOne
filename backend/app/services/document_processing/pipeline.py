@@ -49,7 +49,7 @@ def _embed_chunks(texts: list[str]) -> list[Optional[list[float]]]:
         return []
     provider = get_embedding_provider()
     try:
-        vectors = list(provider.embed(texts))
+        vectors: list[Optional[list[float]]] = list(provider.embed(texts))
         if len(vectors) != len(texts):
             # A short/long provider response would silently drop or
             # misalign chunks at the zip() call sites; degrade to
