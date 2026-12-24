@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Building2,
+  CalendarCheck,
   Camera,
   CreditCard,
   HandHelping,
@@ -63,6 +64,7 @@ type StudioNavPath =
   | "/studio/calls"
   | "/studio/marketing"
   | "/studio/leads"
+  | "/studio/booking-requests"
   | "/studio/workflows"
   | "/studio/analytics"
   | "/studio/assistants"
@@ -92,6 +94,7 @@ const STUDIO_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Inbox", to: "/studio/inbox" },
       { label: "Leads", to: "/studio/leads" },
+      { label: "Booking requests", to: "/studio/booking-requests" },
       { label: "Needs a person", to: "/studio/escalations" },
     ],
   },
@@ -136,6 +139,7 @@ const NAV_ICONS: Record<string, typeof Inbox> = {
   "Website chat": MessagesSquare,
   Inbox,
   Leads: UserRound,
+  "Booking requests": CalendarCheck,
   "Needs a person": HandHelping,
   WhatsApp: MessageCircle,
   Instagram: Camera,

@@ -43,10 +43,10 @@ the team instead of inventing an answer.
 > Telugu is experimental in the signed-in beta, not a released feature. The sample workspace
 > (`/app`) uses example data only and is labelled as a demo.
 >
-> **Design:** Theme v3 (white/ink/indigo) — Inter everywhere, owner-selected
-> 18 December 2026 — is applied across the
-> marketing site and Studio; it supersedes the earlier Ink & Amber theme. Tokens live
-> in `src/styles.css` and `src/styles/design-system.css`.
+> **Design:** The Stitch theme (off-white canvas, deep teal, marigold accent,
+> Inter everywhere) — owner-approved 23 December 2026 — is applied across the
+> marketing site and Studio; it supersedes the earlier themes. Tokens live
+> in `src/styles.css` and `src/styles/selected-2026.css`.
 >
 > **Remaining gates to 100%** (outside the code): provider accounts,
 > business verification and live testing for WhatsApp, Instagram and voice
@@ -67,6 +67,7 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | Website chat widget (script tag, browser SDK, React, REST)         | Built — see the [website guide](docs/guides/WEBSITE-WIDGET.md)                                                                                                                                                                                   |
 | Assistants, playground, knowledge documents + cited search         | Built. Live-needs-account: AI replies need an OpenRouter key                                                                                                                                                                                     |
 | Conversations inbox, leads and lead import                         | Built                                                                                                                                                                                                                                            |
+| Booking requests, retention and loyalty, daily report              | Built and live in Studio                                                                                                                                                                                                                         |
 | Passwordless sign-in (email codes, Resend primary / SMTP fallback) | Built. Live-needs-account: production needs the mail service configured                                                                                                                                                                          |
 | Workspaces, organizations, team and invites, RBAC                  | Built                                                                                                                                                                                                                                            |
 | Usage, analytics, API keys, outbound webhooks                      | Built                                                                                                                                                                                                                                            |
@@ -81,15 +82,15 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 
 ## Architecture
 
-| Path                      | What it is                                                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`                    | Web application (TanStack Start + React 19), server-rendered by Nitro. Theme v3 design system (white / ink / indigo, Inter); logo in `src/components/oraone/logo.tsx` |
-| `backend/`                | FastAPI API, PostgreSQL models, Alembic migrations, background worker, tests                                                                                          |
-| `public/widget.js`        | Embeddable website chat loader (Shadow DOM, no secrets)                                                                                                               |
-| `e2e/`                    | Playwright end-to-end suites                                                                                                                                          |
-| `docs/`                   | Architecture, guides and operations documentation                                                                                                                     |
-| `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis                                                                                                                                 |
-| `docker-compose.prod.yml` | Production stack behind Caddy (serves the live free beta)                                                                                                             |
+| Path                      | What it is                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                    | Web application (TanStack Start + React 19), server-rendered by Nitro. Stitch design system (canvas / deep teal / marigold, Inter); logo in `src/components/site/Brand.tsx` |
+| `backend/`                | FastAPI API, PostgreSQL models, Alembic migrations, background worker, tests                                                                                                |
+| `public/widget.js`        | Embeddable website chat loader (Shadow DOM, no secrets)                                                                                                                     |
+| `e2e/`                    | Playwright end-to-end suites                                                                                                                                                |
+| `docs/`                   | Architecture, guides and operations documentation                                                                                                                           |
+| `docker-compose.dev.yml`  | Local PostgreSQL (pgvector) and Redis                                                                                                                                       |
+| `docker-compose.prod.yml` | Production stack behind Caddy (serves the live free beta)                                                                                                                   |
 
 The browser talks to one origin: the web app and `/api` share it, sessions are httpOnly
 cookies, and no token is stored in the browser. Every AI model call goes through
@@ -238,7 +239,7 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 | `ci.yml`             | On pull requests and pushes to `main` and `develop`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
 | `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                         |
 | `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                 |
-| `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages (oraone.in). Preview only — no backend, no customer data.                                                                                                                                |
+| `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages. Preview only — no backend, no customer data; production is oraone.in, deployed manually from `main`.                                                                                    |
 
 Nothing deploys to production on a push or a pull request; pushes to `develop` deploy only the static Pages preview, and image build/boot checks on a CI runner
 do not prove production readiness. **The free beta is live at

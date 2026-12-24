@@ -413,12 +413,15 @@ async def notify_booking_request_status_changed(
     changed_at: Optional[datetime] = None,
     scheduled_at: Optional[datetime] = None,
     actor_user_id: Optional[uuid.UUID] = None,
+    changed_by_visitor: bool = False,
 ) -> dict:
-    """Email the other owners/admins about a team status change.
+    """Email the other owners/admins about a booking status change.
 
     ``changed_at`` identifies this one transition, so confirming again
     after a reopen is a new alert while retrying the same change is not.
-    The actor is excluded. A no-change call is a skipped no-op.
+    The actor is excluded. A no-change call is a skipped no-op. When
+    ``changed_by_visitor`` is set (a visitor cancelled their own
+    request) nobody is excluded and the wording says who cancelled.
     """
     if previous_status == new_status:
         return {"sent": 0, "failed": 0, "skipped": 1, "no_recipients": 0}
@@ -433,13 +436,21 @@ async def notify_booking_request_status_changed(
         status_line = "Requested again - not confirmed yet"
     else:
         status_line = new_status.capitalize()
+    if changed_by_visitor and new_status == "cancelled":
+        intro = (
+            "The visitor cancelled their booking request through your "
+            "website. No action is needed unless you want to offer "
+            "another time."
+        )
+    else:
+        intro = (
+            f"A booking request moved from {previous_status} to {new_status} in OraOne."
+        )
     context = _booking_context(
         row,
         eyebrow="Booking update",
         heading=heading,
-        intro=(
-            f"A booking request moved from {previous_status} to {new_status} in OraOne."
-        ),
+        intro=intro,
         status_line=status_line,
     )
     event_key = (
@@ -500,6 +511,7 @@ async def notify_booking_request_status_changed_by_id(
     changed_at: Optional[datetime] = None,
     scheduled_at: Optional[datetime] = None,
     actor_user_id: Optional[uuid.UUID] = None,
+    changed_by_visitor: bool = False,
 ) -> dict:
     """Background-task entry point for a booking status change."""
     return await _booking_by_id(
@@ -512,6 +524,7 @@ async def notify_booking_request_status_changed_by_id(
             changed_at=changed_at,
             scheduled_at=scheduled_at,
             actor_user_id=actor_user_id,
+            changed_by_visitor=changed_by_visitor,
         ),
     )
 

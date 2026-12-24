@@ -111,12 +111,14 @@ async def list_agents(
         "name": Agent.name,
     }[sort_field]
 
+    # Secondary id order: rows sharing the sort value (same name or
+    # timestamp) otherwise page in unspecified database order.
     rows = (
         await session.scalars(
             select(Agent)
             .options(selectinload(Agent.config))
             .where(*base_filters)
-            .order_by(sort_dir(col))
+            .order_by(sort_dir(col), Agent.id.asc())
             .limit(limit)
             .offset(offset)
         )

@@ -95,6 +95,19 @@ class WidgetBookingRequest(BaseModel):
         return self
 
 
+class WidgetBookingCancelRequest(BaseModel):
+    """A visitor cancelling their own still-requested booking.
+
+    The booking id travels in the path; the visitor proves ownership
+    with the same ``public_key`` + ``visitor_id`` + session-token header
+    used to create the request. No contact details are accepted here:
+    knowing an email or phone must never be enough to cancel.
+    """
+
+    public_key: str = Field(max_length=128)
+    visitor_id: str = Field(max_length=80)
+
+
 class WidgetBookingResponse(BaseModel):
     """Honest state of a submitted request, for the visitor."""
 
@@ -105,6 +118,9 @@ class WidgetBookingResponse(BaseModel):
     # True when this submission matched an earlier identical request and
     # no second row was created.
     deduped: bool = False
+    # Cancel only: True when the booking was already cancelled and this
+    # repeat cancel changed nothing (idempotent retry).
+    already_cancelled: bool = False
     service: str
     preferred_at: Optional[datetime] = None
     preferred_text: Optional[str] = None
@@ -145,11 +161,17 @@ class BookingRequestUpdate(BaseModel):
     ``status`` must be a move the lifecycle allows (see the service);
     sending the current status again is a harmless no-op. ``owner_note``
     set to null clears it; omitting it leaves it unchanged.
+
+    Confirming (or rescheduling a confirmed booking) into a time another
+    confirmed booking already covers is refused with 409. Resend the
+    same update with ``override_slot_conflict`` true only when both
+    bookings should genuinely go ahead.
     """
 
     status: Optional[str] = Field(default=None, max_length=20)
     scheduled_at: Optional[datetime] = None
     owner_note: Optional[str] = Field(default=None, max_length=1000)
+    override_slot_conflict: bool = False
 
     @field_validator("status")
     @classmethod

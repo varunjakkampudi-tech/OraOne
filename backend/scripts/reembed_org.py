@@ -54,7 +54,9 @@ async def main() -> None:
         for i in range(0, len(rows), BATCH):
             batch = rows[i : i + BATCH]
             vectors = provider.embed([c.content for c in batch])
-            for chunk, vec in zip(batch, vectors):
+            # strict: a short provider response must fail loudly here
+            # rather than silently leaving chunks un-embedded.
+            for chunk, vec in zip(batch, vectors, strict=True):
                 chunk.embedding = vec
             await s.commit()
             print(f"  embedded {min(i + BATCH, len(rows))}/{len(rows)}")

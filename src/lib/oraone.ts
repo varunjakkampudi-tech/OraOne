@@ -86,11 +86,11 @@ const BREADCRUMB_PARENT_BY_PATH: Record<string, string> = {
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/": "OraOne is an AI front desk for Indian small businesses and startups: website chat that answers from your documents, cites sources and captures leads.",
   "/about":
-    "OraOne is an AI front desk for Indian small businesses, trained on your business documents, with lead capture and a team inbox. Everything else is roadmap.",
+    "OraOne is an AI front desk for Indian small businesses: answers from your business documents, with lead capture and a team inbox. Everything else is roadmap.",
   "/compare":
     "Compare OraOne with Intercom, Zendesk, Freshdesk, Crisp, Tidio, Chatbase, Wati, AiSensy and other AI chat tools for Indian businesses.",
   "/changelog":
-    "What has changed in OraOne, release by release, in plain language. No public release has been published yet, so this page says what to expect.",
+    "What has changed in OraOne, release by release, in plain language — starting with the live free beta of website chat, lead capture and the team inbox.",
   "/contact":
     "Ask about OraOne or the free beta. Send the form, email founder@oraone.in, or sign up free with a one-time email code.",
   "/demo":
@@ -119,7 +119,7 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/pricing":
     "OraOne is in free beta. Paid plans are not available yet, there is no paid checkout, and no payment details are collected.",
   "/products":
-    "One OraOne product is built so far: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its real status.",
+    "The OraOne product available today: the website AI chat assistant, in free beta — sign up free with an email code. Everything else is labelled with its real status.",
   "/products/ai-chat":
     "The OraOne AI front desk: answers website visitors from your documents, shares the conversation with your team and captures every lead.",
   "/roadmap":

@@ -28,6 +28,7 @@ class FakeLead:
     phone: Optional[str] = "+919876543210"
     created_at: Optional[datetime] = None
     extra: dict[str, Any] = field(default_factory=dict)
+    id: str = ""
 
 
 def lead(**kwargs: Any) -> FakeLead:
@@ -138,6 +139,18 @@ def test_queue_orders_due_hot_first_and_skips_closed() -> None:
         [upcoming, overdue_warm, overdue_hot], now=NOW, due_only=True
     )
     assert [row for row, _ in due] == [overdue_hot, overdue_warm]
+
+
+def test_queue_order_is_stable_for_equally_urgent_leads() -> None:
+    # Identical urgency: order must not depend on fetch order.
+    first = lead(created_at=NOW - timedelta(hours=10))
+    second = lead(created_at=NOW - timedelta(hours=10))
+    first.id = "00000000-0000-0000-0000-000000000001"
+    second.id = "00000000-0000-0000-0000-000000000002"
+    forward = lead_followup.follow_up_queue([first, second], now=NOW)
+    backward = lead_followup.follow_up_queue([second, first], now=NOW)
+    assert [row for row, _ in forward] == [first, second]
+    assert [row for row, _ in backward] == [first, second]
 
 
 def test_follow_ups_route_is_not_captured_by_lead_id() -> None:

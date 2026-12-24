@@ -4,12 +4,19 @@ import { describe, expect, it } from "vitest";
 import { sections } from "@/components/oraone/admin-sections";
 import { homePage } from "@/content/site/home";
 import { SITE_PAGES } from "@/content/site/index";
+import { PAGE_DESCRIPTIONS } from "@/lib/oraone";
 
 // Production wording guard: public copy says "free beta" (sign-up is open),
 // never "early access" or access-by-request, and makes no invented claims
 // about training, setup time, plans or customer behaviour.
 describe("premium production wording", () => {
-  const publicCopy = JSON.stringify([SITE_PAGES, homePage]).toLowerCase();
+  // Search/social descriptions and llms.txt are public copy too: the same
+  // banned phrases once survived there ("trained on your", "built so far",
+  // "no public release yet") while page bodies were already fixed.
+  const publicCopy = (
+    JSON.stringify([SITE_PAGES, homePage, PAGE_DESCRIPTIONS]) +
+    readFileSync(path.resolve(__dirname, "../../public/llms.txt"), "utf8")
+  ).toLowerCase();
 
   it.each([
     "early access",
@@ -23,6 +30,8 @@ describe("premium production wording", () => {
     "your plan decides",
     "free trial",
     "no public releases yet",
+    "no public release yet",
+    "no public release has been published yet",
   ])("public copy never says %s", (phrase) => {
     expect(publicCopy).not.toContain(phrase);
   });

@@ -339,6 +339,19 @@ def test_embed_chunks_provider_failure_degrades_to_none(monkeypatch) -> None:
     assert pipeline._embed_chunks(["a", "b"]) == [None, None]
 
 
+def test_embed_chunks_short_provider_response_degrades_to_none(monkeypatch) -> None:
+    class Short:
+        name = "short"
+
+        def embed(self, _texts):
+            return [[0.1, 0.2]]
+
+    monkeypatch.setattr(pipeline, "get_embedding_provider", lambda: Short())
+    # One vector per text is the contract; a short response must not
+    # silently drop the second chunk at the zip() call sites.
+    assert pipeline._embed_chunks(["a", "b"]) == [None, None]
+
+
 async def test_run_pipeline_skips_missing_or_deleted() -> None:
     session = FakeSession([None])
     await pipeline._run_pipeline(session, uuid.uuid4())

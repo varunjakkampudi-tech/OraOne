@@ -10,6 +10,21 @@ same moment; the loser of that race re-reads the winner.
 A request starts as ``requested``. Only the team can confirm it, through
 :func:`apply_status_change`; nothing here ever marks a visitor's request
 confirmed on capture.
+
+Confirming is guarded against double-booking: a booking request carries
+a single instant (``scheduled_at`` once agreed, else ``preferred_at``)
+and no duration, so a confirmed booking is treated as occupying a
+:data:`BOOKING_SLOT_WINDOW` (60 minutes) from that instant. Confirming
+(or rescheduling a confirmed booking) into a window another confirmed
+booking in the same organization/project already covers is refused
+unless the team explicitly overrides. Back-to-back bookings exactly one
+window apart do not conflict. A request with only free-text preferred
+time and no agreed instant has no window to check and is never blocked.
+
+A visitor may cancel their own still-``requested`` booking through
+:func:`cancel_booking_request_by_visitor`; a confirmed booking can only
+be changed by contacting the business, so visitor cancel refuses it
+honestly instead of pretending.
 """
 
 from __future__ import annotations
@@ -17,10 +32,10 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +48,11 @@ from app.services.visitor_service import normalize_email, normalize_phone
 # A preferred instant slightly in the past is clock skew or a slow form,
 # not a booking for yesterday; anything older is refused honestly.
 _PAST_GRACE = timedelta(minutes=15)
+
+# How long a confirmed booking occupies from its agreed instant. The
+# model stores one instant and no duration, so this fixed service window
+# is the overlap rule for the double-booking guard.
+BOOKING_SLOT_WINDOW = timedelta(minutes=60)
 
 # Allowed team moves. Declined/cancelled requests reopen to ``requested``
 # first, so confirming is always a deliberate step from an open request.
@@ -67,6 +87,22 @@ class BookingRequestError(ValueError):
 
 class BookingRequestConflict(RuntimeError):
     """The submission clashes with an existing row (HTTP 409)."""
+
+
+class BookingSlotConflict(BookingRequestConflict):
+    """Confirming would double-book a covered time (HTTP 409).
+
+    Carries the conflicting booking's start so callers can name it
+    without re-querying; the message already names it in plain language.
+    """
+
+    def __init__(self, message: str, *, conflict_start: datetime) -> None:
+        super().__init__(message)
+        self.conflict_start = conflict_start
+
+
+class BookingRequestNotFound(LookupError):
+    """No such booking request in the caller's scope (HTTP 404)."""
 
 
 def status_detail(status_value: str) -> str:
@@ -350,3 +386,198 @@ def apply_status_change(
     elif new_status == BookingRequestStatus.requested:
         row.scheduled_at = None
     return row
+
+
+# ─────────────────────── slot-conflict guard ───────────────────────
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Stored instants are UTC; a naive value is read as UTC, never local."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def effective_start(row: BookingRequest) -> Optional[datetime]:
+    """The instant a booking occupies from: agreed time, else preferred."""
+    moment = row.scheduled_at or row.preferred_at
+    return _as_utc(moment) if moment is not None else None
+
+
+def format_moment(value: datetime, display_tz: Optional[tzinfo] = None) -> str:
+    """Plain-language instant, always labelled with its timezone."""
+    moment = _as_utc(value)
+    if display_tz is not None:
+        local = moment.astimezone(display_tz)
+        offset = local.utcoffset() or timedelta(0)
+        if offset == timedelta(0):
+            label = "UTC"
+        else:
+            total_minutes = int(offset.total_seconds() // 60)
+            sign = "+" if total_minutes >= 0 else "-"
+            hours, minutes = divmod(abs(total_minutes), 60)
+            label = f"UTC{sign}{hours:02d}:{minutes:02d}"
+        return local.strftime("%d %b %Y, %H:%M ") + label
+    return moment.strftime("%d %b %Y, %H:%M UTC")
+
+
+async def lock_slot_scope(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    project_id: uuid.UUID,
+) -> None:
+    """Serialise confirm/reschedule within one project on PostgreSQL.
+
+    The conflict check reads other rows, so two team members confirming
+    overlapping requests at the same moment could otherwise both pass
+    it. A transaction-scoped advisory lock closes that race; it is
+    released by the caller's commit/rollback. Other dialects (tests)
+    rely on the check alone.
+    """
+    get_bind = getattr(session, "get_bind", None)
+    if get_bind is None:
+        return
+    bind = get_bind()
+    if getattr(getattr(bind, "dialect", None), "name", None) != "postgresql":
+        return
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"booking-slot:{organization_id}:{project_id}"},
+    )
+
+
+async def find_slot_conflict(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    project_id: uuid.UUID,
+    exclude_id: Optional[uuid.UUID],
+    start: datetime,
+) -> Optional[BookingRequest]:
+    """The confirmed booking whose window overlaps ``start``, if any.
+
+    Only ``confirmed`` bookings hold a slot: requested, declined and
+    cancelled rows never block. Overlap means the two
+    :data:`BOOKING_SLOT_WINDOW` windows intersect, so a booking starting
+    exactly when another's window ends is fine.
+    """
+    moment = _as_utc(start)
+    effective = func.coalesce(BookingRequest.scheduled_at, BookingRequest.preferred_at)
+    rows = await session.scalars(
+        select(BookingRequest)
+        .where(BookingRequest.organization_id == organization_id)
+        .where(BookingRequest.project_id == project_id)
+        .where(BookingRequest.status == BookingRequestStatus.confirmed)
+        .where(effective > moment - BOOKING_SLOT_WINDOW)
+        .where(effective < moment + BOOKING_SLOT_WINDOW)
+        .order_by(effective)
+    )
+    for other in rows.all():
+        # Re-checked in Python so the rule holds exactly even if a
+        # caller (or a test double) returns a wider set than the query.
+        if exclude_id is not None and other.id == exclude_id:
+            continue
+        if other.organization_id != organization_id:
+            continue
+        if other.project_id != project_id:
+            continue
+        if other.status != BookingRequestStatus.confirmed:
+            continue
+        other_start = effective_start(other)
+        if other_start is None:
+            continue
+        if (
+            other_start < moment + BOOKING_SLOT_WINDOW
+            and moment < other_start + BOOKING_SLOT_WINDOW
+        ):
+            return other
+    return None
+
+
+async def check_slot_conflict(
+    session: AsyncSession,
+    row: BookingRequest,
+    *,
+    start: Optional[datetime],
+    display_tz: Optional[tzinfo] = None,
+) -> None:
+    """Raise :class:`BookingSlotConflict` if confirming double-books.
+
+    ``start`` is the instant the booking would be confirmed for; None
+    (free-text preferred time, no agreed instant) cannot conflict.
+    """
+    if start is None:
+        return
+    conflict = await find_slot_conflict(
+        session,
+        organization_id=row.organization_id,
+        project_id=row.project_id,
+        exclude_id=row.id,
+        start=start,
+    )
+    if conflict is None:
+        return
+    conflict_start = effective_start(conflict)
+    assert conflict_start is not None  # find_slot_conflict guarantees it
+    raise BookingSlotConflict(
+        "Another confirmed booking already covers "
+        f"{format_moment(conflict_start, display_tz)}. Confirming this "
+        "one would double-book that time. Choose a different time, or "
+        "send the update again with override_slot_conflict set to true "
+        "if both bookings should go ahead.",
+        conflict_start=conflict_start,
+    )
+
+
+# ─────────────────────── visitor cancel ───────────────────────
+
+
+async def cancel_booking_request_by_visitor(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    project_id: uuid.UUID,
+    widget_id: uuid.UUID,
+    widget_session_id: uuid.UUID,
+    booking_request_id: uuid.UUID,
+    now: Optional[datetime] = None,
+) -> tuple[BookingRequest, bool]:
+    """Cancel the visitor's own still-requested booking. Caller commits.
+
+    Returns ``(row, changed)``. ``changed`` is False when the booking
+    was already cancelled, so a repeat cancel is a harmless idempotent
+    success with no second notification. A booking from another visitor
+    session, widget, project or organization is indistinguishable from
+    a missing one (:class:`BookingRequestNotFound`). A confirmed or
+    declined booking is refused with :class:`BookingRequestConflict`:
+    the visitor is told honestly to contact the business instead.
+    """
+    row = await session.scalar(
+        select(BookingRequest)
+        .where(BookingRequest.id == booking_request_id)
+        .where(BookingRequest.organization_id == organization_id)
+        .where(BookingRequest.project_id == project_id)
+        .where(BookingRequest.widget_id == widget_id)
+        .where(BookingRequest.widget_session_id == widget_session_id)
+        .with_for_update()
+    )
+    if row is None:
+        raise BookingRequestNotFound("Booking request not found.")
+    if row.status == BookingRequestStatus.cancelled:
+        return row, False
+    if row.status == BookingRequestStatus.confirmed:
+        raise BookingRequestConflict(
+            "This booking is already confirmed, so it cannot be "
+            "cancelled here. Please contact the business to change or "
+            "cancel it."
+        )
+    if row.status != BookingRequestStatus.requested:
+        raise BookingRequestConflict(
+            "This booking request was already declined, so there is nothing to cancel."
+        )
+    row.status = BookingRequestStatus.cancelled
+    row.status_changed_at = now or datetime.now(timezone.utc)
+    # The visitor is not a team user; never attribute the change to one.
+    row.status_changed_by = None
+    return row, True

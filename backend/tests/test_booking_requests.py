@@ -38,8 +38,10 @@ from app.database.models.widget_event import WidgetEvent, WidgetEventType
 from app.middleware.project_context import ProjectContext
 from app.schemas.booking_requests import (
     BookingRequestUpdate,
+    WidgetBookingCancelRequest,
     WidgetBookingRequest,
 )
+from app.services import audit as audit_service
 from app.services import booking_request_service as service
 from app.services import email_service, notifications
 
@@ -191,6 +193,10 @@ class FakeSession:
                 continue
             if "idempotency_key =" in sql:
                 if row.idempotency_key in values and row.widget_session_id in values:
+                    return row
+            elif "widget_session_id =" in sql:
+                # Visitor cancel: scoped to the exact visitor session.
+                if row.id in values and row.widget_session_id in values:
                     return row
             elif "dedupe_key =" in sql:
                 if row.dedupe_key in values and row.status in (
@@ -997,3 +1003,307 @@ def test_migration_0087_booking_notification_log_contract():
     assert 'op.drop_column("booking_requests", "notification_log")' in source
     column = BookingRequest.__table__.c.notification_log
     assert column.nullable is False
+
+
+# ─────────────────── slot-conflict guard (owner confirm) ───────────────────
+
+
+def _confirmed_at(moment, **overrides) -> BookingRequest:
+    values = dict(
+        status="confirmed",
+        preferred_at=moment,
+        scheduled_at=moment,
+        dedupe_key=uuid.uuid4().hex + uuid.uuid4().hex,
+    )
+    values.update(overrides)
+    return make_row(**values)
+
+
+async def _patch(session, row, background=None, **payload):
+    return await booking_routes.update_booking_request(
+        row.id,
+        BookingRequestUpdate(**payload),
+        background_tasks=background if background is not None else BackgroundTasks(),
+        _=None,
+        pctx=PCTX,
+        session=session,
+    )
+
+
+async def test_owner_confirm_overlapping_confirmed_booking_is_409():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(
+        make_row(
+            preferred_at=PREFERRED + timedelta(minutes=30),
+            dedupe_key="d" * 64,
+        )
+    )
+    background = BackgroundTasks()
+    with pytest.raises(HTTPException) as exc:
+        await _patch(session, row, background, status="confirmed")
+    assert exc.value.status_code == 409
+    # Plain language naming the conflicting time and the way out.
+    assert "already covers 24 Dec 2026, 12:00 UTC" in exc.value.detail
+    assert "double-book" in exc.value.detail
+    assert "override_slot_conflict" in exc.value.detail
+    # Nothing mutated, nothing notified: no silent double-booking.
+    assert row.status == "requested"
+    assert row.scheduled_at is None
+    assert background.tasks == []
+
+
+async def test_owner_confirm_with_override_double_books_deliberately():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(
+        make_row(
+            preferred_at=PREFERRED + timedelta(minutes=30),
+            dedupe_key="e" * 64,
+        )
+    )
+    audit_service._PENDING.clear()
+    read = await _patch(session, row, status="confirmed", override_slot_conflict=True)
+    assert read.status == "confirmed"
+    assert read.scheduled_at == PREFERRED + timedelta(minutes=30)
+    records = [r for r in audit_service._PENDING if r["resource"] == "booking_request"]
+    assert records[-1]["meta"]["slot_conflict_override"] is True
+
+
+async def test_owner_confirm_back_to_back_and_other_scopes_do_not_conflict():
+    session = FakeSession()
+    # Exactly one slot window later: back-to-back, not a conflict.
+    session.seed(_confirmed_at(PREFERRED - service.BOOKING_SLOT_WINDOW))
+    # Overlapping but not confirmed / other project / other org: no block.
+    session.seed(
+        make_row(status="requested", preferred_at=PREFERRED, dedupe_key="f" * 64)
+    )
+    session.seed(_confirmed_at(PREFERRED, project_id=OTHER_PROJECT))
+    session.seed(_confirmed_at(PREFERRED, organization_id=OTHER_ORG))
+    session.seed(
+        make_row(status="cancelled", preferred_at=PREFERRED, dedupe_key="0" * 64)
+    )
+    row = session.seed(make_row(dedupe_key="1" * 64))
+    read = await _patch(session, row, status="confirmed")
+    assert read.status == "confirmed"
+    assert read.scheduled_at == PREFERRED
+
+
+async def test_owner_confirm_team_chosen_time_is_checked_in_its_timezone():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(
+        make_row(
+            preferred_at=None,
+            preferred_text="tomorrow afternoon",
+            dedupe_key="2" * 64,
+        )
+    )
+    ist = timezone(timedelta(hours=5, minutes=30))
+    chosen = (PREFERRED + timedelta(minutes=15)).astimezone(ist)
+    with pytest.raises(HTTPException) as exc:
+        await _patch(session, row, status="confirmed", scheduled_at=chosen)
+    assert exc.value.status_code == 409
+    # Conflict named in the timezone the team picked the time in.
+    assert "24 Dec 2026, 17:30 UTC+05:30" in exc.value.detail
+    assert row.status == "requested"
+
+
+async def test_owner_confirm_free_text_only_has_no_slot_to_conflict():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(
+        make_row(
+            preferred_at=None,
+            preferred_text="tomorrow evening",
+            dedupe_key="3" * 64,
+        )
+    )
+    read = await _patch(session, row, status="confirmed")
+    assert read.status == "confirmed"
+    assert read.scheduled_at is None
+
+
+async def test_owner_reschedule_confirmed_into_conflict_is_409_then_override():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(_confirmed_at(PREFERRED + timedelta(hours=3)))
+    with pytest.raises(HTTPException) as exc:
+        await _patch(session, row, scheduled_at=PREFERRED + timedelta(minutes=10))
+    assert exc.value.status_code == 409
+    assert row.scheduled_at == PREFERRED + timedelta(hours=3)
+    # Note-only edit on an overridden overlap is never blocked.
+    read = await _patch(
+        session,
+        row,
+        scheduled_at=PREFERRED + timedelta(minutes=10),
+        override_slot_conflict=True,
+    )
+    assert read.scheduled_at == PREFERRED + timedelta(minutes=10)
+    read = await _patch(session, row, owner_note="Both can come")
+    assert read.owner_note == "Both can come"
+
+
+async def test_illegal_confirm_still_reports_transition_not_slot():
+    session = FakeSession()
+    session.seed(_confirmed_at(PREFERRED))
+    row = session.seed(make_row(status="declined", dedupe_key="4" * 64))
+    with pytest.raises(HTTPException) as exc:
+        await _patch(session, row, status="confirmed")
+    assert exc.value.status_code == 409
+    assert "cannot move directly" in exc.value.detail
+
+
+# ─────────────────────── visitor cancel ───────────────────────
+
+
+async def _cancel(session, booking_id, background=None):
+    return await public_actions.widget_booking_request_cancel(
+        booking_id,
+        WidgetBookingCancelRequest(public_key="pk_test", visitor_id="v_1"),
+        SimpleNamespace(headers={}),
+        background if background is not None else BackgroundTasks(),
+        origin=None,
+        referer=None,
+        session=session,
+    )
+
+
+async def test_visitor_cancels_own_requested_booking(monkeypatch):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    row = session.seed(make_row())
+    audit_service._PENDING.clear()
+    background = BackgroundTasks()
+    result = await _cancel(session, row.id, background)
+    assert result.status == "cancelled"
+    assert result.already_cancelled is False
+    assert "has been cancelled" in result.detail
+    assert row.status == "cancelled"
+    assert row.status_changed_at is not None
+    assert row.status_changed_by is None  # never attributed to a team user
+    assert [e.event for e in session.events] == [WidgetEventType.booking]
+    assert session.events[0].event_metadata["visitor_cancelled"] is True
+    # Owner notified through the existing status-change path.
+    assert len(background.tasks) == 1
+    task = background.tasks[0]
+    assert task.func is notifications.notify_booking_request_status_changed_by_id
+    assert task.args == (row.id,)
+    assert task.kwargs["previous_status"] == "requested"
+    assert task.kwargs["new_status"] == "cancelled"
+    assert task.kwargs["changed_by_visitor"] is True
+    assert task.kwargs["actor_user_id"] is None
+    # Audit-logged as a visitor action.
+    records = [r for r in audit_service._PENDING if r["resource"] == "booking_request"]
+    assert len(records) == 1
+    assert records[0]["user_id"] is None
+    assert records[0]["meta"]["actor"] == "visitor"
+    assert records[0]["meta"]["from_status"] == "requested"
+    assert records[0]["meta"]["to_status"] == "cancelled"
+
+
+async def test_visitor_cancel_is_idempotent_without_second_notification(
+    monkeypatch,
+):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    row = session.seed(make_row())
+    first = await _cancel(session, row.id)
+    assert first.already_cancelled is False
+    audit_service._PENDING.clear()
+    background = BackgroundTasks()
+    again = await _cancel(session, row.id, background)
+    assert again.status == "cancelled"
+    assert again.already_cancelled is True
+    assert "already cancelled" in again.detail
+    assert background.tasks == []
+    assert len(session.events) == 1  # only the real cancel logged an event
+    assert [
+        r for r in audit_service._PENDING if r["resource"] == "booking_request"
+    ] == []
+
+
+async def test_visitor_cannot_cancel_another_visitors_booking(monkeypatch):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    other_session = uuid.UUID("77777777-7777-7777-7777-777777777777")
+    row = session.seed(make_row(widget_session_id=other_session))
+    background = BackgroundTasks()
+    with pytest.raises(HTTPException) as exc:
+        await _cancel(session, row.id, background)
+    # Indistinguishable from a missing booking: existence never leaks.
+    assert exc.value.status_code == 404
+    assert row.status == "requested"
+    assert background.tasks == []
+    with pytest.raises(HTTPException) as exc:
+        await _cancel(session, uuid.uuid4())
+    assert exc.value.status_code == 404
+
+
+async def test_visitor_cannot_cancel_confirmed_or_declined(monkeypatch):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    confirmed = session.seed(_confirmed_at(PREFERRED, widget_session_id=SESSION))
+    background = BackgroundTasks()
+    with pytest.raises(HTTPException) as exc:
+        await _cancel(session, confirmed.id, background)
+    assert exc.value.status_code == 409
+    assert "already confirmed" in exc.value.detail
+    assert "contact the business" in exc.value.detail
+    assert confirmed.status == "confirmed"
+    assert background.tasks == []
+
+    declined = session.seed(make_row(status="declined", dedupe_key="5" * 64))
+    with pytest.raises(HTTPException) as exc:
+        await _cancel(session, declined.id)
+    assert exc.value.status_code == 409
+    assert "already declined" in exc.value.detail
+    assert declined.status == "declined"
+
+
+async def test_visitor_cancel_uses_create_guards(monkeypatch):
+    session = FakeSession()
+    _wire_public(monkeypatch, session)
+    row = session.seed(make_row())
+    calls = []
+    monkeypatch.setattr(
+        public_actions,
+        "_check_ip_rate",
+        lambda _req, _widget, route: calls.append(("ip", route)),
+    )
+    monkeypatch.setattr(
+        public_actions,
+        "_check_rate",
+        lambda _widget, visitor: calls.append(("visitor", visitor)),
+    )
+
+    async def denied(_session, _widget, _visitor_id, _token):
+        raise HTTPException(403, "A valid widget session token is required.")
+
+    monkeypatch.setattr(public_actions, "_authorized_visitor_session", denied)
+    with pytest.raises(HTTPException) as exc:
+        await _cancel(session, row.id)
+    assert exc.value.status_code == 403
+    assert calls == [("ip", "booking-request-cancel"), ("visitor", "v_1")]
+    assert row.status == "requested"
+
+
+async def test_visitor_cancel_notification_wording(monkeypatch):
+    sent = []
+    _stub_mail(monkeypatch, sent)
+    row = make_row(status="cancelled")
+    row.id = uuid.uuid4()
+    session = NotifySession(["owner@example.com", "admin@example.com"])
+    counts = await notifications.notify_booking_request_status_changed(
+        session,
+        row,
+        previous_status="requested",
+        new_status="cancelled",
+        changed_at=NOW,
+        changed_by_visitor=True,
+    )
+    # Nobody excluded: the visitor is not an owner/admin.
+    assert counts["sent"] == 2
+    assert sent[0]["subject"] == "Booking request cancelled in OraOne"
+    assert "The visitor cancelled their booking request" in sent[0]["context"]["intro"]
+    assert sent[0]["context"]["status_line"] == "Cancelled"

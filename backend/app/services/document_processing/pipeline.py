@@ -49,8 +49,19 @@ def _embed_chunks(texts: list[str]) -> list[Optional[list[float]]]:
         return []
     provider = get_embedding_provider()
     try:
-        vectors = provider.embed(texts)
-        return list(vectors)
+        vectors: list[Optional[list[float]]] = list(provider.embed(texts))
+        if len(vectors) != len(texts):
+            # A short/long provider response would silently drop or
+            # misalign chunks at the zip() call sites; degrade to
+            # no-vector chunks instead of losing content.
+            log.warning(
+                "embed_chunks returned %d vectors for %d texts; "
+                "storing chunks without vectors.",
+                len(vectors),
+                len(texts),
+            )
+            return [None] * len(texts)
+        return vectors
     except Exception as e:  # noqa: BLE001 — degrade, don't fail the pipeline
         log.warning("embed_chunks failed (%s); storing chunks without vectors.", e)
         return [None] * len(texts)

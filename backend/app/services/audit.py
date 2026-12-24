@@ -35,7 +35,10 @@ def audit(
     *,
     resource: str,
     organization_id: str | uuid.UUID,
-    user_id: str | uuid.UUID,
+    # None for actions by someone who is not a team user (for example a
+    # visitor cancelling their own booking request); name the actor in
+    # ``meta`` instead of inventing a user id.
+    user_id: str | uuid.UUID | None,
     resource_id: Optional[str | uuid.UUID] = None,
     before: Optional[dict[str, Any]] = None,
     after: Optional[dict[str, Any]] = None,
