@@ -195,6 +195,16 @@ class _Record:
     has_conversation: bool = False
 
 
+# Tie-break when rows share a timestamp: a name/contact typed into a
+# booking or lead form is more deliberate than a chat display name, so it
+# wins. Sorting by row id alone made the winner depend on random UUIDs.
+_KIND_PRIORITY = {"conversation": 0, "lead": 1, "booking_request": 2}
+
+
+def _record_order(record: _Record) -> tuple:
+    return (record.last_at, _KIND_PRIORITY.get(record.kind, 0), str(record.row_id))
+
+
 def _identity_keys(email: Optional[str], phone: Optional[str]) -> set[str]:
     keys: set[str] = set()
     email_key = _email_key(email)
@@ -406,7 +416,7 @@ def _customer(
     now: datetime,
     do_not_contact: Mapping[str, Iterable[str]],
 ) -> RetentionCustomer:
-    ordered = sorted(group, key=lambda record: (record.last_at, str(record.row_id)))
+    ordered = sorted(group, key=_record_order)
     first_seen = min(record.first_at for record in group)
     last_activity = max(record.last_at for record in group)
     days_since = max(0, (now - last_activity).days)
@@ -482,7 +492,7 @@ def _customer(
 
     def ids(records: list[_Record]) -> tuple[uuid.UUID, ...]:
         return tuple(
-            r.row_id for r in sorted(records, key=lambda r: (r.last_at, str(r.row_id)))
+            r.row_id for r in sorted(records, key=_record_order)
         )
 
     return RetentionCustomer(
