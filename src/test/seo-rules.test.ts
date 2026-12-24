@@ -11,6 +11,7 @@ import {
   TOP_LINKS,
 } from "@/content/site/navigation";
 import { Route as RootRoute } from "@/routes/__root";
+import routeManifest from "@/lib/route-manifest.json";
 
 describe("OraOne indexing boundaries", () => {
   it.each([
@@ -65,6 +66,41 @@ describe("sitemap completeness", () => {
       ),
     );
     expect(indexable.filter((path) => !listed.has(path))).toEqual([]);
+  });
+
+  it("matches the route manifest exactly, with no stale or duplicate entries", () => {
+    // The generator derives the sitemap from the manifest; pin the committed
+    // file to that same set so a stale, duplicated or hand-added URL (or a
+    // manifest route that never reached the sitemap) fails here instead of
+    // reaching search engines.
+    const expected = [
+      ...new Set([
+        "/",
+        ...routeManifest
+          .map((route) => route.path)
+          .filter((path) => !path.includes("$") && isIndexablePath(path)),
+      ]),
+    ].sort();
+    const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    const listed = [...sitemap.matchAll(/<loc>https:\/\/oraone\.in([^<]*)<\/loc>/g)].map(
+      (match) => match[1] || "/",
+    );
+    expect([...listed].sort()).toEqual(expected);
+    expect(new Set(listed).size).toBe(listed.length);
+    // Canonical domain only: every loc is on oraone.in, never a staging host.
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] ?? "");
+    expect(locs).toHaveLength(listed.length);
+    for (const loc of locs) expect(loc.startsWith("https://oraone.in/")).toBe(true);
+  });
+
+  it("keeps robots.txt aligned with the private areas and the sitemap", () => {
+    const robots = readFileSync("public/robots.txt", "utf8");
+    for (const prefix of ["/app", "/studio", "/admin", "/auth", "/onboarding"]) {
+      expect(robots).toContain(`Disallow: ${prefix}\n`);
+      expect(robots).toContain(`Disallow: ${prefix}/\n`);
+    }
+    expect(robots).toContain("Disallow: /reset-password");
+    expect(robots).toContain("Sitemap: https://oraone.in/sitemap.xml");
   });
 
   it("gives every sitemap page a unique, page-specific description", () => {

@@ -29,6 +29,7 @@ from app.services.channels_service.common import (
     _migrate_telegram_bot_token,
     now_utc,
 )
+from app.services import widget_service
 from app.services.channels_service.widget import ensure_widget
 
 
@@ -332,8 +333,12 @@ async def update_channel(
     if channel in ("widget", "chat"):
         widget = await ensure_widget(session, agent)
         if enabled is True and widget.status != WidgetStatus.published:
+            prior_status = widget.status
             widget.status = WidgetStatus.published
             widget.published_at = now_utc()
+            widget_service.enqueue_widget_installed(
+                session, widget, prior_status=prior_status
+            )
         elif enabled is False:
             # Only pause if NO embeddable channel remains enabled.
             others = [

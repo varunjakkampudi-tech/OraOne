@@ -472,9 +472,16 @@ Only Google Drive syncs data today. Outbound webhooks work.
   the connection is stored with its tokens encrypted.
 - **Google Drive** syncs the folders or files you choose into the knowledge base, read-only.
 - **Outbound webhooks** (Studio, **Webhooks**): send events from OraOne to a URL you control.
-  The code emits two events today, `conversation.created` and `message.created`, both from the
-  public API. The other events in the list are not emitted yet. Each endpoint has a signing secret,
-  which you can rotate. You can send a test event. Private
+  All eleven catalogue events are emitted through the transactional outbox:
+  `conversation.created`, `conversation.finished`, `message.created`, `document.uploaded`,
+  `document.processed`, `website.crawled`, `workflow.finished`, `integration.synced`,
+  `lead.generated`, `widget.installed` and `widget.escalation`. Each delivery is a signed JSON
+  POST (`X-OraOne-Event`, `X-OraOne-Delivery` and `X-OraOne-Signature` headers; the signature is
+  the hex HMAC-SHA256 of `<timestamp>.<raw body>` keyed with the endpoint signing secret).
+  Failed deliveries retry in up to five outbox rounds with exponential backoff (5 seconds,
+  doubling, capped at 15 minutes), then the failure is recorded. Delivery is at-least-once;
+  retries carry the same delivery id so receivers can ignore duplicates. Each endpoint has a
+  signing secret, shown once when created or rotated. You can send a test event. Private
   and internal addresses are refused, to prevent server-side request forgery.
 
 | Provider                             | Connect (OAuth)                                        | Data sync       |

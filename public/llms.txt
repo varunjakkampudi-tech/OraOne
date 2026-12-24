@@ -22,7 +22,7 @@
 - [REST API](https://oraone.in/docs/api): send a message from your own server and receive the answer as JSON
 - [Quick start](https://oraone.in/docs/getting-started): from free sign-up to a chat on your website
 - [Add to your website](https://oraone.in/docs/integrations): script tag, browser SDK or React component
-- [Webhooks](https://oraone.in/docs/webhooks): receive OraOne events at your own HTTPS endpoint
+- [Webhooks](https://oraone.in/docs/webhooks): receive signed OraOne events (conversations, messages, leads, documents and more) at your own HTTPS endpoint, with signature verification and retries
 - [Features](https://oraone.in/features): available today, coming soon and roadmap, each labelled
 - [Help centre](https://oraone.in/help): answers to common questions and how to get support
 - [Contact support](https://oraone.in/help/contact): tell the team what went wrong

@@ -61,7 +61,7 @@ const CONNECT_GUIDES: Record<string, ConnectGuide> = {
       "The signed webhook sender is planned for per-workspace setup. Today, use the Webhooks page.",
     steps: [
       "Your endpoint must be a public HTTPS URL.",
-      "Verify X-OraOne-Signature (sha256 HMAC over timestamp, delivery id and body) and reject timestamps older than five minutes.",
+      'Verify X-OraOne-Signature: it is t=<timestamp>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw body>" keyed with your signing secret>. Reject timestamps older than five minutes.',
     ],
   },
 };

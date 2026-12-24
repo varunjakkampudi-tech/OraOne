@@ -30,7 +30,7 @@ from app.services.workflow.common import (
     _wait_is_due,
 )
 from app.services.workflow.outbound import ensure_default_senders
-from app.services.workflow.runner import _load, _run_loop
+from app.services.workflow.runner import _enqueue_run_finished, _load, _run_loop
 from app.database.rls import service_session
 
 log = logging.getLogger("app.workflow")
@@ -167,17 +167,21 @@ async def reap_interrupted_runs(
                 s.status in (RunStepStatus.completed, RunStepStatus.skipped)
                 for s in steps
             ):
+                prior_status = run.status
                 run.status = RunStatus.completed
                 run.finished_at = now
+                _enqueue_run_finished(session, run, prior_status=prior_status)
                 counts["completed"] += 1
                 continue
             for step in in_progress:
                 step.status = RunStepStatus.failed
                 step.error_message = INTERRUPTED_REASON
                 step.finished_at = now
+            prior_status = run.status
             run.status = RunStatus.failed
             run.error_message = INTERRUPTED_REASON
             run.finished_at = now
+            _enqueue_run_finished(session, run, prior_status=prior_status)
             counts["failed"] += 1
             log.warning("workflow run %s marked interrupted", run.id)
         await session.commit()

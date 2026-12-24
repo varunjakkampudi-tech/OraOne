@@ -31,12 +31,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.document import Document, DocumentStatus
 from app.database.models.knowledge_base import KnowledgeBase
 from app.database.models.knowledge_folder import KnowledgeFolder
+from app.database.models.webhook import WebhookEventType
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
 from app.middleware.org_context import require_permission
 from app.schemas.knowledge import DocumentRead
-from app.services import quotas, storage
+from app.services import quotas, storage, webhook_outbox
 from app.services.audit import audit
 from app.services.document_processing import compute_checksum, process_document
 from app.services.egress_guard import (
@@ -275,6 +276,23 @@ async def _ingest(
         status=DocumentStatus.pending,
     )
     session.add(doc)
+    await session.flush()
+    # Same document.uploaded event as a file upload, tagged with the
+    # ingest source (website/text). A checksum duplicate returns the
+    # existing document above and fires nothing. The source reference
+    # (URL/title) stays out of the payload.
+    webhook_outbox.enqueue(
+        session,
+        organization_id=organization_id,
+        event=WebhookEventType.DOCUMENT_UPLOADED,
+        data={
+            "document_id": str(doc.id) if doc.id is not None else None,
+            "knowledge_base_id": str(doc.knowledge_base_id),
+            "status": DocumentStatus.pending.value,
+            "source": source,
+            "version": doc.version,
+        },
+    )
     await session.commit()
     await session.refresh(doc)
 

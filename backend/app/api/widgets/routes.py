@@ -265,6 +265,7 @@ async def update_widget(
         knowledge_base_id=payload.knowledge_base_id,
     )
 
+    prior_status = widget.status
     data = payload.model_dump(exclude_unset=True)
     for field in ("name", "widget_type", "position", "auth_mode", "status"):
         if field in data and data[field] is not None:
@@ -279,6 +280,7 @@ async def update_widget(
         widget.settings = payload.settings.model_dump()
     if payload.domains is not None:
         await _set_domains(session, widget, payload.domains)
+    widget_service.enqueue_widget_installed(session, widget, prior_status=prior_status)
 
     await session.commit()
     await session.refresh(widget)
@@ -341,6 +343,7 @@ async def publish_widget(
     )
     if widget is None:
         raise HTTPException(404, "Widget not found.")
+    prior_status = widget.status
     widget.status = WidgetStatus.published if publish else WidgetStatus.paused
     widget.published_at = widget_service.now_utc() if publish else widget.published_at
 
@@ -361,6 +364,10 @@ async def publish_widget(
         ):
             agent.status = AgentStatus.active
 
+    if publish:
+        widget_service.enqueue_widget_installed(
+            session, widget, prior_status=prior_status
+        )
     await session.commit()
     await session.refresh(widget)
     audit(

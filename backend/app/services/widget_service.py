@@ -18,10 +18,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.agent import Agent, AgentStatus
-from app.database.models.widget import Widget
+from app.database.models.widget import Widget, WidgetStatus
 from app.database.models.widget_domain import WidgetDomain
+from app.database.models.webhook import WebhookEventType
 from app.database.models.widget_event import WidgetEvent
 from app.database.rls import RLSContext, scoped_rls_context, stamp_org_context
+from app.services import webhook_outbox
 from app.services.cache import get_shared_cache
 
 
@@ -56,6 +58,31 @@ def normalize_domain(value: str) -> str:
         value = "//" + value
     host = urlparse(value).hostname or ""
     return host
+
+
+def enqueue_widget_installed(
+    session: AsyncSession, widget: Widget, *, prior_status: str
+) -> None:
+    """Queue ``widget.installed`` in the caller's transaction.
+
+    Call after setting ``widget.status`` to published; fires only on
+    the transition into published, so re-publishing a live widget and
+    unpublishing never emit. The public embed key is not included.
+    """
+    if prior_status == WidgetStatus.published:
+        return
+    if widget.status != WidgetStatus.published:
+        return
+    webhook_outbox.enqueue(
+        session,
+        organization_id=widget.organization_id,
+        event=WebhookEventType.WIDGET_INSTALLED,
+        data={
+            "widget_id": str(widget.id),
+            "agent_id": str(widget.agent_id) if widget.agent_id else None,
+            "status": WidgetStatus.published,
+        },
+    )
 
 
 def build_embed_snippet(public_key: str) -> str:

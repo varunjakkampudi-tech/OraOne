@@ -37,8 +37,9 @@ from app.database.models.integration_document import (
 from app.database.models.knowledge_base import KnowledgeBase, KnowledgeBaseStatus
 from app.database.models.sync_job import SyncJob, SyncJobStatus, SyncTrigger
 from app.database.models.sync_log import SyncLog, SyncLogLevel
+from app.database.models.webhook import WebhookEventType
 from app.database.session import AsyncSessionLocal, init_engine
-from app.services import quotas, storage
+from app.services import quotas, storage, webhook_outbox
 from app.services.audit import audit
 from app.services.document_processing import process_document
 from app.services.upload_limits import assert_office_package_safe
@@ -221,21 +222,13 @@ async def _run(
         )
         await session.commit()
 
-        job.status = SyncJobStatus.completed
-        job.finished_at = datetime.now(timezone.utc)
-        job.documents_synced = len(to_process)
-        job.documents_deleted = deleted
-        integration.status = IntegrationStatus.connected
-        integration.last_synced_at = datetime.now(timezone.utc)
-        integration.last_error = None
-        await _log(
+        await _complete_sync(
             session,
             job,
             integration,
-            "sync_completed",
-            message=f"Synced {len(to_process)}, removed {deleted}.",
+            documents_synced=len(to_process),
+            documents_deleted=deleted,
         )
-        await session.commit()
 
         audit(
             "sync_completed",
@@ -262,6 +255,52 @@ async def _run(
     except Exception as e:  # noqa: BLE001 — capture any failure
         log.exception("sync_failed integration=%s err=%s", integration_id, e)
         await _fail(session, job.id, integration.id, f"{type(e).__name__}: {e}")
+
+
+async def _complete_sync(
+    session,
+    job: SyncJob,
+    integration: Integration,
+    *,
+    documents_synced: int,
+    documents_deleted: int,
+) -> None:
+    """Mark a sync completed and queue ``integration.synced`` atomically.
+
+    Fires only on the transition into ``completed`` (a re-run reuses the
+    job row but passes through ``running`` again, so it fires once per
+    completed sync). Failed syncs never emit this event.
+    """
+    prior_status = job.status
+    job.status = SyncJobStatus.completed
+    job.finished_at = datetime.now(timezone.utc)
+    job.documents_synced = documents_synced
+    job.documents_deleted = documents_deleted
+    integration.status = IntegrationStatus.connected
+    integration.last_synced_at = datetime.now(timezone.utc)
+    integration.last_error = None
+    await _log(
+        session,
+        job,
+        integration,
+        "sync_completed",
+        message=f"Synced {documents_synced}, removed {documents_deleted}.",
+    )
+    if prior_status != SyncJobStatus.completed:
+        webhook_outbox.enqueue(
+            session,
+            organization_id=integration.organization_id,
+            event=WebhookEventType.INTEGRATION_SYNCED,
+            data={
+                "integration_id": str(integration.id),
+                "sync_job_id": str(job.id),
+                "provider": integration.provider,
+                "status": SyncJobStatus.completed.value,
+                "documents_synced": documents_synced,
+                "documents_deleted": documents_deleted,
+            },
+        )
+    await session.commit()
 
 
 async def _upsert_documents(

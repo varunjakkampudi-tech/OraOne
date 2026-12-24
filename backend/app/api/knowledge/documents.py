@@ -26,6 +26,7 @@ from app.database.models.document_chunk import DocumentChunk
 from app.database.models.document_version import DocumentVersion
 from app.database.models.knowledge_base import KnowledgeBase
 from app.database.models.knowledge_folder import KnowledgeFolder
+from app.database.models.webhook import WebhookEventType
 from app.database.session import get_db
 from app.middleware.org_context import (
     OrgContext,
@@ -40,7 +41,7 @@ from app.schemas.knowledge import (
     DocumentRead,
     KnowledgeStats,
 )
-from app.services import quotas, storage
+from app.services import quotas, storage, webhook_outbox
 from app.services.search_terms import ilike
 from app.services.upload_limits import assert_office_package_safe, read_capped
 from app.services.audit import audit
@@ -184,6 +185,21 @@ async def upload_document(
         existing.processing_error = None
         if folder_id is not None:
             existing.folder_id = folder_id
+        # New content for an existing document is still an upload; queue
+        # the event in the same transaction as the version bump. A
+        # byte-identical duplicate (handled above) fires nothing.
+        webhook_outbox.enqueue(
+            session,
+            organization_id=ctx.organization_id,
+            event=WebhookEventType.DOCUMENT_UPLOADED,
+            data={
+                "document_id": str(existing.id),
+                "knowledge_base_id": str(existing.knowledge_base_id),
+                "status": DocumentStatus.pending.value,
+                "source": existing.source,
+                "version": existing.version,
+            },
+        )
         await session.commit()
         await session.refresh(existing)
         audit(
@@ -210,6 +226,19 @@ async def upload_document(
         status=DocumentStatus.pending,
     )
     session.add(doc)
+    await session.flush()
+    webhook_outbox.enqueue(
+        session,
+        organization_id=ctx.organization_id,
+        event=WebhookEventType.DOCUMENT_UPLOADED,
+        data={
+            "document_id": str(doc.id) if doc.id is not None else None,
+            "knowledge_base_id": str(doc.knowledge_base_id),
+            "status": DocumentStatus.pending.value,
+            "source": doc.source,
+            "version": doc.version,
+        },
+    )
     await session.commit()
     await session.refresh(doc)
 

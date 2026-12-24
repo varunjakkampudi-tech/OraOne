@@ -18,8 +18,9 @@ from app.database.models.crawl_frontier import CrawlFrontier, FrontierStatus
 from app.database.models.crawl_job import CrawlJob, CrawlJobStatus
 from app.database.models.document_chunk import DocumentChunk
 from app.database.models.website import CrawlMode, Website, WebsiteStatus
+from app.database.models.webhook import WebhookEventType
 from app.database.models.website_page import PageStatus, WebsitePage
-from app.services import crawler_queue
+from app.services import crawler_queue, webhook_outbox
 from app.services.document_processing import (
     ExtractedPage,
     _embed_chunks,
@@ -625,6 +626,11 @@ async def _finalize(session: AsyncSession, job_id, engine: "_Engine") -> None:
     website = await session.get(Website, engine.website_id)
     if website is None:
         return
+    # Fresh scalar read (the ORM job row in this session is stale): the
+    # completed event fires only on the transition into ``completed``.
+    prior_job_status = await session.scalar(
+        select(CrawlJob.status).where(CrawlJob.id == job_id)
+    )
     now = datetime.now(timezone.utc)
 
     # Job columns are mutated concurrently by the controller/workers in their own
@@ -671,6 +677,24 @@ async def _finalize(session: AsyncSession, job_id, engine: "_Engine") -> None:
     await session.execute(
         update(CrawlJob).where(CrawlJob.id == job_id).values(**job_values)
     )
+    if (
+        job_values["status"] == CrawlJobStatus.completed
+        and prior_job_status != CrawlJobStatus.completed
+    ):
+        # Same transaction as the terminal job/website write above.
+        # Paused, cancelled and failed crawls do not fire this event.
+        webhook_outbox.enqueue(
+            session,
+            organization_id=website.organization_id,
+            event=WebhookEventType.WEBSITE_CRAWLED,
+            data={
+                "website_id": str(website.id),
+                "crawl_job_id": str(job_id),
+                "status": CrawlJobStatus.completed,
+                "pages_count": website.pages_count,
+                "chunks_created": engine.chunks_total,
+            },
+        )
     await session.commit()
     log.info(
         "crawl_finalized site=%s status=%s pages=%d chunks=%d",

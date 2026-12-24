@@ -203,19 +203,27 @@ export const docsPages: SitePage[] = [
       {
         heading: "Add an endpoint",
         body: [
-          "Open Webhooks in the studio, add your HTTPS endpoint and choose the events it should receive.",
+          "Open Webhooks in the studio, add your HTTPS endpoint and choose the events it should receive. The endpoint must be a public HTTPS address. When you create the endpoint, OraOne shows a signing secret once — store it in your own system, because you need it to verify deliveries. You can rotate the secret later, which shows a new one.",
         ],
       },
       {
         heading: "Events",
         body: [
-          "Available events include conversation.created, conversation.finished, message.created, lead.generated, document.uploaded, document.processed, widget.installed and widget.escalation.",
+          "OraOne sends eleven events: conversation.created when a new conversation starts, conversation.finished when a conversation is closed or resolved, message.created when a message is added to a conversation, lead.generated when a lead is captured, document.uploaded when a document is uploaded, document.processed when a document finishes processing, website.crawled when a website crawl completes, workflow.finished when a workflow run finishes, integration.synced when an integration completes a sync, widget.installed when a widget is published or installed, and widget.escalation when a widget conversation is escalated to a person.",
+          "Each delivery is a JSON POST with an id, the event type, a created timestamp, your organisation id and a data object with the event details. The X-OraOne-Event header carries the event type, and X-OraOne-Delivery carries the delivery id.",
+        ],
+      },
+      {
+        heading: "Verify the signature",
+        body: [
+          "Every delivery is signed. The X-OraOne-Signature header looks like t=<timestamp>,v1=<signature>, where the signature is the hex HMAC-SHA256 of the timestamp, a dot and the raw request body, keyed with your endpoint signing secret. To verify a delivery, recompute that HMAC over the raw body exactly as received and compare it with v1 using a constant-time comparison. Reject deliveries whose timestamp is more than a few minutes old, so a captured request cannot be replayed later.",
         ],
       },
       {
         heading: "Delivery and retries",
         body: [
-          "Each event is sent as a JSON request. If your endpoint does not respond successfully, OraOne tries up to five times in total, then stops and records the failure.",
+          "Your endpoint should answer with a 2xx status within 10 seconds. If it does not, OraOne retries delivery in up to five rounds, waiting longer between rounds — from 5 seconds, doubling each time, up to 15 minutes. If every round fails, OraOne stops and records the failure in the studio.",
+          "Delivery is at-least-once, so the same event can arrive more than once. Retries of one event carry the same delivery id, so use the id in the JSON body or the X-OraOne-Delivery header to ignore duplicates you have already processed.",
         ],
       },
     ],

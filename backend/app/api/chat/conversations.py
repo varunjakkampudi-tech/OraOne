@@ -18,6 +18,7 @@ from app.database.models.conversation import (
 from app.database.models.conversation_folder import ConversationFolder
 from app.database.models.message import Message
 from app.database.models.organization_member import MemberStatus, OrganizationMember
+from app.database.models.webhook import WebhookEventType
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
@@ -31,13 +32,25 @@ from app.schemas.chat import (
     ShareResult,
 )
 from app.services.agent_runtime import AgentRuntime, sender_to_role
-from app.services import share_links
+from app.services import share_links, webhook_outbox
 from app.services.token_service import hash_token
 from app.services.search_terms import ilike
 from fastapi import APIRouter
 from app.api.chat.helpers import _audit, _load_thread, _visible_to
 
 router = APIRouter(prefix="/api/conversations", tags=["chat"])
+
+# Statuses that end a conversation. Entering one of these from any other
+# status is the ``conversation.finished`` webhook transition; moving
+# between terminal statuses (or re-saving the same one) does not re-fire,
+# while reopening and finishing again does.
+_FINISHED_STATUSES = frozenset(
+    {
+        ConversationStatus.completed,
+        ConversationStatus.failed,
+        ConversationStatus.lost,
+    }
+)
 
 
 @router.post(
@@ -236,6 +249,7 @@ async def patch_conversation(
                 cleaned.append(t)
         conv.tags = cleaned[:20]
         changed["tags"] = conv.tags
+    previous_status = conv.status
     if payload.status is not None:
         try:
             conv.status = ConversationStatus(payload.status)
@@ -259,6 +273,23 @@ async def patch_conversation(
         conv.folder_id = folder.id
         changed["folder_id"] = str(folder.id)
 
+    if conv.status in _FINISHED_STATUSES and previous_status not in _FINISHED_STATUSES:
+        # Same transaction as the status change: the event exists only if
+        # the finish actually committed. Ids and statuses only.
+        webhook_outbox.enqueue(
+            session,
+            organization_id=conv.organization_id,
+            event=WebhookEventType.CONVERSATION_FINISHED,
+            data={
+                "conversation_id": str(conv.id) if conv.id is not None else None,
+                "agent_id": str(conv.agent_id) if conv.agent_id is not None else None,
+                "channel": conv.channel.value if conv.channel is not None else None,
+                "status": conv.status.value if conv.status is not None else None,
+                "previous_status": (
+                    previous_status.value if previous_status is not None else None
+                ),
+            },
+        )
     await session.commit()
     await session.refresh(conv)
     _audit("update", ctx, resource_id=str(conv.id), meta=changed)
