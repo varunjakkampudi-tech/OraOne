@@ -153,7 +153,7 @@ export function EscalationsPage() {
       <GrowthPage>
         <PageHeader
           title="Needs your reply"
-          description="Questions your assistant was unsure about, and customers who asked for a person. Reply here so no customer waits."
+          description="Questions your assistant was unsure about, and customers who asked for a person. Reply here to follow up."
           live={live}
         />
 

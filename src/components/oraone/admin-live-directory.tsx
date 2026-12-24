@@ -257,7 +257,7 @@ export function AdminLiveSupport() {
                     </span>
                   )}
                   {copyFailedId === s.id && (
-                    <span role="status" className="text-sm">
+                    <span role="alert" className="text-sm">
                       Copy failed — the address is in the From column.
                     </span>
                   )}

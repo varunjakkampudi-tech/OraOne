@@ -36,7 +36,7 @@ const SCOPED_CSS = `
 .ora-growth .breadcrumb{color:#66583C!important;letter-spacing:.08em}
 .ora-growth .page-heading p,.ora-growth .muted-copy{color:#5C665F!important}
 .ora-growth .page-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
-.ora-growth .page-tabs a{border:1px solid var(--g-line);background:#fff;color:var(--g-ink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.ora-growth .page-tabs a{border:1px solid var(--g-line);background:#fff;color:var(--g-ink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 .ora-growth .page-tabs a.tab-active{background:var(--g-teal);border-color:var(--g-teal);color:#fff}
 .ora-growth .detail-section,.ora-growth .feature-item,.ora-growth .product-card,.ora-growth .integration-card,.ora-growth .settings-form,.ora-growth .billing-overview,.ora-growth .analytics-bars,.ora-growth .empty-state,.ora-growth .data-table,.ora-growth .activity-feed,.ora-growth .search-results{background:#fff!important;border:1px solid var(--g-line)!important;border-radius:16px!important;box-shadow:0 1px 2px rgba(28,36,32,.05),0 4px 14px rgba(28,36,32,.04)}
 .ora-growth .detail-section,.ora-growth .feature-item,.ora-growth .settings-form,.ora-growth .billing-overview,.ora-growth .analytics-bars{padding:20px!important}

@@ -17,7 +17,7 @@ export const marketingCompanyPages: SitePage[] = [
         name: "Free beta",
         price: "Free",
         summary:
-          "Sign up free while the website chat assistant is in beta. Everything built so far is included at no charge.",
+          "Sign up free while the website chat assistant is in beta. Everything available today is included at no charge.",
         items: [
           "Assistants and knowledge uploads",
           "Website widget and browser SDK",
@@ -31,7 +31,7 @@ export const marketingCompanyPages: SitePage[] = [
       "Paid plans are not yet available. There is nothing to buy and no checkout on this page.",
       "No payment details are collected during the beta, and nothing is charged.",
       "Paid plans and usage limits will be published before any charge starts, with notice to account owners.",
-      "Request beta access through the contact page, or email founder@oraone.in directly.",
+      "Questions before you sign up? Use the contact page, or email founder@oraone.in directly.",
     ],
     faqs: [
       {
@@ -138,7 +138,7 @@ export const marketingCompanyPages: SitePage[] = [
     path: "/status",
     title: "Status | OraOne",
     eyebrow: "Status",
-    lead: "Beta status for AI Chat, and what is not published yet.",
+    lead: "Current status for OraOne AI Chat.",
     updated: "December 2026",
     sections: [
       {
@@ -195,7 +195,7 @@ export const marketingCompanyPages: SitePage[] = [
     path: "/about",
     title: "About | OraOne",
     eyebrow: "About",
-    lead: "OraOne is a website AI chat assistant trained on your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
+    lead: "OraOne is a website AI chat assistant that answers from your business documents, with lead capture and a team inbox. That is the current product — everything else is roadmap.",
     updated: "December 2026",
     pullquote:
       "Knowledge, conversations and leads, designed to stay connected so that answers and handoffs make sense.",
@@ -209,13 +209,13 @@ export const marketingCompanyPages: SitePage[] = [
       {
         heading: "How we approach it",
         body: [
-          "Each capability is labelled with its real status, so you always know what is built, what is in free-beta testing, and what is planned. Knowledge, conversations and leads are meant to stay connected, whatever the channel.",
+          "Each capability is labelled with its status — available in free beta, coming soon, or longer term. Knowledge, conversations and leads are designed to stay connected, whatever the channel.",
         ],
       },
       {
         heading: "Where we are",
         body: [
-          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors are built and in free-beta testing — sign up free with an email code.",
+          "The website chat assistant is in free beta: document uploads, cited answers, lead capture, the team inbox and staff replies to website-chat visitors — sign up free with an email code.",
           "WhatsApp and voice calls are on the roadmap. Telugu is coming soon and still needs testing with real business documents before release; we promise no dates.",
         ],
       },
@@ -234,8 +234,10 @@ export const marketingCompanyPages: SitePage[] = [
     updated: "December 2026",
     sections: [
       {
-        heading: "No public releases yet",
-        body: ["Release notes will appear here when a version is published."],
+        heading: "Free beta",
+        body: [
+          "OraOne website chat is live in free beta: document uploads with cited answers, lead capture, the team inbox, analytics, REST API and webhooks. WhatsApp, voice calls and Telugu are coming soon. Product updates will be listed here as they ship.",
+        ],
       },
     ],
   },
@@ -244,7 +246,7 @@ export const marketingCompanyPages: SitePage[] = [
     path: "/contact",
     title: "Contact | OraOne",
     eyebrow: "Contact",
-    lead: "Request beta access, ask about pricing, or ask anything else. Send this form, or email founder@oraone.in directly.",
+    lead: "Ask about pricing or anything else. Send this form, or email founder@oraone.in directly. To start using OraOne, sign up free — no request needed.",
     fields: ["name", "email", "company", "message"],
     messageLabel: "Your message",
     submitLabel: "Send message",
@@ -260,7 +262,7 @@ export const marketingCompanyPages: SitePage[] = [
     lead: "See how the assistant, inbox and leads fit together. Everything on this page and in the sample workspace is example data — not real customers or results.",
     fields: ["name", "email", "company", "message"],
     messageLabel: "What would you like to see with your own documents?",
-    submitLabel: "Request a demo",
+    submitLabel: "Request a walkthrough",
     notice:
       "Want a walkthrough with your own documents in mind? Send this form and we reply to the email address you give. You can also email founder@oraone.in directly.",
     submitType: "demo",

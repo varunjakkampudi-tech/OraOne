@@ -455,7 +455,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <span className="avatar avatar-primary">{sample ? "AM" : "YA"}</span>
                 <span className="profile-label">
                   <strong>{sample ? "Sample admin" : "Preview account"}</strong>
-                  <small>{sample ? "Sample workspace" : "Empty preview"}</small>
+                  <small>{sample ? workspace : "Empty preview"}</small>
                 </span>
                 <ChevronDown />
               </Button>
@@ -511,11 +511,18 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 : "Empty preview workspace — nothing here is live or saved."}{" "}
               <Link
                 to="/auth/sign-in"
-                className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Sign in
               </Link>{" "}
-              to use your real workspace, or create a free account.
+              to use your real workspace, or{" "}
+              <Link
+                to="/auth/sign-up"
+                className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                get started free
+              </Link>
+              .
             </p>
           }
           {children}

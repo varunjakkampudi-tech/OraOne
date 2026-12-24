@@ -34,8 +34,8 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
               <img
                 src={solutionImage(page.path)}
                 alt={solutionPhoto(page.path)?.alt ?? ""}
-                width={960}
-                height={640}
+                width={solutionPhoto(page.path)?.width ?? 960}
+                height={solutionPhoto(page.path)?.height ?? 640}
                 loading="eager"
                 fetchPriority="high"
                 decoding="async"
@@ -202,8 +202,8 @@ export function HubTemplate({ page }: { page: HubPage }) {
                         src={solutionImage(card.to)}
                         alt=""
                         aria-hidden="true"
-                        width={960}
-                        height={640}
+                        width={solutionPhoto(card.to)?.width ?? 960}
+                        height={solutionPhoto(card.to)?.height ?? 640}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full bg-muted object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"

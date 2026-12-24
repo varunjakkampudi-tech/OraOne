@@ -153,6 +153,24 @@ def test_lead_conversation_and_booking_fold_into_one_customer() -> None:
     assert customer.booking_request_ids == (request.id,)
 
 
+def test_same_timestamp_form_name_beats_chat_display_name() -> None:
+    # Regression: lead and conversation share a timestamp, and the
+    # conversation id sorts after the lead id. The winner must be the
+    # deliberate form name, not whichever random UUID sorts last.
+    conv = conversation(
+        days_ago=90,
+        id=uuid.UUID("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+        customer_name="Asha",
+    )
+    row = lead(
+        days_ago=90,
+        id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+        conversation_id=conv.id,
+        name="Asha Rao",
+    )
+    assert fold([row], [conv]).customers[0].name == "Asha Rao"
+
+
 def test_different_people_are_not_merged_and_anonymous_rows_are_left_out() -> None:
     asha = lead(email="asha@example.com")
     bala = lead(email="bala@example.com", phone="+919111122222")

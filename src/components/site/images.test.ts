@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { USE_CASES } from "@/content/site/home";
-import { USE_CASE_PHOTOS, photoForUseCase, solutionPhoto } from "./images";
+import { LANDING_PHOTOS, USE_CASE_PHOTOS, photoForUseCase, solutionPhoto } from "./images";
 
 describe("home use-case photos", () => {
   it("has one industry-matched photo for every use case, with no repeats", () => {
@@ -42,5 +42,28 @@ describe("home use-case photos", () => {
     }
     expect(existsSync("public/media/generated")).toBe(false);
     expect(existsSync("scripts/generate-images.ts")).toBe(false);
+  });
+
+  it("declares the intrinsic dimensions of every photo file", () => {
+    // Lossy WebP (VP8 ) stores 14-bit width/height at bytes 26/28. The
+    // declared dimensions drive width/height attributes, so a mismatch
+    // (880x680 and 960x696 files once declared 960x640) distorts the
+    // reserved aspect ratio.
+    const photos = [
+      ...Object.values(USE_CASE_PHOTOS),
+      ...Object.values(LANDING_PHOTOS),
+      ...[
+        "/solutions/customer-support",
+        "/solutions/lead-generation",
+        "/solutions/sales",
+        "/solutions/small-business",
+      ].map((path) => solutionPhoto(path)!),
+    ];
+    for (const photo of photos) {
+      const file = readFileSync(`public${photo.src}`);
+      expect(file.subarray(12, 16).toString("ascii"), photo.src).toBe("VP8 ");
+      expect(file.readUInt16LE(26) & 0x3fff, photo.src).toBe(photo.width);
+      expect(file.readUInt16LE(28) & 0x3fff, photo.src).toBe(photo.height);
+    }
   });
 });

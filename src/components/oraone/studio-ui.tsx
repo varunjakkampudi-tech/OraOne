@@ -54,7 +54,10 @@ export function ErrorNotice({
 export function Loading({ label }: { label: string }) {
   return (
     <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+      <Loader2
+        className="size-4 animate-spin text-primary motion-reduce:animate-none"
+        aria-hidden="true"
+      />
       {label}
     </p>
   );

@@ -12,7 +12,7 @@ export const marketingSolutionPages: SitePage[] = [
     path: "/solutions",
     title: "Solutions | OraOne",
     eyebrow: "Solutions",
-    lead: "How businesses use an assistant day to day.",
+    lead: "Ways to use an assistant day to day.",
     cards: [
       {
         title: "Customer support",
@@ -124,7 +124,7 @@ export const marketingSolutionPages: SitePage[] = [
     faqs: [
       {
         q: "Can leads go to my CRM?",
-        a: "Yes — OraOne can automatically send each new lead to your CRM or another system your developer connects.",
+        a: "Yes — a webhook can send each new lead to your CRM or another system your developer connects.",
       },
     ],
     cta: {
@@ -162,7 +162,11 @@ export const marketingSolutionPages: SitePage[] = [
         text: "Each lead records the details from the chat.",
         status: "available",
       },
-      { title: "Meeting booking", text: "Book a call from the conversation.", status: "planned" },
+      {
+        title: "Booking requests",
+        text: "Visitors request a service and preferred time; your team confirms.",
+        status: "available",
+      },
     ],
     useCases: USE_CASES.slice(4, 5),
     steps: [
@@ -189,7 +193,7 @@ export const marketingSolutionPages: SitePage[] = [
     eyebrow: "Solution",
     hero: {
       title: "A front desk that is open outside hours",
-      lead: "Set it up with your own information — most owners finish the basics in one sitting — and keep answering customers while you work.",
+      lead: "Set it up with your own information, and keep answering customers while you work.",
       primary: SIGNUP,
       secondary: SAMPLE,
     },

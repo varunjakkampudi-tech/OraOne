@@ -65,10 +65,13 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" className="hidden h-10 sm:inline-flex">
+          <Button asChild variant="ghost" className="hidden min-h-11 sm:inline-flex lg:min-h-10">
             <Link to={SIGN_IN_CTA.to}>{SIGN_IN_CTA.label}</Link>
           </Button>
-          <Button asChild className="hidden h-9 px-3.5 text-sm min-[360px]:inline-flex">
+          <Button
+            asChild
+            className="hidden min-h-11 px-3.5 text-sm min-[360px]:inline-flex lg:min-h-9"
+          >
             <Link to={PRIMARY_CTA.to}>{PRIMARY_CTA.label}</Link>
           </Button>
           <MobileMenuButton />
@@ -107,7 +110,7 @@ export function SiteFooter() {
                 <li key={item.to + item.label}>
                   <Link
                     to={item.to}
-                    className={`inline-flex min-h-10 items-center lg:min-h-11 ${TYPE.small} text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+                    className={`inline-flex min-h-11 items-center ${TYPE.small} text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                   >
                     {item.label}
                   </Link>
@@ -127,7 +130,7 @@ export function SiteFooter() {
               <Link
                 key={item.to}
                 to={item.to}
-                className="inline-flex min-h-10 items-center lg:min-h-11 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {item.label}
               </Link>

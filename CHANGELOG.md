@@ -5,6 +5,59 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### SEO exactness (24 December 2026)
+
+- The signed-in studio now serves a private `noindex` head with a neutral
+  title and description instead of inheriting the homepage metadata, and
+  public structured data no longer appears on sign-in, studio, sample
+  workspace, admin or not-found pages.
+- Every public page has an exact, unique search title; nested pages carry
+  their parent level in breadcrumb structured data with short crumb names.
+- The platform and all-solutions pages are linked from the footer, so no
+  sitemap page is orphaned from site navigation.
+- Photo width/height attributes now match the intrinsic file dimensions,
+  and the web app manifest no longer claims maskable icon artwork.
+### Premium wording and pricing updates capture (24 December 2026)
+
+- Pricing "Notify me" now captures the address through the newsletter
+  double opt-in (`POST /api/newsletter`, with the same Turnstile check as
+  the contact form) instead of opening the visitor's email app. The page
+  says plainly that a confirmation link must be opened within 48 hours
+  before the address is subscribed, shows sending/success/error states,
+  and keeps the direct email fallback on failure. The privacy notice now
+  covers contact-form messages and the updates list.
+- "Early Access" is gone everywhere — public pages, the sample workspace,
+  studio billing and admin now say "free beta" consistently, sign-up is
+  never described as access by request, and the admin beta screen is
+  labelled "Beta Feature Flags" (there is no approval queue). The header
+  action is "Sign in" everywhere.
+- Removed invented or absolute claims: assistants answer from documents
+  (not "trained on" them), no setup-time or "most owners" claims, no
+  plan-decided models/branding while billing is off, no invented plan
+  limits in the sample billing screen, and booking requests are listed
+  as available with team confirmation. The public changelog page now
+  states the free-beta status instead of "no public releases yet".
+- Sample workspace keeps its one banner and truthful labels with less
+  repeated "sample" wording per row; studio empty/error copy drops
+  internal process detail. Shared buttons get a stronger focus ring,
+  FAQ rows get hover feedback, and skeletons/spinners respect
+  reduced-motion preferences.
+### Key-route layout and touch targets (24 December 2026)
+
+- Retention customer-group tabs (All customers, Gone quiet, Repeat,
+  Recent) now wrap as readable pills instead of crushing into an
+  eight-column grid on phones.
+- Buttons, header and footer links, growth page tabs and sign-up consent
+  rows keep a 44px touch target on phone and tablet widths; desktop keeps
+  its denser controls. Switches keep their compact pill with a padded
+  44px hit area.
+- The inbox assignee picker no longer shows "Loading team members…"
+  forever when the team list is empty.
+- A populated key-routes Playwright suite now checks public, auth and
+  Studio screens (retention/marketing, leads follow-ups, analytics daily
+  report, inbox thread) at 390, 768 and 1280 widths for horizontal
+  overflow, overlapping tabs, small touch targets and console errors.
+
 ### Retention & Loyalty (24 December 2026)
 
 - Retention & Loyalty now shows the customers to bring back, built from

@@ -139,8 +139,8 @@ export function HomePage() {
           <img
             src={LANDING_PHOTOS.hero.src}
             alt={LANDING_PHOTOS.hero.alt}
-            width={960}
-            height={640}
+            width={LANDING_PHOTOS.hero.width}
+            height={LANDING_PHOTOS.hero.height}
             fetchPriority="high"
             decoding="async"
             className="order-1 aspect-[4/3] w-full rounded-2xl border border-border bg-muted object-cover shadow-[var(--shadow)] md:order-2 md:aspect-[4/3] lg:aspect-[16/11]"
@@ -159,6 +159,8 @@ export function HomePage() {
                 text: "Take booking requests while you work.",
                 img: LANDING_PHOTOS.salons.src,
                 alt: LANDING_PHOTOS.salons.alt,
+                width: LANDING_PHOTOS.salons.width,
+                height: LANDING_PHOTOS.salons.height,
                 to: "/solutions/small-business",
               },
               {
@@ -166,6 +168,8 @@ export function HomePage() {
                 text: "Answer timings and visit questions fast.",
                 img: LANDING_PHOTOS.clinics.src,
                 alt: LANDING_PHOTOS.clinics.alt,
+                width: LANDING_PHOTOS.clinics.width,
+                height: LANDING_PHOTOS.clinics.height,
                 to: "/solutions/customer-support",
               },
               {
@@ -173,6 +177,8 @@ export function HomePage() {
                 text: "Answer stock and price questions from your price list.",
                 img: LANDING_PHOTOS.retail.src,
                 alt: LANDING_PHOTOS.retail.alt,
+                width: LANDING_PHOTOS.retail.width,
+                height: LANDING_PHOTOS.retail.height,
                 to: "/solutions/lead-generation",
               },
               {
@@ -180,6 +186,8 @@ export function HomePage() {
                 text: "Capture repair enquiries, day or night.",
                 img: LANDING_PHOTOS.homeServices.src,
                 alt: LANDING_PHOTOS.homeServices.alt,
+                width: LANDING_PHOTOS.homeServices.width,
+                height: LANDING_PHOTOS.homeServices.height,
                 to: "/solutions/sales",
               },
             ].map((card) => (
@@ -191,8 +199,8 @@ export function HomePage() {
                   <img
                     src={card.img}
                     alt={card.alt}
-                    width={960}
-                    height={640}
+                    width={card.width}
+                    height={card.height}
                     loading="lazy"
                     decoding="async"
                     className="aspect-[4/3] w-full bg-muted object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -307,8 +315,8 @@ export function HomePage() {
             <img
               src={LANDING_PHOTOS.inbox.src}
               alt={LANDING_PHOTOS.inbox.alt}
-              width={960}
-              height={640}
+              width={LANDING_PHOTOS.inbox.width}
+              height={LANDING_PHOTOS.inbox.height}
               loading="lazy"
               decoding="async"
               className="h-full min-h-64 w-full rounded-2xl border border-border bg-muted object-cover shadow-[var(--shadow)]"
@@ -345,7 +353,7 @@ export function HomePage() {
           <SectionHeading
             eyebrow="Capabilities"
             title="What works today — and what is planned"
-            lead="Every capability is labelled with its real status. Planned channels need setup and testing before they can go live."
+            lead="Anything not live yet is labelled Coming soon. Planned channels need setup and testing before they can go live."
           />
           <ul className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {home.capabilities.map((item, index) => {
@@ -389,8 +397,8 @@ export function HomePage() {
                   <img
                     src={photo.src}
                     alt={photo.alt}
-                    width={960}
-                    height={640}
+                    width={photo.width}
+                    height={photo.height}
                     loading="lazy"
                     decoding="async"
                     className="aspect-[16/9] w-full bg-muted object-cover"

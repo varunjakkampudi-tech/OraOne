@@ -27,6 +27,7 @@ export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
     links: [
       { label: "AI Chat", to: "/products/ai-chat" },
       { label: "Capabilities", to: "/products" },
+      { label: "Platform", to: "/platform" },
       { label: "Integrations", to: "/integrations" },
       { label: "Pricing", to: "/pricing" },
       { label: "Compare", to: "/compare" },
@@ -36,6 +37,7 @@ export const FOOTER_GROUPS: { title: string; links: Link[] }[] = [
   {
     title: "Solutions",
     links: [
+      { label: "All solutions", to: "/solutions" },
       { label: "Customer support", to: "/solutions/customer-support" },
       { label: "Lead generation", to: "/solutions/lead-generation" },
       { label: "Sales", to: "/solutions/sales" },

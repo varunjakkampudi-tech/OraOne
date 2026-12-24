@@ -120,8 +120,8 @@ export const homePage: LandingPage = {
       a: "Indian small businesses and startups that get repeat enquiries — clinics, salons, coaching institutes, local services, shops and practices. Today the front desk works as website chat; WhatsApp and voice are on the roadmap.",
     },
     {
-      q: "What is built so far?",
-      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta — sign up free with an email code, and expect rough edges.",
+      q: "What can I use today?",
+      a: "The website chat assistant: document uploads, cited answers, lead capture, team inbox, analytics, REST API and webhooks. It is in free beta — sign up free with an email code. Features may change during the beta.",
     },
     {
       q: "Where do the answers come from?",
@@ -145,7 +145,7 @@ export const homePage: LandingPage = {
     },
     {
       q: "What is included in the free beta?",
-      a: "Everything built so far: website chat, document uploads with cited answers, lead capture, team inbox, analytics, REST API and webhooks. WhatsApp, voice calls and Telugu are not included yet — they are planned and will be labelled Coming soon until they are tested and released.",
+      a: "Website chat, document uploads with cited answers, lead capture, team inbox, analytics, REST API and webhooks. WhatsApp, voice calls and Telugu are not included yet — they are planned and will be labelled Coming soon until they are tested and released.",
     },
     {
       q: "What happens when the assistant does not know?",

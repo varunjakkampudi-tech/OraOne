@@ -35,17 +35,47 @@ export function isIndexablePath(path: string) {
  * Route files pass their older labels; this map is the single place that
  * reconciles them, including Indian-English spelling for the help centre.
  */
-const TITLE_BY_PATH: Record<string, string> = {
+export const TITLE_BY_PATH: Record<string, string> = {
   "/about": "About — AI front desk for Indian businesses",
+  "/acceptable-use": "Acceptable use — rules for using OraOne",
+  "/changelog": "Changelog — what has changed in OraOne",
   "/compare": "Compare OraOne with AI chat and WhatsApp tools",
+  "/contact": "Contact — ask about the free beta",
+  "/cookies": "Cookie policy — essential cookies only",
   "/demo": "Sample demo",
+  "/docs": "Documentation — setup, website install and API",
+  "/docs/ai-chat": "Assistants and knowledge — OraOne docs",
+  "/docs/api": "REST API — OraOne docs",
+  "/docs/getting-started": "Quick start — OraOne docs",
+  "/docs/integrations": "Add OraOne to your website — docs",
+  "/docs/webhooks": "Webhooks — OraOne docs",
   "/features": "Features — website AI chat and lead capture",
   "/help": "Help centre",
+  "/help/contact": "Contact support",
+  "/integrations": "Integrations — what connects today, what is planned",
   "/platform": "Platform — assistant, inbox and human handover",
   "/pricing": "Pricing — free beta, no payment details",
+  "/privacy": "Privacy policy — what OraOne collects and why",
+  "/products": "Capabilities — AI Chat in free beta",
   "/products/ai-chat": "AI Chat — answers from your documents, leads in your inbox",
+  "/refund-policy": "Refund policy — nothing charged in free beta",
+  "/roadmap": "Roadmap — in development, planned and vision",
+  "/security": "Security — how accounts and data are protected",
   "/solutions": "Solutions for Indian small businesses",
+  "/solutions/customer-support": "Customer support — answers with human handover",
+  "/solutions/lead-generation": "Lead generation — capture and score enquiries",
+  "/solutions/sales": "Sales — qualify enquiries in website chat",
   "/solutions/small-business": "AI front desk for small businesses",
+  "/status": "Status — free beta, no uptime claimed",
+  "/terms": "Terms of service — free beta rules",
+};
+
+/** Short names for the intermediate level of nested public pages. */
+const BREADCRUMB_PARENT_BY_PATH: Record<string, string> = {
+  "/docs": "Documentation",
+  "/help": "Help centre",
+  "/products": "Capabilities",
+  "/solutions": "Solutions",
 };
 
 /**
@@ -158,12 +188,32 @@ export function pageHead(title: string, routePath?: string) {
               children: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "BreadcrumbList",
+                // Reflect the real hierarchy: nested pages (docs, help,
+                // products, solutions) carry their parent level too, and
+                // crumb names stay short instead of repeating the full
+                // search title.
                 itemListElement: [
                   { "@type": "ListItem", position: 1, name: "OraOne", item: `${SITE_URL}/` },
+                  ...(() => {
+                    const parentPath = path.slice(0, path.lastIndexOf("/"));
+                    const parentName = BREADCRUMB_PARENT_BY_PATH[parentPath];
+                    return parentName
+                      ? [
+                          {
+                            "@type": "ListItem",
+                            position: 2,
+                            name: parentName,
+                            item: `${SITE_URL}${parentPath}`,
+                          },
+                        ]
+                      : [];
+                  })(),
                   {
                     "@type": "ListItem",
-                    position: 2,
-                    name: alignedTitle.split(" · ")[0],
+                    position: BREADCRUMB_PARENT_BY_PATH[path.slice(0, path.lastIndexOf("/"))]
+                      ? 3
+                      : 2,
+                    name: alignedTitle.split(" — ")[0]?.split(" · ")[0],
                     item: url,
                   },
                 ],

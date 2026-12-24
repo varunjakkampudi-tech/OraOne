@@ -46,7 +46,7 @@ export function WidgetSettings({
         One domain per line, for example <code>example.com</code>.{" "}
         {widget.allowed_domains_required
           ? "The widget only loads on these domains and subdomains, so add each site that will show it."
-          : "Leave empty to allow any site in this environment."}
+          : "Leave empty to allow any website."}
       </p>
       <textarea
         id="widget-domains"
@@ -341,8 +341,7 @@ export function WidgetBranding({
         <span>
           Show “Powered by OraOne” in the widget.{" "}
           <span className="text-muted-foreground">
-            Your plan decides whether this can be turned off; the server keeps the setting it
-            allows.
+            Turn it off if you prefer a widget with only your own branding.
           </span>
         </span>
       </label>

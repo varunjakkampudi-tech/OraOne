@@ -498,7 +498,9 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
                               ? " This conversation is currently assigned to a teammate."
                               : ""
                           }`
-                        : "Loading team members…"}
+                        : members !== null
+                          ? "No team members to assign yet."
+                          : "Loading team members…"}
                     </p>
                   )}
                   {assignBusy && (

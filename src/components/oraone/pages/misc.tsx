@@ -48,14 +48,14 @@ export function ActivityPage() {
       <Notice />
       <div className="activity-feed">
         {[
+          ["Knowledge sources reviewed", "Customer Support · 3 sources reviewed", "12 minutes ago"],
+          ["New leads captured", "Website assistant · Lead activity", "34 minutes ago"],
           [
-            "Knowledge sources reviewed",
-            "Customer Support · 3 sample sources reviewed",
-            "12 minutes ago",
+            "Assistant configuration updated",
+            "Sample admin · Assistant configuration",
+            "1 hour ago",
           ],
-          ["New leads captured", "Website assistant · Sample lead activity", "34 minutes ago"],
-          ["Assistant configuration updated", "Sample admin · Sample configuration", "1 hour ago"],
-          ["Workspace created", "Acme Corporation · Sample workspace event", "Yesterday"],
+          ["Workspace created", "Acme Corporation · Workspace event", "Yesterday"],
         ].map((r, i) => (
           <div className="activity-row" key={r[0]}>
             <span className="activity-icon">

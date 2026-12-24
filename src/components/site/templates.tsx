@@ -163,15 +163,15 @@ function LandingTemplate({ page }: { page: LandingPage }) {
       <Section
         eyebrow="What it does today"
         title="Answers from your documents. Leads in your inbox."
-        lead="One focused product in free beta. Every capability shows its real status."
+        lead="One focused product in free beta. Anything not live yet is labelled Coming soon."
         muted
       >
         <ul className="grid gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {[
             {
               icon: Zap,
-              title: "Answered straight away",
-              text: "An answer from your content as soon as visitors ask, at any hour.",
+              title: "Answered from your content",
+              text: "Visitors can ask at any hour, including when nobody is at the desk.",
             },
             {
               icon: BookOpen,

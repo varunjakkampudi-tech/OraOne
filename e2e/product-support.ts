@@ -162,6 +162,14 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
 
   if (path === "/auth/me") return json(route, 200, MOCK_ME);
   if (path === "/auth/captcha-config") return json(route, 200, { enabled: false, site_key: null });
+  if (path === "/auth/legal")
+    return json(route, 200, {
+      terms_version: "mock-terms-1",
+      privacy_version: "mock-privacy-1",
+      marketing_version: "mock-marketing-1",
+      // Mirrors production while the documents are drafts: sign-up stays closed.
+      approved: false,
+    });
   if (path === "/auth/sessions")
     return json(route, 200, [
       {
@@ -296,7 +304,26 @@ async function answer(route: Route, overrides: MockOverrides): Promise<void> {
       conversion_rate: 0,
     });
   }
-  if (path === "/team/members" || path === "/team/invitations") {
+  if (path === "/team/members") {
+    // A real organization always has at least its owner as a member.
+    return json(route, 200, {
+      items: [
+        {
+          id: "mock-member-owner",
+          user_id: MOCK_USER_ID,
+          email: "mock.user@example.test",
+          full_name: "Mock User",
+          role: "owner",
+          status: "active",
+          joined_at: "2026-01-01T00:00:00Z",
+          last_login_at: null,
+          is_you: true,
+        },
+      ],
+      total: 1,
+    });
+  }
+  if (path === "/team/invitations") {
     return json(route, 200, EMPTY_LIST);
   }
   if (path === "/calls/campaigns") return json(route, 200, []);
