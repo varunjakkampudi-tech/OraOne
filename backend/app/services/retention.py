@@ -491,9 +491,7 @@ def _customer(
             break
 
     def ids(records: list[_Record]) -> tuple[uuid.UUID, ...]:
-        return tuple(
-            r.row_id for r in sorted(records, key=_record_order)
-        )
+        return tuple(r.row_id for r in sorted(records, key=_record_order))
 
     return RetentionCustomer(
         customer_key=customer_key,
