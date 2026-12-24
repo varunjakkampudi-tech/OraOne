@@ -108,6 +108,15 @@ const EMPTY_ANALYTICS = {
 // Empty responses in the shape each screen reads. Paths not listed here get an empty list.
 const EMPTY_SHAPES: Array<{ pattern: RegExp; body: unknown }> = [
   { pattern: /^\/api\/analytics\/overview$/, body: EMPTY_ANALYTICS },
+  {
+    pattern: /^\/api\/analytics\/daily-report\/settings$/,
+    body: {
+      enabled: false,
+      timezone: "Asia/Kolkata",
+      send_hour_local: 8,
+      delivery_configured: true,
+    },
+  },
   { pattern: /^\/api\/api-keys$/, body: { keys: [], scopes: [] } },
   { pattern: /^\/api\/webhooks$/, body: { webhooks: [], events: [] } },
   { pattern: /^\/api\/marketplace\/listings$/, body: [] },

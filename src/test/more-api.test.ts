@@ -66,13 +66,25 @@ describe("analytics and account calls", () => {
   });
 
   it("reads and updates the daily report email setting", async () => {
-    const calls = stubFetch({ enabled: true, timezone: "Asia/Kolkata" });
+    const calls = stubFetch({
+      enabled: true,
+      timezone: "Asia/Kolkata",
+      send_hour_local: 8,
+      delivery_configured: true,
+    });
     await getDailyReportSettings();
     expect(calls[0]?.url).toBe(`${API_BASE}/analytics/daily-report/settings`);
     await updateDailyReportSettings(true, "Asia/Kolkata");
     expect(calls[1]?.url).toBe(`${API_BASE}/analytics/daily-report/settings`);
     expect(calls[1]?.init.method).toBe("PUT");
     expect(calls[1]?.init.body).toBe(JSON.stringify({ enabled: true, timezone: "Asia/Kolkata" }));
+  });
+
+  it("rejects a malformed daily report setting instead of crashing the page", async () => {
+    stubFetch([]);
+    await expect(getDailyReportSettings()).rejects.toThrow(
+      "Daily report setting response was incomplete.",
+    );
   });
 
   it("updates the display name with PATCH", async () => {

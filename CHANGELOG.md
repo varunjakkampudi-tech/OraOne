@@ -22,7 +22,8 @@ All notable changes to OraOne are recorded here. The format follows
   who to contact; it never messages anyone.
 - Analytics now has the daily report email setting for owners and admins:
   on/off toggle and timezone, saved through the API, with an honest note
-  when email delivery is not configured yet.
+  when email delivery is not configured yet. An incomplete setting
+  response now shows a load error instead of crashing the page.
 
 ### Studio inbox three-pane and admin support reply (24 December 2026)
 

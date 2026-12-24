@@ -48,13 +48,32 @@ export type DailyReportSettings = {
   delivery_configured: boolean;
 };
 
-export function getDailyReportSettings() {
-  return apiRequest<DailyReportSettings>("/analytics/daily-report/settings");
+function checkedDailyReportSettings(value: unknown): DailyReportSettings {
+  const settings = value as Partial<DailyReportSettings> | null;
+  if (
+    !settings ||
+    typeof settings !== "object" ||
+    Array.isArray(settings) ||
+    typeof settings.enabled !== "boolean" ||
+    typeof settings.timezone !== "string" ||
+    !settings.timezone ||
+    typeof settings.send_hour_local !== "number" ||
+    typeof settings.delivery_configured !== "boolean"
+  ) {
+    throw new Error("Daily report setting response was incomplete.");
+  }
+  return settings as DailyReportSettings;
 }
 
-export function updateDailyReportSettings(enabled: boolean, timezone: string) {
-  return apiRequest<DailyReportSettings>("/analytics/daily-report/settings", {
-    method: "PUT",
-    body: { enabled, timezone },
-  });
+export async function getDailyReportSettings() {
+  return checkedDailyReportSettings(await apiRequest<unknown>("/analytics/daily-report/settings"));
+}
+
+export async function updateDailyReportSettings(enabled: boolean, timezone: string) {
+  return checkedDailyReportSettings(
+    await apiRequest<unknown>("/analytics/daily-report/settings", {
+      method: "PUT",
+      body: { enabled, timezone },
+    }),
+  );
 }
