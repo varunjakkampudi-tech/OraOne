@@ -94,7 +94,9 @@ compose_up() {
 
 predeploy_backup() {
   # Runs the NEW copy's backup script against the still-live stack.
-  if ! docker inspect -f '{{.State.Running}}' oraone-prod-postgres 2>/dev/null | grep -q true; then
+  local pg_running
+  pg_running="$(docker inspect -f '{{.State.Running}}' oraone-prod-postgres 2>/dev/null || true)"
+  if [ "$pg_running" != "true" ]; then
     log "postgres is not running (first deploy?); skipping pre-deploy backup"
     return 0
   fi

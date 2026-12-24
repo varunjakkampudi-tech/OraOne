@@ -156,12 +156,18 @@ def queue_sort_key(lead: LeadLike, follow_up: FollowUp) -> tuple:
     """Due first (most overdue, hottest, highest score), then upcoming."""
     temperature = _value(lead.temperature)
     due_at = follow_up.next_follow_up_at
+    created_at = getattr(lead, "created_at", None)
     return (
         0 if follow_up.due else 1,
         -follow_up.overdue_hours if follow_up.due else 0.0,
         _TEMPERATURE_RANK.get(temperature, 1),
         -(lead.score or 0),
         due_at.timestamp() if due_at else float("inf"),
+        # Final tie-breaks: without them, equally urgent leads keep
+        # whatever order the caller fetched them in, so the queue (and
+        # who gets contacted first) varies with fetch order.
+        _aware(created_at).timestamp() if created_at else float("inf"),
+        str(getattr(lead, "id", "") or ""),
     )
 
 

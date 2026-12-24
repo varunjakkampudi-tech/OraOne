@@ -169,7 +169,7 @@ async def cost_analytics(
         cost = round(stored if stored > 0 else (tokens / 1000.0) * _price_for(model), 4)
         total_cost += cost
         by_model.append({"model": model or "unknown", "tokens": tokens, "cost": cost})
-    by_model.sort(key=lambda r: r["cost"], reverse=True)
+    by_model.sort(key=lambda r: (-r["cost"], r["model"]))
 
     # ── Cost grouped by agent ────────────────────────────────────────
     agent_stmt = (
@@ -203,7 +203,7 @@ async def cost_analytics(
                 "conversations": int(convos or 0),
             }
         )
-    by_agent.sort(key=lambda r: r["cost"], reverse=True)
+    by_agent.sort(key=lambda r: (-r["cost"], r["agent"]))
 
     # ── Cost grouped by project ──────────────────────────────────────
     project_stmt = (
@@ -237,7 +237,7 @@ async def cost_analytics(
                 "conversations": int(convos or 0),
             }
         )
-    by_project.sort(key=lambda r: r["cost"], reverse=True)
+    by_project.sort(key=lambda r: (-r["cost"], r["project"]))
 
     # Daily cost series — prefer stored daily cost, else estimate from tokens.
     day = cast(Message.created_at, Date).label("day")

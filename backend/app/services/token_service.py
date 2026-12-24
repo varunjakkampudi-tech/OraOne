@@ -575,11 +575,14 @@ def list_sessions(
                 )
             else:
                 _cache().delete(_user_families_key(user_id))
+    # Id as final key: sessions sharing a timestamp otherwise keep
+    # index order, which depends on login race timing.
     sessions.sort(
         key=lambda s: (
             s["last_seen_at"]
             or s["created_at"]
-            or datetime.min.replace(tzinfo=timezone.utc)
+            or datetime.min.replace(tzinfo=timezone.utc),
+            s["id"],
         ),
         reverse=True,
     )

@@ -5,6 +5,15 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Webhook outbox drills (24 December 2026)
+
+- Webhook delivery hardening: dead-lettered rows are now terminal-stamped
+  on every failure path, overlapping deliveries of the same outbox row in
+  one process no longer double-send, and stale-row reclaim is row-locked so
+  two pollers cannot double-count an attempt. Restart recovery, backoff,
+  dead-letter, send-once, signature, timeout, and non-2xx behaviour are
+  covered by database-free drill tests.
+
 ### SEO exactness (24 December 2026)
 
 - The signed-in studio now serves a private `noindex` head with a neutral

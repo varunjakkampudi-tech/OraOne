@@ -59,6 +59,12 @@ _STALE_PROCESSING_SECONDS = (
 )
 
 _task: Optional[asyncio.Task] = None
+# Rows currently being delivered by this process. The claim commit releases
+# the row lock before network I/O, so without this guard two overlapping
+# _deliver_outbox_row calls for the same row would both see PROCESSING and
+# both send. Cross-process duplicates remain bounded by the claim/stale
+# sweep plus the stable evt_outbox_<id> idempotency key (at-least-once).
+_inflight: set[uuid.UUID] = set()
 
 
 def _utcnow() -> datetime:
@@ -137,10 +143,14 @@ async def _tick() -> None:
         stale_rows = list(
             (
                 await session.scalars(
-                    select(WebhookOutbox).where(
+                    select(WebhookOutbox)
+                    .where(
                         WebhookOutbox.status == OutboxStatus.PROCESSING,
                         WebhookOutbox.updated_at < stale_cutoff,
                     )
+                    # Two pollers must not both reclaim (and double-count an
+                    # attempt on) the same stale row.
+                    .with_for_update(skip_locked=True)
                 )
             ).all()
         )
@@ -156,6 +166,7 @@ async def _tick() -> None:
             if row.attempts >= _MAX_ATTEMPTS:
                 row.status = OutboxStatus.FAILED
                 row.processed_at = _utcnow()
+                row.next_attempt_at = None
             else:
                 row.status = OutboxStatus.PENDING
                 row.next_attempt_at = _retry_at(row.attempts)
@@ -192,6 +203,17 @@ async def _tick() -> None:
 
 
 async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
+    if outbox_id in _inflight:
+        log.warning("outbox row id=%s already in flight; skipping duplicate", outbox_id)
+        return
+    _inflight.add(outbox_id)
+    try:
+        await _deliver_outbox_row_once(outbox_id)
+    finally:
+        _inflight.discard(outbox_id)
+
+
+async def _deliver_outbox_row_once(outbox_id: uuid.UUID) -> None:
     from app.services import webhook_service
 
     Maker = _maker()
@@ -228,6 +250,7 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
                 )
                 if row.status == OutboxStatus.FAILED:
                     row.processed_at = _utcnow()
+                    row.next_attempt_at = None
                 else:
                     row.next_attempt_at = _retry_at(row.attempts)
                 log.warning(
@@ -241,6 +264,8 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
             else:
                 row.status = OutboxStatus.COMPLETED
                 row.processed_at = _utcnow()
+                row.next_attempt_at = None
+                row.last_error = None
                 log.info(
                     "outbox delivered id=%s event=%s succeeded=%d",
                     row.id,
@@ -257,6 +282,11 @@ async def _deliver_outbox_row(outbox_id: uuid.UUID) -> None:
             )
             if row.status == OutboxStatus.PENDING:
                 row.next_attempt_at = _retry_at(row.attempts)
+            else:
+                # Dead-letter must be terminal-stamped like the result.failed
+                # path; it previously left processed_at/next_attempt_at stale.
+                row.processed_at = _utcnow()
+                row.next_attempt_at = None
             log.warning(
                 "outbox delivery failed id=%s event=%s attempt=%d err=%s",
                 row.id,

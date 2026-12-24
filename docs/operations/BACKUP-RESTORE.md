@@ -20,6 +20,14 @@ containing:
 - `manifest.txt` — creation time, mode, deployed image tag (commit SHA) and
   Alembic revision. No secret values.
 
+The script refuses to write an incomplete backup: every required volume
+must exist, each volume archive must pass a gzip/tar integrity check, the
+dump must carry the PostgreSQL custom-format header, and the encrypted
+bundle is decrypt-listed and checked to contain exactly the five files
+above before it is moved into place. One backup runs at a time per backup
+directory (a lock file refuses concurrent runs), and an existing output
+file is never overwritten.
+
 Redis is **not** backed up: it holds cache, rate limits, sign-in codes and
 queues, all reconstructible or short-lived. It does have AOF persistence on
 its volume, so a container restart does not lose it.
@@ -33,17 +41,28 @@ ORAONE_BACKUP_DIR=/var/backups/oraone
 ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
 ```
 
-- Backup directory: outside the checkout, mode 700, on storage with room for
-  the retention below. Keep at least one copy **off the host** — a backup on
-  the same disk does not survive disk/host loss. Use
-  `ORAONE_BACKUP_POST_COMMAND` (receives the backup path as `$1`) for the
-  off-host copy; nothing is uploaded unless the operator configures it.
-- Passphrase file: outside the checkout, `chmod 600`, owned by the backup
-  user. Generate a long random passphrase and store a copy in the owner's
+- Backup directory: an **absolute** path outside the live copy
+  (`ORAONE_HOME`, default `/opt/oraone`), mode 700, on storage with room for
+  the retention below. The script enforces this (symlinks are resolved
+  before the check), creates the directory mode 700 when missing, and
+  refuses a pre-existing group/other-accessible directory it does not own
+  instead of chmodding a shared directory by mistake. Keep at least one
+  copy **off the host** — a backup on the same disk does not survive
+  disk/host loss. Use `ORAONE_BACKUP_POST_COMMAND` (receives the backup
+  path as `$1`) for the off-host copy; nothing is uploaded unless the
+  operator configures it. Retention pruning runs only after the
+  post-command succeeds, so a broken copy path never reduces local
+  redundancy.
+- Passphrase file: an **absolute** path outside both the live copy and the
+  backup directory, `chmod 600`, owned by the backup user. Both scripts
+  refuse an empty file or one with any group/other permission bits.
+  Generate a long random passphrase and store a copy in the owner's
   password manager — **without it the backups are unrecoverable**. Never put
   the passphrase in Git, GitHub secrets/logs, or either env file.
 - `ORAONE_ALERT_WEBHOOK_URL` (optional): pinged with a small JSON status on
-  backup success/failure (dead-man's-switch style; see
+  backup success/failure, including failures that bypass the script's own
+  error handling; the URL is passed to curl via stdin, not its argument
+  list (dead-man's-switch style; see
   [DEPLOYMENT](DEPLOYMENT.md) "Monitoring and alert hooks").
 
 ## Schedule and retention
@@ -66,10 +85,21 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
   deliberate temporary decision that leaves a migrating release with no
   restore point.
 - Retention defaults: newest **14** scheduled + **5** pre-deploy bundles
-  (`ORAONE_BACKUP_KEEP` / `ORAONE_BACKUP_PREDEPLOY_KEEP`). Retention deletes
-  only matching `oraone-*.tar.gpg` files inside `ORAONE_BACKUP_DIR`.
+  (`ORAONE_BACKUP_KEEP` / `ORAONE_BACKUP_PREDEPLOY_KEEP`, each validated as
+  an integer from 1 to 10000 — `0`, negative or non-numeric values are
+  refused rather than pruning everything). Retention deletes only regular
+  files directly inside `ORAONE_BACKUP_DIR` whose names match the exact
+  generated pattern for that mode
+  (`oraone-backup-<UTC timestamp>.tar.gpg` or
+  `oraone-predeploy-<UTC timestamp>.tar.gpg`), plus their `.sha256`
+  sidecars. Manually placed files, symlinks, the other mode's backups and
+  the backup the current run just wrote are never deleted.
 - Dry-run any time (checks prerequisites, changes nothing):
-  `scripts/backup.sh --dry-run`.
+  `scripts/backup.sh --dry-run`. It exits non-zero when a prerequisite a
+  real run needs is missing or unsafe (missing tool or passphrase file,
+  passphrase permissions, stopped postgres container, output file already
+  present), so it can be used as a preflight check; it never sends the
+  alert webhook.
 
 Weekly backup is not a replica: a replica improves recovery time but does not
 replace independent backups. Add a managed PostgreSQL replica only after its
@@ -84,13 +114,32 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass \
   scripts/restore-drill.sh /var/backups/oraone/oraone-backup-<timestamp>.tar.gpg
 ```
 
-The drill verifies the checksum sidecar, decrypts to a temp directory,
-restores into a **disposable** PostgreSQL container (no published ports, no
-production volumes), checks the Alembic revision, pgvector extension and row
-counts (`users`, `agents`, `conversations`, `organizations`), lists the
-uploads archive, and cleans up. `--dry-run` prints the plan without touching
-anything. Record each drill in the evidence section below. A backup that has
-never been restore-drilled is an assumption, not a backup.
+The drill first verifies the checksum sidecar by parsing it — exactly one
+entry, naming exactly this backup file, with a matching hash; a sidecar
+naming a different file is refused, never handed to `sha256sum -c`. A
+missing sidecar (for example an off-host copy made without it) logs a
+warning and the drill relies on GPG decryption plus restore verification.
+It then decrypts to a temp directory, refuses any bundle that is not
+exactly the five regular files `scripts/backup.sh` writes (symlinks,
+hardlinks, extra or duplicate entries are rejected before extraction, and
+only allowlisted manifest keys/values are printed), integrity-checks all
+three volume archives, and restores into a **disposable** PostgreSQL
+container with a random name (no network, no published ports, no
+production volumes). It checks the restore target really is the
+`oraone_drill` database, restores with `pg_restore --exit-on-error`, and
+verifies the Alembic revision matches the backup manifest, the pgvector
+extension is present, and row counts for `users`, `agents`,
+`conversations` and `organizations` are readable. Cleanup removes the
+container **and its anonymous data volume** (without that, the restored
+production database would remain on the host), refuses to remove a
+container it did not create, and fails the drill if cleanup fails.
+`--keep` leaves the container for inspection — it holds a restored copy
+of production data, so remove it (`docker rm -f -v <name>`, printed by the
+script) as soon as inspection is done. `--dry-run` prints the plan,
+verifies the checksum sidecar read-only, touches nothing else, and exits
+non-zero when a prerequisite is missing or unsafe. Record each drill in
+the evidence section below. A backup that has never been restore-drilled
+is an assumption, not a backup.
 
 ## Real restore procedure
 
@@ -99,31 +148,63 @@ Use for host loss or an incompatible migration (see
 loss of writes since the backup.
 
 1. Provision/prepare the host, check out the release matching the backup
-   manifest's `image_tag`, write both env files (`.env.production`,
+   manifest's `image_tag` (when it is `unknown`, match by the manifest Alembic revision instead), write both env files (`.env.production`,
    `backend/.env.production`) with the **same** `DB_PASSWORD` /
    `REDIS_PASSWORD` / encryption keys as the backed-up system — stored
    integration tokens are unreadable under different keys.
-2. Verify the bundle checksum (`sha256sum -c <file>.sha256`), then decrypt:
-   `gpg --decrypt --passphrase-file <file> <backup>.tar.gpg | tar -xf -`
-   into a private temp directory. Read `manifest.txt`; confirm the Alembic
-   revision matches the release you are about to start.
+2. Prove this exact bundle first: run the restore drill above against it.
+   That verifies the checksum sidecar (when present), decryption, bundle
+   contents and a full disposable restore before anything production is
+   touched. Then decrypt into a private temp directory
+   (`work="$(mktemp -d)"; chmod 700 "$work"`):
+   `gpg --batch --yes --decrypt --passphrase-file <file> --output "$work/bundle.tar" <backup>.tar.gpg`,
+   list it (`tar -tvf "$work/bundle.tar"` — exactly the five regular files
+   `manifest.txt`, `database.dump`, `oraone_uploads.tar.gz`,
+   `oraone_caddy_data.tar.gz`, `oraone_caddy_config.tar.gz`, no links or
+   extra entries; stop if anything else appears), and extract with
+   `tar --no-same-owner --no-same-permissions -xf "$work/bundle.tar" -C "$work"`.
+   Read `manifest.txt`; confirm the Alembic revision matches the release
+   you are about to start. Integrity-check every volume archive
+   (`tar -tzf` on each `.tar.gz`) **before** deleting anything in step 5,
+   so a corrupt archive is discovered while the current volumes are still
+   intact.
 3. Start only PostgreSQL:
    `IMAGE_TAG=<sha> docker compose --env-file .env.production -f docker-compose.prod.yml up -d postgres`
-   and wait for it to be healthy.
-4. Restore the database (into the empty `oraone` database):
-   `docker cp database.dump oraone-prod-postgres:/tmp/ && docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U oraone_admin -d oraone --no-owner --no-privileges /tmp/database.dump'`
+   and wait for it to be healthy. Confirm no application container is
+   running against this database (`docker ps` must not list the backend,
+   workers, frontend or Caddy containers): restoring over a live database
+   that the app is writing to corrupts both copies. On an existing host,
+   stop the stack first and start only PostgreSQL.
+4. Guard the target, then restore the database. The `oraone` database
+   must be empty — `pg_restore` into a populated database merges two
+   schemas instead of restoring one. Verify, and stop if either check
+   fails (dropping/recreating a populated database is a separate,
+   deliberate decision, not part of this procedure):
+
+   ```bash
+   [ "$(docker inspect -f '{{.Name}}' oraone-prod-postgres)" = "/oraone-prod-postgres" ]
+   tables="$(docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U oraone_admin -d oraone -tA -c "SELECT count(*) FROM pg_tables WHERE schemaname = '\''public'\''"')"
+   [ "$tables" = "0" ] || { echo "oraone database is not empty ($tables public tables); refusing to restore over it" >&2; exit 1; }
+   docker cp "$work/database.dump" oraone-prod-postgres:/tmp/
+   docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner --no-privileges /tmp/database.dump'
+   ```
 5. Restore volumes (uploads must match the database; Caddy volumes restore
-   certificates and avoid Let's Encrypt re-issuance):
+   certificates and avoid Let's Encrypt re-issuance). Only the three named
+   volumes, only after the step 2 integrity checks passed:
 
    ```bash
    for v in oraone_uploads oraone_caddy_data oraone_caddy_config; do
      docker volume create "$v" >/dev/null
-     docker run --rm -v "$v:/data" -v "$PWD:/backup:ro" alpine:3.21 \
-       sh -c "rm -rf /data/* && tar -xzf /backup/$v.tar.gz -C /data"
+     docker run --rm -v "$v:/data" -v "$work:/backup:ro" alpine:3.21 \
+       sh -c "find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -xzf /backup/$v.tar.gz -C /data"
    done
    ```
 
-   Check uploads ownership afterwards (UID 1000; see DEPLOYMENT storage note).
+   (`find … -mindepth 1` also removes dotfiles, which `rm -rf /data/*`
+   would leave behind.) Check uploads ownership afterwards (UID 1000; see
+   DEPLOYMENT storage note). Remove the decrypted temp directory
+   (`rm -rf "$work"`) once the restore is verified — it holds a plaintext
+   copy of the production database.
 
 6. Start the full stack (Step 3 in [DEPLOYMENT](DEPLOYMENT.md)), then verify:
    `/api/health/ready`, sign-in code delivery, a known workspace's documents,

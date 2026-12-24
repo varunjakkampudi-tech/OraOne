@@ -8,7 +8,6 @@ repository is public.
 from __future__ import annotations
 
 import hashlib
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -159,39 +158,56 @@ def test_startup_requires_mail_and_dedicated_encryption_key():
 # ── In-process cache TTL ──────────────────────────────────────────────────
 
 
-def test_inprocess_cache_honours_ttl():
+@pytest.fixture
+def cache_clock(monkeypatch):
+    """Fake monotonic clock for the cache TTL tests.
+
+    Real sleeps made these tests depend on scheduler timing: a stall
+    between two increments could expire the counter window early and
+    fail the test on a loaded CI runner.
+    """
+    from app.services import cache as cache_module
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        cache_module, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
+    return clock
+
+
+def test_inprocess_cache_honours_ttl(cache_clock):
     from app.services.cache import InProcessCacheBackend
 
     store = InProcessCacheBackend()
     store.set("short", "value", ttl_seconds=0.05)
     store.set("forever", "value")
     assert store.get("short") == "value"
-    time.sleep(0.07)
+    cache_clock[0] += 0.07
     assert store.get("short") is None
     assert "short" not in store._store  # expired entries are purged
     assert store.get("forever") == "value"
     assert store.consume("short") is None
 
 
-def test_inprocess_cache_counter_window_does_not_extend():
+def test_inprocess_cache_counter_window_does_not_extend(cache_clock):
     from app.services.cache import InProcessCacheBackend
 
     store = InProcessCacheBackend()
     assert store.increment("hits", ttl_seconds=0.3) == 1
-    time.sleep(0.1)
+    cache_clock[0] += 0.1
     assert store.increment("hits", ttl_seconds=0.3) == 2
-    time.sleep(0.25)
+    cache_clock[0] += 0.25
     # Original window expired; the counter restarts instead of extending.
     assert store.increment("hits", ttl_seconds=0.3) == 1
 
 
-def test_inprocess_set_if_not_exists_respects_expiry():
+def test_inprocess_set_if_not_exists_respects_expiry(cache_clock):
     from app.services.cache import InProcessCacheBackend
 
     store = InProcessCacheBackend()
     assert store.set_if_not_exists("lock", "a", ttl_seconds=0.03) is True
     assert store.set_if_not_exists("lock", "b", ttl_seconds=0.03) is False
-    time.sleep(0.05)
+    cache_clock[0] += 0.05
     assert store.set_if_not_exists("lock", "b", ttl_seconds=0.03) is True
     assert store.get("lock") == "b"
 
