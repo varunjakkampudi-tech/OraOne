@@ -9,7 +9,7 @@
 # ---- Web framework ----
 # Pinned >=0.141 / starlette >=1.6 to clear PYSEC-2026-161/248/249/1941/1942/2280/2281
 # (multiple starlette DoS/parsing CVEs found by pip-audit on 2026-08-20).
-fastapi>=0.141,<0.150
+fastapi>=0.168.3,<0.169
 starlette>=1.6,<2.0
 uvicorn[standard]>=0.25,<1.0
 gunicorn>=22.0,<24.0            # process supervision in production (see gunicorn.conf.py)
