@@ -257,7 +257,7 @@ export function WebhooksPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={isBusy || hook.status === "disabled"}
+                          disabled={isBusy}
                           onClick={() =>
                             run(
                               hook.id,

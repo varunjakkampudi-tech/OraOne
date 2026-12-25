@@ -10,7 +10,7 @@ The legal pages are published (version 2026-12-21). These items remain open for 
 4. Whether call audio is stored, or only transcripts, and for how long.
 5. Whether paid billing will be enabled, and if so pricing, taxes and currency.
 6. Service-level commitment (the application currently promises no uptime).
-7. The data-request process (access, correction, export, deletion): who receives requests, identity checks, timelines. The product workflow for this is not yet built.
+7. The data-request process (access, correction, export, deletion): who receives requests, identity checks, timelines. Self-service export (`GET /account/export`) and account deletion (`DELETE /account`) are built and tested (`backend/tests/test_account_export_delete.py`); the manual request process around them still needs owner/counsel decisions.
 8. Minimum age for users.
 9. Backup location, encryption and off-host copies.
 10. Whether existing accounts must re-accept new terms when a version changes.
@@ -34,4 +34,5 @@ The legal pages are published (version 2026-12-21). These items remain open for 
 - Providers named in the code: Resend (sign-in codes, SMTP fallback), OpenRouter (the only AI provider; reranking is heuristic/local only), Meta WhatsApp and Instagram, Telegram, Twilio, ElevenLabs, Google, Stripe (billing not enabled), PostgreSQL with pgvector, Redis.
 - Hosting: the free beta is live at oraone.in; the hosting provider and location are kept out of this public repository and should be confirmed in the published policy.
 - Contact email currently active: founder@oraone.in.
-- Not verified: each provider's real retention and training terms, the production hosting location, and the backup setup.
+- Legal version identifiers default to `2026-12-21` in code (`LEGAL_TERMS_VERSION` / `LEGAL_PRIVACY_VERSION`); the owner must confirm the production values match the published pages.
+- Not verified: each provider's real retention and training terms, the production hosting location, and the backup setup (schedule, passphrase, off-host copy and a production restore drill have no recorded evidence yet; see `docs/operations/BACKUP-RESTORE.md`).

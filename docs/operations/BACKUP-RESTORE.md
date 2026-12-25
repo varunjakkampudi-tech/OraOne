@@ -188,6 +188,7 @@ loss of writes since the backup.
    docker cp "$work/database.dump" oraone-prod-postgres:/tmp/
    docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner --no-privileges /tmp/database.dump'
    ```
+
 5. Restore volumes (uploads must match the database; Caddy volumes restore
    certificates and avoid Let's Encrypt re-issuance). Only the three named
    volumes, only after the step 2 integrity checks passed:
@@ -237,6 +238,18 @@ flowchart TD
 
 Dated results. Each entry says what was run and what it does not prove.
 
+- **2026-12-24, production pre-deploy dumps (partial evidence only).**
+  Two manual-route deploys that day took gzip-verified pre-deploy
+  database dumps before the swap (16:00 and 19:47 IST, about 28 KB
+  each) and retained rollback images. That proves a restore point
+  existed for those releases. It does **not** prove the encrypted
+  bundle path in this document: the dumps were not recorded as
+  `oraone-predeploy-<timestamp>.tar.gpg` bundles, and there is still
+  no recorded evidence of the daily schedule, the passphrase file,
+  an off-host copy, or a restore drill against a production bundle.
+  Those remain open until an operator runs and records them on the
+  host (host access with a pinned host key is required; do not bypass
+  host-key checking to collect this evidence).
 - **2026-10-18, scratch database (not production).** A throwaway pgvector/pg16 container
   was seeded with two tables and a foreign key (500 and 5,000 rows). It was dumped with
   `pg_dump -Fc` and restored into a second database with `pg_restore`. Row counts,
@@ -247,7 +260,7 @@ Dated results. Each entry says what was run and what it does not prove.
   against the production backup (see the owner blocker list).
 - **Migration rollback is not proven for the current schema.** The October
   rehearsal below covered migrations up to 0063; the chain has since moved on
-  (head `0081_rls_force` at the time of writing — always confirm with
+  (head `0088_chunks_org_not_null` at the time of writing — always confirm with
   `alembic heads`). No down-migration of the current head has been exercised
   against a restored database, so a release that includes a migration can
   only be rolled back by restoring a backup.

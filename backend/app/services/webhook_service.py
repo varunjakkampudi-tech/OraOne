@@ -125,7 +125,7 @@ def event_catalogue() -> list[dict[str, str]]:
         WebhookEventType.WEBSITE_CRAWLED: "A website crawl completed",
         WebhookEventType.WORKFLOW_FINISHED: "A workflow run finished",
         WebhookEventType.INTEGRATION_SYNCED: "An integration completed a sync",
-        WebhookEventType.LEAD_GENERATED: "A lead was captured (widget/chat)",
+        WebhookEventType.LEAD_GENERATED: "A lead was captured (chat, widget, channel message or manual entry)",
         WebhookEventType.WIDGET_INSTALLED: "A widget was published/installed",
         WebhookEventType.WIDGET_ESCALATION: "A widget conversation was escalated to a human",
     }
@@ -169,6 +169,11 @@ def _normalize_events(events: Optional[Iterable[str]]) -> list[str]:
     if not events:
         return []
     valid = set(WebhookEventType.ALL)
+    unknown = sorted({e for e in events if e not in valid})
+    if unknown:
+        # Never silently drop a name: an all-typo selection would become
+        # [] and subscribe the endpoint to every event.
+        raise ValueError(f"Unknown webhook event(s): {', '.join(unknown)}")
     return [e for e in dict.fromkeys(events) if e in valid]
 
 
@@ -442,7 +447,9 @@ async def send_test(
         "ping.test", endpoint.organization_id, {"message": "OraOne webhook test event"}
     )
     body = json.dumps(payload, default=str, separators=(",", ":")).encode("utf-8")
-    success, status_code, error = await _deliver_once(endpoint, body, "ping.test")
+    success, status_code, error = await _deliver_once(
+        endpoint, body, "ping.test", delivery_id=payload["id"]
+    )
     delivery = WebhookDelivery(
         endpoint_id=endpoint.id,
         organization_id=endpoint.organization_id,

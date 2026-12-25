@@ -6,7 +6,7 @@ Product numbers identify the portfolio and do not prescribe a release sequence. 
 
 - Keep email-only email-code and PostgreSQL-backed RBAC aligned.
 - Keep the live free beta healthy: deploy manually from `main` and verify authentication and protected APIs after each release.
-- Finish webhook external-delivery, restart, and dead-letter drills.
+- Finish the webhook drill against a real external receiver in the deployed environment (restart and dead-letter drills are done; see docs/architecture/EVENTS-WORKERS.md).
 - Establish repeatable backup/restore and deployment evidence.
 - Reduce lint warnings that indicate real defects.
 

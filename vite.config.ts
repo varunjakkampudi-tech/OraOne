@@ -56,7 +56,9 @@ export default defineConfig(({ command, mode }) => {
   );
 
   return {
-    // Pages preview now serves at oraone.in root (custom domain), same as production.
+    // Root base for both production and the Pages preview. The preview must
+    // never claim the production domain (no public/CNAME); production is
+    // served from the server, not GitHub Pages.
     base: "/",
     define: envDefine,
     resolve: {

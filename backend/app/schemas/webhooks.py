@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.database.models.webhook import WebhookEventType
 from app.services.egress_guard import (
     REASON_UNRESOLVABLE,
     UnsafeDestinationError,
@@ -22,7 +23,7 @@ class WebhookEventInfo(BaseModel):
 
 
 def validate_public_webhook_url(value: str) -> str:
-    """Allow only publicly routable HTTP(S) destinations.
+    """Allow only publicly routable HTTPS destinations.
 
     This is registration-time validation. The delivery service resolves the
     host again immediately before each request and connects to the validated
@@ -33,8 +34,10 @@ def validate_public_webhook_url(value: str) -> str:
     """
     value = value.strip()
     parsed = urlsplit(value)
-    if parsed.scheme not in {"http", "https"}:
-        raise ValueError("URL must use http:// or https://")
+    # Signed payloads must not travel in plaintext; the public docs and
+    # studio have always promised HTTPS-only endpoints.
+    if parsed.scheme != "https":
+        raise ValueError("URL must use https://")
     if not parsed.hostname:
         raise ValueError("URL must include a hostname")
     if parsed.username or parsed.password or parsed.fragment:
@@ -44,7 +47,7 @@ def validate_public_webhook_url(value: str) -> str:
         (".local", ".internal")
     ):
         raise ValueError("Private and internal hosts are not allowed")
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    port = parsed.port or 443
     try:
         resolve_public_addresses(host, port)
     except UnsafeDestinationError as exc:
@@ -54,6 +57,26 @@ def validate_public_webhook_url(value: str) -> str:
             "Private, loopback, reserved, or link-local destinations are not allowed"
         ) from None
     return value
+
+
+def validate_webhook_events(events: Optional[List[str]]) -> Optional[List[str]]:
+    """Reject unknown event names instead of silently dropping them.
+
+    Dropping a typo'd name could leave an empty list, and an empty list
+    means "all events" at delivery time — the opposite of what the
+    caller asked for. An explicitly empty list still means all events.
+    """
+    if events is None:
+        return None
+    unknown = sorted({e for e in events if e not in WebhookEventType.ALL})
+    if unknown:
+        raise ValueError(
+            "Unknown webhook event(s): "
+            + ", ".join(unknown)
+            + ". Valid events: "
+            + ", ".join(WebhookEventType.ALL)
+        )
+    return events
 
 
 class WebhookCreateRequest(BaseModel):
@@ -66,6 +89,11 @@ class WebhookCreateRequest(BaseModel):
     def _public_url(cls, v: str) -> str:
         return validate_public_webhook_url(v)
 
+    @field_validator("events")
+    @classmethod
+    def _known_events(cls, v: List[str]) -> List[str]:
+        return validate_webhook_events(v) or []
+
 
 class WebhookUpdateRequest(BaseModel):
     url: Optional[str] = Field(default=None, max_length=2048)
@@ -77,6 +105,11 @@ class WebhookUpdateRequest(BaseModel):
     @classmethod
     def _public_url(cls, v: Optional[str]) -> Optional[str]:
         return None if v is None else validate_public_webhook_url(v)
+
+    @field_validator("events")
+    @classmethod
+    def _known_events(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        return validate_webhook_events(v)
 
 
 class WebhookDeliveryOut(BaseModel):

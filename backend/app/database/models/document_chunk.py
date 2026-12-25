@@ -50,10 +50,12 @@ class DocumentChunk(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Denormalised tenant scope (R4): every chunk carries its own org +
     # KB id so hybrid retrieval can filter cheaply without joining the
     # source table, and so website chunks (no Document) stay isolated.
-    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+    # NOT NULL since migration 0088 (RLS cutover step 2): a chunk with
+    # no organization would be invisible to every tenant under RLS.
+    organization_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("organizations.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
     )
     knowledge_base_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True),

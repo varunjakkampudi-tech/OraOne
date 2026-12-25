@@ -6,9 +6,13 @@
 #   DEPLOY_HOST       host name or IP of the production server
 #   DEPLOY_USER      ssh user on that server (must be able to run docker compose)
 #   DEPLOY_SSH_KEY   private key for DEPLOY_USER (its public half is in authorized_keys)
+#   DEPLOY_KNOWN_HOSTS  pinned host key line(s) for DEPLOY_HOST, captured once from a trusted
+#                       session (server console or an already-verified ssh session) and verified
+#                       against the fingerprint shown there. Never capture it with ssh-keyscan
+#                       at deploy time: that trusts whatever key the network presents.
 #
-# Secret values are never echoed. ssh runs with StrictHostKeyChecking=yes against the host key
-# that ssh-keyscan returned on this run; see the note in the "Trust the host key" step.
+# Secret values are never echoed. ssh runs with StrictHostKeyChecking=yes against the pinned
+# DEPLOY_KNOWN_HOSTS key; a missing or mismatched pin fails the deploy closed.
 name: Deploy production
 
 on:
@@ -16,13 +20,34 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
 jobs:
+  verify-ci:
+    name: Verify CI passed for this exact commit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a successful CI run for the exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+          if [ "$conclusion" = "0" ]; then
+            echo "No completed, successful CI run for $GITHUB_SHA; refusing to deploy." >&2
+            exit 1
+          fi
+          echo "CI success found for $GITHUB_SHA."
+
   deploy:
+    needs: verify-ci
     name: Deploy to production
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -32,6 +57,7 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
       - name: Refuse to deploy anything but main
         run: |
@@ -51,6 +77,7 @@ jobs:
           if [ -z "$DEPLOY_HOST" ]; then missing="$missing DEPLOY_HOST"; fi
           if [ -z "$DEPLOY_USER" ]; then missing="$missing DEPLOY_USER"; fi
           if [ -z "$DEPLOY_SSH_KEY" ]; then missing="$missing DEPLOY_SSH_KEY"; fi
+          if [ -z "$DEPLOY_KNOWN_HOSTS" ]; then missing="$missing DEPLOY_KNOWN_HOSTS"; fi
           if [ -n "$missing" ]; then
             echo "Missing deploy secrets:$missing" >&2
             exit 1
@@ -62,13 +89,19 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
           chmod 600 "$HOME/.ssh/deploy_key"
 
-      - name: Trust the host key
-        # Note: ssh-keyscan trusts whatever key the host presents on this run. Pinning the
-        # host key in a secret (for example DEPLOY_KNOWN_HOSTS) would remove that trust step.
+      - name: Install the pinned host key
+        # Fail closed: only the operator-pinned key is trusted. There is
+        # deliberately no ssh-keyscan fallback (trust on first use would
+        # let a network attacker substitute the deploy host).
         run: |
-          ssh-keyscan -H "$DEPLOY_HOST" > "$HOME/.ssh/known_hosts" 2>/dev/null
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
           if [ ! -s "$HOME/.ssh/known_hosts" ]; then
-            echo "Could not read the host key for the deploy host." >&2
+            echo "DEPLOY_KNOWN_HOSTS is empty; refusing to deploy unpinned." >&2
+            exit 1
+          fi
+          if ! ssh-keygen -lf "$HOME/.ssh/known_hosts" >/dev/null 2>&1; then
+            echo "DEPLOY_KNOWN_HOSTS is not a valid known_hosts file." >&2
             exit 1
           fi
 
@@ -86,7 +119,7 @@ jobs:
         run: |
           ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- deploy" < scripts/deploy-remote.sh
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- deploy $GITHUB_SHA" < scripts/deploy-remote.sh
 
       - name: Wait for readiness, roll back on failure
         run: |
@@ -114,4 +147,4 @@ jobs:
 
       - name: Remove local key material
         if: always()
-        run: rm -f "$HOME/.ssh/deploy_key"
+        run: rm -f "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"

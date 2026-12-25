@@ -93,8 +93,10 @@ it; **Planned** = not built in this repository. Built is never a claim of being 
 | `docker-compose.prod.yml` | Production stack behind Caddy (serves the live free beta)                                                                                                                   |
 
 The browser talks to one origin: the web app and `/api` share it, sessions are httpOnly
-cookies, and no token is stored in the browser. Every AI model call goes through
-[OpenRouter](https://openrouter.ai); no other AI provider is used.
+cookies, and no token is stored in the browser. Every chat and embedding model
+call goes through [OpenRouter](https://openrouter.ai). Voice synthesis, when
+configured, uses a separate text-to-speech provider, and an optional local
+reranker can run on the server.
 
 ```mermaid
 flowchart LR
@@ -236,7 +238,7 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 
 | Workflow             | Purpose                                                                                                                                                                                                                                                                            |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On pull requests and pushes to `main` and `develop`: web and backend checks (including format check), Playwright at 390 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
+| `ci.yml`             | On pull requests and pushes to `main` and `develop`: web and backend checks (including format check), Playwright at 390, 768 and 1280 px, production image build and boot checks, secret scan (gitleaks, fails on findings) and dependency audits (bun audit high/critical, pip-audit). |
 | `deploy.yml`         | Manual only (`workflow_dispatch`), only from `main`, through the `production` environment.                                                                                                                                                                                         |
 | `fix-formatting.yml` | Manual. Formats the code and opens a pull request.                                                                                                                                                                                                                                 |
 | `pages-preview.yml`  | On pushes to `develop`: builds the static frontend preview and deploys it to GitHub Pages. Preview only — no backend, no customer data; production is oraone.in, deployed manually from `main`.                                                                                    |
@@ -244,8 +246,8 @@ See [docs/guides/TESTING.md](docs/guides/TESTING.md) for prerequisites and suite
 Nothing deploys to production on a push or a pull request; pushes to `develop` deploy only the static Pages preview, and image build/boot checks on a CI runner
 do not prove production readiness. **The free beta is live at
 [oraone.in](https://oraone.in)**, deployed manually by the owner from `main`;
-`deploy.yml` exists but is not yet the verified deployment path. Host and
-provider details are kept out of this public repository. For a release, follow
+`deploy.yml` exists but is not yet the verified deployment path. Credentials
+and secret values are never kept in this public repository. For a release, follow
 [docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and the
 [release checklist](docs/operations/RELEASE-CHECKLIST.md).
 

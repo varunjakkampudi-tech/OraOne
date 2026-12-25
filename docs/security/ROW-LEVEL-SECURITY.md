@@ -5,7 +5,8 @@ Tenant isolation is enforced today by application queries
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
 line of defence. **RLS is not yet enforcing anything in production**:
-stages 0–3 prep plus FORCE below are installed but inert until the
+stages 0–2, stage 3 prep and FORCE below are installed but inert
+until the
 cutover stage switches the application to the non-owner role. Do not claim otherwise
 in product copy.
 
@@ -78,7 +79,10 @@ app_current_org_id()`. Unstamped sessions match nothing.
 - Tables not covered by stage 1 (identity tables, org-less child
   tables, nullable-org tables) are covered by stage 2 below, except
   `document_chunks.organization_id` NULL legacy rows: invisible to
-  `oraone_app` until backfilled — backfill before cutover.
+  `oraone_app` until backfilled — backfilled and set `NOT NULL` by
+  migration `0088_chunks_org_not_null` (24 December 2026, cutover
+  step 2 below), so no NULL-org chunks remain once that migration
+  has run.
 
 ## Stage 2 — remaining tenant tables (done, inert until cutover)
 
@@ -222,8 +226,17 @@ In order, each step verified before the next:
    run the token lookup in scoped service context, restore the
    caller's pin, and stamp the joined organization for audit/commit
    (`backend/tests/test_rls_worker_webhook_identity_stamps.py`).
-2. Backfill `document_chunks.organization_id` NULLs; add a
-   `NOT NULL` migration if the column can be tightened.
+2. ~~Backfill `document_chunks.organization_id` NULLs; add a
+   `NOT NULL` migration if the column can be tightened.~~ Done
+   24 December 2026 (migration `0088_chunks_org_not_null`):
+   NULLs are backfilled from `documents` / `website_pages`, chunks
+   with no reachable parent are deleted, and the column is
+   `NOT NULL` in the migration and the ORM model. Both chunk
+   creation sites already stamped the organization. Before upgrading
+   a database that already holds chunks, run the migration's
+   read-only `ORPHAN_REPORT_SQL` as a dry run and record how many
+   NULL-organization chunks each parent would repair and how many
+   orphans would be deleted.
 3. Set the `oraone_app` password out-of-band, switch `DATABASE_URL`
    (not `ALEMBIC_DATABASE_URL`, which stays on the owner role) to
    `oraone_app`, and run the full backend suite + tenant-isolation
@@ -249,6 +262,12 @@ LEVEL SECURITY` was set on every policy table, so a non-superuser
      not before the role switch actually happens.
 
 ## Rollback
+
+> Warning: each downgrade below is written for a database sitting at that
+> stage's revision. From a later head (for example 0088) the same command
+> also reverses every migration in between, including ones that drop
+> tables. Check `alembic current` first and take a backup before any
+> downgrade.
 
 - FORCE migration: `alembic downgrade 0080_rls_stage3_global` removes
   `FORCE` and recreates the policies `TO oraone_app`, expressions
