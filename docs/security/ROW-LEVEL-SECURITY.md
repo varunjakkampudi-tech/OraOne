@@ -5,7 +5,8 @@ Tenant isolation is enforced today by application queries
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
 line of defence. **RLS is not yet enforcing anything in production**:
-stages 0–3 prep plus FORCE below are installed but inert until the
+stages 0–2, stage 3 prep and FORCE below are installed but inert
+until the
 cutover stage switches the application to the non-owner role. Do not claim otherwise
 in product copy.
 
@@ -78,7 +79,10 @@ app_current_org_id()`. Unstamped sessions match nothing.
 - Tables not covered by stage 1 (identity tables, org-less child
   tables, nullable-org tables) are covered by stage 2 below, except
   `document_chunks.organization_id` NULL legacy rows: invisible to
-  `oraone_app` until backfilled — backfill before cutover.
+  `oraone_app` until backfilled — backfilled and set `NOT NULL` by
+  migration `0088_chunks_org_not_null` (24 December 2026, cutover
+  step 2 below), so no NULL-org chunks remain once that migration
+  has run.
 
 ## Stage 2 — remaining tenant tables (done, inert until cutover)
 
@@ -258,6 +262,12 @@ LEVEL SECURITY` was set on every policy table, so a non-superuser
      not before the role switch actually happens.
 
 ## Rollback
+
+> Warning: each downgrade below is written for a database sitting at that
+> stage's revision. From a later head (for example 0088) the same command
+> also reverses every migration in between, including ones that drop
+> tables. Check `alembic current` first and take a backup before any
+> downgrade.
 
 - FORCE migration: `alembic downgrade 0080_rls_stage3_global` removes
   `FORCE` and recreates the policies `TO oraone_app`, expressions

@@ -250,7 +250,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           {signingUp && (
             <fieldset className="grid gap-2.5">
               <legend className="sr-only">Legal agreements</legend>
-              <label className="flex min-h-11 items-center gap-2.5 text-sm">
+              <label className="flex min-h-11 items-start gap-3 py-2.5 text-sm leading-5">
                 <input
                   type="checkbox"
                   className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"
@@ -272,7 +272,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   (required)
                 </span>
               </label>
-              <label className="flex min-h-11 items-center gap-2.5 text-sm">
+              <label className="flex min-h-11 items-start gap-3 py-2.5 text-sm leading-5">
                 <input
                   type="checkbox"
                   className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"
@@ -294,7 +294,7 @@ export function EmailCodeForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   (required)
                 </span>
               </label>
-              <label className="flex min-h-11 items-center gap-2.5 text-sm">
+              <label className="flex min-h-11 items-start gap-3 py-2.5 text-sm leading-5">
                 <input
                   type="checkbox"
                   className="mt-0.5 size-4 shrink-0 accent-[#0F5C54]"

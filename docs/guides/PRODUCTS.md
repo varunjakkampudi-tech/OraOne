@@ -478,11 +478,16 @@ Only Google Drive syncs data today. Outbound webhooks work.
   `lead.generated`, `widget.installed` and `widget.escalation`. Each delivery is a signed JSON
   POST (`X-OraOne-Event`, `X-OraOne-Delivery` and `X-OraOne-Signature` headers; the signature is
   the hex HMAC-SHA256 of `<timestamp>.<raw body>` keyed with the endpoint signing secret).
-  Failed deliveries retry in up to five outbox rounds with exponential backoff (5 seconds,
-  doubling, capped at 15 minutes), then the failure is recorded. Delivery is at-least-once;
+  Failed deliveries retry in up to five outbox rounds (waiting 5, 10, 20 and 40 seconds
+  between rounds; each round tries up to three times, so one event can produce up to fifteen
+  requests), then the failure is recorded. Delivery is at-least-once;
   retries carry the same delivery id so receivers can ignore duplicates. Each endpoint has a
-  signing secret, shown once when created or rotated. You can send a test event. Private
-  and internal addresses are refused, to prevent server-side request forgery.
+  signing secret, shown once when created or rotated. You can send a test event, which arrives
+  as the non-subscribable type `ping.test`. An endpoint with no events selected through the
+  API receives all eleven events; unknown event names are rejected. After fifteen consecutive
+  failed deliveries an endpoint is disabled automatically and can be resumed from the studio.
+  Plain HTTP, private and internal addresses are refused, to prevent server-side request
+  forgery and plaintext delivery of signed payloads.
 
 | Provider                             | Connect (OAuth)                                        | Data sync       |
 | ------------------------------------ | ------------------------------------------------------ | --------------- |
@@ -557,7 +562,7 @@ steps before it.
 - Approval (pauses for a person to approve or reject, in Studio or through the API).
 - Send message on the lead's channel. It checks consent and needs an enabled channel binding.
 - Create task. This is stored as a record linked to the lead.
-- Webhook (an HTTP POST to a URL you choose; only `http` and `https`).
+- Webhook (an HTTPS POST to a URL you choose; plain `http` only for a development localhost target).
 - Notification. This is recorded in the run; it is not sent by email or Slack.
 
 Each step can retry, and can continue after an error. Workflows keep versions, and you can

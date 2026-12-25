@@ -5,6 +5,37 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Webhook registration and documentation accuracy (25 December 2026)
+
+- Webhook endpoints must now use a public HTTPS address at registration,
+  as the documentation has always promised; plain HTTP is refused so
+  signed payloads never travel in plaintext. Unknown event names are
+  rejected instead of being silently dropped (a dropped typo could leave
+  an empty selection, which means all eleven events).
+- The Send test delivery (`ping.test`) now carries its body id in the
+  `X-OraOne-Delivery` header, like real deliveries.
+- An auto-disabled webhook endpoint can be resumed from the studio again.
+- Documentation corrected where it understated or misstated behaviour:
+  retry rounds and waits, the `ping.test` type, empty-selection and
+  auto-disable rules, the architecture event list, and the row-level
+  security rollback warning. The GitHub Pages preview no longer carries
+  a production-domain CNAME file.
+
+### Audit fixes: risk register, RLS docs, sign-up checkboxes (25 December 2026)
+
+- The Pillow CVE-2026-137940 risk-register entry is reconciled with
+  the advisory: Medium (CVSS v4.0 5.7), `ImageMath` crash only, fix
+  named as 13.1.0 but not yet published on PyPI; still pending owner
+  approval, re-evaluate by 2027-01-24. The docs index no longer calls
+  pending items "accepted".
+- Row-level-security docs no longer describe `document_chunks`
+  NULL-organization rows as awaiting backfill (migration 0088 did
+  that) and name the installed stages precisely; RLS remains inert
+  until the `oraone_app` role cutover.
+- Sign-up legal checkboxes align to the first line of their labels
+  with consistent spacing when a label wraps, instead of centring
+  against the whole wrapped label.
+
 ### All eleven webhook events now fire (24 December 2026)
 
 - Subscribed webhook endpoints now receive every event in the catalogue,

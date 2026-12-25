@@ -192,6 +192,29 @@ describe("sign-up legal gate", () => {
     expect(screen.getByRole("button", { name: /email me a code/i })).toBeDisabled();
   });
 
+  it("aligns sign-up checkboxes to the first label line", async () => {
+    mockLegal.mockResolvedValue({
+      terms_version: "1",
+      privacy_version: "1",
+      marketing_version: "1",
+      approved: true,
+    });
+    const { container } = render(<EmailCodeForm mode="sign-up" />);
+    await waitFor(() =>
+      expect(screen.queryByText(/checking whether sign-ups are open/i)).not.toBeInTheDocument(),
+    );
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) {
+      const label = box.closest("label");
+      // Top-aligned with consistent spacing, so a wrapped label does
+      // not leave the checkbox floating mid-paragraph.
+      expect(label?.className).toContain("items-start");
+      expect(label?.className).toContain("gap-3");
+      expect(label?.className).not.toContain("items-center");
+    }
+  });
+
   it("does not claim closure while approval is still being checked", async () => {
     mockLegal.mockResolvedValue({
       terms_version: "1",

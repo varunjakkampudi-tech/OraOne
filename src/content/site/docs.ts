@@ -203,14 +203,14 @@ export const docsPages: SitePage[] = [
       {
         heading: "Add an endpoint",
         body: [
-          "Open Webhooks in the studio, add your HTTPS endpoint and choose the events it should receive. The endpoint must be a public HTTPS address. When you create the endpoint, OraOne shows a signing secret once — store it in your own system, because you need it to verify deliveries. You can rotate the secret later, which shows a new one.",
+          "Open Webhooks in the studio, add your HTTPS endpoint and choose the events it should receive. The endpoint must be a public HTTPS address; plain HTTP endpoints are refused. If you select no events through the API, the endpoint receives all eleven events. When you create the endpoint, OraOne shows a signing secret once — store it in your own system, because you need it to verify deliveries. You can rotate the secret later, which shows a new one.",
         ],
       },
       {
         heading: "Events",
         body: [
           "OraOne sends eleven events: conversation.created when a new conversation starts, conversation.finished when a conversation is closed or resolved, message.created when a message is added to a conversation, lead.generated when a lead is captured, document.uploaded when a document is uploaded, document.processed when a document finishes processing, website.crawled when a website crawl completes, workflow.finished when a workflow run finishes, integration.synced when an integration completes a sync, widget.installed when a widget is published or installed, and widget.escalation when a widget conversation is escalated to a person.",
-          "Each delivery is a JSON POST with an id, the event type, a created timestamp, your organisation id and a data object with the event details. The X-OraOne-Event header carries the event type, and X-OraOne-Delivery carries the delivery id.",
+          "Each delivery is a JSON POST with an id, the event type, a created timestamp, your organisation id and a data object with the event details. The X-OraOne-Event header carries the event type, and X-OraOne-Delivery carries the delivery id. The Send test button sends one extra type, ping.test, which is not part of the eleven subscribable events.",
         ],
       },
       {
@@ -222,7 +222,7 @@ export const docsPages: SitePage[] = [
       {
         heading: "Delivery and retries",
         body: [
-          "Your endpoint should answer with a 2xx status within 10 seconds. If it does not, OraOne retries delivery in up to five rounds, waiting longer between rounds — from 5 seconds, doubling each time, up to 15 minutes. If every round fails, OraOne stops and records the failure in the studio.",
+          "Your endpoint should answer with a 2xx status within 10 seconds. If it does not, OraOne retries in up to five rounds; each round tries up to three times, so an endpoint can receive up to fifteen requests for one event. Rounds wait 5, 10, 20 and then 40 seconds between them. If every round fails, OraOne stops and records the failure in the studio. After fifteen consecutive failed deliveries an endpoint is disabled automatically; you can resume it from the studio once it is fixed.",
           "Delivery is at-least-once, so the same event can arrive more than once. Retries of one event carry the same delivery id, so use the id in the JSON body or the X-OraOne-Delivery header to ignore duplicates you have already processed.",
         ],
       },

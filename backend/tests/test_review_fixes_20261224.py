@@ -108,3 +108,30 @@ def test_single_registered_pip_audit_exception() -> None:
     assert "CVE-2026-137940" in register
     # Recorded honestly as pending, not as an approved exception.
     assert "Pending — owner decision required" in register
+
+
+def test_risk_register_reconciled_with_advisory() -> None:
+    register = (REPO / "docs" / "security" / "RISK_EXCEPTIONS.md").read_text()
+    # Severity and fix status match GHSA-rr9w-vmjp-9cg9, not "unknown".
+    assert "Medium" in register and "5.7" in register
+    assert "13.1.0" in register
+    assert "not on PyPI" in register
+    assert "Unknown (advisory severity not recorded" not in register
+    # A concrete re-evaluation date, and still honestly pending.
+    assert "2027-01-24" in register
+    assert "Pending — owner decision required" in register
+    # The docs index must not call a pending item accepted.
+    index = (REPO / "docs" / "README.md").read_text()
+    assert "Accepted risk exceptions" not in index
+
+
+def test_rls_docs_match_migration_0088_and_inert_state() -> None:
+    rls = (REPO / "docs" / "security" / "ROW-LEVEL-SECURITY.md").read_text()
+    # 0088 already backfilled; the stage-1 note must not say otherwise.
+    assert "backfill before cutover" not in rls
+    assert "0088_chunks_org_not_null" in rls
+    # RLS is installed but not enforcing until the role cutover, and
+    # the architecture doc says the same (no doc claims enforcement).
+    assert "not yet enforcing" in rls
+    system = (REPO / "docs" / "architecture" / "SYSTEM.md").read_text()
+    assert "inert until the `oraone_app` role cutover" in system

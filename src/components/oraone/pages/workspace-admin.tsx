@@ -600,7 +600,7 @@ const SETTINGS_SECTIONS: Record<
     status: "Not connected",
     rows: [
       ["Endpoint", "Configured in your signed-in workspace"],
-      ["Events", "Lead captured · Slot confirmed"],
+      ["Events", "Lead captured · Conversation finished"],
       ["Recent delivery", "Appears once an endpoint is connected"],
     ],
   },

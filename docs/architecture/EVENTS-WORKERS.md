@@ -11,8 +11,9 @@ The worker is separate from the API container in the production-like Compose fil
 Delivery is at-least-once: every attempt for an outbox row carries the same
 `evt_outbox_<id>` event/delivery id, and an endpoint that already succeeded
 for that id is skipped on retry, so receivers can dedupe on the id. Failed
-rows retry with exponential backoff (5s, 10s, 20s, … capped at 15 minutes)
-up to 5 outbox attempts, then move to the terminal dead-letter state
+rows retry in up to 5 outbox rounds, waiting 5s, 10s, 20s and 40s between
+rounds; each round tries up to 3 times (1.5s and 4s apart), so one event can
+produce up to 15 requests. Exhausted rows move to the terminal dead-letter state
 (`failed`, with `processed_at` set) and are never picked up again. A worker
 restart resumes due `pending` rows on its first tick; rows stuck in
 `processing` for over 120 seconds (crash mid-delivery) are reclaimed —

@@ -355,7 +355,7 @@ Workflows are stored as a definition with steps, versions and runs
 `workflow_senders.py`, `backend/app/database/models/workflow.py`).
 
 Triggers (`WorkflowTrigger`): `manual`, `schedule` (interval minutes in `trigger_config`), `event`
-(for example `lead_created` from `lead_service` and `lead_import_service`, and `message_received`
+(for example `lead.created` from `lead_service` and `lead_import_service`, and `message.received`
 from `omnichannel_service`), and `integration` (the enum exists, but no code fires it).
 
 Step types (from the engine docstring and `WorkflowStepType`): `ai_prompt`, `ai_classify`,
@@ -376,7 +376,8 @@ Execution rules:
   channel binding. An unconfigured channel fails with a reason. Email has no outbound sender, so
   email sends fail.
 - `notification` records a row in the run. It does not send email, Slack or SMS.
-- `webhook` posts to a public `http` or `https` address only. Private and internal targets are
+- `webhook` posts to a public `https` address only (plain `http` is allowed only for a
+  development localhost target). Private and internal targets are
   refused (`_assert_public_webhook_target`).
 - `agent_run` and the AI steps call the model through `_chat` and `AgentRuntime`.
 
@@ -384,7 +385,7 @@ Execution rules:
 flowchart LR
   T1["Manual run"] --> RUN
   T2["Schedule: interval, checked every 60 s"] --> RUN
-  T3["Event: lead_created, message_received"] --> RUN
+  T3["Event: lead.created, message.received"] --> RUN
   T4["Integration trigger: enum only, not fired"] -.-> RUN
   RUN["workflow_runs row, status queued"] --> EXEC["Engine: steps in order, shared context"]
   EXEC --> AI["AI steps: prompt, classify, extract, summarise, sentiment, translate"]
@@ -396,7 +397,7 @@ flowchart LR
   EXEC --> HOOK["webhook: public https target only"]
   EXEC --> NOTE["notification: recorded only"]
   EXEC --> TASK["create_task: task row linked to lead"]
-  EXEC --> FIN["completed, failed, or cancelled; webhook event workflow_finished is not emitted"]
+  EXEC --> FIN["completed, failed, or cancelled; emits workflow.finished webhook"]
 ```
 
 ## 7. Admin flow
@@ -437,12 +438,16 @@ writes one scrubbed `error_events` row. Rows older than 30 days are deleted once
 
 - `workers` runs three loops: the scheduler (section 6), the webhook outbox, and the daily prune.
 - The webhook outbox (`backend/app/services/webhook_outbox.py`) polls every 5 seconds, claims up
-  to 20 rows, and makes at most 5 attempts per row. The public API writes its outbox rows in the
-  same database session as the change they describe (`backend/app/api/public_api/routes.py`).
-- Only two webhook events are emitted by code in this repository: `conversation.created` and
-  `message.created`, both from the public API (`backend/app/api/public_api/routes.py`). The event
-  catalogue in `webhook_service.event_catalogue()` lists more (for example `workflow_finished`,
-  `document_processed`, `lead_generated`, `widget.escalation`), but no code path emits them.
+  to 20 rows, and runs at most 5 rounds per row (waits of 5, 10, 20 and 40 seconds between
+  rounds); each round tries up to 3 times, so one event can produce up to 15 requests. Emitters
+  write their outbox rows in the same database transaction as the change they describe.
+- All eleven catalogue events are emitted: `conversation.created`, `conversation.finished`,
+  `message.created`, `document.uploaded`, `document.processed`, `website.crawled`,
+  `workflow.finished`, `integration.synced`, `lead.generated`, `widget.installed` and
+  `widget.escalation` (catalogue in `backend/app/database/models/webhook.py`). The dashboard
+  Send test button additionally sends a non-subscribable `ping.test`. An endpoint with an empty
+  event list receives all eleven; unknown event names are rejected at registration. After 15
+  consecutive failed deliveries an endpoint is auto-disabled and can be resumed from the studio.
 - Each delivery is signed with `X-OraOne-Signature: t=<timestamp>,v1=<HMAC-SHA256>`, with event and
   delivery-id headers (`backend/app/services/webhook_service.py`).
 
