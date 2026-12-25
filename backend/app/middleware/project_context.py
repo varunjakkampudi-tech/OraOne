@@ -27,9 +27,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.project import Project, ProjectStatus
+from app.database.rls import RLSContextError
 from app.database.session import get_db
 from app.middleware.access_log import request_route_label
-from app.middleware.org_context import OrgContext, get_current_organization
+from app.middleware.org_context import (
+    OrgContext,
+    apply_rls_on_session,
+    get_current_organization,
+)
 
 log = logging.getLogger("app.project_context")
 
@@ -108,6 +113,16 @@ async def get_current_project(
     x_project_id: Optional[str] = Header(default=None, alias="X-Project-Id"),
 ) -> ProjectContext:
     """FastAPI dependency that returns a verified ``ProjectContext``."""
+    # Stamp the tenant pin here as well as in get_current_organization:
+    # project resolution reads tenant rows, and this dependency must never
+    # run them unstamped if the org dependency is ever composed differently.
+    try:
+        await apply_rls_on_session(session, ctx)
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant context could not be established. Please retry.",
+        ) from None
     proj = await _resolve_project(session, ctx.organization_id, x_project_id)
     if proj is None:
         # Should never happen post-backfill, but never serve cross-tenant

@@ -241,6 +241,9 @@ async def test_concurrent_reservations_cannot_exceed_the_limit(monkeypatch):
 
     suffix = uuid.uuid4().hex[:8]
     async with maker() as session:
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(session, reason="test_seed")
         owner = User(
             auth_subject=f"sub-{uuid.uuid4()}",
             email=f"budget-{suffix}@example.test",
@@ -268,6 +271,9 @@ async def test_concurrent_reservations_cannot_exceed_the_limit(monkeypatch):
 
     async def _attempt():
         async with maker() as session:
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="test_seed")
             return await conftest.REAL_RESERVE_METERED(session, org, "ai_tokens", 60)
 
     try:
@@ -275,6 +281,9 @@ async def test_concurrent_reservations_cannot_exceed_the_limit(monkeypatch):
         assert results.count(True) == 1
     finally:
         async with maker() as session:
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="test_seed")
             await session.execute(
                 delete(UsageCounter).where(UsageCounter.organization_id == org)
             )
@@ -341,6 +350,9 @@ async def test_daily_cap_refuses_the_call_that_would_exceed_it(monkeypatch):
 
     suffix = uuid.uuid4().hex[:8]
     async with maker() as session:
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(session, reason="test_seed")
         owner = User(
             auth_subject=f"sub-{uuid.uuid4()}",
             email=f"daily-cap-{suffix}@example.test",
@@ -370,18 +382,27 @@ async def test_daily_cap_refuses_the_call_that_would_exceed_it(monkeypatch):
     monkeypatch.setattr(usage_reservations, "_plan_for", _plan_for)
     try:
         async with maker() as session:
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="test_seed")
             # The monthly counter is not a constraint here; only the daily cap is.
             assert (
                 await conftest.REAL_RESERVE_METERED(session, org, "ai_tokens_daily", 60)
                 is True
             )
         async with maker() as session:
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="test_seed")
             assert (
                 await conftest.REAL_RESERVE_METERED(session, org, "ai_tokens_daily", 60)
                 is False
             )
     finally:
         async with maker() as session:
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="test_seed")
             await session.execute(
                 delete(UsageCounter).where(UsageCounter.organization_id == org)
             )

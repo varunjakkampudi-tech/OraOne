@@ -57,6 +57,12 @@ async def db_session() -> AsyncIterator:
     maker = db_session_module.AsyncSessionLocal
     assert maker is not None
     async with maker() as s:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
     await dispose_engine()

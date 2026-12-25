@@ -243,6 +243,20 @@ In order, each step verified before the next:
    HTTP tests against a real PostgreSQL as that role, including a
    direct proof that an unstamped session reads zero tenant rows and a
    wrong-tenant session cannot read or write another tenant's rows.
+   Local proof done 25 December 2026: migrations to head
+   (`0088_chunks_org_not_null`) on PostgreSQL 16, then the full backend
+   suite connected as `oraone_app` (LOGIN enabled only for the local
+   run, restored to `NOLOGIN` after). That run found and fixed the
+   remaining unstamped paths: subject-keyed auth routes (profile,
+   email change, account export/delete) now stamp the identity
+   bootstrap service context, `get_current_project` stamps the
+   tenant pin itself, and the Twilio call status callback stamps
+   service context after signature verification. Test fixtures that seed or assert directly stamp
+   service context, and org-dependency overrides stamp the tenant pin,
+   mirroring production. Still to do in production: set the password
+   out-of-band, switch `DATABASE_URL`, run the `ORPHAN_REPORT_SQL`
+   dry run before the 0088 upgrade, and only then update product copy
+   to say RLS is enforced.
 4. ~~Only then consider `FORCE ROW LEVEL SECURITY`~~ Done 20 December
    2026 (migration `0081_rls_force`, ahead of cutover): every
    `tenant_isolation*` policy was recreated `TO PUBLIC` with its

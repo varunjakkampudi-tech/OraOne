@@ -256,3 +256,28 @@ async def test_public_widget_resolve_converts_stamp_failure_to_503(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         await widget_public._resolve_widget(FakeSession(), "pk_test")
     assert exc.value.status_code == 503
+
+
+async def test_project_resolution_stamp_failure_is_503_not_unstamped(monkeypatch):
+    # Project resolution reads tenant rows, so get_current_project stamps
+    # the tenant pin itself and must refuse (503) when stamping fails,
+    # never resolve a project on an unstamped session.
+    from app.middleware import project_context
+    from app.middleware.org_context import OrgContext
+
+    async def boom(session, ctx):
+        raise RLSContextError("no stamp")
+
+    monkeypatch.setattr(project_context, "apply_rls_on_session", boom)
+    ctx = OrgContext(
+        user_id=USER,
+        auth_subject="subject-1",
+        organization_id=ORG,
+        membership_role="owner",
+    )
+    request = SimpleNamespace(state=SimpleNamespace())
+    with pytest.raises(HTTPException) as exc:
+        await project_context.get_current_project(
+            request=request, ctx=ctx, session=FakeSession(), x_project_id=None
+        )
+    assert exc.value.status_code == 503

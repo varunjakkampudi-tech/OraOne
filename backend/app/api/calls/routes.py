@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import Permission
 from app.database.models.call_campaign import AttemptStatus, CallAttempt, CallCampaign
 from app.database.models.lead import LeadStatus, LeadTemperature
+from app.database.rls import RLSContextError, stamp_service_context
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext
 from app.middleware.project_context import ProjectContext, get_current_project
@@ -318,6 +319,15 @@ async def twilio_voice_status(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "CallSid and CallStatus are required."
         )
+
+    # Signature verified: the attempt lookup is cross-tenant by CallSid,
+    # so stamp the reason-logged service context (fail closed on error).
+    try:
+        await stamp_service_context(session, reason="call_status_callback")
+    except RLSContextError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Temporarily unavailable."
+        ) from None
 
     transition = await campaign_service.record_call_status(
         session,
