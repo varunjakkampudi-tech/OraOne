@@ -5,6 +5,11 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Dependency security (25 December 2026)
+
+- The `pypdf` floor is raised to 7.4.2, which carries the ASCII85
+  filter security fix; PDF text extraction is unchanged.
+
 ### Row-level security cutover proof (25 December 2026)
 
 - The full backend suite now passes connected as the non-owner

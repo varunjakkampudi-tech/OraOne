@@ -246,7 +246,9 @@ In order, each step verified before the next:
    Local proof done 25 December 2026: migrations to head
    (`0088_chunks_org_not_null`) on PostgreSQL 16, then the full backend
    suite connected as `oraone_app` (LOGIN enabled only for the local
-   run, restored to `NOLOGIN` after). That run found and fixed the
+   run, restored to `NOLOGIN` after; that proof run was 2477 passed,
+   9 skipped, and the suite stands at 2479 passed, 9 skipped with the
+   two fail-closed stamp tests added since). That run found and fixed the
    remaining unstamped paths: subject-keyed auth routes (profile,
    email change, account export/delete) now stamp the identity
    bootstrap service context, `get_current_project` stamps the
