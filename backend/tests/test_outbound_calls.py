@@ -307,6 +307,25 @@ def test_status_callback_accepts_correctly_signed_request(callback_client):
     ]
 
 
+def test_status_callback_fails_closed_when_service_stamp_fails(
+    monkeypatch, callback_client
+):
+    # The cross-tenant CallSid lookup must never run unstamped: if the
+    # service-context stamp fails, refuse with 503 and record nothing.
+    from app.api.calls import routes as calls_routes
+    from app.database.rls import RLSContextError
+
+    async def failing_stamp(session, *, reason):
+        raise RLSContextError("set_config unavailable")
+
+    monkeypatch.setattr(calls_routes, "stamp_service_context", failing_stamp)
+    response = callback_client.client.post(
+        STATUS_PATH, data=FORM, headers={"X-Twilio-Signature": _sign(FORM)}
+    )
+    assert response.status_code == 503
+    assert callback_client.calls == []
+
+
 # ───────────────────────── database: queue, isolation, persistence ─────────────────────────
 
 
