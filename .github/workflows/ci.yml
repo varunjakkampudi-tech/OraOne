@@ -446,4 +446,10 @@ jobs:
       - name: Audit backend dependencies (pip-audit)
         run: |
           pip install pip-audit
-            pip-audit  -r  backend/requirements.txt  --ignore-vuln  CVE-2026-25990  --ignore-vuln  CVE-2026-137940  #  Pillow  13  outside  affected  <12.1.1;  no  fix  available;  no  ImageMath  on  untrusted  images;  remove  when  fix  available
+          # One registered exception only (docs/security/RISK_EXCEPTIONS.md, pending owner approval):
+          # CVE-2026-137940 in Pillow 13.0.0 (transitive via python-pptx, Medium
+          # CVSS v4.0 5.7, ImageMath crash only; advisory names 13.1.0 as fixed
+          # but it is not on PyPI yet, and Pillow is never imported by backend
+          # code). Re-check on every dependency update, re-evaluate by
+          # 2027-01-24, and remove the ignore when 13.1.0 ships.
+          pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
