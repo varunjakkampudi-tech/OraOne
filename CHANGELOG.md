@@ -5,6 +5,20 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Row-level security cutover proof (25 December 2026)
+
+- The full backend suite now passes connected as the non-owner
+  `oraone_app` role against real PostgreSQL, not only as the owner.
+  Subject-keyed auth routes (profile, email change, account
+  export/delete) stamp the identity service context, and project
+  resolution stamps the tenant pin itself, and the Twilio call
+  status callback stamps service context after signature verification,
+  so no request path runs
+  tenant queries unstamped. Production still connects as the owner
+  until the operator sets the `oraone_app` password and switches
+  `DATABASE_URL`; row-level security is not yet enforcing in
+  production.
+
 ### Webhook registration and documentation accuracy (25 December 2026)
 
 - Webhook endpoints must now use a public HTTPS address at registration,

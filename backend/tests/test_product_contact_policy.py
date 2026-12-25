@@ -15,6 +15,10 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
+from fastapi import Depends
+
+from app.middleware.org_context import apply_rls_on_session
+from app.database.session import get_db as _get_db
 from fastapi import FastAPI
 from sqlalchemy import select
 
@@ -177,6 +181,12 @@ async def db_session():
     async with Maker() as s:
         # Keep loaded attributes readable after commit (no lazy refresh in async code).
         s.sync_session.expire_on_commit = False
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
     await dispose_engine()
@@ -327,8 +337,12 @@ def _contact_app(current: dict):
     app = FastAPI()
     app.include_router(router)
 
-    async def _override():
-        return current["ctx"]
+    async def _override(session=Depends(_get_db)):
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = current["ctx"]
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app.dependency_overrides[get_current_organization] = _override
     app.dependency_overrides[get_db] = _real_session
@@ -662,6 +676,10 @@ async def test_voice_turn_is_recorded_on_the_voice_channel(db_session, monkeypat
     )
 
     async def fake_resolve(db, business_number):
+        # Mirror the real resolver: pin the tenant before any tenant write.
+        from app.database.rls import stamp_org_context
+
+        await stamp_org_context(db, organization_id=binding.organization_id)
         return binding
 
     monkeypatch.setattr(voice_routes, "_resolve_binding", fake_resolve)

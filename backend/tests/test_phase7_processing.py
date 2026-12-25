@@ -10,6 +10,10 @@ from typing import AsyncIterator
 
 import pytest
 import pytest_asyncio
+from fastapi import Depends
+
+from app.middleware.org_context import apply_rls_on_session
+from app.database.session import get_db as _get_db
 from httpx import ASGITransport, AsyncClient
 
 from app.middleware.org_context import OrgContext
@@ -218,6 +222,12 @@ async def db_session() -> AsyncIterator:
     assert Maker is not None
 
     async with Maker() as s:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
 
@@ -288,8 +298,12 @@ async def test_status_transitions_pending_processing_processed(
     user, org = await _seed_org(db_session, slug_hint="p7")
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return _ctx(org.id, user_id=user.id)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(org.id, user_id=user.id)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app.dependency_overrides[get_current_organization] = _override
     try:
@@ -350,8 +364,12 @@ async def test_reprocess_endpoint_idempotent(db_session, tmp_path, monkeypatch):
     user, org = await _seed_org(db_session, slug_hint="reproc")
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return _ctx(org.id, user_id=user.id)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(org.id, user_id=user.id)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app.dependency_overrides[get_current_organization] = _override
     try:

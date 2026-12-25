@@ -95,6 +95,12 @@ async def db_session() -> AsyncIterator:
     Maker = db_session_module.AsyncSessionLocal
     assert Maker is not None
     async with Maker() as s:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
     await dispose_engine()
@@ -842,6 +848,10 @@ async def test_concurrent_signup_verifications_create_exactly_one_account(
     async def attempt():
         maker = db_session_module.AsyncSessionLocal
         async with maker() as session:
+            # Mirror the route: identity bootstrap stamps service context.
+            from app.database.rls import stamp_service_context
+
+            await stamp_service_context(session, reason="identity_bootstrap")
             try:
                 await auth_service.verify_email_code(session, payload)
                 return "ok"
@@ -855,6 +865,9 @@ async def test_concurrent_signup_verifications_create_exactly_one_account(
 
     maker = db_session_module.AsyncSessionLocal
     async with maker() as session:
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(session, reason="test_seed")
         count = await session.scalar(
             select(func.count()).select_from(User).where(User.email == email)
         )

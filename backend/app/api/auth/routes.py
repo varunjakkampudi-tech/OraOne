@@ -282,6 +282,7 @@ async def email_change_request(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
     await turnstile.verify_turnstile(payload.turnstile_token)
+    await _stamp_identity_bootstrap(session)
     try:
         await auth_service.request_email_change(
             session, auth_subject=user_id, new_email=payload.new_email
@@ -318,6 +319,7 @@ async def email_change_verify(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
+    await _stamp_identity_bootstrap(session)
     await auth_service.verify_email_change(
         session, auth_subject=user_id, code=payload.code
     )
@@ -342,6 +344,7 @@ async def me(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
 
+    await _stamp_identity_bootstrap(session)
     profile = await user_service.get_user_profile(session, user_id)
     if profile:
         return profile
@@ -366,6 +369,7 @@ async def update_profile(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
+    await _stamp_identity_bootstrap(session)
     profile = await user_service.update_profile(
         session, user_id, full_name=payload.full_name
     )
@@ -508,6 +512,7 @@ async def account_export(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
+    await _stamp_identity_bootstrap(session)
     try:
         return await account_service.export_account(session, user_id)
     except (
@@ -536,6 +541,7 @@ async def account_delete(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims."
         )
+    await _stamp_identity_bootstrap(session)
     try:
         result = await account_service.delete_account(
             session, user_id, confirm_email=payload.confirm_email

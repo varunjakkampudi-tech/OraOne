@@ -18,6 +18,10 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 import pytest_asyncio
+from fastapi import Depends
+
+from app.middleware.org_context import apply_rls_on_session
+from app.database.session import get_db as _get_db
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from twilio.request_validator import RequestValidator
@@ -233,6 +237,12 @@ def callback_client(monkeypatch):
 
     monkeypatch.setattr(svc, "record_call_status", fake_record)
 
+    # Signature contract only: the service stamp needs a real PG session.
+    async def fake_stamp(session, *, reason):
+        return None
+
+    monkeypatch.setattr(calls_routes, "stamp_service_context", fake_stamp)
+
     async def fake_session():
         yield _FakeSession()
 
@@ -343,6 +353,12 @@ async def db_session():
     assert Maker is not None
 
     async with Maker() as s:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
 
@@ -538,8 +554,12 @@ async def test_one_call_at_a_time_and_queue_drains_through_status_callbacks(
     skipped = next(a for a in attempts if a.status == "skipped")
     assert "consent" in skipped.skip_reason
 
-    async def _override() -> OrgContext:
-        return _ctx(user, org)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(user, org)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app = _app()
     app.dependency_overrides[get_current_organization] = _override
@@ -687,8 +707,12 @@ async def test_campaign_reads_are_isolated_per_organization(
 
     current = {"ctx": _ctx(user_a, org_a)}
 
-    async def _override() -> OrgContext:
-        return current["ctx"]
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = current["ctx"]
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app = _app()
     app.dependency_overrides[get_current_organization] = _override

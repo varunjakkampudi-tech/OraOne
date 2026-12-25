@@ -18,6 +18,10 @@ from datetime import datetime, timezone
 
 import pytest
 import pytest_asyncio
+from fastapi import Depends
+
+from app.middleware.org_context import apply_rls_on_session
+from app.database.session import get_db as _get_db
 
 from app.middleware.org_context import OrgContext
 from app.services import lead_import_service as svc
@@ -474,6 +478,12 @@ async def db_session():
     assert Maker is not None
 
     async with Maker() as s:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(s, reason="test_seed")
         yield s
         await s.rollback()
 
@@ -586,8 +596,12 @@ async def test_http_preview_writes_nothing_and_reports_statuses(db_session):
     )
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return _ctx(user_id, org_id)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(user_id, org_id)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     before = await db_session.scalar(
         select(func.count(Lead.id)).where(Lead.organization_id == org_id)
@@ -645,8 +659,12 @@ async def test_http_commit_saves_only_valid_rows_with_provenance(db_session):
     user_id, org_id = user.id, org.id
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return _ctx(user_id, org_id)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(user_id, org_id)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     csv_bytes = _csv(
         "Name,Phone,Email,Company,Notes,Consent\n"
@@ -721,8 +739,12 @@ async def test_http_duplicates_and_rows_are_isolated_per_organization(db_session
 
     current = {"ctx": _ctx(user_b_id, org_b_id)}
 
-    async def _override() -> OrgContext:
-        return current["ctx"]
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = current["ctx"]
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     csv_bytes = _csv(f"Name,Email\nBeta copy,{shared_email}\n")
     app.dependency_overrides[get_current_organization] = _override
@@ -786,8 +808,12 @@ async def test_http_rejects_wrong_extension_and_macros_before_parsing(db_session
     user_id, org_id = user.id, org.id
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return _ctx(user_id, org_id)
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = _ctx(user_id, org_id)
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     app.dependency_overrides[get_current_organization] = _override
     try:
@@ -841,13 +867,17 @@ async def test_http_commit_is_refused_for_read_only_role_and_saves_nothing(db_se
     user_id, org_id = user.id, org.id
     await db_session.commit()
 
-    async def _override() -> OrgContext:
-        return OrgContext(
+    async def _override(session=Depends(_get_db)) -> OrgContext:
+        # Mirror the real dependency: stamp the tenant pin, or RLS
+        # hides every row when the suite runs as oraone_app.
+        ctx = OrgContext(
             user_id=user_id,
             auth_subject=f"sub-{org_id}",
             organization_id=org_id,
             membership_role="viewer",
         )
+        await apply_rls_on_session(session, ctx)
+        return ctx
 
     csv_bytes = _csv("Name,Phone,Email\nAda,+14155550123,ada@example.com\n")
     app.dependency_overrides[get_current_organization] = _override

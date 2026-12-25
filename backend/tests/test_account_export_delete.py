@@ -251,6 +251,14 @@ def account_client(monkeypatch):
         calls["confirm_email"] = confirm_email
         raise account_service.AccountDeletionBlockedError("blocked for test")
 
+    # Route contract only: the identity stamp needs a real PG session,
+    # which this stubbed fixture deliberately does not provide.
+    from app.api.auth import routes as auth_routes
+
+    async def fake_stamp(session):
+        return None
+
+    monkeypatch.setattr(auth_routes, "_stamp_identity_bootstrap", fake_stamp)
     monkeypatch.setattr(account_service, "export_account", fake_export)
     monkeypatch.setattr(account_service, "delete_account", fake_delete)
 
@@ -317,6 +325,12 @@ async def db_session() -> AsyncIterator:
     maker = db_session_module.AsyncSessionLocal
     assert maker is not None
     async with maker() as session:
+        # Seed/assert as the service context: under the RLS cutover the
+        # suite connects as non-owner oraone_app, and unstamped seeding
+        # would violate the users policy. App sessions stamp themselves.
+        from app.database.rls import stamp_service_context
+
+        await stamp_service_context(session, reason="test_seed")
         yield session
         await session.rollback()
     await dispose_engine()
