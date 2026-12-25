@@ -81,4 +81,4 @@ opentelemetry-instrumentation-httpx>=0.48b0
 opentelemetry-exporter-otlp-proto-grpc>=1.46.1,<2.0
 
 # Twilio request signature validation (official SDK validator)
-twilio==9.4.6
+twilio==9.14.1
