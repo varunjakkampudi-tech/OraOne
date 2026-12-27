@@ -65,6 +65,11 @@ ALLOWLIST = {
     ),
     "PATH": "Container-internal value set in backend/Dockerfile.",
     "PYTEST_CURRENT_TEST": "Set by pytest itself while a test runs.",
+    "RLS_CHECK_DATABASE_URL": (
+        "One-time operator input for scripts/rls_cutover_check.py; it carries "
+        "database credentials for the cutover check and must never sit in an "
+        "env file."
+    ),
     "PYTHONDONTWRITEBYTECODE": "Container-internal flag set in backend/Dockerfile.",
     "PYTHONUNBUFFERED": "Container-internal flag set in backend/Dockerfile.",
     "VERIFY_LOGIN_CODE": (
