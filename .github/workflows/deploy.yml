@@ -106,7 +106,17 @@ jobs:
           fi
 
       - name: Archive the repository
-        run: git archive --format=tar.gz --output "$RUNNER_TEMP/oraone-release.tar.gz" HEAD
+        id: archive
+        run: |
+          # Bind the archive to the exact CI-verified commit: checkout must
+          # be at GITHUB_SHA, and the archive checksum is verified again on
+          # the host before anything is extracted (deploy-remote.sh).
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Checked-out HEAD does not match $GITHUB_SHA; refusing to deploy." >&2
+            exit 1
+          fi
+          git archive --format=tar.gz --output "$RUNNER_TEMP/oraone-release.tar.gz" "$GITHUB_SHA"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/oraone-release.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload the archive
         run: |
@@ -119,7 +129,7 @@ jobs:
         run: |
           ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- deploy $GITHUB_SHA" < scripts/deploy-remote.sh
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- deploy $GITHUB_SHA ${{ steps.archive.outputs.sha256 }}" < scripts/deploy-remote.sh
 
       - name: Wait for readiness, roll back on failure
         run: |
