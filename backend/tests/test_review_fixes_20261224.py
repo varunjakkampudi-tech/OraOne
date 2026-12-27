@@ -152,6 +152,13 @@ def test_rls_docs_match_migration_0088_and_enforced_state() -> None:
     compose = (REPO / "docker-compose.prod.yml").read_text()
     assert "oraone_app:${APP_DB_PASSWORD" in compose
     assert "oraone_admin:${DB_PASSWORD" in compose
+    # The sentinel default only lets CI render the Compose config; it can
+    # never authenticate, and the deploy script refuses when the real
+    # APP_DB_PASSWORD is unset, so a missing value still fails closed.
+    assert "app-db-password-not-set" in compose
+    deploy = (REPO / "scripts" / "deploy-remote.sh").read_text()
+    assert 'read_env_key "$LIVE/.env.production" APP_DB_PASSWORD' in deploy
+    assert "app-db-password-not-set" in deploy
 
 
 def test_rls_cutover_check_script_is_readonly_and_fail_closed() -> None:

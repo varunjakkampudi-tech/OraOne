@@ -217,6 +217,18 @@ deploy() {
     exit 1
   fi
 
+  # The app connects as the non-owner oraone_app role (RLS enforcing). The
+  # Compose file carries a non-credential sentinel default so CI can render
+  # the config; a real deploy must have the actual password set, otherwise
+  # the backend would fail database auth after the swap. Refuse up front.
+  app_db_password="$(read_env_key "$LIVE/.env.production" APP_DB_PASSWORD)"
+  if [ -z "$app_db_password" ] || [ "$app_db_password" = "app-db-password-not-set" ]; then
+    log "APP_DB_PASSWORD is not set in $LIVE/.env.production;"
+    log "refusing to deploy (the oraone_app role password is required for RLS)"
+    exit 1
+  fi
+  unset app_db_password
+
   rm -rf "$NEW"
   mkdir -p "$NEW"
   tar -xzf "$ARCHIVE" -C "$NEW"

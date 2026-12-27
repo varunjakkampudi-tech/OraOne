@@ -38,7 +38,13 @@ x-backend-environment: &backend-environment
   ENVIRONMENT: production
   # Release identity = deployed commit SHA (see IMAGE TAGS above).
   ORAONE_VERSION: ${IMAGE_TAG:?IMAGE_TAG is required - set it to the commit SHA being deployed}
-  DATABASE_URL: postgresql+asyncpg://oraone_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/oraone
+  # APP_DB_PASSWORD has a non-credential sentinel default so `docker compose
+  # config` can render in CI without the production secret. The sentinel can
+  # never authenticate, so a missing value still fails closed (database auth
+  # error, never a superuser fallback), and scripts/deploy-remote.sh refuses
+  # to deploy when it is unset. Set the real value in the root
+  # .env.production (see .env.production.example).
+  DATABASE_URL: postgresql+asyncpg://oraone_app:${APP_DB_PASSWORD:-app-db-password-not-set}@postgres:5432/oraone
   ALEMBIC_DATABASE_URL: postgresql+psycopg2://oraone_admin:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/oraone
   # REDIS_PASSWORD must be URL-safe (letters/digits/-/_ only): it is embedded
   # in this URL. Generate: python3 -c "import secrets; print(secrets.token_hex(32))"
