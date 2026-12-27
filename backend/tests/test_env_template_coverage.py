@@ -55,6 +55,11 @@ ALLOWLIST = {
         "root production template documents it in a note instead of setting it."
     ),
     "NODE_ENV": "Container-internal value set in frontend.Dockerfile.",
+    "ORAONE_DEPLOY_BASE": (
+        "Deploy-host base directory override read by "
+        "scripts/deploy-remote.sh; defaults to /srv/apps/oraone and is "
+        "supplied by the deploy tooling, not the app environment."
+    ),
     "ORAONE_LIVE_EMAIL_RECIPIENTS": (
         "Pytest-only opt-in allowlist for live mail sends; kept out of the "
         "templates so it is never copied into a deployment."
