@@ -41,7 +41,7 @@ the team instead of inventing an answer.
 > only active when its keys are configured; without them the existing rate
 > limits and email-code sign-in apply. WhatsApp and voice calls are **roadmap**;
 > Telugu is experimental in the signed-in beta, not a released feature. The sample workspace
-> (`/app`) uses example data only and is labelled as a demo.
+> (`/app`) uses example data only and is labelled as a sample workspace.
 >
 > **Design:** The Stitch theme (off-white canvas, deep teal, marigold accent,
 > Inter everywhere) — owner-approved 23 December 2026 — is applied across the

@@ -258,7 +258,13 @@ In order, each step verified before the next:
    mirroring production. Still to do in production: set the password
    out-of-band, switch `DATABASE_URL`, run the `ORPHAN_REPORT_SQL`
    dry run before the 0088 upgrade, and only then update product copy
-   to say RLS is enforced.
+   to say RLS is enforced. Verify the switch (and rehearse it against a
+   restored backup first) with the read-only, fail-closed
+   `backend/scripts/rls_cutover_check.py`: it refuses unless the
+   connection is `oraone_app` with `NOSUPERUSER NOBYPASSRLS`, every
+   public table has ENABLE+FORCE RLS with a policy, and an unstamped
+   session reads zero `organizations`/`projects` rows. Rollback is
+   switching `DATABASE_URL` back to the owner role and restarting.
 4. ~~Only then consider `FORCE ROW LEVEL SECURITY`~~ Done 20 December
    2026 (migration `0081_rls_force`, ahead of cutover): every
    `tenant_isolation*` policy was recreated `TO PUBLIC` with its

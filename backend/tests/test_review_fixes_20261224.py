@@ -91,7 +91,15 @@ def test_deploy_workflow_pins_host_key_and_passes_sha() -> None:
     assert "ssh-keyscan -H" not in workflow
     assert "StrictHostKeyChecking=yes" in workflow
     # deploy-remote.sh refuses to run without the commit SHA argument.
-    assert "bash -s -- deploy $GITHUB_SHA" in workflow
+    assert (
+        "bash -s -- deploy $GITHUB_SHA ${{ steps.archive.outputs.sha256 }}" in workflow
+    )
+    # Archive is bound to the exact SHA and checksum-verified on the host.
+    assert "git rev-parse HEAD" in workflow
+    assert "git archive --format=tar.gz" in workflow and '"$GITHUB_SHA"' in workflow
+    remote = (REPO / "scripts" / "deploy-remote.sh").read_text()
+    assert "ARCHIVE_SHA256_ARG" in remote
+    assert "release archive checksum mismatch; refusing to extract" in remote
     # Exact-SHA CI gate before the deploy job.
     assert "verify-ci:" in workflow
     assert "needs: verify-ci" in workflow
@@ -135,3 +143,15 @@ def test_rls_docs_match_migration_0088_and_inert_state() -> None:
     assert "not yet enforcing" in rls
     system = (REPO / "docs" / "architecture" / "SYSTEM.md").read_text()
     assert "inert until the `oraone_app` role cutover" in system
+
+
+def test_rls_cutover_check_script_is_readonly_and_fail_closed() -> None:
+    script = (REPO / "backend" / "scripts" / "rls_cutover_check.py").read_text()
+    assert "readonly=True" in script
+    assert 'user != "oraone_app"' in script
+    assert "rolbypassrls" in script
+    assert "relforcerowsecurity" in script
+    assert "unstamped" in script
+    # DSN comes from the environment only; nothing prints it.
+    assert "RLS_CHECK_DATABASE_URL" in script
+    assert "print(_dsn" not in script and "print(raw" not in script

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Production host side of .github/workflows/deploy.yml. Runs over ssh with
 # the script on stdin:
-#   ssh <host> "bash -s -- deploy <commit-sha>" < scripts/deploy-remote.sh
+#   ssh <host> "bash -s -- deploy <commit-sha> <archive-sha256>" < scripts/deploy-remote.sh
 #   ssh <host> "bash -s -- rollback"            < scripts/deploy-remote.sh
 #
 # Layout on the host:
@@ -40,6 +40,7 @@ set -euo pipefail
 
 MODE="${1:-}"
 IMAGE_TAG_ARG="${2:-}"
+ARCHIVE_SHA256_ARG="${3:-}"
 LIVE=/opt/oraone
 NEW=/opt/oraone-new
 PREV=/opt/oraone-prev
@@ -155,7 +156,7 @@ on_error() {
 
 deploy() {
   if [ -z "$IMAGE_TAG_ARG" ]; then
-    log "deploy requires the commit SHA: deploy-remote.sh deploy <commit-sha>"
+    log "deploy requires the commit SHA: deploy-remote.sh deploy <commit-sha> <archive-sha256>"
     exit 2
   fi
   case "$IMAGE_TAG_ARG" in
@@ -172,6 +173,24 @@ deploy() {
     log "release archive $ARCHIVE is missing"
     exit 1
   fi
+  # Fail closed: the uploaded archive must be exactly the one the workflow
+  # built from the CI-verified commit. No checksum, no deploy.
+  case "$ARCHIVE_SHA256_ARG" in
+    *[!0-9a-f]*|"")
+      log "deploy requires the archive SHA-256 (64 lowercase hex); refusing"
+      exit 2
+      ;;
+  esac
+  if [ "${#ARCHIVE_SHA256_ARG}" -ne 64 ]; then
+    log "archive SHA-256 length looks wrong; refusing"
+    exit 2
+  fi
+  actual_sha256="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
+  if [ "$actual_sha256" != "$ARCHIVE_SHA256_ARG" ]; then
+    log "release archive checksum mismatch; refusing to extract"
+    exit 1
+  fi
+  log "release archive checksum verified for $IMAGE_TAG_ARG"
   if [ ! -f "$LIVE/.env.production" ] || [ ! -f "$LIVE/backend/.env.production" ]; then
     log "live env files are missing ($LIVE/.env.production and/or $LIVE/backend/.env.production);"
     log "refusing to deploy without them (see docs/operations/DEPLOYMENT.md step 1)"
@@ -222,7 +241,7 @@ case "$MODE" in
     rollback
     ;;
   *)
-    echo "usage: deploy-remote.sh deploy <commit-sha>|rollback" >&2
+    echo "usage: deploy-remote.sh deploy <commit-sha> <archive-sha256>|rollback" >&2
     exit 2
     ;;
 esac
