@@ -411,7 +411,9 @@ class GoogleDriveConnector(BaseConnector):
         if r.status_code != 200 or r.truncated:
             log.info(
                 "drive export skip id=%s status=%s oversize=%s",
-                file_id, r.status_code, r.truncated,
+                file_id,
+                r.status_code,
+                r.truncated,
             )
             return None
         return r.content
@@ -428,7 +430,9 @@ class GoogleDriveConnector(BaseConnector):
         if r.status_code != 200 or r.truncated:
             log.info(
                 "drive download skip id=%s status=%s oversize=%s",
-                file_id, r.status_code, r.truncated,
+                file_id,
+                r.status_code,
+                r.truncated,
             )
             return None
         return r.content

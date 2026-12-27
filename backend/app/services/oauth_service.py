@@ -177,8 +177,12 @@ def _post_token(cfg: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
         body["client_secret"] = client_secret
     try:
         r = provider_request_capped_sync(
-            "POST", cfg["token_url"],
-            max_bytes=JSON_MAX_BYTES, data=body, auth=auth, timeout=30,
+            "POST",
+            cfg["token_url"],
+            max_bytes=JSON_MAX_BYTES,
+            data=body,
+            auth=auth,
+            timeout=30,
         )
         r.raise_for_status()
         payload = r.json()
@@ -254,7 +258,8 @@ def _fetch_account(cfg: dict[str, Any], access_token: Optional[str]) -> Optional
         return None
     try:
         r = provider_request_capped_sync(
-            "GET", url,
+            "GET",
+            url,
             max_bytes=JSON_MAX_BYTES,
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=15,

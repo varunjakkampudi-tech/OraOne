@@ -148,8 +148,12 @@ class TwilioMessagingAdapter(ChannelAdapter):
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
                 resp = await provider_request_capped(
-                    client, "POST", url,
-                    max_bytes=STATUS_ONLY_MAX_BYTES, data=data, auth=(sid, token),
+                    client,
+                    "POST",
+                    url,
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
+                    data=data,
+                    auth=(sid, token),
                 )
             if resp.status_code >= 400:
                 # Status only: the Twilio response body can echo phone numbers.
@@ -289,7 +293,9 @@ class MetaWhatsAppAdapter(ChannelAdapter):
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
                 resp = await provider_request_capped(
-                    client, "POST", url,
+                    client,
+                    "POST",
+                    url,
                     max_bytes=STATUS_ONLY_MAX_BYTES,
                     headers={
                         "Authorization": f"Bearer {cfg.meta_whatsapp_access_token}"
@@ -368,7 +374,9 @@ class MetaInstagramAdapter(ChannelAdapter):
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
                 resp = await provider_request_capped(
-                    client, "POST", url,
+                    client,
+                    "POST",
+                    url,
                     max_bytes=STATUS_ONLY_MAX_BYTES,
                     headers={
                         "Authorization": f"Bearer {cfg.meta_instagram_access_token}"
@@ -439,7 +447,9 @@ class TelegramAdapter(ChannelAdapter):
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
                 resp = await provider_request_capped(
-                    client, "POST", url,
+                    client,
+                    "POST",
+                    url,
                     max_bytes=STATUS_ONLY_MAX_BYTES,
                     json={"chat_id": parsed.reply_to, "text": text},
                 )

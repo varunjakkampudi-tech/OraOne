@@ -490,7 +490,9 @@ async def test_telegram_send_decrypts_stored_token(monkeypatch):
                         yield b""
 
                     return SimpleNamespace(
-                        status_code=200, headers={}, encoding="utf-8",
+                        status_code=200,
+                        headers={},
+                        encoding="utf-8",
                         aiter_bytes=aiter_bytes,
                     )
 

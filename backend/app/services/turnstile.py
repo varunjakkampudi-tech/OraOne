@@ -60,7 +60,9 @@ async def _siteverify(secret: str, token: str) -> dict:
         timeout=_TIMEOUT_SECONDS, transport=_TRANSPORT
     ) as client:
         response = await provider_request_capped(
-            client, "POST", SITEVERIFY_URL,
+            client,
+            "POST",
+            SITEVERIFY_URL,
             max_bytes=JSON_MAX_BYTES,
             data={"secret": secret, "response": token},
         )

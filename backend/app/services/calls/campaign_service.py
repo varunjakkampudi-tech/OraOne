@@ -480,7 +480,9 @@ async def fetch_call_status(call_sid: str) -> Optional[str]:
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
             resp = await provider_request_capped(
-                client, "GET", url,
+                client,
+                "GET",
+                url,
                 max_bytes=JSON_MAX_BYTES,
                 auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
             )
@@ -693,7 +695,9 @@ async def place_call(attempt: CallAttempt, *, to_number: str) -> str:
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
             resp = await provider_request_capped(
-                client, "POST", url,
+                client,
+                "POST",
+                url,
                 max_bytes=JSON_MAX_BYTES,
                 data=data,
                 auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),

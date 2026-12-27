@@ -222,8 +222,12 @@ class ElevenLabsProvider(SpeechProvider):
                 timeout=ELEVENLABS_TIMEOUT_SECONDS, transport=self._transport
             ) as client:
                 resp = await provider_request_capped(
-                    client, "POST", url,
-                    max_bytes=_MAX_AUDIO_BYTES, headers=headers, json=body,
+                    client,
+                    "POST",
+                    url,
+                    max_bytes=_MAX_AUDIO_BYTES,
+                    headers=headers,
+                    json=body,
                 )
         except Exception as e:  # noqa: BLE001
             # Exception type only: transport errors can embed the request URL and headers.

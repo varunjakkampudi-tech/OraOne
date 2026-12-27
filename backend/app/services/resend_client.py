@@ -84,7 +84,8 @@ def send(
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
             response = provider_request_capped_sync(
-                "POST", RESEND_EMAILS_URL,
+                "POST",
+                RESEND_EMAILS_URL,
                 max_bytes=STATUS_ONLY_MAX_BYTES,
                 timeout=_TIMEOUT_SECONDS,
                 transport=transport,

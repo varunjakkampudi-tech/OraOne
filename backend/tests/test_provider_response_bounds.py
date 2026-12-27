@@ -75,7 +75,14 @@ def _async_client_factory(monkeypatch, handler, *modules):
         monkeypatch.setattr(module.httpx, "AsyncClient", factory)
 
 
-def _sync_seams(monkeypatch, module, prefix: bytes, chunks: int, status: int = 200, filler: bytes = b"x"):
+def _sync_seams(
+    monkeypatch,
+    module,
+    prefix: bytes,
+    chunks: int,
+    status: int = 200,
+    filler: bytes = b"x",
+):
     """Serve a counting body through both the buffered and streaming seams.
 
     Returns every body created; exactly one seam is used, and the total
@@ -133,7 +140,10 @@ async def test_twilio_send_stops_reading_oversize_body(monkeypatch):
         ),
     )
     parsed = adapters.ParsedInbound(
-        channel="sms", provider="twilio", text="hi", to_address="+15550001111",
+        channel="sms",
+        provider="twilio",
+        text="hi",
+        to_address="+15550001111",
         reply_to="+15550002222",
     )
     ok = await adapters.TwilioMessagingAdapter().send(
@@ -152,7 +162,10 @@ async def test_telegram_send_stops_reading_oversize_body(monkeypatch):
         adapters,
     )
     parsed = adapters.ParsedInbound(
-        channel="telegram", provider="telegram", text="hi", reply_to="42",
+        channel="telegram",
+        provider="telegram",
+        text="hi",
+        reply_to="42",
         bot_token="bot-token-test",
     )
     ok = await adapters.TelegramAdapter().send(
@@ -222,7 +235,9 @@ async def test_turnstile_stops_reading_oversize_body(monkeypatch):
 
 
 def test_oauth_token_stops_reading_oversize_body(monkeypatch):
-    bodies = _sync_seams(monkeypatch, oauth_service, b'{"access_token": "a"}', 16, filler=b" ")
+    bodies = _sync_seams(
+        monkeypatch, oauth_service, b'{"access_token": "a"}', 16, filler=b" "
+    )
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "client-test")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "secret-test")
     cfg = oauth_service._cfg("google_drive")
@@ -247,9 +262,7 @@ def test_embeddings_stops_reading_oversize_body(monkeypatch):
 
 def test_resend_stops_reading_oversize_body():
     body = _CountingSyncBody(b"", chunks=16)
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, content=body)
-    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
     ok = resend_client.send(
         api_key="key-test",
         from_address="sender@example.test",
@@ -271,9 +284,7 @@ def test_resend_stops_reading_oversize_body():
 async def test_tts_oversize_audio_falls_back_instead_of_truncating(monkeypatch):
     monkeypatch.setattr(tts, "_MAX_AUDIO_BYTES", 1024 * 1024, raising=False)
     body = _CountingAsyncBody(b"", chunks=64)  # 4 MiB, cap patched to 1 MiB
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, content=body)
-    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
     provider = tts.ElevenLabsProvider(
         api_key="key-test",
         voice_id="voice123",
@@ -289,9 +300,7 @@ async def test_tts_oversize_audio_falls_back_instead_of_truncating(monkeypatch):
 def test_drive_download_oversize_is_skipped_not_truncated(monkeypatch):
     from app.connectors import google_drive
 
-    monkeypatch.setattr(
-        google_drive, "_MAX_DOWNLOAD_BYTES", 1024 * 1024, raising=False
-    )
+    monkeypatch.setattr(google_drive, "_MAX_DOWNLOAD_BYTES", 1024 * 1024, raising=False)
     bodies = _sync_seams(monkeypatch, google_drive, b"", 64)  # 4 MiB
     connector = GoogleDriveConnector()
     assert connector._download("token-test", "file-1") is None
@@ -314,5 +323,3 @@ def test_drive_download_small_body_unchanged(monkeypatch):
     connector = GoogleDriveConnector()
     assert connector._download("token-test", "file-1") == b"small document"
     assert _served(bodies) == len(b"small document")
-
-

@@ -138,7 +138,9 @@ async def _deliver_code_sms(number: str, code: str) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await provider_request_capped(
-                client, "POST", url,
+                client,
+                "POST",
+                url,
                 max_bytes=STATUS_ONLY_MAX_BYTES,
                 auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
                 data={
@@ -247,7 +249,9 @@ async def _verify_via_meta_graph(row: AgentChannel, identifier: str) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await provider_request_capped(
-                client, "GET", url,
+                client,
+                "GET",
+                url,
                 max_bytes=JSON_MAX_BYTES,
                 params={"fields": fields},
                 headers={"Authorization": f"Bearer {token}"},

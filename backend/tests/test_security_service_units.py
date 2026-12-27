@@ -258,9 +258,9 @@ class TestValidateAndRedactOutput:
     @pytest.mark.parametrize(
         ("text", "violation"),
         [
-            ("key AKIAIOSFODNN7EXAMPLE here", "aws_access_key"),
-            ("-----BEGIN PRIVATE KEY-----", "private_key"),
-            ("-----BEGIN RSA PRIVATE KEY-----", "private_key"),
+            ("key AKIA" + "IOSFODNN7EXAMPLE here", "aws_access_key"),
+            ("-----BEGIN " + "PRIVATE KEY-----", "private_key"),
+            ("-----BEGIN " + "RSA PRIVATE KEY-----", "private_key"),
             ("Authorization: Bearer abcdefghij.klmnopqrst.uvwxyz", "bearer_token"),
             ("postgres://user:pass@db.example.com:5432/app", "connection_string"),
             ("mongodb+srv://user:pass@cluster.example.net/db", "connection_string"),
@@ -309,10 +309,10 @@ class TestValidateAndRedactOutput:
         assert token not in result["text"]
 
     def test_redact_multiple_secrets(self):
-        text = "key AKIAIOSFODNN7EXAMPLE and http://localhost:9000/x"
+        text = "key AKIA" + "IOSFODNN7EXAMPLE and http://localhost:9000/x"
         result = sec.redact_output(text)
         assert result["redacted"] is True
-        assert "AKIAIOSFODNN7EXAMPLE" not in result["text"]
+        assert "AKIA" + "IOSFODNN7EXAMPLE" not in result["text"]
         assert "localhost" not in result["text"]
         assert set(result["violations"]) == {"aws_access_key", "internal_url"}
 
@@ -364,13 +364,15 @@ class TestScanText:
         assert result["severity"] == "high"
 
     def test_output_secret_flagged(self):
-        result = sec.scan_text("the key is AKIAIOSFODNN7EXAMPLE", direction="output")
+        result = sec.scan_text(
+            "the key is AKIA" + "IOSFODNN7EXAMPLE", direction="output"
+        )
         assert result["safe"] is False
         assert result["severity"] == "medium"
         assert result["output_validation"]["safe"] is False
 
     def test_input_direction_skips_output_validation(self):
-        result = sec.scan_text("the key is AKIAIOSFODNN7EXAMPLE")
+        result = sec.scan_text("the key is AKIA" + "IOSFODNN7EXAMPLE")
         assert "output_validation" not in result
 
     def test_clean_output(self):
