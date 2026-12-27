@@ -7,8 +7,8 @@ Three layers, all enforced before a file is stored or parsed:
 2. ``read_capped`` reads the upload in fixed-size chunks and stops at the cap,
    so an undeclared or chunked body is never buffered whole.
 3. ``assert_office_package_safe`` decompresses an OOXML package (.docx, .xlsx,
-   .pptx are ZIP archives) under a total-size cap, so a small archive that
-   expands into gigabytes (zip bomb) is refused.
+   .xlsm and .pptx are ZIP archives) under a total-size cap, so a small
+   archive that expands into gigabytes (zip bomb) is refused.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import PurePath
 from fastapi import HTTPException, UploadFile, status
 
 READ_CHUNK_BYTES = 64 * 1024
-OFFICE_EXTENSIONS = frozenset({".docx", ".xlsx", ".pptx"})
+OFFICE_EXTENSIONS = frozenset({".docx", ".xlsx", ".xlsm", ".pptx"})
 MAX_OFFICE_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
 MAX_OFFICE_MEMBER_RATIO = 100
 

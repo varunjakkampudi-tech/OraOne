@@ -70,6 +70,10 @@ async def change_platform_role(
             detail="Platform role change is not permitted.",
         )
 
+    if parsed == target.role:
+        # Not a change: do not record a role_changed audit event.
+        return target
+
     before = target.role.value
     target.role = parsed
     audit(

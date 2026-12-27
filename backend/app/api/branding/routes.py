@@ -44,6 +44,24 @@ _ALLOWED_IMAGE_TYPES = {
 _ASSET_KEY_RE = re.compile(r"^org/[0-9a-fA-F-]{36}/branding/[A-Za-z0-9._-]+$")
 
 
+def _image_signature_matches(ext: str, body: bytes) -> bool:
+    """True when the bytes carry the signature of the claimed image type.
+
+    The declared content type is caller-controlled, and the asset is stored
+    and served back from this origin under an image extension, so the bytes
+    themselves must look like the raster image they claim to be.
+    """
+    if ext == "png":
+        return body.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == "jpg":
+        return body.startswith(b"\xff\xd8\xff")
+    if ext == "gif":
+        return body.startswith((b"GIF87a", b"GIF89a"))
+    if ext == "webp":
+        return len(body) >= 12 and body[:4] == b"RIFF" and body[8:12] == b"WEBP"
+    return False
+
+
 def _public_base() -> str:
     """Absolute, externally-reachable base URL for serving brand assets."""
     base = (
@@ -112,6 +130,11 @@ async def _upload_brand_asset(
     if len(body) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file."
+        )
+    if not _image_signature_matches(ext, body):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Upload a PNG, JPG, WEBP or GIF image.",
         )
 
     key = f"org/{ctx.organization_id}/branding/{uuid.uuid4().hex}__{field}.{ext}"

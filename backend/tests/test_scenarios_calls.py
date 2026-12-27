@@ -10,6 +10,7 @@ import uuid
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 
 from app.api.calls import routes as calls_routes
@@ -81,7 +82,7 @@ async def test_consented_lead_in_calling_hours_is_dialed_and_twilio_returns_a_ca
         seen.update(url=url, data=data, auth=auth)
         return SimpleNamespace(status_code=201, json=lambda: {"sid": "CA0001"})
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", create_call)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(create_call))
     attempt = SimpleNamespace(id=uuid.uuid4())
 
     sid = await svc.place_call(attempt, to_number="+447700900123")
@@ -173,7 +174,7 @@ async def test_dialer_refuses_without_twilio_configuration_and_never_calls_twili
         calls.append(url)
         raise AssertionError("Twilio must not be contacted without configuration")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", record)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(record))
 
     with pytest.raises(svc.CallingNotConfigured) as refused:
         await svc.place_call(
@@ -201,7 +202,7 @@ async def test_twilio_failure_surfaces_as_a_dial_error_and_no_sid_is_recorded(
             raise httpx.ConnectError("scenario outage")
         return SimpleNamespace(status_code=503, json=lambda: {})
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", failing)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(failing))
 
     with pytest.raises(svc.DialError) as failed:
         await svc.place_call(
@@ -221,7 +222,7 @@ async def test_twilio_status_lookup_failure_is_not_read_as_a_finished_call(
     async def unreadable(self, url, **_):
         return SimpleNamespace(status_code=200, json=_unreadable_json)
 
-    monkeypatch.setattr(httpx.AsyncClient, "get", unreadable)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(unreadable))
 
     with pytest.raises(svc.CallLookupError):
         await svc.fetch_call_status("CA0001")

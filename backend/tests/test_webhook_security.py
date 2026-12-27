@@ -60,6 +60,29 @@ async def test_delivery_does_not_follow_redirects_and_marks_http_failure(
         async def post(self, *args, **kwargs):
             return SimpleNamespace(status_code=status_code)
 
+        def stream(self, method, url, **kwargs):
+            class _Resp:
+                headers = {}
+                encoding = "utf-8"
+
+                def __init__(self, status_code):
+                    self.status_code = status_code
+
+                async def aiter_bytes(self):
+                    yield b""
+
+            class _Stream:
+                def __init__(self, resp):
+                    self._resp = resp
+
+                async def __aenter__(self):
+                    return self._resp
+
+                async def __aexit__(self, *args):
+                    return False
+
+            return _Stream(_Resp(status_code))
+
     monkeypatch.setattr(webhook_service.httpx, "AsyncClient", FakeClient)
     monkeypatch.setattr(
         webhook_service,
@@ -94,6 +117,9 @@ async def test_delivery_records_connection_failure(monkeypatch):
             return False
 
         async def post(self, *args, **kwargs):
+            raise httpx.ConnectError("connection refused")
+
+        def stream(self, method, url, **kwargs):
             raise httpx.ConnectError("connection refused")
 
     monkeypatch.setattr(webhook_service.httpx, "AsyncClient", FakeClient)

@@ -82,7 +82,7 @@ async def _step_webhook(cfg: dict[str, Any], context: dict[str, Any]) -> dict[st
 
     from app.services.egress_guard import (
         UnsafeDestinationError,
-        pinned_request,
+        pinned_request_capped,
         resolve_public_target,
     )
 
@@ -118,7 +118,10 @@ async def _step_webhook(cfg: dict[str, Any], context: dict[str, Any]) -> dict[st
         async with httpx.AsyncClient(
             timeout=_WEBHOOK_TIMEOUT_SECONDS, follow_redirects=False
         ) as client:
-            resp = await pinned_request(client, "POST", target, json=payload)
+            # Only the status code is used; never buffer the whole response.
+            resp = await pinned_request_capped(
+                client, "POST", target, max_bytes=64 * 1024, json=payload
+            )
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         # The connection was never made, so nothing was sent and a retry is safe.
         raise StepFailed(

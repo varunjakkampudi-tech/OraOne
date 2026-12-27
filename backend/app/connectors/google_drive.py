@@ -26,10 +26,23 @@ from app.connectors.base import (
 from app.core import crypto
 from app.database.models.integration import ConnectionType
 from app.services import oauth_service
+from app.services.egress_guard import (
+    JSON_MAX_BYTES,
+    STATUS_ONLY_MAX_BYTES,
+    provider_request_capped_sync,
+)
 
 log = logging.getLogger("app.connectors.google_drive")
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
+
+#: One list page holds at most 1000 entries with a narrow field set (a few
+#: hundred bytes each), so 4 MiB is generous headroom.
+_MAX_LIST_BYTES = 4 * 1024 * 1024
+#: Document download/export cap, matching the default sync selection limit
+#: (``max_size_mb`` = 100). Larger files are skipped, never truncated into
+#: the knowledge base; the upload path accepts at most 25 MiB.
+_MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
 _FOLDER_MIME = "application/vnd.google-apps.folder"
 
@@ -68,8 +81,10 @@ class GoogleDriveConnector(BaseConnector):
         token = self._access_token()
         if token:
             try:
-                httpx.post(
+                provider_request_capped_sync(
+                    "POST",
                     "https://oauth2.googleapis.com/revoke",
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
                     params={"token": token},
                     timeout=10,
                 )
@@ -84,8 +99,10 @@ class GoogleDriveConnector(BaseConnector):
         if not token:
             return False
         try:
-            r = httpx.get(
+            r = provider_request_capped_sync(
+                "GET",
                 f"{DRIVE_API}/about",
+                max_bytes=STATUS_ONLY_MAX_BYTES,
                 params={"fields": "user(emailAddress)"},
                 headers={"Authorization": f"Bearer {token}"},
                 timeout=15,
@@ -206,8 +223,10 @@ class GoogleDriveConnector(BaseConnector):
                 params["orderBy"] = order_by
             if page_token:
                 params["pageToken"] = page_token
-            r = httpx.get(
+            r = provider_request_capped_sync(
+                "GET",
                 f"{DRIVE_API}/files",
+                max_bytes=_MAX_LIST_BYTES,
                 params=params,
                 headers=self._headers(token),
                 timeout=30,
@@ -333,8 +352,10 @@ class GoogleDriveConnector(BaseConnector):
                 out[f["id"]] = doc
 
     def _file_meta(self, token: str, file_id: str) -> Optional[dict]:
-        r = httpx.get(
+        r = provider_request_capped_sync(
+            "GET",
             f"{DRIVE_API}/files/{file_id}",
+            max_bytes=JSON_MAX_BYTES,
             params={
                 "fields": "id,name,mimeType,modifiedTime,size,md5Checksum,parents,ownedByMe",
                 "supportsAllDrives": "true",
@@ -345,7 +366,11 @@ class GoogleDriveConnector(BaseConnector):
         if r.status_code != 200:
             log.info("drive file_meta skip id=%s status=%s", file_id, r.status_code)
             return None
-        return r.json()
+        try:
+            return r.json()
+        except ValueError:
+            log.info("drive file_meta skip id=%s unreadable body", file_id)
+            return None
 
     def _to_remote(self, token: str, f: dict, *, path: str) -> Optional[RemoteDocument]:
         mime = f.get("mimeType", "")
@@ -375,26 +400,40 @@ class GoogleDriveConnector(BaseConnector):
         )
 
     def _export(self, token: str, file_id: str, export_mime: str) -> Optional[bytes]:
-        r = httpx.get(
+        r = provider_request_capped_sync(
+            "GET",
             f"{DRIVE_API}/files/{file_id}/export",
+            max_bytes=_MAX_DOWNLOAD_BYTES,
             params={"mimeType": export_mime},
             headers=self._headers(token),
             timeout=60,
         )
-        if r.status_code != 200:
-            log.info("drive export skip id=%s status=%s", file_id, r.status_code)
+        if r.status_code != 200 or r.truncated:
+            log.info(
+                "drive export skip id=%s status=%s oversize=%s",
+                file_id,
+                r.status_code,
+                r.truncated,
+            )
             return None
         return r.content
 
     def _download(self, token: str, file_id: str) -> Optional[bytes]:
-        r = httpx.get(
+        r = provider_request_capped_sync(
+            "GET",
             f"{DRIVE_API}/files/{file_id}",
+            max_bytes=_MAX_DOWNLOAD_BYTES,
             params={"alt": "media", "supportsAllDrives": "true"},
             headers=self._headers(token),
             timeout=60,
         )
-        if r.status_code != 200:
-            log.info("drive download skip id=%s status=%s", file_id, r.status_code)
+        if r.status_code != 200 or r.truncated:
+            log.info(
+                "drive download skip id=%s status=%s oversize=%s",
+                file_id,
+                r.status_code,
+                r.truncated,
+            )
             return None
         return r.content
 

@@ -24,11 +24,13 @@ code lands.
   `backend/app/services/webhook_service.py`.
 - `requests` / `httpx2` moved to `backend/requirements-dev.txt` (no backend
   module imports either), so the runtime image no longer carries them.
-  `alert-dialog` is used); re-add a primitive only with a screen that uses it.
-  2026-12-18: unreferenced October capture from a superseded theme; the
-  media-review rule is that such captures are not published.
-- The superseded 19 October goal/spec set lives under
-  `docs/governance/goals/archive/2026-10-19/`; the amended
+- The `alert-dialog` primitive is used (admin panels import it); re-add a
+  deleted primitive only with a screen that uses it.
+- 2026-12-18: unreferenced October capture from a superseded theme deleted;
+  the media-review rule is that such captures are not published.
+- The superseded 19 October goal/spec set is recorded in
+  `docs/governance/goals/archive/README.md` (the `2026-10-19/` directory
+  itself is not in this checkout — only that README is); the amended
   `docs/governance/goals/2026-10-20/` set stays in place.
 
 ## Still open (owner/engineering decision each)

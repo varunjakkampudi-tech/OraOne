@@ -5,6 +5,20 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Deploy and RLS cutover hardening (25 December 2026)
+
+- The production deploy now binds the release archive to the exact
+  CI-verified commit: the workflow asserts the checkout is that SHA,
+  archives that commit, and the host verifies the archive SHA-256
+  before extracting anything. A missing or mismatched checksum
+  refuses the deploy.
+- `backend/scripts/rls_cutover_check.py` verifies the row-level
+  security role switch read-only and fail-closed (non-owner role,
+  no bypass, ENABLE+FORCE policies everywhere, unstamped sessions
+  read zero tenant rows) for rehearsal and post-cutover proof.
+- Sign-up and sign-in fields are pinned by tests to their visible
+  accessible labels (name, email, and each consent checkbox).
+
 ### Dependency security (25 December 2026)
 
 - The `pypdf` floor is raised to 7.4.2, which carries the ASCII85

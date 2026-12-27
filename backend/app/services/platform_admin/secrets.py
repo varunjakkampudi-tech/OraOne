@@ -29,8 +29,11 @@ _SECRET_CATALOG: list[tuple[str, str, str]] = [
 def _mask(value: str) -> str:
     if not value:
         return ""
-    if len(value) <= 4:
-        return "•" * len(value)
+    # Fail closed below 12 characters (the same floor as
+    # ``app.core.config_registry.mask_secret``): a 4-character tail would
+    # expose most of a short secret. Fixed width also hides its length.
+    if len(value) < 12:
+        return "•" * 8
     return "•" * 8 + value[-4:]
 
 
@@ -39,7 +42,8 @@ def secrets_inventory() -> dict[str, Any]:
 
     Editing/rotation is intentionally **not** exposed over the web API —
     plaintext secrets never leave the server. Only set/unset status and a
-    masked 4-char tail are returned.
+    masked value (at most a 4-char tail, and none for short values) are
+    returned.
     """
     items = []
     for key, category, label in _SECRET_CATALOG:

@@ -615,7 +615,7 @@ def test_a_webhook_that_was_sent_is_not_retried(monkeypatch):
         async def __aexit__(self, *exc):
             return False
 
-        async def post(self, url, json=None, **kwargs):
+        def stream(self, method, url, **kwargs):
             # The send is pinned: url is the validated IP, with Host/SNI in kwargs.
             calls["n"] += 1
             raise httpx.ReadTimeout("no response after the body was sent")

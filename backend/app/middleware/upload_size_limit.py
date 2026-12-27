@@ -16,6 +16,11 @@ DEFAULT_UPLOAD_LIMITS: dict[str, int] = {
     "/api/documents/upload": 26 * MB,
     "/api/branding/logo": 3 * MB,
     "/api/branding/icon": 3 * MB,
+    # Lead contact import: 5 MB file cap in the route, plus overhead. Without
+    # an entry here the multipart body is spooled whole before the route's
+    # capped read ever runs.
+    "/api/leads/import/preview": 6 * MB,
+    "/api/leads/import/commit": 6 * MB,
 }
 
 
@@ -32,14 +37,22 @@ class UploadSizeLimitMiddleware:
         if limit is None:
             await self.app(scope, receive, send)
             return
+        # Every Content-Length header counts: a malformed or negative value
+        # fails closed instead of being ignored, and the largest declared
+        # length wins so a small first header cannot mask a huge second one.
         declared = None
         for name, value in scope.get("headers", []):
-            if name == b"content-length":
-                try:
-                    declared = int(value)
-                except ValueError:
-                    declared = None
-                break
+            if name != b"content-length":
+                continue
+            text = value.strip()
+            if not text.isdigit():
+                response = JSONResponse(
+                    {"detail": "Invalid Content-Length header."},
+                    status_code=400,
+                )
+                await response(scope, receive, send)
+                return
+            declared = max(declared or 0, int(text))
         if declared is not None and declared > limit:
             response = JSONResponse(
                 {"detail": "Upload is larger than this endpoint allows."},

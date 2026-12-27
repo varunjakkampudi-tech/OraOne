@@ -38,6 +38,7 @@ from typing import Any, Callable, Optional
 
 import httpx
 
+from app.services.egress_guard import provider_request_capped
 from app.services.voice import twiml
 
 log = logging.getLogger("app.voice.tts")
@@ -46,6 +47,10 @@ AUDIO_TTL_SECONDS = 600
 AUDIO_CACHE_MAX_ENTRIES = 256
 ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 ELEVENLABS_TIMEOUT_SECONDS = 8.0
+#: One spoken turn is well under a minute of MP3 (about 1 MiB at 128 kbit/s).
+#: 16 MiB is generous headroom; anything larger is not a turn of speech and
+#: falls back to Twilio's voice instead of being cached or played truncated.
+_MAX_AUDIO_BYTES = 16 * 1024 * 1024
 DEFAULT_ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
 _REDIS_NAMESPACE = "voice_tts"
 _AUDIO_KEY = re.compile(r"^[0-9a-f]{64}$")
@@ -216,7 +221,14 @@ class ElevenLabsProvider(SpeechProvider):
             async with httpx.AsyncClient(
                 timeout=ELEVENLABS_TIMEOUT_SECONDS, transport=self._transport
             ) as client:
-                resp = await client.post(url, headers=headers, json=body)
+                resp = await provider_request_capped(
+                    client,
+                    "POST",
+                    url,
+                    max_bytes=_MAX_AUDIO_BYTES,
+                    headers=headers,
+                    json=body,
+                )
         except Exception as e:  # noqa: BLE001
             # Exception type only: transport errors can embed the request URL and headers.
             log.warning(
@@ -224,7 +236,7 @@ class ElevenLabsProvider(SpeechProvider):
                 type(e).__name__,
             )
             raise SpeechUnavailable("request failed") from None
-        if resp.status_code != 200 or not resp.content:
+        if resp.status_code != 200 or not resp.content or resp.truncated:
             # Status only: the response body is not logged.
             log.warning(
                 "ElevenLabs TTS failed: HTTP %s; using Twilio voice", resp.status_code

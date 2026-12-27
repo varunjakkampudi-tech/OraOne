@@ -30,6 +30,8 @@ from functools import lru_cache
 
 import httpx
 
+from app.services.egress_guard import provider_request_capped_sync
+
 log = logging.getLogger("app.embeddings")
 
 #: Vector dimensionality. Must match the ``vector(N)`` column and its index.
@@ -132,8 +134,14 @@ class OpenRouterEmbeddings(EmbeddingProvider):
     def _embed_batch(self, batch: list[str]) -> list[list[float]]:
         """Call the endpoint once and validate the returned shape."""
         try:
-            response = httpx.post(
+            # One vector per input at ``dim`` floats; 32 bytes per float in
+            # JSON is generous, with a floor for small batches. A larger
+            # body cannot be the requested vectors and fails to parse.
+            max_bytes = max(1024 * 1024, len(batch) * self.dim * 32 + 64 * 1024)
+            response = provider_request_capped_sync(
+                "POST",
                 f"{self._base_url}/embeddings",
+                max_bytes=max_bytes,
                 headers={"Authorization": f"Bearer {self._api_key}"},
                 json={"model": self.model, "input": batch, "dimensions": self.dim},
                 timeout=_EMBED_TIMEOUT_SECONDS,

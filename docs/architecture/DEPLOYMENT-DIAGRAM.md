@@ -186,8 +186,9 @@ flowchart LR
 - `docker-compose.prod.yml` says to run with `--env-file .env.production`. `deploy-remote.sh` passes
   `--env-file .env`. Use the second form for the live copy, and make sure the file exists.
 - The owner notes that SMTP is not configured on the server (archived `blocker.txt` item 1), and that backups
-  are not configured (`docs/HOSTINGER-DEPLOYMENT.md` section 1). Sign-in codes depend on SMTP.
-  Without it, no code is sent, and the sign-in request returns HTTP 503.
+  are not configured (`docs/HOSTINGER-DEPLOYMENT.md` section 1). Sign-in codes are sent
+  through Resend when configured, with SMTP as the fallback; with neither, no code is
+  sent and the sign-in request returns HTTP 503.
 
 ## 7. Not verified in this review
 

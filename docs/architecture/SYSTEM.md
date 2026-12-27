@@ -305,7 +305,7 @@ Call campaigns (`backend/app/services/calls/campaign_service.py`, routes in
   is released.
 - Status callbacks verify `X-Twilio-Signature` and fail closed.
 
-Marketing campaigns (`backend/app/services/marketing/campaigns.py`): consent and suppression are
+Marketing campaigns (`backend/app/services/marketing/campaigns/`): consent and suppression are
 checked at planning time with `is_reply=False`. Email messages carry a signed unsubscribe link.
 Sending runs inside the request. No email sender is registered for campaigns in this code.
 
@@ -407,7 +407,7 @@ configuration console, feature flags, logs, and analytics.
 
 | Surface               | Routes                                                                                                     | What it does                                                                                                                                                                           | Source                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Configuration console | `/api/admin/config/drafts`, `/publish`, `/history`, `/reload`, `/{name}`                                   | Edit a key, save a draft with a reason, review the diff, publish. Publishing writes override and publish-event rows and marks running processes as needing restart. Values are masked. | `backend/app/api/admin_config/routes.py`, `backend/app/services/config_console.py` |
+| Configuration console | `/api/admin/config/drafts`, `/publish`, `/history`, `/reload`, `/{name}`                                   | Edit a key, save a draft with a reason, review the diff, publish. Publishing writes override and publish-event rows and marks running processes as needing restart. Values are masked. | `backend/app/api/admin_config/routes.py`, `backend/app/services/config_console/`   |
 | Feature flags         | `/api/feature-flags` (any signed-in user), `/api/admin/feature-flags/...` (super admin)                    | Flag definitions are in code. Overrides are stored per organisation or per cohort. Cohort membership uses a hash of the email.                                                         | `backend/app/api/feature_flags/routes.py`, `backend/app/services/feature_flags.py` |
 | Error log viewer      | `/api/admin/logs/errors`, `/api/admin/logs/errors/{request_id}`, `/api/admin/logs/download`                | Lists stored 5xx records, default window 24 hours, maximum window 30 days. Downloads are JSON or CSV, capped at 10,000 rows, and each download is audited.                             | `backend/app/api/admin_logs/routes.py`, `backend/app/services/error_events.py`     |
 | Analytics             | `/api/admin/analytics/overview`                                                                            | Platform overview numbers                                                                                                                                                              | `backend/app/api/admin_analytics/routes.py`                                        |

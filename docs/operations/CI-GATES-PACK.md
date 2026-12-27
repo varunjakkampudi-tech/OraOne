@@ -1,7 +1,15 @@
 # CI pack: backend type/coverage gates and the journey job
 
+> **Applied.** Every edit below is already in `.github/workflows/ci.yml`
+> (backend checkout `fetch-depth: 0`, the mypy step, the coverage-gated
+> tests step, the diff-cover step, and the `journey:` job). This pack is
+> kept as the record of what was applied and why; do not re-apply it.
+> Whether `Backend lint and tests` and `Real-backend journey` are required
+> status checks in branch protection for `main` is a GitHub setting that
+> cannot be verified from this repository — check it in GitHub.
+
 Workflow files are changed through the GitHub web UI in this
-repository's current setup, so this pack holds the exact edits for
+repository's current setup, so this pack held the exact edits for
 `.github/workflows/ci.yml`. Everything the gates need is already in
 the repository: `mypy`, `pytest-cov` and `diff-cover` are in
 `backend/requirements-dev.txt`, the coverage floor (`fail_under = 60`)
@@ -9,7 +17,7 @@ is in `backend/pyproject.toml`, and `mypy app` is clean locally.
 Action pins below match the pins already in `ci.yml`; keep them in
 step when Dependabot updates those. No repository secrets are needed.
 
-Apply in this order, in one web-UI edit of `ci.yml`:
+The edits were applied in this order, in one web-UI edit of `ci.yml`:
 
 1. Backend job checkout gains full history (diff-cover compares
    against the pull-request base):
@@ -58,11 +66,12 @@ Apply in this order, in one web-UI edit of `ci.yml`:
 The visual gate needs no workflow edit: `e2e/visual.spec.ts` is in
 the Playwright `testMatch` and Linux baselines are committed under
 `e2e/visual.spec.ts-snapshots/`, so the existing browser job
-(390 + 1280 projects) compares them on every run. A deliberate layout
+(390 + 768 + 1280 projects) compares them on every run. A deliberate layout
 change updates baselines with
 `bunx playwright test e2e/visual.spec.ts --update-snapshots` on Linux
 and the new PNGs are reviewed like code.
 
-After the first green run, make `Backend lint and tests` (now
-including mypy/coverage) and `Real-backend journey` required status
-checks in branch protection for `main`.
+After the first green run, `Backend lint and tests` (now including
+mypy/coverage) and `Real-backend journey` were to be made required status
+checks in branch protection for `main`; that setting lives in GitHub and
+is not verified from this repository.

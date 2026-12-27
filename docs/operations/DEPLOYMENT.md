@@ -280,34 +280,102 @@ Production deploys are manual and gated, end to end:
 2. Dispatch **Deploy production** (`.github/workflows/deploy.yml`) from the Actions
    tab, on `main`. The `verify-ci` job refuses to proceed unless CI has a completed,
    successful run for the **exact commit SHA** being deployed — no override.
-3. The `production` environment protection rule waits for owner approval.
+   Dispatching from any other branch does not fail: both jobs are skipped by their
+   `if: github.ref == 'refs/heads/main'` conditions and nothing deploys, so confirm
+   the jobs actually ran rather than trusting a green/skipped run.
+3. The `deploy` job declares `environment: production`. That only waits for owner
+   approval if **required reviewers** are configured for the `production`
+   environment in GitHub **Settings → Environments** — that setting lives in
+   GitHub, not in this repository, and nothing in the workflow creates or checks
+   it. Without required reviewers the deploy proceeds with no approval gate.
 4. The workflow connects over SSH with `StrictHostKeyChecking=yes` against the
    **pinned host key** in the `DEPLOY_KNOWN_HOSTS` secret. It never runs
    `ssh-keyscan` at deploy time; see the workflow header for how to capture and
    verify the pinned key out-of-band when provisioning or rebuilding the server.
-5. On the host, `scripts/deploy-remote.sh deploy <sha>`:
+5. On the host, `scripts/deploy-remote.sh deploy <sha> <archive-sha256>`
+   (the workflow asserts the checkout is exactly the CI-verified SHA, archives
+   that commit, and the host verifies the archive SHA-256 before extracting —
+   a missing or mismatched checksum refuses the deploy):
    - copies `.env.production` and `backend/.env.production` into the staged release,
    - validates Compose interpolation (`config --quiet`),
    - takes an **encrypted pre-deploy backup** (database + uploads + Caddy volumes,
      `scripts/backup.sh --pre-deploy`) and aborts before touching the live copy if
-     backups are not configured or the backup fails,
-   - swaps the staged copy into `/opt/oraone`, records the SHA in `.image-tag`, and
-     starts the stack with `IMAGE_TAG=<sha>` (images `oraone-backend:<sha>`,
-     `oraone-frontend:<sha>`; the `migrate` service runs `alembic upgrade head`
-     before the API/workers start).
+     backups are not configured or the backup fails. Two paths skip the backup
+     instead of aborting: the postgres container is not running (first deploy — or
+     a crashed database, in which case there is no restore point either), and
+     `ORAONE_SKIP_PREDEPLOY_BACKUP=1` in the live `.env.production`, a deliberate
+     temporary override that leaves a schema migration with no restore point.
+     Remove the override immediately after such a deploy,
+   - swaps the staged copy into `/opt/oraone` (the old live copy becomes
+     `/opt/oraone-prev`, replacing any earlier one), records the SHA in
+     `.image-tag`, and starts the stack with `IMAGE_TAG=<sha>` (images
+     `oraone-backend:<sha>`, `oraone-frontend:<sha>`; the `migrate` service runs
+     `alembic upgrade head` before the API/workers start),
+   - prunes dangling images (`docker image prune -f`) as soon as the stack has
+     started — before readiness is proven in step 6. Tagged previous-release
+     images are kept, but dangling layers are already gone if rollback follows.
 6. The workflow polls `https://oraone.in/api/health/ready` for up to 2 minutes. On
-   failure it runs the rollback below automatically.
+   failure it runs the rollback below automatically. The domain is **hardcoded**
+   in the workflow, not read from `CADDY_DOMAIN` or a secret: if the public domain
+   ever changes, update `deploy.yml` in the same change or readiness will poll
+   the old host and roll back a healthy deploy.
 
-Manual equivalent on the host: check out the release, run the pre-deploy backup,
-then the Step 3 command, and write the SHA to `.image-tag`.
+### One-time owner setup: pinned deploy host key
+
+The deploy refuses to run until the `production` environment holds
+`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`.
+Capture the pinned key only from a trusted session — never `ssh-keyscan`
+from an unverified network path:
+
+1. Open the server console in the cloud provider dashboard (or an SSH
+   session whose fingerprint you already verified) and run
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` to note the
+   fingerprint, then `cat /etc/ssh/ssh_host_ed25519_key.pub`.
+2. In GitHub: repository **Settings → Environments → production →
+   Environment secrets**, add `DEPLOY_KNOWN_HOSTS` with one line:
+   `<deploy-host> ssh-ed25519 <public-key-from-step-1>`. The host part
+   must match `DEPLOY_HOST` exactly.
+3. Add/confirm the other three secrets the same way, then dispatch
+   **Deploy production** from `main` and approve the environment gate.
+   A wrong pin fails closed with a host-key verification error and
+   deploys nothing; re-check step 1 instead of weakening the check.
+
+**Host provisioning is a prerequisite, not part of the deploy.**
+`scripts/deploy-remote.sh` refuses to run unless `/opt/oraone` already exists
+with both `.env.production` and `backend/.env.production` in place, so the
+automated path cannot bootstrap a fresh server. Provision first: install
+Docker with Compose, create `/opt/oraone` writable by the deploy user (who must
+also be able to run Docker), place a checkout and the two env files there
+(Step 1), configure the backup directory and passphrase file
+([BACKUP-RESTORE](BACKUP-RESTORE.md)), and bring the stack up once with
+Step 3. Only then can the workflow deploy over it.
+
+There is no exact manual equivalent of the automated deploy. Checking out the
+release on the host, running the pre-deploy backup, then the Step 3 command
+and writing the SHA to `.image-tag` reaches a running stack, but it skips the
+exact-SHA CI gate, the archive checksum, the staged copy with env files copied
+in, and the `/opt/oraone-prev` swap — so it leaves no one-command rollback
+copy, and a failure mid-build can leave the live directory half-updated. Use
+it only for first provisioning or when the workflow itself is unavailable.
 
 ## Rollback
 
 `scripts/deploy-remote.sh rollback` (also run automatically when readiness fails)
 swaps `/opt/oraone-prev` back into place and restarts it with its recorded
-`.image-tag`, i.e. the **previous release's exact images** (kept on the host; only
-dangling images are pruned after a good deploy). The failed copy is kept at
-`/opt/oraone-failed` for inspection.
+`.image-tag`. It first tries the **previous release's exact images** without
+building; if those images are missing from the host it falls back to rebuilding
+from the previous copy's source, which can resolve different base images or
+dependencies than the original release and needs network access. The failed
+copy is kept at `/opt/oraone-failed` for inspection (replacing any earlier
+failed copy).
+
+Rollback is **one-shot**: it moves `/opt/oraone-prev` into place, so afterwards
+there is no previous copy and a second rollback fails; each deploy likewise
+keeps only one previous generation. Recovery is also driven by the **new**
+release's code — the workflow runs the checked-out (new) `deploy-remote.sh`
+for the readiness rollback, and the in-deploy error trap is the new script
+already loaded on the host — so a defect in the new deploy script can break
+its own rollback. Keep host shell access available as the fallback.
 
 **Rollback restarts previous code only. It does not downgrade the database schema.**
 Whether that is safe depends on the release's migrations — see the plan below.
@@ -328,15 +396,24 @@ Migrations run forward-only in the deploy path (`alembic upgrade head` in the
    the **pre-deploy backup** taken in step 5 above, per
    [BACKUP-RESTORE](BACKUP-RESTORE.md), accepting loss of writes since the backup.
    Announce downtime, stop writes first (stop `backend`/`workers`), restore database
-   and uploads together, then start the previous release.
+   and uploads together, then start the previous release. Note the automatic
+   readiness rollback may already have restarted the previous code against the
+   migrated schema before you intervene — stop it before restoring, and do not
+   treat that restart as a safe holding state.
 3. **Downgrade scripts** (`alembic downgrade`) are a last resort, not the plan: they
    are only usable if that specific downgrade was rehearsed against a restored copy
    (see drill evidence in [BACKUP-RESTORE](BACKUP-RESTORE.md); a full downgrade to
    base is refused by design at migration `0043_drop_voice_platform`). Never run an
    unrehearsed downgrade against production.
 
-Before any release with an incompatible migration: confirm the pre-deploy backup
-succeeded, run `scripts/restore-drill.sh` against it, and only then dispatch.
+Before dispatching any release with an incompatible migration: confirm backups
+are configured (so the deploy will not abort — or worse, skip via
+`ORAONE_SKIP_PREDEPLOY_BACKUP=1` or a stopped postgres container), and run
+`scripts/restore-drill.sh` against the most recent scheduled backup. The
+pre-deploy backup itself cannot be confirmed or drilled before dispatch: it is
+taken during the deploy, after dispatch, and migrations run immediately after
+the swap with no pause to verify it. If that backup fails the deploy aborts
+before the swap; the drill beforehand is what proves the restore path works.
 
 ## Monitoring and alert hooks
 
@@ -352,10 +429,21 @@ record that dated evidence here when it happens. Wire them up in order:
    container.
 2. **Backup/deploy dead-man's switch:** set `ORAONE_ALERT_WEBHOOK_URL` in
    `.env.production` to a webhook that alerts when a ping is _missed_ (and on
-   explicit `failed` status). `scripts/backup.sh` and `scripts/deploy-remote.sh`
-   POST a small JSON status (`event`, `mode`/`status`, timestamp, image tag — no
-   secrets, no user data) on success and failure. Schedule `scripts/backup.sh`
-   daily (cron/systemd timer) so a missed ping means the backup or the host died.
+   explicit failure status). The two scripts POST different small JSON payloads
+   (no secrets, no user data): `scripts/backup.sh` sends `event`
+   (`oraone_backup`), `mode` (`scheduled`/`predeploy`), `status` (`ok`/`failed`)
+   and `timestamp`; `scripts/deploy-remote.sh` sends `event` (`oraone_deploy`),
+   `status` (`deploy_ok`/`deploy_failed`/`rollback_ok`) and `image_tag`, with no
+   timestamp. Read the deploy statuses narrowly: `deploy_ok` fires when the
+   stack has started on the host, **before** the workflow's readiness poll, so
+   it can be followed by an automatic rollback (`rollback_ok`); and failures
+   before the swap — checksum mismatch, missing env files, Compose validation,
+   backup abort — plus workflow-side failures (CI gate, missing secrets, SSH)
+   send **no** `deploy_failed` at all. A missed-ping alert plus the Actions run
+   result are the reliable signals; the webhook alone is not. Schedule
+   `scripts/backup.sh` daily (cron/systemd timer, with
+   `ORAONE_ALERT_WEBHOOK_URL` in its environment) so a missed ping means the
+   backup or the host died.
 3. **Host/container checks:** alert on disk usage (backups + images + logs),
    container restarts/unhealthy status (`docker compose ps`), Redis memory
    (`noeviction` means writes fail loudly when full — see RUNBOOK), and TLS

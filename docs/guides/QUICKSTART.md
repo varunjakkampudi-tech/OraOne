@@ -67,4 +67,6 @@ These accounts exist only in development. The seed script refuses to run unless
 `ENVIRONMENT` is explicitly `development`, and password sign-in for them through
 `POST /api/auth/dev-login` is refused in every other environment.
 
-Email sign-in codes are sent only when `SMTP_HOST` is configured.
+Email sign-in codes are sent through Resend when `RESEND_API_KEY` is
+configured, with SMTP (`SMTP_HOST`) as the fallback; with neither configured,
+no code is sent.

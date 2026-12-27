@@ -1,5 +1,10 @@
 # OraOne implementation
 
+> **Historical checklist; superseded.** The free beta is now live at oraone.in
+> with open email-code sign-up — see [PRODUCT-PORTFOLIO](../PRODUCT-PORTFOLIO.md)
+> for current status. Unchecked items below describe the state when this list
+> was written, not current blockers.
+
 - [x] Correct exclusive dropdowns, constrained narrow layouts, assistant mapping, inbox selection, workspace drafts, empty metrics and distinct leads/security views.
 - [x] Address uploaded review presentation: dark footer, exclusive navigation, current-product label, email-code preview, canonical recovery, sample context, free access, planned states and product hero.
 - [ ] Verify real email-code delivery, verification, resend, recovery, callback and logout — blocked by the unconfigured authoritative identity service.

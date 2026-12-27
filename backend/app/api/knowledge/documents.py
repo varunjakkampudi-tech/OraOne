@@ -115,7 +115,7 @@ async def upload_document(
     body = await read_capped(file, _DEFAULT_MAX_BYTES)
     # Extension/content allowlist: only types the pipeline can parse.
     quotas.validate_document_type(filename, file.content_type, body)
-    # OOXML packages (.docx/.xlsx/.pptx) are zip archives: refuse zip bombs.
+    # OOXML packages (.docx/.xlsx/.xlsm/.pptx) are zip archives: refuse zip bombs.
     assert_office_package_safe(filename, body)
 
     from io import BytesIO

@@ -7,7 +7,9 @@ exchange is never reached because every guarded path returns earlier.
 import uuid
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from provider_stream_fakes import sync_client_factory
 from fastapi import HTTPException, Response
 
 from app.api.integrations import routes
@@ -201,6 +203,6 @@ def test_exchange_failure_is_a_connector_error_not_a_crash(monkeypatch):
     def _boom(*_args, **_kwargs):
         raise oauth_service.OAuthError("Token exchange failed: simulated")
 
-    monkeypatch.setattr(oauth_service.httpx, "post", _boom)
+    monkeypatch.setattr(httpx, "Client", sync_client_factory(post=_boom))
     with pytest.raises(ConnectorError):
         oauth_service.complete_connect("google_drive", code="x")

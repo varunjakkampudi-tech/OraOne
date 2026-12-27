@@ -11,6 +11,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -123,7 +124,7 @@ def posted(monkeypatch):
         calls.append({"url": url, "headers": headers, "json": json})
         return _Resp(200)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     return calls
 
 
@@ -174,7 +175,7 @@ async def test_meta_error_status_is_reported_as_failure(monkeypatch):
     async def rejected(self, *a, **k):
         return _Resp(403)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", rejected)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(rejected))
     parsed = adapters.MetaInstagramAdapter().parse(
         form={}, json=_dm(), headers={}, params={}
     )
@@ -194,7 +195,7 @@ async def test_transport_error_is_reported_as_failure_not_raised(monkeypatch):
     async def unreachable(self, *a, **k):
         raise httpx.ReadTimeout("slow")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", unreachable)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(unreachable))
     parsed = adapters.MetaInstagramAdapter().parse(
         form={}, json=_dm(), headers={}, params={}
     )
@@ -254,7 +255,7 @@ def harness(monkeypatch):
 
     monkeypatch.setattr(omni_routes, "_resolve_binding", fake_resolve)
     monkeypatch.setattr(omnichannel_service, "handle_inbound", fake_handle)
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
 
     app = FastAPI()
     app.include_router(omni_routes.router)

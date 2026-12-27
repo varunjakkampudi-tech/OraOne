@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import httpx
 from fastapi import HTTPException
 from fastapi import status as http_status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,11 @@ from app.database.models.agent import Agent
 from app.database.models.agent_channel import AgentChannel
 from app.services.channels_service.channels import ensure_channels
 from app.services.channels_service.common import log, now_utc
+from app.services.egress_guard import (
+    JSON_MAX_BYTES,
+    STATUS_ONLY_MAX_BYTES,
+    provider_request_capped,
+)
 
 
 # ─────────────────────────── ownership verification ───────────────────────────
@@ -120,8 +126,6 @@ async def _deliver_code_email(address: str, code: str) -> bool:
 
 async def _deliver_code_sms(number: str, code: str) -> bool:
     """Text the challenge code to the claimed number via Twilio."""
-    import httpx
-
     from app.services.channels.config import get_channels_config
 
     cfg = get_channels_config()
@@ -133,8 +137,11 @@ async def _deliver_code_sms(number: str, code: str) -> bool:
     )
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
+            resp = await provider_request_capped(
+                client,
+                "POST",
                 url,
+                max_bytes=STATUS_ONLY_MAX_BYTES,
                 auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
                 data={
                     "From": cfg.twilio_phone_number,
@@ -219,8 +226,6 @@ async def issue_verification_challenge(
 
 async def _verify_via_meta_graph(row: AgentChannel, identifier: str) -> bool:
     """True when the platform Meta token can read the claimed node."""
-    import httpx
-
     from app.services.channels.config import get_channels_config
 
     cfg = get_channels_config()
@@ -243,8 +248,11 @@ async def _verify_via_meta_graph(row: AgentChannel, identifier: str) -> bool:
     url = f"https://graph.facebook.com/{_META_GRAPH_VERSION}/{identifier}"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(
+            resp = await provider_request_capped(
+                client,
+                "GET",
                 url,
+                max_bytes=JSON_MAX_BYTES,
                 params={"fields": fields},
                 headers={"Authorization": f"Bearer {token}"},
             )

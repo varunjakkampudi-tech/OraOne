@@ -135,7 +135,12 @@ class IdentityService:
                 given_name=given_name,
                 email=email,
             )
-            if organization.name == f"{display} Workspace":
+            # Only the owner may rename the workspace; a member signing
+            # in must not rename an organization they do not own.
+            if (
+                organization.owner_user_id == user.id
+                and organization.name == f"{display} Workspace"
+            ):
                 organization.name = f"{display}'s Workspace"
         else:
             display = _derive_workspace_display(

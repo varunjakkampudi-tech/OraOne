@@ -16,6 +16,11 @@ import time
 
 import httpx
 
+from app.services.egress_guard import (
+    STATUS_ONLY_MAX_BYTES,
+    provider_request_capped_sync,
+)
+
 log = logging.getLogger("app.email.resend")
 
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
@@ -78,8 +83,15 @@ def send(
     }
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
-            with httpx.Client(transport=transport, timeout=_TIMEOUT_SECONDS) as client:
-                response = client.post(RESEND_EMAILS_URL, headers=headers, json=payload)
+            response = provider_request_capped_sync(
+                "POST",
+                RESEND_EMAILS_URL,
+                max_bytes=STATUS_ONLY_MAX_BYTES,
+                timeout=_TIMEOUT_SECONDS,
+                transport=transport,
+                headers=headers,
+                json=payload,
+            )
         except httpx.TransportError as exc:
             log.warning(
                 "resend_transport_error attempt=%d error=%s",

@@ -13,7 +13,7 @@ from app.services.egress_guard import (
     REASON_UNRESOLVABLE,
     PinnedTarget,
     UnsafeDestinationError,
-    pinned_request,
+    pinned_request_capped,
     resolve_public_target,
 )
 
@@ -142,8 +142,15 @@ async def _fetch(client, url: str) -> tuple[int, str, str]:
                 if name.lower() not in safe
             }
             kwargs["auth"] = None
-        resp = await pinned_request(
-            client, "GET", target, follow_redirects=False, **kwargs
+        # Bound the body while reading: truncating a buffered response
+        # would let a hostile page allocate unbounded memory first.
+        resp = await pinned_request_capped(
+            client,
+            "GET",
+            target,
+            max_bytes=MAX_BYTES,
+            follow_redirects=False,
+            **kwargs,
         )
         if resp.status_code not in {301, 302, 303, 307, 308}:
             break
@@ -154,7 +161,7 @@ async def _fetch(client, url: str) -> tuple[int, str, str]:
     if resp is None:
         raise URLValidationError("No response received.")
     ctype = resp.headers.get("content-type", "")
-    raw = resp.content[:MAX_BYTES]
+    raw = resp.content
     try:
         text = raw.decode(resp.encoding or "utf-8", errors="replace")
     except (LookupError, TypeError):

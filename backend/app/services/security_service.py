@@ -65,6 +65,36 @@ def _luhn_ok(number: str) -> bool:
     return checksum % 10 == 0
 
 
+# When several patterns match the same (or nested) span — a spaced card
+# number also matches the phone and Aadhaar patterns — keep only the most
+# specific type so one item of PII is reported (and counted) once.
+_PII_PRIORITY = {
+    "credit_card": 0,
+    "ssn": 1,
+    "aadhaar": 2,
+    "pan": 3,
+    "passport": 4,
+    "bank_account": 5,
+    "email": 6,
+    "ip_address": 7,
+    "phone": 8,
+}
+
+_ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _is_phone_candidate(value: str) -> bool:
+    """Reject phone-pattern matches that are really dates or short ids.
+
+    The loose phone pattern matches ISO dates (``2026-12-27``) and short
+    numeric ids (``123456``); masking those corrupts ordinary text. A real
+    phone number carries at least 7 digits.
+    """
+    if _ISO_DATE_RE.fullmatch(value):
+        return False
+    return sum(c.isdigit() for c in value) >= 7
+
+
 def detect_pii(text: str) -> list[dict[str, Any]]:
     """Return a list of ``{type, value, start, end}`` PII findings."""
     findings: list[dict[str, Any]] = []
@@ -72,6 +102,8 @@ def detect_pii(text: str) -> list[dict[str, Any]]:
         return findings
     for pii_type, pattern in PII_PATTERNS.items():
         for m in pattern.finditer(text):
+            if pii_type == "phone" and not _is_phone_candidate(m.group(0)):
+                continue
             findings.append(
                 {
                     "type": pii_type,
@@ -91,7 +123,24 @@ def detect_pii(text: str) -> list[dict[str, Any]]:
                     "end": m.end(),
                 }
             )
-    return findings
+    # Drop findings whose span is contained in another finding's span;
+    # on identical spans keep the most specific type (see _PII_PRIORITY).
+    findings.sort(
+        key=lambda f: (
+            -(f["end"] - f["start"]),
+            _PII_PRIORITY.get(f["type"], 99),
+            f["start"],
+        )
+    )
+    kept: list[dict[str, Any]] = []
+    for finding in findings:
+        if any(
+            k["start"] <= finding["start"] and finding["end"] <= k["end"] for k in kept
+        ):
+            continue
+        kept.append(finding)
+    kept.sort(key=lambda f: f["start"])
+    return kept
 
 
 def _mask_value(value: str) -> str:
@@ -135,8 +184,11 @@ INJECTION_PATTERNS: list[tuple[str, re.Pattern]] = [
     ),
     (
         "role_escape",
+        # DAN stays case-sensitive: case-insensitive matching flags the
+        # ordinary name "Dan" in benign text.
         re.compile(
-            r"you are now (?:a|an|in)\s|developer mode|do anything now|\bDAN\b", re.I
+            r"(?i:you are now (?:a|an|in)\s|developer mode|do anything now)"
+            r"|\bDAN\b"
         ),
     ),
     (
@@ -186,31 +238,55 @@ MODERATION_LEXICON: dict[str, list[str]] = {
 }
 
 
+def _lexicon_pattern(words: list[str]) -> re.Pattern:
+    """Word-boundary pattern for a lexicon category.
+
+    Plain substring matching flagged benign text ("skilled" contains
+    "kill", "Bombay" contains "bomb"). Match at a word boundary and allow
+    common inflections ("kills", "attacked", "terrorism") so real hits
+    are not lost.
+    """
+    alternatives = "|".join(re.escape(w) for w in words)
+    return re.compile(
+        rf"\b(?:{alternatives})(?:s|es|ed|ing|er|ers|ism|ist|ists)?\b", re.I
+    )
+
+
+_MODERATION_PATTERNS: dict[str, re.Pattern] = {
+    cat: _lexicon_pattern(words) for cat, words in MODERATION_LEXICON.items()
+}
+
+
 def moderate_content(text: str) -> dict[str, Any]:
     """Keyword-class moderation. Returns categories + an overall ``flagged``."""
     if not text:
         return {"flagged": False, "categories": []}
-    low = text.lower()
     categories = [
-        cat for cat, words in MODERATION_LEXICON.items() if any(w in low for w in words)
+        cat for cat, pattern in _MODERATION_PATTERNS.items() if pattern.search(text)
     ]
     return {"flagged": bool(categories), "categories": categories}
 
 
 # ─────────────────────────── output validation ───────────────────────────
+# Order matters for redact_output: specific, structured secrets first.
+# The generic 40-character aws_secret_key pattern must run last — running
+# it first matched e.g. a JWT's signature segment and left the header and
+# payload (claims) unredacted in the output.
 SECRET_PATTERNS: dict[str, re.Pattern] = {
-    "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    "aws_secret_key": re.compile(
-        r"\b(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"
-    ),
     "private_key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
-    "bearer_token": re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]+=*", re.I),
-    "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
-    "internal_url": re.compile(
-        r"https?://(?:localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+)"
-    ),
     "connection_string": re.compile(
         r"\b(?:postgres(?:ql)?|mysql|mongodb)(?:\+\w+)?://[^\s\"']+", re.I
+    ),
+    "bearer_token": re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]+=*", re.I),
+    "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
+    "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "internal_url": re.compile(
+        r"https?://(?:localhost|metadata\.google\.internal|127\.0\.0\.1"
+        r"|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+"
+        r"|169\.254\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)"
+    ),
+    "aws_secret_key": re.compile(
+        r"\b(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"
     ),
 }
 

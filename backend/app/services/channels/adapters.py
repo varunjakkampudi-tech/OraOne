@@ -25,6 +25,7 @@ from twilio.request_validator import RequestValidator
 from app.database.models.agent_channel import AgentChannel
 from app.services.channels import binding_secrets
 from app.services.channels.config import get_channels_config
+from app.services.egress_guard import STATUS_ONLY_MAX_BYTES, provider_request_capped
 
 log = logging.getLogger("app.channels.adapters")
 
@@ -146,7 +147,14 @@ class TwilioMessagingAdapter(ChannelAdapter):
         data = {"From": from_addr, "To": parsed.reply_to or parsed.phone, "Body": text}
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-                resp = await client.post(url, data=data, auth=(sid, token))
+                resp = await provider_request_capped(
+                    client,
+                    "POST",
+                    url,
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
+                    data=data,
+                    auth=(sid, token),
+                )
             if resp.status_code >= 400:
                 # Status only: the Twilio response body can echo phone numbers.
                 log.warning("twilio send failed: HTTP %s", resp.status_code)
@@ -284,8 +292,11 @@ class MetaWhatsAppAdapter(ChannelAdapter):
         url = f"https://graph.facebook.com/{_META_GRAPH_VERSION}/{phone_number_id}/messages"
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-                resp = await client.post(
+                resp = await provider_request_capped(
+                    client,
+                    "POST",
                     url,
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
                     headers={
                         "Authorization": f"Bearer {cfg.meta_whatsapp_access_token}"
                     },
@@ -362,8 +373,11 @@ class MetaInstagramAdapter(ChannelAdapter):
         url = f"https://graph.facebook.com/{_META_GRAPH_VERSION}/me/messages"
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-                resp = await client.post(
+                resp = await provider_request_capped(
+                    client,
+                    "POST",
                     url,
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
                     headers={
                         "Authorization": f"Bearer {cfg.meta_instagram_access_token}"
                     },
@@ -432,8 +446,12 @@ class TelegramAdapter(ChannelAdapter):
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         try:
             async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-                resp = await client.post(
-                    url, json={"chat_id": parsed.reply_to, "text": text}
+                resp = await provider_request_capped(
+                    client,
+                    "POST",
+                    url,
+                    max_bytes=STATUS_ONLY_MAX_BYTES,
+                    json={"chat_id": parsed.reply_to, "text": text},
                 )
             return resp.status_code < 400
         except Exception as e:  # noqa: BLE001

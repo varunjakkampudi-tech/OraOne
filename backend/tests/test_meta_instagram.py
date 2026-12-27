@@ -8,6 +8,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -176,7 +177,7 @@ async def test_send_posts_text_dm_with_bearer_token(monkeypatch):
         sent.update(url=url, headers=headers, json=json)
         return _FakeResponse(200)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     binding = SimpleNamespace(configuration={"instagram_account_id": IG_ACCOUNT_ID})
 
     ok = await adapters.MetaInstagramAdapter().send(
@@ -199,7 +200,7 @@ async def test_send_reports_failure_without_raising(monkeypatch):
     async def fake_post(self, url, headers=None, json=None, **_):
         return _FakeResponse(400)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     binding = SimpleNamespace(configuration={})
 
     assert (
@@ -219,7 +220,7 @@ async def test_send_without_access_token_fails_closed(monkeypatch):
     async def must_not_post(self, *a, **k):
         raise AssertionError("no request should be made without a token")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", must_not_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(must_not_post))
     binding = SimpleNamespace(configuration={})
 
     assert (
