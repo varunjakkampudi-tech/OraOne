@@ -31,10 +31,12 @@ For access or licensing questions, email founder@oraone.in.
 - Keep public claims truthful: website AI chat + lead capture is the product
   today; WhatsApp, voice calls and Instagram are roadmap and Telugu is experimental in the signed-in beta until live-tested. No invented
   prices, customers, testimonials or availability claims, in code or docs.
-- Follow the Theme v3 design system (white / ink / indigo, Inter everywhere;
-  tokens in `src/styles.css` and `src/styles/design-system.css`, logo in
-  `src/components/oraone/logo.tsx`); see [docs/design/README.md](docs/design/README.md).
-  The earlier Ink & Amber theme is superseded — do not reintroduce it.
+- Follow the Stitch design system (deep teal / marigold / off-white canvas,
+  Inter everywhere; tokens in `src/styles.css` and
+  `src/styles/selected-2026.css`, logo in `src/components/site/Brand.tsx`);
+  see [docs/design/README.md](docs/design/README.md) and
+  [docs/stitch-ui-tokens.md](docs/stitch-ui-tokens.md). Earlier themes
+  (Theme v3 indigo, Ink & Amber) are superseded — do not reintroduce them.
 - Development seed accounts have no committed passwords (see
   `backend/scripts/seed_dev_users.py`); never reintroduce well-known
   credentials.

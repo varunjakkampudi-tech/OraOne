@@ -28,6 +28,8 @@ from fastapi import HTTPException
 
 from app.api.chat import conversations as conv_api
 from app.api.chat import folders as folders_api
+from app.core import config_overrides
+from app.core.config_registry import BY_NAME, ENVIRONMENTS, GROUPS
 from app.database.models.message import MessageSender
 from app.middleware.org_context import OrgContext
 from app.services import share_links
@@ -91,6 +93,47 @@ def test_share_ttl_defaults_clamps_and_ignores_junk(monkeypatch):
     assert share_links.conversation_share_ttl() == timedelta(days=365)
     monkeypatch.setenv("CONVERSATION_SHARE_TTL_DAYS", "junk")
     assert share_links.conversation_share_ttl() == timedelta(days=30)
+
+
+def test_share_ttl_is_console_managed_in_config_registry():
+    """CONFIGURATION.md marks this key Console=Yes, like the widget TTL.
+
+    It must be a plain, optional, console-managed registry entry in a
+    known group for both environments, so the admin console can set it
+    and stored overrides are applied instead of silently ignored.
+    """
+    key = BY_NAME["CONVERSATION_SHARE_TTL_DAYS"]
+    assert key.kind == "plain"
+    assert key.required is False
+    assert key.console_managed is True
+    assert key.group in GROUPS
+    assert key.environments == ENVIRONMENTS
+    assert "30" in key.description
+    assert "1-365" in key.description
+
+
+def test_console_override_wins_over_env_and_removal_restores_env(monkeypatch):
+    """Console value beats the deployment env; removing it restores env.
+
+    Overrides reach ``share_links`` through ``os.environ`` (read per
+    call), and the existing clamp/default rules still bound whatever
+    the console stores, so a console typo cannot make links permanent.
+    """
+    monkeypatch.setenv("CONVERSATION_SHARE_TTL_DAYS", "7")
+    try:
+        changed = config_overrides.apply_overrides(
+            {"CONVERSATION_SHARE_TTL_DAYS": "14"}
+        )
+        assert "CONVERSATION_SHARE_TTL_DAYS" in changed
+        assert share_links.conversation_share_ttl() == timedelta(days=14)
+
+        config_overrides.apply_overrides({"CONVERSATION_SHARE_TTL_DAYS": "9999"})
+        assert share_links.conversation_share_ttl() == timedelta(days=365)
+        config_overrides.apply_overrides({"CONVERSATION_SHARE_TTL_DAYS": "junk"})
+        assert share_links.conversation_share_ttl() == timedelta(days=30)
+    finally:
+        config_overrides.apply_overrides({})
+    assert share_links.conversation_share_ttl() == timedelta(days=7)
 
 
 def test_effective_expiry_stored_wins_legacy_derives_unknown_fails_closed(

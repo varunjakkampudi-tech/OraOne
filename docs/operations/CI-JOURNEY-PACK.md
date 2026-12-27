@@ -16,19 +16,21 @@ Everything the journey needs is now in the repository:
 | Seeded account     | `backend/scripts/seed_e2e_journey.py` (`E2E_JOURNEY_EMAIL`)                                                                                          |
 | Database and cache | `pgvector/pgvector:pg16` and `redis:7-alpine` service containers, migrated                                                                           |
 
-The only missing piece is the workflow job itself. Workflow files are
-changed through the GitHub web UI in this repository's current setup, so
-this pack holds the job ready to paste: copy the `journey:` job from the
-block below under `jobs:` in `.github/workflows/ci.yml`, next to the
-existing `browser` job. Action
+The workflow job is applied: `journey:` sits under `jobs:` in
+`.github/workflows/ci.yml`, next to the `browser` job, with the same
+services, environment and steps as the block below. This pack is kept as
+the record of the job and for running the same stack locally (last
+section); do not paste it again. Workflow files are changed through the
+GitHub web UI in this repository's current setup. Action
 versions below match the pins already in `ci.yml`; keep them in step when
 Dependabot updates those. No repository secrets are needed — every value is
 a throwaway CI-only constant, and the AI and mail providers are local stubs.
 
-After pasting, decide whether `Real-backend journey` should be a required
-status check in branch protection. It is slower than the mocked browser job
-(it boots the full stack), so run it on pull requests and pushes like the
-other jobs first, then make it required once it has a green history.
+Whether `Real-backend journey` is a required status check in branch
+protection is a GitHub setting that cannot be verified from this
+repository. It is slower than the mocked browser job (it boots the full
+stack); making it required once it has a green history remains the
+recorded intent.
 
 ```yaml
 jobs:

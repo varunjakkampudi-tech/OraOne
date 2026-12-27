@@ -63,7 +63,7 @@ without help?** Consequences, recorded 18 December 2026:
 ## 2. AI spend caps on the free plan
 
 Verified against `backend/app/services/billing_service.py` (free-plan limits)
-and `backend/app/services/usage_service.py` (metering and dollar caps) on
+and `backend/app/services/usage_service/` (metering and dollar caps) on
 18 December 2026:
 
 | Cap                | Free-plan value                        | Where it is set                                              |

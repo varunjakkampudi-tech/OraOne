@@ -2,7 +2,7 @@
 
 Caddy is the edge entry point in the production-like Compose file. It routes /api/* to FastAPI and all other paths to the frontend. The backend owns authentication, authorization, tenant resolution, persistence, provider calls, uploads, and public API limits.
 
-PostgreSQL with pgvector is the system of record. Redis provides cache, rate limits, distributed idempotency, and coordination where configured. local upload volume or another S3-compatible service stores documents and branding assets. Local disk is the development fallback.
+PostgreSQL with pgvector is the system of record. Redis provides cache, rate limits, distributed idempotency, and coordination where configured. A local upload volume (`UPLOAD_DIR`) stores documents and branding assets; cloud object storage is not supported in this build.
 
 The development Compose file publishes local stateful ports. The production-like file keeps backend, worker, PostgreSQL, Redis, and local upload volume private and publishes only Caddy.
 
@@ -26,8 +26,8 @@ flowchart TB
     Backend --> Uploads[(Local upload volume)]
     Worker --> Redis
   end
-  Backend -. outbound AI and email requests .-> OpenRouter[OpenRouter and SMTP]
   Backend -. outbound model requests .-> OpenRouter[External OpenRouter service]
+  Backend -. sign-in codes .-> Mail[Resend, SMTP fallback]
   Volumes[Persistent Docker volumes] -. persist .-> DB
   Volumes -. persist .-> Redis
   Volumes -. persist .-> Uploads

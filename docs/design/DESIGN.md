@@ -1,38 +1,41 @@
 # OraOne interface design system
 
 This document records implementation rules for migrating approved OraOne
-screens into the existing application. **Theme v3 (selected 18 December 2026)
-superseded the palette and typography below** — and the Phase 2 Ink & Amber system
-that briefly replaced them — with white ground, near-black ink text, a single
-indigo brand/action colour (`#4F46E5`), hairline borders, and self-hosted Inter
-everywhere (tokens in `src/styles.css` and `src/styles/design-system.css`, logo in
-`src/components/oraone/logo.tsx`). The layout, truthful-status, responsive and
-interaction rules below still apply; the blue/cyan (and amber) colour roles do not.
-Keep the current logo, Theme v3 tokens and authenticated shell intact while
+screens into the existing application. **The Stitch theme (approved
+23 December 2026) superseded the palette and typography below** — and the
+Theme v3 and Phase 2 Ink & Amber systems that briefly replaced them — with an
+off-white canvas, charcoal text, a single deep-teal brand/action colour
+(`#0F5C54`), a sparing marigold accent (`#E8A33D`), hairline borders, and
+self-hosted Inter everywhere (tokens in `src/styles.css` and
+`src/styles/selected-2026.css`, full table in `docs/stitch-ui-tokens.md`, logo
+in `src/components/site/Brand.tsx`). The layout, truthful-status, responsive
+and interaction rules below still apply; the older colour roles do not.
+Keep the current logo, Stitch tokens and authenticated shell intact while
 connecting page designs to the FastAPI-backed application.
 
 ## Visual direction
 
-Calm, high-clarity enterprise software: a white ground and white header/footer with
-hairline borders, near-black ink text, and indigo reserved as the single brand and
-action signal. No dark hero, gradients, glow or glass.
+Calm, high-clarity enterprise software: an off-white canvas ground, canvas
+header/footer with hairline borders, charcoal text, and deep teal reserved as
+the single brand and action signal, with marigold as a sparing accent. No dark
+hero, gradients, glow or glass.
 Use density where it helps people scan operational records; use open space to
 separate page purpose from secondary controls. Product concepts must be
 visibly distinguished from released, connected services.
 
 ## Color roles
 
-- **Ink** (`#0A0E1A`) — headings and primary text.
-- **Indigo** (`#4F46E5`) — the single brand/action colour: primary actions, active
-  navigation, focus ring and links. (Legacy token names such as `--amber` and
-  `--cyan` remain in code only so existing markup re-skins; their values are
-  indigo/slate/light — never hard-code the old colours.)
-- **Canvas** — white (`#FFFFFF`) / `#FAFAFC` via the background tokens in
+- **Ink** (`#1C2420`) — headings and primary text.
+- **Deep teal** (`#0F5C54`, `--brand` / `--primary`) — the single brand/action
+  colour: primary actions, active navigation, focus ring and links.
+- **Marigold** (`#E8A33D`) — sparing accent only (logo dot, highlights,
+  "Coming soon" chips via its soft tint).
+- **Canvas** — off-white (`#FAF7F2`) via the background tokens in
   `src/styles.css`; do not introduce a conflicting canvas colour.
 - **Surface** (`#FFFFFF`) — forms, dialogs, data panels and cards, with subtle
   shadow only on product panels/cards.
 - **Muted text** — the muted-foreground token; keep contrast AA.
-- **Hairline** (`#E6E8EF`) — borders and low-emphasis internal dividers.
+- **Hairline** (`#E7E0D4`) — borders and low-emphasis internal dividers.
 - Status colors retain their semantic roles: success `#16A34A`, warning
   `#F59E0B`, danger `#B42318`.
 

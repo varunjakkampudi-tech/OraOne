@@ -139,7 +139,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   a["Create or choose an assistant<br/>(Studio)"] --> b["Create chat widget<br/>(Add to website)"]
-  b --> c["Allow domains<br/>(optional, empty = any site)"]
+  b --> c["Allow domains<br/>(required in production;<br/>empty list blocks every site)"]
   c --> d["Copy the script tag,<br/>SDK or React code"]
   d --> e["Paste on the site"]
   e --> f{"Widget published?"}

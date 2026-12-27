@@ -90,7 +90,7 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "ENVIRONMENT",
         "Core",
-        "Deployment name. development, local, staging, prod or production. Production-like names turn on strict startup checks.",
+        "Deployment name. Only development, dev, local and test enable development behaviour; unset, empty, staging, prod, production and any other value are treated as production-like with strict startup checks.",
         console_managed=False,
     ),
     _key(
@@ -326,7 +326,7 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "ALLOW_DEV_PASSWORD_LOGIN",
         "Auth and email",
-        "Lets seeded development accounts sign in with a password. Refused in production.",
+        "Lets seeded development accounts sign in with a password only when ENVIRONMENT is exactly development and this is true. Refused in every other environment.",
         environments=(LOCAL,),
     ),
     _key(
@@ -337,7 +337,7 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "SMTP_PORT",
         "Auth and email",
-        "Mail server port. Default 587 when TLS is used.",
+        "Mail server port. Default 465.",
     ),
     _key(
         "SMTP_USER",
@@ -602,12 +602,12 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "AUTHZ_ENFORCE_SUBSCRIPTION",
         "Limits",
-        "When true, subscription status blocks protected features. Off by default.",
+        "When true, subscription status blocks protected features. Unset or empty: on outside development-like environments (development, dev, local, test) and off in them; set false explicitly to disable.",
     ),
     _key(
         "AUTHZ_ENFORCE_QUOTAS",
         "Limits",
-        "When true, usage quotas block requests once exceeded. Off by default.",
+        "When true, usage quotas block requests once exceeded. Unset or empty: on outside development-like environments (development, dev, local, test) and off in them; set false explicitly to disable.",
     ),
     _key(
         "RATE_LIMIT_AUTH_PER_MINUTE",
@@ -640,9 +640,14 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Days a widget visitor session stays valid without activity. Default 30, clamped to 1-365.",
     ),
     _key(
+        "CONVERSATION_SHARE_TTL_DAYS",
+        "Limits",
+        "Days a conversation share link stays valid after creation. Default 30, clamped to 1-365.",
+    ),
+    _key(
         "WIDGET_DAILY_AI_MESSAGE_CAP",
         "Limits",
-        "AI messages one widget may answer per day. Default 100; a widget can set its own lower cap.",
+        "AI messages one widget may answer per day. Default 100; a widget setting overrides this value, and -1 disables this per-widget cap while organisation caps still apply.",
     ),
     _key(
         "AI_DAILY_MESSAGE_CAP",
