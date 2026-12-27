@@ -20,7 +20,7 @@
 #                                  and outside the backup directory, holding
 #                                  the GPG passphrase
 # Optional:
-#   ORAONE_HOME                    live copy directory (default /opt/oraone)
+#   ORAONE_HOME                    live copy directory (default /srv/apps/oraone/app)
 #   ORAONE_BACKUP_KEEP             scheduled backups to keep, 1-10000
 #                                  (default 14)
 #   ORAONE_BACKUP_PREDEPLOY_KEEP   pre-deploy backups to keep, 1-10000
@@ -60,7 +60,7 @@ for arg in "$@"; do
   esac
 done
 
-ORAONE_HOME="${ORAONE_HOME:-/opt/oraone}"
+ORAONE_HOME="${ORAONE_HOME:-/srv/apps/oraone/app}"
 BACKUP_DIR="${ORAONE_BACKUP_DIR:-}"
 PASSPHRASE_FILE="${ORAONE_BACKUP_PASSPHRASE_FILE:-}"
 POSTGRES_CONTAINER="oraone-prod-postgres"

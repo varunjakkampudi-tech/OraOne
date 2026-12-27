@@ -4,11 +4,14 @@
 #   ssh <host> "bash -s -- deploy <commit-sha> <archive-sha256>" < scripts/deploy-remote.sh
 #   ssh <host> "bash -s -- rollback"            < scripts/deploy-remote.sh
 #
-# Layout on the host:
-#   /opt/oraone            live copy (docker compose runs from here)
-#   /opt/oraone-new        staged copy, extracted from the uploaded git archive
-#   /opt/oraone-prev       previous live copy, kept for rollback
-#   /opt/oraone-failed     a copy that was rolled back, kept for inspection
+# Layout on the host (base overridable with ORAONE_DEPLOY_BASE):
+#   /srv/apps/oraone/app          live copy (docker compose runs from here)
+#   /srv/apps/oraone/app-new      staged copy, extracted from the uploaded archive
+#   /srv/apps/oraone/app-prev     previous live copy, kept for rollback
+#   /srv/apps/oraone/app-failed   a copy that was rolled back, kept for inspection
+#   /srv/apps/oraone/docker-compose.override.yml
+#                                 host override (published ports, proxy profile);
+#                                 included in every Compose call when present
 #
 # ENV-FILE CONTRACT (one name everywhere — never `.env` in production):
 #   <copy>/.env.production          Compose interpolation values (--env-file)
@@ -41,10 +44,12 @@ set -euo pipefail
 MODE="${1:-}"
 IMAGE_TAG_ARG="${2:-}"
 ARCHIVE_SHA256_ARG="${3:-}"
-LIVE=/opt/oraone
-NEW=/opt/oraone-new
-PREV=/opt/oraone-prev
-FAILED=/opt/oraone-failed
+BASE="${ORAONE_DEPLOY_BASE:-/srv/apps/oraone}"
+LIVE="$BASE/app"
+NEW="$BASE/app-new"
+PREV="$BASE/app-prev"
+FAILED="$BASE/app-failed"
+OVERRIDE="$BASE/docker-compose.override.yml"
 ARCHIVE=/tmp/oraone-release.tar.gz
 SWAPPED=0
 
@@ -86,10 +91,14 @@ compose_up() {
     return 1
   fi
   log "starting stack in $dir with IMAGE_TAG=$tag"
+  local override_args=()
+  if [ -f "$OVERRIDE" ]; then
+    override_args=(-f "$OVERRIDE")
+  fi
   if [ "$build" = "no-build" ]; then
-    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml up -d)
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d)
   else
-    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build)
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d --build)
   fi
 }
 
@@ -210,8 +219,12 @@ deploy() {
   # Validate interpolation in the staged copy before touching the live one.
   # --quiet: plain `config` would print resolved secrets.
   log "validating staged Compose configuration"
+  local override_args=()
+  if [ -f "$OVERRIDE" ]; then
+    override_args=(-f "$OVERRIDE")
+  fi
   (cd "$NEW" && IMAGE_TAG="$IMAGE_TAG_ARG" docker compose --env-file .env.production \
-    -f docker-compose.prod.yml config --quiet)
+    -f docker-compose.prod.yml "${override_args[@]}" config --quiet)
 
   # Backup BEFORE the swap: after this point migrations may run.
   predeploy_backup

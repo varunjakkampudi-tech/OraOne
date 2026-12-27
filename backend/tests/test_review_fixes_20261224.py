@@ -114,8 +114,10 @@ def test_single_registered_pip_audit_exception() -> None:
     assert "CVE-2026-25990" not in ci
     register = (REPO / "docs" / "security" / "RISK_EXCEPTIONS.md").read_text()
     assert "CVE-2026-137940" in register
-    # Recorded honestly as pending, not as an approved exception.
-    assert "Pending — owner decision required" in register
+    # Owner approval recorded 2026-12-27 with expiry; not a fix claim.
+    assert "Approved by repository owner on 2026-12-27" in register
+    assert "Re-evaluate by 2027-01-24" in register
+    assert "Pending — owner decision required" not in register
 
 
 def test_risk_register_reconciled_with_advisory() -> None:

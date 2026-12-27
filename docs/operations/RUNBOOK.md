@@ -277,7 +277,7 @@ each change, the requester and the reason.
 - **Readiness rollback:** previous code/images are restored automatically, but
   the **schema is not downgraded**. If the release migrated incompatibly, follow
   [DEPLOYMENT](DEPLOYMENT.md) "Migration rollback plan" (restore the pre-deploy
-  backup). Inspect `/opt/oraone-failed` and `docker compose ... logs` before
+  backup). Inspect `/srv/apps/oraone/app-failed` and `docker compose ... logs` before
   retrying; check `.image-tag` to see which SHA is actually live.
 
 ## 15. Backup failed or restore drill failed
@@ -328,5 +328,5 @@ off on purpose (Telegram bot token in the webhook URL path); use backend logs.
 | Why did a call fail?        | Campaign attempts (API), then `workers` and `backend` logs for `call_` lines    |
 | Why did a message not send? | The table in section 3, then `send failed` lines                                |
 | Restore the database        | [BACKUP-RESTORE](BACKUP-RESTORE.md)                                             |
-| Which release is live?      | `cat /opt/oraone/.image-tag` (commit SHA)                                       |
+| Which release is live?      | `cat /srv/apps/oraone/app/.image-tag` (commit SHA)                              |
 | Deploy/backup failure       | Sections 14–15 above                                                            |
