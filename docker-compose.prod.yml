@@ -10,7 +10,11 @@
 #                              Template: backend/.env.production.example
 # Both live on the server only (chmod 600), are git-ignored, and are copied
 # across releases by scripts/deploy-remote.sh. DB_PASSWORD, REDIS_PASSWORD
-# and OPENROUTER_API_KEY must be identical in both files.
+# and OPENROUTER_API_KEY must be identical in both files. DATABASE_URL
+# connects as the non-owner oraone_app role (APP_DB_PASSWORD, root file only)
+# so FORCE RLS enforces tenant isolation; ALEMBIC_DATABASE_URL stays on the
+# oraone_admin owner role for migrations. See
+# docs/security/ROW-LEVEL-SECURITY.md.
 #
 # IMAGE TAGS: every first-party image is tagged with the commit SHA being
 # deployed (IMAGE_TAG). scripts/deploy-remote.sh receives the SHA from
@@ -34,7 +38,7 @@ x-backend-environment: &backend-environment
   ENVIRONMENT: production
   # Release identity = deployed commit SHA (see IMAGE TAGS above).
   ORAONE_VERSION: ${IMAGE_TAG:?IMAGE_TAG is required - set it to the commit SHA being deployed}
-  DATABASE_URL: postgresql+asyncpg://oraone_admin:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/oraone
+  DATABASE_URL: postgresql+asyncpg://oraone_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/oraone
   ALEMBIC_DATABASE_URL: postgresql+psycopg2://oraone_admin:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/oraone
   # REDIS_PASSWORD must be URL-safe (letters/digits/-/_ only): it is embedded
   # in this URL. Generate: python3 -c "import secrets; print(secrets.token_hex(32))"

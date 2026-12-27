@@ -375,8 +375,11 @@ chmod 700 "$WORK"
 log "dumping PostgreSQL database 'oraone' from $POSTGRES_CONTAINER"
 # PGPASSWORD is read from the postgres container's own environment; the value
 # never reaches this script, the host shell history, or any log.
+# Privileges are dumped on purpose (no --no-privileges): since the RLS
+# cutover the app connects as oraone_app, and its grants must survive a
+# restore or the restored app cannot read its own tables.
 docker exec "$POSTGRES_CONTAINER" sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U oraone_admin -d oraone --format=custom --no-owner --no-privileges' \
+  'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U oraone_admin -d oraone --format=custom --no-owner' \
   >"$WORK/database.dump" || fail "pg_dump failed"
 [ -s "$WORK/database.dump" ] || fail "pg_dump produced an empty file"
 [ "$(head -c 5 -- "$WORK/database.dump")" = "PGDMP" ] \

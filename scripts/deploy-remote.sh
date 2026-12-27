@@ -100,6 +100,17 @@ compose_up() {
   else
     (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d --build)
   fi
+  # The proxy bind-mounts ./Caddyfile and keeps its loaded config in memory.
+  # Compose cannot see a Caddyfile content change (the mount path is the
+  # same string in every copy), so a plain `up -d` leaves the old edge
+  # config running — compression and security headers included. Recreate
+  # the proxy when it is part of the running stack so it re-reads the file
+  # from the copy just swapped in. Brief edge restart; certificates persist
+  # on the oraone_caddy_data volume.
+  if [ "$(docker inspect -f '{{.State.Running}}' oraone-prod-proxy 2>/dev/null || true)" = "true" ]; then
+    log "recreating proxy so it re-reads the Caddyfile from $dir"
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d --no-deps --force-recreate proxy)
+  fi
 }
 
 predeploy_backup() {

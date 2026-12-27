@@ -1,7 +1,6 @@
-import { PRIMARY_CTA, SECONDARY_CTA } from "@/components/site/layout";
+import { PRIMARY_CTA } from "@/components/site/layout";
 import type { SitePage } from "./types";
 
-const SAMPLE = SECONDARY_CTA;
 const SIGNUP = PRIMARY_CTA;
 
 // Pricing, roadmap and company pages, in site order. Assembled in marketing.ts.
@@ -173,7 +172,7 @@ export const marketingCompanyPages: SitePage[] = [
       {
         heading: "Separation of business data",
         body: [
-          "Each organization and workspace is separated on the server. Every request is checked against the member's role.",
+          "Each organization and workspace is separated on the server, and the database enforces that separation with row-level security. Every request is checked against the member's role.",
         ],
       },
       {

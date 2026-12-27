@@ -186,7 +186,7 @@ loss of writes since the backup.
    tables="$(docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U oraone_admin -d oraone -tA -c "SELECT count(*) FROM pg_tables WHERE schemaname = '\''public'\''"')"
    [ "$tables" = "0" ] || { echo "oraone database is not empty ($tables public tables); refusing to restore over it" >&2; exit 1; }
    docker cp "$work/database.dump" oraone-prod-postgres:/tmp/
-   docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner --no-privileges /tmp/database.dump'
+   docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner /tmp/database.dump'
    ```
 
 5. Restore volumes (uploads must match the database; Caddy volumes restore

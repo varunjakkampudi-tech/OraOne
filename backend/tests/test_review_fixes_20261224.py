@@ -135,16 +135,23 @@ def test_risk_register_reconciled_with_advisory() -> None:
     assert "Accepted risk exceptions" not in index
 
 
-def test_rls_docs_match_migration_0088_and_inert_state() -> None:
+def test_rls_docs_match_migration_0088_and_enforced_state() -> None:
     rls = (REPO / "docs" / "security" / "ROW-LEVEL-SECURITY.md").read_text()
     # 0088 already backfilled; the stage-1 note must not say otherwise.
     assert "backfill before cutover" not in rls
     assert "0088_chunks_org_not_null" in rls
-    # RLS is installed but not enforcing until the role cutover, and
-    # the architecture doc says the same (no doc claims enforcement).
-    assert "not yet enforcing" in rls
+    # Cutover done 27 December 2026: docs claim enforcement, dated, and the
+    # architecture doc agrees (no stale "inert" claim remains).
+    assert "enforcing in production since the cutover on" in rls
+    assert "not yet enforcing" not in rls
     system = (REPO / "docs" / "architecture" / "SYSTEM.md").read_text()
-    assert "inert until the `oraone_app` role cutover" in system
+    assert "enforcing in production since the 27 December 2026" in system
+    assert "inert until the `oraone_app` role cutover" not in system
+    # Compose encodes the app role so a deploy cannot silently revert to
+    # the superuser connection; migrations stay on the owner role.
+    compose = (REPO / "docker-compose.prod.yml").read_text()
+    assert "oraone_app:${APP_DB_PASSWORD" in compose
+    assert "oraone_admin:${DB_PASSWORD" in compose
 
 
 def test_rls_cutover_check_script_is_readonly_and_fail_closed() -> None:

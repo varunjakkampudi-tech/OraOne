@@ -111,33 +111,6 @@ export function GrowthCard({
   );
 }
 
-export function GrowthStat({
-  label,
-  value,
-  hint,
-  icon: Icon,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: string;
-  icon?: LucideIcon;
-}) {
-  return (
-    <div className="rounded-2xl border border-[#E7E0D4] bg-white p-4 shadow-[0_1px_2px_rgba(28,36,32,.05)]">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-medium text-[#5C665F]">{label}</p>
-        {Icon && (
-          <span className="grid size-8 place-items-center rounded-lg bg-[#E3F0EC] text-[#0F5C54]">
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-[#1C2420]">{value}</p>
-      {hint && <p className="mt-0.5 text-[13px] text-[#5C665F]">{hint}</p>}
-    </div>
-  );
-}
-
 /** Honest roadmap card: never presented as live. */
 export function ComingSoonCard({
   title,
@@ -226,5 +199,3 @@ export function GrowthSkeleton({ label, rows = 3 }: { label: string; rows?: numb
 
 export const TEAL_BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#0F5C54] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B4741] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54] disabled:cursor-not-allowed disabled:opacity-60";
-export const WHITE_BUTTON =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-[#E7E0D4] bg-white px-4 text-sm font-semibold text-[#1C2420] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F5C54]";

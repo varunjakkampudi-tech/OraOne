@@ -13,7 +13,6 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
-import { products } from "@/lib/oraone";
 
 export const sections = [
   { name: "Dashboard", path: "/admin", icon: Layers, group: "PLATFORM" },

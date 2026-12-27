@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -6,11 +6,6 @@ import {
   Users,
   ChartNoAxesCombined,
   MessageSquare,
-  Mic,
-  Phone,
-  Mail,
-  Workflow,
-  Lightbulb,
   Plug,
   CreditCard,
   Settings,
@@ -27,8 +22,6 @@ import {
   ArrowUpRight,
   Check,
   Boxes,
-  Command,
-  Globe,
   Bot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

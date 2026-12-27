@@ -11,10 +11,9 @@ import {
 } from "@/lib/workflow-status";
 import { when } from "@/lib/studio-helpers";
 import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice } from "./studio-ui";
-import { runStepLabel, type PendingAction, type TriggerChoice } from "./studio-workflows-model";
+import { runStepLabel, type PendingAction } from "./studio-workflows-model";
 
 export type WorkflowDetailSectionProps = {
-  trigger: TriggerChoice;
   detail: WorkflowDetail | null;
   detailError: string;
   selectedSummary: Workflow | null;
@@ -37,7 +36,6 @@ export type WorkflowDetailSectionProps = {
 };
 
 export function WorkflowDetailSection({
-  trigger,
   detail,
   detailError,
   selectedSummary,

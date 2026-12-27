@@ -20,19 +20,12 @@ import {
 import { listMembers, type TeamMember } from "@/lib/api/team";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { replyDeliveryMessage } from "@/lib/reply-delivery";
+import { QUICK_REPLIES, REPLY_MAX_LENGTH, applyQuickReply } from "@/lib/quick-replies";
 import { StudioFrame } from "./studio";
 import { CitationList, Loading, Notice } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { OraCore } from "./studio-core";
-import {
-  CHANNEL_FILTERS,
-  CONVERSATION_STATUSES,
-  FIELD_CLASS,
-  LEAD_STATUS_NAME,
-  CHANNEL_LABEL,
-  channelKey,
-  channelLabel,
-} from "./studio-live-shared";
+import { FIELD_CLASS, channelLabel } from "./studio-live-shared";
 
 export function InboxThreadPage({ conversationId }: { conversationId: string }) {
   const workspace = useStudioWorkspace();
@@ -383,10 +376,26 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
                     other channels are sent only when that channel is set up, and the result below
                     says exactly what happened.
                   </p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Quick replies">
+                    {QUICK_REPLIES.map((quick) => (
+                      <button
+                        key={quick.id}
+                        type="button"
+                        className="min-h-11 rounded-full border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        onClick={() => setReply((draft) => applyQuickReply(draft, quick.text))}
+                      >
+                        {quick.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Quick replies only fill the box below. Edit the text, replace anything in
+                    [brackets], then send.
+                  </p>
                   <textarea
                     id="inbox-reply"
                     rows={4}
-                    maxLength={4000}
+                    maxLength={REPLY_MAX_LENGTH}
                     className={`${FIELD_CLASS} text-base`}
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
@@ -395,7 +404,7 @@ export function InboxThreadPage({ conversationId }: { conversationId: string }) 
                   />
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span id="inbox-reply-count" className="text-xs text-muted-foreground">
-                      {reply.length}/4000
+                      {reply.length}/{REPLY_MAX_LENGTH}
                     </span>
                     <Button type="submit" className="min-h-11" disabled={sending || !reply.trim()}>
                       {sending ? (

@@ -575,7 +575,7 @@ async def security_headers_mw(request, call_next):
         )
     if request.url.scheme == "https":
         response.headers.setdefault(
-            "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
+            "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
         )
     return response
 

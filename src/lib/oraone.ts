@@ -148,6 +148,18 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
     "Beta status for OraOne AI Chat: what is in free-beta testing today, what is not published yet, and why no uptime or incident history is claimed.",
 };
 
+/**
+ * Private pages stay noindex with no social metadata, but the description
+ * still has to describe the page a person opened — sign-up must not read
+ * "Sign in" in a browser tab preview or a shared link.
+ */
+const PRIVATE_PAGE_DESCRIPTIONS: Record<string, string> = {
+  "/auth/sign-up": "Create your free OraOne account with a one-time email code. No password.",
+  "/auth/sign-in": "Sign in to OraOne with a one-time email code. No password.",
+  "/auth/forgot-password": "OraOne uses one-time email codes, so there is no password to reset.",
+  "/auth/reset-password": "OraOne uses one-time email codes, so there is no password to reset.",
+};
+
 export function pageHead(title: string, routePath?: string) {
   const normalizedTitle = title.split(" · ")[0] || title;
   const path =
@@ -157,13 +169,14 @@ export function pageHead(title: string, routePath?: string) {
       : routeManifest.find((r) => r.title === normalizedTitle)?.path);
   const publicPage = path ? isIndexablePath(path) : false;
   const alignedTitle = (path ? TITLE_BY_PATH[path] : undefined) ?? title;
-  // Private pages get one neutral description and no canonical or og:url:
-  // nothing about the signed-in area is described for search or sharing,
-  // and the root head no longer supplies an og:url for them to inherit.
+  // Private pages get a neutral, page-appropriate description and no
+  // canonical or og:url: nothing about the signed-in area is described for
+  // search or sharing, and the root head no longer supplies an og:url for
+  // them to inherit. Sign-up must not describe itself as sign-in.
   const description = publicPage
     ? ((path ? PAGE_DESCRIPTIONS[path] : undefined) ??
       `${alignedTitle.split(" · ")[0]} with OraOne — a website AI chat assistant that answers from your own documents and captures leads.`)
-    : "Sign in to OraOne.";
+    : ((path ? PRIVATE_PAGE_DESCRIPTIONS[path] : undefined) ?? "OraOne account area.");
   const pageTitle = alignedTitle.startsWith("OraOne —") ? alignedTitle : `${alignedTitle} · OraOne`;
   const url = publicPage && path && !path.includes("$") ? `${SITE_URL}${path}` : undefined;
   return {

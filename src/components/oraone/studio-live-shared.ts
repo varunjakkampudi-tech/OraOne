@@ -29,14 +29,6 @@ export const CHANNEL_FILTERS = [
   "email",
 ] as const;
 
-export const CONVERSATION_STATUSES = [
-  "active",
-  "completed",
-  "qualified",
-  "failed",
-  "lost",
-] as const;
-
 export function channelKey(channel: string | null | undefined): string {
   return channel ? channel.toLowerCase() : "chat";
 }

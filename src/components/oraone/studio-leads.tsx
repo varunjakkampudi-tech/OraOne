@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Loader2, Search } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
@@ -20,18 +20,10 @@ import { Link } from "@tanstack/react-router";
 import { LeadImportDialog } from "./studio-lead-import";
 import { FollowUpBadge } from "./studio-lead-followup";
 import { ProductGuide } from "./product-guide";
-import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
+import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 import { importConsentLine } from "@/lib/lead-consent";
 import { when } from "@/lib/studio-helpers";
-import {
-  CHANNEL_FILTERS,
-  CONVERSATION_STATUSES,
-  FIELD_CLASS,
-  LEAD_STATUS_NAME,
-  CHANNEL_LABEL,
-  channelKey,
-  channelLabel,
-} from "./studio-live-shared";
+import { FIELD_CLASS, LEAD_STATUS_NAME } from "./studio-live-shared";
 
 type LeadFull = Lead;
 

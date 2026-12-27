@@ -5,7 +5,6 @@ import {
   type WorkflowStepInput,
 } from "@/lib/api/workflows";
 import { STEP_KIND_LABEL, stepLabel } from "@/lib/workflow-status";
-import { when } from "@/lib/studio-helpers";
 
 export const FIELD_CLASS =
   "rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm";

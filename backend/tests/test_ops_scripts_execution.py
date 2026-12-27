@@ -760,6 +760,8 @@ case "$1" in
         case "$sql" in
           *current_database*)
             printf '%s\n' "${STUB_TARGET_DB:-oraone_drill}" ;;
+          *'CREATE ROLE oraone_app'*)
+            printf 'DO\n' ;;
           *alembic_version*)
             printf '%s\n' "${STUB_DB_REVISION:-0088_test}" ;;
           *pg_extension*)
@@ -932,6 +934,9 @@ def test_restore_drill_success_restores_into_disposable_container_only(
     # Target identity is proven before the dump is copied or restored.
     assert log.index("current_database") < log.index("docker cp ")
     assert log.index("docker cp ") < log.index("pg_restore")
+    # The app role exists before restore so dumped grant ACLs apply cleanly.
+    assert log.index("CREATE ROLE oraone_app") < log.index("pg_restore")
+    assert "--no-privileges" not in log
     assert "oraone_drill" in log
     # Cleanup removes exactly the labelled container it created.
     assert f"docker rm -f -v {container}" in log

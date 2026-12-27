@@ -58,8 +58,6 @@ export const SIGN_IN_CTA = { label: "Sign in", to: "/auth/sign-in" } as const;
 export const CONTACT_EMAIL = "founder@oraone.in";
 export const SUPPORT_EMAIL = CONTACT_EMAIL;
 export const PRIVACY_EMAIL = CONTACT_EMAIL;
-export const SECURITY_EMAIL = CONTACT_EMAIL;
-
 /** Hide an eyebrow that only repeats the headline below it (e.g. "Features" over "Features"). */
 export function showEyebrow(eyebrow: string | undefined, title: string): boolean {
   if (!eyebrow?.trim()) return false;

@@ -8,8 +8,6 @@ export const TEAL_BUTTON =
 export const FIELD =
   "h-12 w-full rounded-[10px] border border-[#BEC9C6] bg-white px-3.5 text-base text-[#1C2420] shadow-none outline-none transition-colors placeholder:text-[#6F7977] focus-visible:border-[#0F5C54] focus-visible:ring-2 focus-visible:ring-[#0F5C54]/30 disabled:cursor-not-allowed disabled:opacity-60";
 export const LABEL = "text-sm font-medium text-[#1C2420]";
-export const MUTED = "text-[#3F4947]";
-
 export function OraBrand({ size = 30 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2" aria-label="OraOne">

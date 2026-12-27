@@ -4,11 +4,15 @@ Tenant isolation is enforced today by application queries
 (`organization_id` filters, org resolved server-side from membership).
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
-line of defence. **RLS is not yet enforcing anything in production**:
-stages 0–2, stage 3 prep and FORCE below are installed but inert
-until the
-cutover stage switches the application to the non-owner role. Do not claim otherwise
-in product copy.
+line of defence. **RLS is enforcing in production since the cutover on
+27 December 2026**: the application (backend + workers) connects as the
+non-owner `oraone_app` role (`LOGIN NOSUPERUSER NOBYPASSRLS`, password set
+out-of-band, held only in the server root `.env.production` as
+`APP_DB_PASSWORD`), migrations stay on the owner role, and
+`backend/scripts/rls_cutover_check.py` passed against production plus a
+rehearsal restore of the pre-cutover backup (88 tables ENABLE+FORCE with
+policies, unstamped session reads zero tenant rows, wrong-tenant session
+reads/updates zero rows). Product copy may now say RLS is enforced.
 
 ## Audit findings (19 December 2026)
 
@@ -169,7 +173,7 @@ policy in their own migration (`ENABLE` + `FORCE`, `TO PUBLIC`, direct
 `TENANT_TABLES`, which the classification tests check:
 `booking_requests` (migration `0085_booking_requests`, 88 ORM tables).
 
-## Stage 3 — cutover (not done; deployment gate)
+## Stage 3 — cutover (done in production 27 December 2026)
 
 In order, each step verified before the next:
 
@@ -255,10 +259,15 @@ In order, each step verified before the next:
    tenant pin itself, and the Twilio call status callback stamps
    service context after signature verification. Test fixtures that seed or assert directly stamp
    service context, and org-dependency overrides stamp the tenant pin,
-   mirroring production. Still to do in production: set the password
-   out-of-band, switch `DATABASE_URL`, run the `ORPHAN_REPORT_SQL`
-   dry run before the 0088 upgrade, and only then update product copy
-   to say RLS is enforced. Verify the switch (and rehearse it against a
+   mirroring production. Done in production 27 December 2026: password set
+   out-of-band (`APP_DB_PASSWORD` in the server root `.env.production`),
+   `DATABASE_URL` switched to `oraone_app` for backend + workers (host
+   override first, then encoded in `docker-compose.prod.yml`),
+   `rls_cutover_check.py` passed on a rehearsal restore of the pre-cutover
+   backup and then against production, and tenant isolation proven with
+   unstamped/correct-tenant/wrong-tenant counts (writes rolled back).
+   Rollback remains: switch `DATABASE_URL` back to the owner role and
+   restart backend + workers. Verify the switch (and rehearse it against a
    restored backup first) with the read-only, fail-closed
    `backend/scripts/rls_cutover_check.py`: it refuses unless the
    connection is `oraone_app` with `NOSUPERUSER NOBYPASSRLS`, every
@@ -279,9 +288,8 @@ LEVEL SECURITY` was set on every policy table, so a non-superuser
    `backend/tests/test_rls_live_pg.py` (CI, real PostgreSQL: FORCE on
    - `TO PUBLIC` for every policy, and a scratch table owned by a
      fresh non-superuser role returning zero rows unstamped, only the
-     pinned tenant stamped, wrong-tenant insert rejected). Still to do
-     at cutover: update product/security copy to say RLS is enforced --
-     not before the role switch actually happens.
+     pinned tenant stamped, wrong-tenant insert rejected). Product/security copy was updated to say RLS is enforced only after the
+     27 December 2026 role switch was verified in production.
 
 ## Rollback
 

@@ -12,11 +12,12 @@ endpoints get an `OrgContext` object holding the verified `user_id`,
 query by `OrgContext.organization_id`.
 
 This module stamps `app.org_id` / `app.user_id` on the session (via
-``app.database.rls``, fail-closed and re-stamped after every commit) so
-the PostgreSQL RLS policies from migration ``0078_rls_stage01`` can read
-them once the app connects as the non-owner ``oraone_app`` role.
-Application-level tenant scoping remains mandatory until that cutover is
-deployed and verified — see ``docs/security/ROW-LEVEL-SECURITY.md``.
+``app.database.rls``, fail-closed and re-stamped after every commit) for
+the PostgreSQL RLS policies: since the 27 December 2026 cutover the app
+connects as the non-owner ``oraone_app`` role and the database enforces
+tenant isolation as a second line of defence. Application-level tenant
+scoping remains mandatory as the first line — see
+``docs/security/ROW-LEVEL-SECURITY.md``.
 """
 
 from __future__ import annotations

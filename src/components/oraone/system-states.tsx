@@ -13,7 +13,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import "./system-states.css";
 
 /**
@@ -130,37 +130,6 @@ export function ServerErrorState({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-export function OfflineState() {
-  const [stillOffline, setStillOffline] = useState(false);
-  return (
-    <StateShell>
-      <StateCard
-        icon={<WifiOff aria-hidden="true" />}
-        tone="warn"
-        title="You&rsquo;re offline"
-        role="alert"
-        actions={
-          <button
-            type="button"
-            className="ora-state__btn"
-            onClick={() => {
-              if (navigator.onLine) window.location.reload();
-              else setStillOffline(true);
-            }}
-          >
-            Retry connection
-          </button>
-        }
-        note={
-          stillOffline ? "Still no connection. Check Wi-Fi or mobile data, then retry." : undefined
-        }
-      >
-        Check your internet connection and try again to open OraOne.
-      </StateCard>
-    </StateShell>
-  );
-}
-
 /**
  * Maintenance surface. No return time is shown: a time is only ever added
  * when operations has confirmed one, never as a placeholder.
@@ -224,29 +193,6 @@ export function EmptyState({
   );
 }
 
-export function SuccessState({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <StateShell>
-      <StateCard
-        icon={<CheckCircle2 aria-hidden="true" />}
-        title={title}
-        role="status"
-        actions={action}
-      >
-        {children}
-      </StateCard>
-    </StateShell>
-  );
-}
-
 export function FeedbackBanner({
   kind,
   children,
@@ -275,15 +221,6 @@ export function FeedbackBanner({
         </button>
       ) : null}
     </div>
-  );
-}
-
-export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
-  return (
-    <p className="ora-field-error" id={id} role="alert">
-      <CircleAlert aria-hidden="true" />
-      {children}
-    </p>
   );
 }
 
