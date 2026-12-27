@@ -12,6 +12,7 @@ import uuid
 from urllib.parse import parse_qs, urlparse
 
 import httpx
+from provider_stream_fakes import sync_client_factory
 import pytest
 
 from app.api.integrations import routes as integrations_routes
@@ -90,8 +91,9 @@ def test_authorization_code_is_exchanged_for_tokens_and_the_account_is_named(
             payload={"user": {"emailAddress": "owner@example.test"}},
         )
 
-    monkeypatch.setattr(oauth_service.httpx, "post", token_endpoint)
-    monkeypatch.setattr(oauth_service.httpx, "get", userinfo)
+    monkeypatch.setattr(
+        httpx, "Client", sync_client_factory(post=token_endpoint, get=userinfo)
+    )
 
     result = oauth_service.complete_connect("google_drive", code="auth-code-1")
 
@@ -152,7 +154,7 @@ def test_token_endpoint_failure_is_an_oauth_error_and_no_connection_is_made(
             return _TokenResponse(status_code=500)
         return _TokenResponse(payload={"token_type": "bearer"})
 
-    monkeypatch.setattr(oauth_service.httpx, "post", token_endpoint)
+    monkeypatch.setattr(httpx, "Client", sync_client_factory(post=token_endpoint))
 
     with pytest.raises(oauth_service.OAuthError, match=message):
         oauth_service.complete_connect("google_drive", code="auth-code-1")
@@ -162,18 +164,19 @@ def test_token_endpoint_failure_is_an_oauth_error_and_no_connection_is_made(
 def test_account_lookup_outage_still_connects_but_leaves_the_account_unnamed(
     monkeypatch, google_configured
 ):
-    monkeypatch.setattr(
-        oauth_service.httpx,
-        "post",
-        lambda url, data=None, auth=None, timeout=None: _TokenResponse(
-            payload={"access_token": "scenario-access-token"}
-        ),
-    )
-
     def unavailable(url, headers=None, timeout=None):
         raise httpx.ReadTimeout("scenario timeout")
 
-    monkeypatch.setattr(oauth_service.httpx, "get", unavailable)
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        sync_client_factory(
+            post=lambda url, data=None, auth=None, timeout=None: _TokenResponse(
+                payload={"access_token": "scenario-access-token"}
+            ),
+            get=unavailable,
+        ),
+    )
 
     result = oauth_service.complete_connect("google_drive", code="auth-code-1")
 

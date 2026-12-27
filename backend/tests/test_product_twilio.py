@@ -8,6 +8,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -116,7 +117,7 @@ def posted(monkeypatch):
         calls.append({"url": url, "data": data, "auth": auth})
         return _Resp(201)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     return calls
 
 
@@ -189,7 +190,7 @@ async def test_provider_refusal_is_reported_as_failure(monkeypatch):
     async def refuse(self, url, data=None, auth=None, **_):
         return _Resp(400)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", refuse)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(refuse))
     parsed = adapters.TwilioMessagingAdapter().parse(
         form=WHATSAPP_FORM, json=None, headers={}, params={}
     )
@@ -209,7 +210,7 @@ async def test_network_error_is_reported_as_failure_not_raised(monkeypatch):
     async def unreachable(self, url, data=None, auth=None, **_):
         raise httpx.ConnectError("boom")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", unreachable)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(unreachable))
     parsed = adapters.TwilioMessagingAdapter().parse(
         form=WHATSAPP_FORM, json=None, headers={}, params={}
     )

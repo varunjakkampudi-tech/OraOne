@@ -8,6 +8,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -160,7 +161,7 @@ async def test_send_posts_text_reply_with_bearer_token(monkeypatch):
         sent.update(url=url, headers=headers, json=json)
         return _FakeResponse(200)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     parsed = adapters.MetaWhatsAppAdapter().parse(
         form={}, json=_inbound(), headers={}, params={}
     )
@@ -188,7 +189,7 @@ async def test_send_reports_failure_without_raising(monkeypatch):
     async def fake_post(self, url, headers=None, json=None, **_):
         return _FakeResponse(401)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     parsed = adapters.MetaWhatsAppAdapter().parse(
         form={}, json=_inbound(), headers={}, params={}
     )
@@ -211,7 +212,7 @@ async def test_send_without_access_token_does_nothing(monkeypatch):
     async def must_not_post(self, *a, **k):
         raise AssertionError("no request should be made without a token")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", must_not_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(must_not_post))
     parsed = adapters.MetaWhatsAppAdapter().parse(
         form={}, json=_inbound(), headers={}, params={}
     )

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import httpx
+from provider_stream_fakes import sync_client_factory
 import pytest
 
-from app.providers import embeddings
 from app.providers.embeddings import (
     EmbeddingError,
     HashingEmbeddings,
@@ -34,7 +34,7 @@ def test_openrouter_embeddings_return_vectors_in_input_order(monkeypatch):
             ]
         )
 
-    monkeypatch.setattr(embeddings.httpx, "post", fake_post)
+    monkeypatch.setattr(httpx, "Client", sync_client_factory(post=fake_post))
     provider = OpenRouterEmbeddings("sk-or-test", dim=dim)
     vectors = provider.embed(["first", "second"])
 
@@ -47,9 +47,11 @@ def test_openrouter_embeddings_return_vectors_in_input_order(monkeypatch):
 
 def test_openrouter_embeddings_reject_wrong_dimension(monkeypatch):
     monkeypatch.setattr(
-        embeddings.httpx,
-        "post",
-        lambda *a, **k: _response([{"index": 0, "embedding": [0.1, 0.2]}]),
+        httpx,
+        "Client",
+        sync_client_factory(
+            post=lambda *a, **k: _response([{"index": 0, "embedding": [0.1, 0.2]}])
+        ),
     )
     provider = OpenRouterEmbeddings("sk-or-test", dim=3)
     with pytest.raises(EmbeddingError, match="unexpected embedding shape"):
@@ -58,9 +60,9 @@ def test_openrouter_embeddings_reject_wrong_dimension(monkeypatch):
 
 def test_openrouter_embeddings_wrap_http_failures(monkeypatch):
     monkeypatch.setattr(
-        embeddings.httpx,
-        "post",
-        lambda *a, **k: _response([], status=500),
+        httpx,
+        "Client",
+        sync_client_factory(post=lambda *a, **k: _response([], status=500)),
     )
     provider = OpenRouterEmbeddings("sk-or-test", dim=3)
     with pytest.raises(EmbeddingError, match="request failed"):

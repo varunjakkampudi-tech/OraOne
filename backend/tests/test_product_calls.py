@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 from fastapi import HTTPException
 import pytest
 from fastapi import FastAPI
@@ -461,7 +462,7 @@ def test_place_call_sends_the_attempt_url_and_status_callback_to_twilio(
         seen.update(url=url, data=data, auth=auth)
         return _Resp()
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     attempt = _attempt()
     sid = asyncio.run(svc.place_call(attempt, to_number="+14155550123"))
 
@@ -492,7 +493,7 @@ def test_twilio_reply_without_a_call_id_is_a_dial_error(
     async def fake_post(self, *a, **k):
         return _Resp()
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
     with pytest.raises(DialError) as exc:
         asyncio.run(svc.place_call(_attempt(), to_number="+14155550123"))
     assert exc.value.status_code == 502

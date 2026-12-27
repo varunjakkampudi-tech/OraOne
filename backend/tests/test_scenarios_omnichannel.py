@@ -15,6 +15,7 @@ import uuid
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -142,7 +143,7 @@ def pipeline(monkeypatch, channels):
 
     monkeypatch.setattr(omni_routes, "_resolve_binding", resolve)
     monkeypatch.setattr(omnichannel_service, "handle_inbound", handle)
-    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(post))
 
     app = FastAPI()
     app.include_router(omni_routes.router)

@@ -26,6 +26,7 @@ from urllib.parse import urlencode
 import httpx
 
 from app.connectors.base import ConnectResult, OAuthError
+from app.services.egress_guard import JSON_MAX_BYTES, provider_request_capped_sync
 
 log = logging.getLogger("app.oauth")
 
@@ -175,7 +176,10 @@ def _post_token(cfg: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
         body["client_id"] = client_id
         body["client_secret"] = client_secret
     try:
-        r = httpx.post(cfg["token_url"], data=body, auth=auth, timeout=30)
+        r = provider_request_capped_sync(
+            "POST", cfg["token_url"],
+            max_bytes=JSON_MAX_BYTES, data=body, auth=auth, timeout=30,
+        )
         r.raise_for_status()
         payload = r.json()
     except (httpx.HTTPError, ValueError) as e:
@@ -249,8 +253,11 @@ def _fetch_account(cfg: dict[str, Any], access_token: Optional[str]) -> Optional
     if not url or not access_token:
         return None
     try:
-        r = httpx.get(
-            url, headers={"Authorization": f"Bearer {access_token}"}, timeout=15
+        r = provider_request_capped_sync(
+            "GET", url,
+            max_bytes=JSON_MAX_BYTES,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=15,
         )
         if r.status_code == 200:
             data = r.json()
@@ -260,6 +267,6 @@ def _fetch_account(cfg: dict[str, Any], access_token: Optional[str]) -> Optional
             if isinstance(user, dict):
                 return user.get("emailAddress") or user.get("displayName")
             return data.get("email") or data.get("name")
-    except httpx.HTTPError:
+    except (httpx.HTTPError, ValueError):
         pass
     return None

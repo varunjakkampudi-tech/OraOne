@@ -34,6 +34,7 @@ from app.database.models.call_campaign import (
 from app.database.models.lead import Lead
 from app.services import contact_policy_service
 from app.services.channels.config import get_channels_config
+from app.services.egress_guard import JSON_MAX_BYTES, provider_request_capped
 from app.services.outreach_policy import ContactState, Decision, check_outbound
 
 log = logging.getLogger("app.calls.campaign")
@@ -478,8 +479,10 @@ async def fetch_call_status(call_sid: str) -> Optional[str]:
     url = f"{TWILIO_API_BASE}/Accounts/{cfg.twilio_account_sid}/Calls/{call_sid}.json"
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-            resp = await client.get(
-                url, auth=(cfg.twilio_account_sid, cfg.twilio_auth_token)
+            resp = await provider_request_capped(
+                client, "GET", url,
+                max_bytes=JSON_MAX_BYTES,
+                auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
             )
     except httpx.HTTPError as e:
         raise CallLookupError(f"Could not reach Twilio ({type(e).__name__}).") from e
@@ -689,8 +692,11 @@ async def place_call(attempt: CallAttempt, *, to_number: str) -> str:
     }
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-            resp = await client.post(
-                url, data=data, auth=(cfg.twilio_account_sid, cfg.twilio_auth_token)
+            resp = await provider_request_capped(
+                client, "POST", url,
+                max_bytes=JSON_MAX_BYTES,
+                data=data,
+                auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
             )
     except httpx.HTTPError as e:
         raise DialError(502, f"Could not reach Twilio ({type(e).__name__}).") from e

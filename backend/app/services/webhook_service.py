@@ -38,7 +38,7 @@ from app.database.models.webhook import (
 )
 from app.services.egress_guard import (
     UnsafeDestinationError,
-    pinned_request,
+    pinned_request_capped,
     resolve_public_target,
 )
 
@@ -47,6 +47,8 @@ logger = logging.getLogger("oraone.webhooks")
 _MAX_ATTEMPTS = 3
 _RETRY_BACKOFF = (0.0, 1.5, 4.0)  # seconds before each attempt
 _TIMEOUT = 10.0
+# Only the status code is used; never buffer a receiver's whole response.
+_MAX_RESPONSE_BYTES = 64 * 1024
 _AUTO_DISABLE_AFTER = 15  # consecutive failures before auto-disable
 
 
@@ -285,8 +287,13 @@ async def _deliver_once(
         async with httpx.AsyncClient(
             timeout=_TIMEOUT, follow_redirects=False
         ) as client:
-            resp = await pinned_request(
-                client, "POST", target, content=body, headers=headers
+            resp = await pinned_request_capped(
+                client,
+                "POST",
+                target,
+                max_bytes=_MAX_RESPONSE_BYTES,
+                content=body,
+                headers=headers,
             )
         ok = 200 <= resp.status_code < 300
         return ok, resp.status_code, None if ok else f"HTTP {resp.status_code}"

@@ -21,6 +21,8 @@ from typing import Optional
 import httpx
 from fastapi import HTTPException, status
 
+from app.services.egress_guard import JSON_MAX_BYTES, provider_request_capped
+
 log = logging.getLogger("app.turnstile")
 
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
@@ -57,8 +59,10 @@ async def _siteverify(secret: str, token: str) -> dict:
     async with httpx.AsyncClient(
         timeout=_TIMEOUT_SECONDS, transport=_TRANSPORT
     ) as client:
-        response = await client.post(
-            SITEVERIFY_URL, data={"secret": secret, "response": token}
+        response = await provider_request_capped(
+            client, "POST", SITEVERIFY_URL,
+            max_bytes=JSON_MAX_BYTES,
+            data={"secret": secret, "response": token},
         )
         response.raise_for_status()
         body = response.json()

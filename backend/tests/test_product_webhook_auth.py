@@ -16,6 +16,7 @@ import uuid
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -137,7 +138,7 @@ def env(monkeypatch):
 
     monkeypatch.setattr(omni_routes, "_resolve_binding", fake_resolve)
     monkeypatch.setattr(omnichannel_service, "handle_inbound", fake_handle)
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
 
     app = FastAPI()
     app.include_router(omni_routes.router)
@@ -510,7 +511,7 @@ async def test_twilio_failure_log_has_status_but_not_the_response_body(
     async def rejected(self, *a, **k):
         return _Resp(400, text="Invalid To number +15551234567")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", rejected)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(rejected))
     parsed = adapters.ParsedInbound(
         channel="sms",
         provider="twilio",
@@ -554,7 +555,7 @@ async def test_telegram_transport_error_log_does_not_leak_the_bot_token(
     async def unreachable(self, url, **kwargs):
         raise httpx.ConnectError(f"failed for {url}")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", unreachable)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(unreachable))
     parsed = adapters.ParsedInbound(
         channel="telegram", provider="telegram", text="hi", reply_to="555"
     )

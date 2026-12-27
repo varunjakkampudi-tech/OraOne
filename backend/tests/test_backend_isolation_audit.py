@@ -686,7 +686,10 @@ async def test_crawler_redirect_strips_credentials_cross_origin(
 
     calls = []
 
-    async def fake_pinned(client, method, target, follow_redirects=False, **kwargs):
+    async def fake_pinned(
+        client, method, target, *, max_bytes, follow_redirects=False, **kwargs
+    ):
+        assert max_bytes == safety.MAX_BYTES
         calls.append((target.url, kwargs))
         if len(calls) == 1:
             return SimpleNamespace(
@@ -703,7 +706,7 @@ async def test_crawler_redirect_strips_credentials_cross_origin(
         )
 
     monkeypatch.setattr(safety, "_pin_public_target", fake_pin)
-    monkeypatch.setattr(safety, "pinned_request", fake_pinned)
+    monkeypatch.setattr(safety, "pinned_request_capped", fake_pinned)
 
     client = SimpleNamespace(
         headers={

@@ -299,7 +299,7 @@ def _capture_delivery(monkeypatch):
         async def post(self, *_args, **_kwargs):
             return SimpleNamespace(status_code=200)
 
-    async def fake_pinned(_client, _method, _target, *, content, headers):
+    async def fake_pinned(_client, _method, _target, *, max_bytes, content, headers):
         captured.update(headers)
         return SimpleNamespace(status_code=200)
 
@@ -307,7 +307,7 @@ def _capture_delivery(monkeypatch):
     monkeypatch.setattr(
         webhook_service, "resolve_public_target", lambda url, **_: SimpleNamespace()
     )
-    monkeypatch.setattr(webhook_service, "pinned_request", fake_pinned)
+    monkeypatch.setattr(webhook_service, "pinned_request_capped", fake_pinned)
     return captured
 
 
@@ -481,9 +481,23 @@ async def test_telegram_send_decrypts_stored_token(monkeypatch):
         async def __aexit__(self, *_args):
             return False
 
-        async def post(self, url, **_kwargs):
+        def stream(self, method, url, **_kwargs):
             sent.append(url)
-            return SimpleNamespace(status_code=200)
+
+            class _Stream:
+                async def __aenter__(self):
+                    async def aiter_bytes():
+                        yield b""
+
+                    return SimpleNamespace(
+                        status_code=200, headers={}, encoding="utf-8",
+                        aiter_bytes=aiter_bytes,
+                    )
+
+                async def __aexit__(self, *_args):
+                    return False
+
+            return _Stream()
 
     monkeypatch.setattr(adapters.httpx, "AsyncClient", FakeClient)
     config = channels_service.store_telegram_bot_token({}, FAKE_BOT_TOKEN)

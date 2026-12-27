@@ -12,6 +12,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+from provider_stream_fakes import stream_of
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -133,7 +134,7 @@ def harness(monkeypatch):
 
     monkeypatch.setattr(omni_routes, "_resolve_binding", fake_resolve)
     monkeypatch.setattr(omnichannel_service, "handle_inbound", fake_handle)
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(fake_post))
 
     app = FastAPI()
     app.include_router(omni_routes.router)
@@ -255,7 +256,7 @@ async def test_reply_is_refused_when_the_customer_address_is_missing(monkeypatch
     async def must_not_post(self, *a, **k):
         raise AssertionError("no request without a recipient")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", must_not_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(must_not_post))
     parsed = adapters.ParsedInbound(
         channel="whatsapp", provider="meta", text="hi", to_address="1000001"
     )
@@ -276,7 +277,7 @@ async def test_reply_is_refused_when_no_phone_number_id_is_known(monkeypatch):
     async def must_not_post(self, *a, **k):
         raise AssertionError("no request without a sending number")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", must_not_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(must_not_post))
     parsed = adapters.ParsedInbound(
         channel="whatsapp", provider="meta", text="hi", reply_to="447700900123"
     )
@@ -296,7 +297,7 @@ async def test_empty_reply_is_never_posted(monkeypatch):
     async def must_not_post(self, *a, **k):
         raise AssertionError("empty replies are not sent")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", must_not_post)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(must_not_post))
     parsed = adapters.ParsedInbound(
         channel="whatsapp", provider="meta", text="hi", reply_to="447700900123"
     )
@@ -318,7 +319,7 @@ async def test_redirect_style_status_is_treated_as_a_failed_send(monkeypatch):
     async def redirect(self, *a, **k):
         return _Resp(302)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", redirect)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(redirect))
     parsed = adapters.ParsedInbound(
         channel="whatsapp", provider="meta", text="hi", reply_to="447700900123"
     )
@@ -340,7 +341,7 @@ async def test_transport_error_is_reported_without_raising(monkeypatch):
     async def unreachable(self, *a, **k):
         raise httpx.ConnectError("no route to host")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", unreachable)
+    monkeypatch.setattr(httpx.AsyncClient, "stream", stream_of(unreachable))
     parsed = adapters.ParsedInbound(
         channel="whatsapp", provider="meta", text="hi", reply_to="447700900123"
     )
