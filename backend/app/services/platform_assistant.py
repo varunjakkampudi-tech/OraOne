@@ -505,12 +505,20 @@ REPORT_PERIODS = {
 
 
 def _report_csv(sections: list[dict[str, Any]]) -> str:
+    def cell(value: Any) -> str:
+        # Missing metrics arrive as None and must export as an empty cell,
+        # not the literal text "None". Commas and line breaks are flattened
+        # so a cell can never add a column or a row.
+        if value is None:
+            return ""
+        return " ".join(str(value).splitlines()).replace(",", " ")
+
     lines = ["section,metric,value"]
     for sec in sections:
-        title = str(sec.get("title", "")).replace(",", " ")
+        title = cell(sec.get("title", ""))
         for m in sec.get("metrics", []):
-            label = str(m.get("label", "")).replace(",", " ")
-            value = str(m.get("value", "")).replace(",", " ")
+            label = cell(m.get("label", ""))
+            value = cell(m.get("value", ""))
             lines.append(f"{title},{label},{value}")
     return "\n".join(lines)
 

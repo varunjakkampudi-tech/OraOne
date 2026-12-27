@@ -6,10 +6,11 @@ handled. It is for the person who runs the server and the platform administrator
 The full list of settings, with defaults, is in
 [CONFIGURATION](../operations/CONFIGURATION.md).
 
-This describes the code at commit `e6f8237` on branch `feat/product1-launch`. The configuration
-console and its registry are in that commit. Being committed does not mean they run in production.
+This describes the configuration console and its registry as they are in this
+repository. Being committed does not by itself prove what runs on the production
+host; verify the deployed commit before relying on a behaviour described here.
 
-## Three places where settings live
+## Four places where settings live
 
 | Where                                                                                                   | What is stored there                                                                                  | How it changes                                          | Takes effect                                                                      |
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -152,7 +153,7 @@ outside the console. See [CONFIGURATION](../operations/CONFIGURATION.md), sectio
 ## Production secrets
 
 - **Secrets are kept on the server or in a secret store, not in the repository.** The
-  repository ignores `.env`, `.env.*` and `backend/.env`. Only the `.example` templates are
+  repository ignores `.env`, `.env.*`, `backend/.env` and `backend/.env.*`. Only the `.example` templates are
   tracked. Both Docker build contexts exclude these files, so they are not copied into images.
 - **Use the server's secret store.** Keep the environment files readable only by the
   deployment user, or use a managed secret store that writes them at deploy time. Do not
@@ -174,18 +175,22 @@ outside the console. See [CONFIGURATION](../operations/CONFIGURATION.md), sectio
 
 ## Who can change what
 
-| Change                                                                     | Who                            | Where                                                                                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Console-managed settings, per environment                                  | A `super_admin` platform user  | `/admin/config`, or `PUT /api/admin/config/{name}`                                                                                                 |
-| Environment-only settings, for example database and signing keys           | The person who runs the server | Environment file or secret store, then `up -d`                                                                                                     |
-| Feature flags and product status                                           | A platform administrator       | `PATCH /api/super-admin/feature-flags/{key}` and `PATCH /api/super-admin/products/{key}`. The administration pages do not yet offer these controls |
-| Customer settings (assistants, widgets, channels, integrations, workflows) | The customer                   | Studio                                                                                                                                             |
+| Change                                                                     | Who                            | Where                                                                                                                                                    |
+| -------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Console-managed settings, per environment                                  | A `super_admin` platform user  | `/admin/config`, or `PUT /api/admin/config/{name}`                                                                                                       |
+| Environment-only settings, for example database and signing keys           | The person who runs the server | Environment file or secret store, then `up -d`                                                                                                           |
+| Feature flags and product status                                           | A platform administrator       | The feature-flags administration page (calls `PATCH /api/super-admin/feature-flags/{key}` with confirmation) and `PATCH /api/super-admin/products/{key}` |
+| Customer settings (assistants, widgets, channels, integrations, workflows) | The customer                   | Studio                                                                                                                                                   |
 
 ## Other administration pages
 
-The other administration pages in this build are previews. Their footer reads
-"Frontend preview · No privileged access", and their editing controls are disabled.
-They do not change production. Use the API or the server for those changes.
+Most administration panels are live for verified platform admins (overview, users,
+organizations, audit, usage, billing, security, infrastructure, monitoring, errors,
+products, entitlements, feature flags, analytics, logs, beta and the support inbox);
+the AI-provider and platform-settings panels point to this configuration console.
+A signed-out or unverified visitor sees only a locked preview ("Frontend preview ·
+No privileged access") with no privileged data; verified admins see live data where
+an API exists, and pages without one say so.
 
 ## Checks after any change
 

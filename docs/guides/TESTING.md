@@ -92,7 +92,7 @@ CI's backend job enforces three gates, all configured in `backend/pyproject.toml
 app/middleware app/connectors app/emails` must stay error-free, with
   `warn_unused_ignores` on so stale `# type: ignore` comments fail the build.
   `mypy app` currently reports only the known errors in
-  `app/services/authorization.py`, where an optional session/organization can
+  `app/services/authorization/`, where an optional session/organization can
   reach DB-backed policies; once those are fixed the gate becomes `mypy app`.
   Do not silence errors (new ignores, per-module overrides) to widen the gate.
 - **Coverage ratchet.** The full backend suite runs with

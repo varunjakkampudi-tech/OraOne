@@ -26,7 +26,7 @@ This repository does not currently publish a supported-version matrix. Report ag
 - Webhook destinations are validated at configuration and delivery time; redirects are disabled.
 - Backend provider credentials remain server-side.
 - Caddy is the intended public edge; internal services should not be directly published.
-- Local MinIO, PostgreSQL, Redis, and JWT credentials are development-only unless separately secured.
+- Local PostgreSQL, Redis, upload-volume, and JWT credentials are development-only unless separately secured.
 
 ## Data handling
 

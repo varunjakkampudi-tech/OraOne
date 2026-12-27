@@ -114,8 +114,10 @@ def test_single_registered_pip_audit_exception() -> None:
     assert "CVE-2026-25990" not in ci
     register = (REPO / "docs" / "security" / "RISK_EXCEPTIONS.md").read_text()
     assert "CVE-2026-137940" in register
-    # Recorded honestly as pending, not as an approved exception.
-    assert "Pending — owner decision required" in register
+    # Owner approval recorded 2026-12-27 with expiry; not a fix claim.
+    assert "Approved by repository owner on 2026-12-27" in register
+    assert "Re-evaluate by 2027-01-24" in register
+    assert "Pending — owner decision required" not in register
 
 
 def test_risk_register_reconciled_with_advisory() -> None:
@@ -125,10 +127,10 @@ def test_risk_register_reconciled_with_advisory() -> None:
     assert "13.1.0" in register
     assert "not on PyPI" in register
     assert "Unknown (advisory severity not recorded" not in register
-    # A concrete re-evaluation date, and still honestly pending.
+    # A concrete re-evaluation date; owner approval recorded 2026-12-27.
     assert "2027-01-24" in register
-    assert "Pending — owner decision required" in register
-    # The docs index must not call a pending item accepted.
+    assert "Approved by repository owner on 2026-12-27" in register
+    assert "Pending — owner decision required" not in register
     index = (REPO / "docs" / "README.md").read_text()
     assert "Accepted risk exceptions" not in index
 

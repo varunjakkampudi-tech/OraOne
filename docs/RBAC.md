@@ -16,7 +16,10 @@ checks, and arbitrary JWT claims cannot assign or elevate platform roles.
 The initial platform administrator is promoted only through the operator CLI;
 it does not create credentials or hardcode a password:
 
+Run from the `backend` folder (the script is `backend/scripts/bootstrap_platform_admin.py`):
+
 ```powershell
+cd backend
 $env:PLATFORM_BOOTSTRAP_APPROVED_SUBJECT = '<verified-auth-subject>'
 $env:PLATFORM_BOOTSTRAP_CONFIRM = 'PROMOTE_TO_SUPER_ADMIN'
 python scripts/bootstrap_platform_admin.py --auth-subject '<verified-auth-subject>'

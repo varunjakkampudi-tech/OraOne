@@ -96,7 +96,7 @@ CHEAPER_MODEL = {
 
 
 def _price_for_model(model: Optional[str]) -> float:
-    if not model:
+    if not model or not model.strip():
         return DEFAULT_MODEL_PRICE_PER_MTOK
     key = model.strip()
     if key in MODEL_PRICE_PER_MTOK:

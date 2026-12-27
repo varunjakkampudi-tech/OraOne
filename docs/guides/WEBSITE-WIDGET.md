@@ -1,7 +1,7 @@
 # Add OraOne to your website
 
 Each assistant can be connected to a website as a chat widget. You choose one of
-three ways to install it. All three use the same public widget API.
+four ways to install it. All four use the same public widget API.
 
 ## Before you start
 
@@ -21,7 +21,11 @@ The widget stays hidden until it is published. Pausing it hides it again.
 Paste this line before the closing `</body>` tag:
 
 ```html
-<script src="https://YOUR-DOMAIN/widget.js" data-widget-id="YOUR_PUBLIC_KEY" async></script>
+<script
+  src="https://YOUR-DOMAIN/widget.js"
+  data-widget-id="YOUR_PUBLIC_KEY"
+  async
+></script>
 ```
 
 Optional attributes:
@@ -39,13 +43,19 @@ chat from your own button, to send a message from your code, or to pass
 non-secret details about the visitor.
 
 ```html
-<script src="https://YOUR-DOMAIN/widget.js" data-widget-id="YOUR_PUBLIC_KEY" async></script>
+<script
+  src="https://YOUR-DOMAIN/widget.js"
+  data-widget-id="YOUR_PUBLIC_KEY"
+  async
+></script>
 <script>
   window.addEventListener("load", function () {
     window.OraOne.identify({ plan: "pro" }); // optional, never put secrets here
-    document.querySelector("#help-button").addEventListener("click", function () {
-      window.OraOne.open();
-    });
+    document
+      .querySelector("#help-button")
+      .addEventListener("click", function () {
+        window.OraOne.open();
+      });
   });
 </script>
 ```

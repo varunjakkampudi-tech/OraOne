@@ -24,7 +24,7 @@ session for the caller.
 with the seeded accounts. It returns `404` unless **both** `ENVIRONMENT=development`
 and `ALLOW_DEV_PASSWORD_LOGIN=true`. It is refused in staging and production.
 
-Seed the local accounts with `python scripts/seed_dev_users.py` (development only).
+Seed the local accounts from the `backend` folder with `python scripts/seed_dev_users.py` (development only).
 
 ## Identity and tenancy
 

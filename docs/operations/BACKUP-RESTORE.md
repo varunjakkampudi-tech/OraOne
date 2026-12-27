@@ -34,7 +34,7 @@ its volume, so a container restart does not lose it.
 
 ## Configuration (server only)
 
-Set in `/opt/oraone/.env.production` (see `.env.production.example`):
+Set in `/srv/apps/oraone/app/.env.production` (see `.env.production.example`):
 
 ```text
 ORAONE_BACKUP_DIR=/var/backups/oraone
@@ -42,7 +42,7 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
 ```
 
 - Backup directory: an **absolute** path outside the live copy
-  (`ORAONE_HOME`, default `/opt/oraone`), mode 700, on storage with room for
+  (`ORAONE_HOME`, default `/srv/apps/oraone/app`), mode 700, on storage with room for
   the retention below. The script enforces this (symlinks are resolved
   before the check), creates the directory mode 700 when missing, and
   refuses a pre-existing group/other-accessible directory it does not own
@@ -72,7 +72,7 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
   ```text
   ORAONE_BACKUP_DIR=/var/backups/oraone
   ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
-  30 2 * * *  /opt/oraone/scripts/backup.sh >> /var/log/oraone-backup.log 2>&1
+  30 2 * * *  /srv/apps/oraone/app/scripts/backup.sh >> /var/log/oraone-backup.log 2>&1
   ```
 
   Set the variables in the cron/systemd environment itself — do not source

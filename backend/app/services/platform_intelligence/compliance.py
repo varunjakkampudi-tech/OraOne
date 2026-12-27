@@ -156,14 +156,24 @@ async def compliance(session: AsyncSession) -> dict[str, Any]:
 
 
 def _framework_readiness(controls: list[dict[str, Any]], required: list[str]) -> int:
-    relevant = [c for c in controls if c["control"] in required]
-    if not relevant:
+    required_names = list(dict.fromkeys(required))
+    if not required_names:
         return 0
+    status_by_control: dict[str, Any] = {}
+    for control in controls:
+        status_by_control.setdefault(control["control"], control["status"])
+    # Required controls missing from the list score zero rather than being
+    # dropped from the denominator, so readiness cannot read as complete
+    # while controls are absent.
     weight = sum(
-        1.0 if c["status"] == "pass" else 0.5 if c["status"] == "partial" else 0.0
-        for c in relevant
+        1.0
+        if status_by_control.get(name) == "pass"
+        else 0.5
+        if status_by_control.get(name) == "partial"
+        else 0.0
+        for name in required_names
     )
-    return round(weight / len(relevant) * 100)
+    return round(weight / len(required_names) * 100)
 
 
 # --------------------------------------------------------------------------- #

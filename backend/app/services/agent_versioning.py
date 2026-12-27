@@ -192,7 +192,10 @@ def _line_diff(old: Optional[str], new: Optional[str]) -> dict[str, Any]:
     added = removed = 0
     hunks: list[dict[str, str]] = []
     for line in unified:
-        if line.startswith("+++") or line.startswith("---"):
+        # Only the two file headers are skipped. Prompt lines that merely
+        # start with +++ or --- (a Markdown rule, a bullet) are content
+        # and must stay in the diff with their added/removed counts.
+        if line in ("--- previous", "+++ selected"):
             continue
         if line.startswith("@@"):
             hunks.append({"type": "hunk", "text": line})

@@ -75,7 +75,7 @@ only — generate each with `python3 -c "import secrets; print(secrets.token_hex
 
 The deploy script copies both files from the live copy into every new release and
 refuses to deploy if either is missing, so they are written once at provisioning and
-edited in place in `/opt/oraone` afterwards.
+edited in place in `/srv/apps/oraone/app` afterwards.
 
 Set these in production (see [CONFIGURATION](CONFIGURATION.md) sections 1 to 5):
 
@@ -306,8 +306,8 @@ Production deploys are manual and gated, end to end:
      `ORAONE_SKIP_PREDEPLOY_BACKUP=1` in the live `.env.production`, a deliberate
      temporary override that leaves a schema migration with no restore point.
      Remove the override immediately after such a deploy,
-   - swaps the staged copy into `/opt/oraone` (the old live copy becomes
-     `/opt/oraone-prev`, replacing any earlier one), records the SHA in
+   - swaps the staged copy into `/srv/apps/oraone/app` (the old live copy becomes
+     `/srv/apps/oraone/app-prev`, replacing any earlier one), records the SHA in
      `.image-tag`, and starts the stack with `IMAGE_TAG=<sha>` (images
      `oraone-backend:<sha>`, `oraone-frontend:<sha>`; the `migrate` service runs
      `alembic upgrade head` before the API/workers start),
@@ -341,10 +341,10 @@ from an unverified network path:
    deploys nothing; re-check step 1 instead of weakening the check.
 
 **Host provisioning is a prerequisite, not part of the deploy.**
-`scripts/deploy-remote.sh` refuses to run unless `/opt/oraone` already exists
+`scripts/deploy-remote.sh` refuses to run unless `/srv/apps/oraone/app` already exists
 with both `.env.production` and `backend/.env.production` in place, so the
 automated path cannot bootstrap a fresh server. Provision first: install
-Docker with Compose, create `/opt/oraone` writable by the deploy user (who must
+Docker with Compose, create `/srv/apps/oraone/app` writable by the deploy user (who must
 also be able to run Docker), place a checkout and the two env files there
 (Step 1), configure the backup directory and passphrase file
 ([BACKUP-RESTORE](BACKUP-RESTORE.md)), and bring the stack up once with
@@ -354,22 +354,22 @@ There is no exact manual equivalent of the automated deploy. Checking out the
 release on the host, running the pre-deploy backup, then the Step 3 command
 and writing the SHA to `.image-tag` reaches a running stack, but it skips the
 exact-SHA CI gate, the archive checksum, the staged copy with env files copied
-in, and the `/opt/oraone-prev` swap — so it leaves no one-command rollback
+in, and the `/srv/apps/oraone/app-prev` swap — so it leaves no one-command rollback
 copy, and a failure mid-build can leave the live directory half-updated. Use
 it only for first provisioning or when the workflow itself is unavailable.
 
 ## Rollback
 
 `scripts/deploy-remote.sh rollback` (also run automatically when readiness fails)
-swaps `/opt/oraone-prev` back into place and restarts it with its recorded
+swaps `/srv/apps/oraone/app-prev` back into place and restarts it with its recorded
 `.image-tag`. It first tries the **previous release's exact images** without
 building; if those images are missing from the host it falls back to rebuilding
 from the previous copy's source, which can resolve different base images or
 dependencies than the original release and needs network access. The failed
-copy is kept at `/opt/oraone-failed` for inspection (replacing any earlier
+copy is kept at `/srv/apps/oraone/app-failed` for inspection (replacing any earlier
 failed copy).
 
-Rollback is **one-shot**: it moves `/opt/oraone-prev` into place, so afterwards
+Rollback is **one-shot**: it moves `/srv/apps/oraone/app-prev` into place, so afterwards
 there is no previous copy and a second rollback fails; each deploy likewise
 keeps only one previous generation. Recovery is also driven by the **new**
 release's code — the workflow runs the checked-out (new) `deploy-remote.sh`
@@ -379,7 +379,7 @@ its own rollback. Keep host shell access available as the fallback.
 
 **Rollback restarts previous code only. It does not downgrade the database schema.**
 Whether that is safe depends on the release's migrations — see the plan below.
-Never delete the previous SHA's images or `/opt/oraone-prev` until the new release
+Never delete the previous SHA's images or `/srv/apps/oraone/app-prev` until the new release
 has been healthy long enough that rollback is no longer plausible.
 
 ## Migration rollback plan

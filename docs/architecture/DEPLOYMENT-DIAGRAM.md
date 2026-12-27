@@ -16,29 +16,29 @@ reaches the server. The server's IP address is deliberately not written in this 
 
 ## 1. Host layout
 
-| Item                  | Value                                                                                                                                                                                | Source                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Host                  | Production server (provider and region kept out of this public repository)                                                                                                           | Owner                                                        |
-| Operating system      | Ubuntu 26.04                                                                                                                                                                         | Owner                                                        |
-| Application directory | `/opt/oraone` (live copy, Compose runs here)                                                                                                                                         | Repo (`scripts/deploy-remote.sh`)                            |
-| Staged release        | `/opt/oraone-new` (extracted from the uploaded archive)                                                                                                                              | Repo (`scripts/deploy-remote.sh`)                            |
-| Previous release      | `/opt/oraone-prev` (kept for rollback)                                                                                                                                               | Repo (`scripts/deploy-remote.sh`)                            |
-| Failed release        | `/opt/oraone-failed` (kept for inspection after rollback)                                                                                                                            | Repo (`scripts/deploy-remote.sh`)                            |
-| Upload archive        | `/tmp/oraone-release.tar.gz`, deleted after extraction                                                                                                                               | Repo (`scripts/deploy-remote.sh`)                            |
-| Secrets               | `/opt/oraone/.env` (Compose) and `/opt/oraone/backend/.env` (backend, workers, migrate). Copied into each new release with mode 600. The deploy refuses to run if either is missing. | Repo (`scripts/deploy-remote.sh`, `docker-compose.prod.yml`) |
-| Container runtime     | Docker Compose, `docker-compose.prod.yml`                                                                                                                                            | Repo                                                         |
-| Public ports          | 80 and 443 on the `proxy` container only                                                                                                                                             | Repo (`docker-compose.prod.yml`)                             |
-| Internal ports        | `backend` 8000, `frontend` 8080, `postgres` 5432, `redis` 6379, reachable only on the Compose network                                                                                | Repo                                                         |
+| Item                  | Value                                                                                                                                                                                                  | Source                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Host                  | Production server (provider and region kept out of this public repository)                                                                                                                             | Owner                                                        |
+| Operating system      | Ubuntu 26.04                                                                                                                                                                                           | Owner                                                        |
+| Application directory | `/srv/apps/oraone/app` (live copy, Compose runs here)                                                                                                                                                  | Repo (`scripts/deploy-remote.sh`)                            |
+| Staged release        | `/srv/apps/oraone/app-new` (extracted from the uploaded archive)                                                                                                                                       | Repo (`scripts/deploy-remote.sh`)                            |
+| Previous release      | `/srv/apps/oraone/app-prev` (kept for rollback)                                                                                                                                                        | Repo (`scripts/deploy-remote.sh`)                            |
+| Failed release        | `/srv/apps/oraone/app-failed` (kept for inspection after rollback)                                                                                                                                     | Repo (`scripts/deploy-remote.sh`)                            |
+| Upload archive        | `/tmp/oraone-release.tar.gz`, deleted after extraction                                                                                                                                                 | Repo (`scripts/deploy-remote.sh`)                            |
+| Secrets               | `/srv/apps/oraone/app/.env` (Compose) and `/srv/apps/oraone/app/backend/.env` (backend, workers, migrate). Copied into each new release with mode 600. The deploy refuses to run if either is missing. | Repo (`scripts/deploy-remote.sh`, `docker-compose.prod.yml`) |
+| Container runtime     | Docker Compose, `docker-compose.prod.yml`                                                                                                                                                              | Repo                                                         |
+| Public ports          | 80 and 443 on the `proxy` container only                                                                                                                                                               | Repo (`docker-compose.prod.yml`)                             |
+| Internal ports        | `backend` 8000, `frontend` 8080, `postgres` 5432, `redis` 6379, reachable only on the Compose network                                                                                                  | Repo                                                         |
 
 ```mermaid
 flowchart TB
   subgraph VPS["Production server (Ubuntu)"]
     FW["Host firewall: allow 22, 80, 443 (owner-stated)"]
     subgraph Dirs["Directory layout"]
-      LIVE["/opt/oraone: live release, .env files"]
-      NEW["/opt/oraone-new: staged release"]
-      PREV["/opt/oraone-prev: previous release"]
-      FAIL["/opt/oraone-failed: rolled-back release"]
+      LIVE["/srv/apps/oraone/app: live release, .env files"]
+      NEW["/srv/apps/oraone/app-new: staged release"]
+      PREV["/srv/apps/oraone/app-prev: previous release"]
+      FAIL["/srv/apps/oraone/app-failed: rolled-back release"]
     end
     subgraph Compose["docker compose -f docker-compose.prod.yml"]
       PX["proxy (Caddy): 80 and 443"]
@@ -116,18 +116,18 @@ owner-stated.
 
 The deploy is manual. Only the `deploy.yml` workflow can ship, and only from `main`.
 
-| Step              | What happens                                                                                                                                                                                                                                                                                                   | Source                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 1. Trigger        | An operator runs **Deploy production** from the Actions tab (`workflow_dispatch`).                                                                                                                                                                                                                             | Repo (`.github/workflows/deploy.yml`)                   |
-| 2. Gate           | The job runs only for `refs/heads/main`, and uses the `production` environment. Approval rules on that environment are set in GitHub settings.                                                                                                                                                                 | Repo (`deploy.yml`); approval rules not verifiable here |
-| 3. Secrets        | Environment secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. The job checks they exist and never echoes them.                                                                                                                                                                     | Repo (`deploy.yml`)                                     |
-| 4. Host key       | The pinned `DEPLOY_KNOWN_HOSTS` secret is installed as `known_hosts`; a missing, empty or invalid pin fails the deploy closed. No `ssh-keyscan` trust-on-first-use.                                                                                                                                            | Repo (`deploy.yml`)                                     |
-| 5. Archive        | `git archive HEAD` to a tar.gz on the runner. The archive is the committed tree, not the working copy.                                                                                                                                                                                                         | Repo (`deploy.yml`)                                     |
-| 6. Upload         | `scp` to `/tmp/oraone-release.tar.gz` on the host, with `StrictHostKeyChecking=yes`.                                                                                                                                                                                                                           | Repo (`deploy.yml`)                                     |
-| 7. Swap and start | `ssh ... bash -s -- deploy < scripts/deploy-remote.sh`. The script extracts to `/opt/oraone-new`, copies both `.env` files with mode 600, moves the live copy to `/opt/oraone-prev`, moves the new copy to `/opt/oraone`, then runs `docker compose --env-file .env -f docker-compose.prod.yml up -d --build`. | Repo (`deploy.yml`, `scripts/deploy-remote.sh`)         |
-| 8. Readiness      | The runner polls `https://oraone.in/api/health/ready` for up to 120 seconds, 5 seconds between tries. The health endpoint is `backend/app/api/health.py`.                                                                                                                                                      | Repo (`deploy.yml`, `health.py`)                        |
-| 9. Rollback       | If readiness fails, the runner runs `deploy-remote.sh rollback`. The live copy moves to `/opt/oraone-failed`, the previous copy moves back to `/opt/oraone`, and Compose rebuilds it. If a step fails after the swap, the script's error trap does the same.                                                   | Repo (`deploy.yml`, `scripts/deploy-remote.sh`)         |
-| 10. Cleanup       | The runner deletes its key and known_hosts files, even on failure.                                                                                                                                                                                                                                             | Repo (`deploy.yml`)                                     |
+| Step              | What happens                                                                                                                                                                                                                                                                                                                              | Source                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1. Trigger        | An operator runs **Deploy production** from the Actions tab (`workflow_dispatch`).                                                                                                                                                                                                                                                        | Repo (`.github/workflows/deploy.yml`)                   |
+| 2. Gate           | The job runs only for `refs/heads/main`, and uses the `production` environment. Approval rules on that environment are set in GitHub settings.                                                                                                                                                                                            | Repo (`deploy.yml`); approval rules not verifiable here |
+| 3. Secrets        | Environment secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. The job checks they exist and never echoes them.                                                                                                                                                                                                | Repo (`deploy.yml`)                                     |
+| 4. Host key       | The pinned `DEPLOY_KNOWN_HOSTS` secret is installed as `known_hosts`; a missing, empty or invalid pin fails the deploy closed. No `ssh-keyscan` trust-on-first-use.                                                                                                                                                                       | Repo (`deploy.yml`)                                     |
+| 5. Archive        | `git archive HEAD` to a tar.gz on the runner. The archive is the committed tree, not the working copy.                                                                                                                                                                                                                                    | Repo (`deploy.yml`)                                     |
+| 6. Upload         | `scp` to `/tmp/oraone-release.tar.gz` on the host, with `StrictHostKeyChecking=yes`.                                                                                                                                                                                                                                                      | Repo (`deploy.yml`)                                     |
+| 7. Swap and start | `ssh ... bash -s -- deploy < scripts/deploy-remote.sh`. The script extracts to `/srv/apps/oraone/app-new`, copies both `.env` files with mode 600, moves the live copy to `/srv/apps/oraone/app-prev`, moves the new copy to `/srv/apps/oraone/app`, then runs `docker compose --env-file .env -f docker-compose.prod.yml up -d --build`. | Repo (`deploy.yml`, `scripts/deploy-remote.sh`)         |
+| 8. Readiness      | The runner polls `https://oraone.in/api/health/ready` for up to 120 seconds, 5 seconds between tries. The health endpoint is `backend/app/api/health.py`.                                                                                                                                                                                 | Repo (`deploy.yml`, `health.py`)                        |
+| 9. Rollback       | If readiness fails, the runner runs `deploy-remote.sh rollback`. The live copy moves to `/srv/apps/oraone/app-failed`, the previous copy moves back to `/srv/apps/oraone/app`, and Compose rebuilds it. If a step fails after the swap, the script's error trap does the same.                                                            | Repo (`deploy.yml`, `scripts/deploy-remote.sh`)         |
+| 10. Cleanup       | The runner deletes its key and known_hosts files, even on failure.                                                                                                                                                                                                                                                                        | Repo (`deploy.yml`)                                     |
 
 CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`. It lints, type-checks,
 tests and builds the web app, runs the Playwright browser tests at 390 and 1280 px, and tests the
@@ -148,7 +148,7 @@ sequenceDiagram
   GH->>GH: Install pinned known_hosts and git archive HEAD
   GH->>H: scp release archive to /tmp
   GH->>H: ssh bash -s deploy (scripts/deploy-remote.sh)
-  H->>H: extract to /opt/oraone-new, copy .env files
+  H->>H: extract to /srv/apps/oraone/app-new, copy .env files
   H->>H: move live to oraone-prev, new to oraone
   H->>C: docker compose up -d --build
   C-->>H: migrate exits 0, backend and workers start
@@ -170,12 +170,12 @@ flowchart LR
     DEP["deploy.yml: manual, main only"]
   end
   DEP --> ARCH["git archive HEAD"]
-  ARCH --> HOST["VPS: /opt/oraone-new"]
-  HOST --> SWAP["swap into /opt/oraone"]
+  ARCH --> HOST["VPS: /srv/apps/oraone/app-new"]
+  HOST --> SWAP["swap into /srv/apps/oraone/app"]
   SWAP --> UP["docker compose up -d --build"]
   UP --> CHK{"readiness passes in 120 s?"}
   CHK -- yes --> DONE["release live"]
-  CHK -- no --> RB["rollback to /opt/oraone-prev"]
+  CHK -- no --> RB["rollback to /srv/apps/oraone/app-prev"]
 ```
 
 ## 6. Items that differ from other docs
@@ -186,8 +186,9 @@ flowchart LR
 - `docker-compose.prod.yml` says to run with `--env-file .env.production`. `deploy-remote.sh` passes
   `--env-file .env`. Use the second form for the live copy, and make sure the file exists.
 - The owner notes that SMTP is not configured on the server (archived `blocker.txt` item 1), and that backups
-  are not configured (`docs/HOSTINGER-DEPLOYMENT.md` section 1). Sign-in codes depend on SMTP.
-  Without it, no code is sent, and the sign-in request returns HTTP 503.
+  are not configured (`docs/HOSTINGER-DEPLOYMENT.md` section 1). Sign-in codes are sent
+  through Resend when configured, with SMTP as the fallback; with neither, no code is
+  sent and the sign-in request returns HTTP 503.
 
 ## 7. Not verified in this review
 

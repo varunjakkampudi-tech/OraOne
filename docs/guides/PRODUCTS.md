@@ -279,8 +279,9 @@ once the channels that feed it are working.
   provider/mail setup); until then the reply is stored in OraOne and reported as not configured,
   never as sent. **Instagram replies are not delivered** — no Instagram address is stored for the
   conversation.
-- Studio labels the Omnichannel inbox as "planned" in its overview. The inbox page exists
-  and works for the conversations it holds.
+- The Studio overview labels the Omnichannel inbox "Available today"
+  (`src/lib/studio-os.ts`); that means the screen exists, not that every channel
+  behind it is connected.
 
 ### How it is tested
 
@@ -363,8 +364,9 @@ enabled binding, which Studio or the channel API can set.
 ### What it does
 
 - **Contact and newsletter endpoints** (`/api/contact` and `/api/newsletter`) store a submission
-  and a sign-up. This review found the endpoints, but did not find the public contact page
-  calling them. Check that page before you rely on it.
+  and a sign-up. The public forms call them through `src/lib/api/contact.ts`
+  (`submitContact` / `subscribeNewsletter`); the stored submission is the record
+  whether or not a mail provider is configured.
 - **Consent and do-not-contact rules** apply to outbound calls, workflow messages and campaigns.
   The rules are:
   - consent must be given before a lead is contacted. Campaigns never use the reply exception,
@@ -451,7 +453,7 @@ supported by the API.
 
 - Customers cannot publish their own listings. The catalogue is maintained in code.
 - Listings cannot be edited from Studio.
-- The Studio overview labels the Marketplace "planned", although the page works.
+- The Studio overview labels the Marketplace "Available today" (`src/lib/studio-os.ts`).
 
 ### How it is tested
 
@@ -607,7 +609,7 @@ Workflows that use an unknown event name are refused when saved.
 **Status in this code: Partly available.** The campaign engine, its consent rules and its Twilio
 integration are written. A campaign needs an enabled AI Voice binding for the calling number, which
 can be set in Studio or through the channel API (see [AI Voice agent](#2-ai-voice-agent)). Live calls
-have not been tested. Studio labels Calls as "planned".
+have not been tested. The Studio overview labels Calls "Available today" (the screen exists; live calling still needs the provider setup above).
 
 ### What it does
 
@@ -649,7 +651,7 @@ Every outbound call is subject to the same consent rules as marketing (see
   again. There is no timer. A call still marked as in progress after 30 minutes is checked with
   Twilio the next time the queue moves.
 - No call recording, transcripts, or scheduled call windows beyond the quiet-hours rule.
-- Studio labels Calls as "planned" in its overview, although the page works.
+- The Studio overview labels Calls "Available today" (`src/lib/studio-os.ts`); that is a screen status, not a live-calling claim.
 
 ### How it is tested
 
