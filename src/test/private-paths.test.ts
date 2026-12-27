@@ -43,20 +43,12 @@ describe("workspace destination highlighting", () => {
 
   it("highlights a section on itself and its nested pages", () => {
     expect(isWorkspaceDestinationActive("/app/inbox", "/app/inbox")).toBe(true);
-    expect(isWorkspaceDestinationActive("/app/inbox/", "/app/inbox")).toBe(
-      true,
-    );
-    expect(isWorkspaceDestinationActive("/app/inbox/123", "/app/inbox")).toBe(
-      true,
-    );
+    expect(isWorkspaceDestinationActive("/app/inbox/", "/app/inbox")).toBe(true);
+    expect(isWorkspaceDestinationActive("/app/inbox/123", "/app/inbox")).toBe(true);
   });
 
   it("does not highlight a section for a lookalike prefix", () => {
-    expect(isWorkspaceDestinationActive("/app/inboxes", "/app/inbox")).toBe(
-      false,
-    );
-    expect(
-      isWorkspaceDestinationActive("/app/inbox-archive", "/app/inbox"),
-    ).toBe(false);
+    expect(isWorkspaceDestinationActive("/app/inboxes", "/app/inbox")).toBe(false);
+    expect(isWorkspaceDestinationActive("/app/inbox-archive", "/app/inbox")).toBe(false);
   });
 });

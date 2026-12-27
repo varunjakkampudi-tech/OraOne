@@ -2,19 +2,13 @@ import { describe, expect, it } from "vitest";
 import { constantStatus, isChannelPageKey } from "@/lib/studio-os";
 
 describe("channel setup page key", () => {
-  it.each(["website-chat", "whatsapp", "instagram", "voice"])(
-    "accepts %s",
-    (key) => {
-      expect(isChannelPageKey(key)).toBe(true);
-    },
-  );
+  it.each(["website-chat", "whatsapp", "instagram", "voice"])("accepts %s", (key) => {
+    expect(isChannelPageKey(key)).toBe(true);
+  });
 
-  it.each(["", "chat", "website", "WhatsApp", "sms", "website-chat/extra"])(
-    "rejects %s",
-    (key) => {
-      expect(isChannelPageKey(key)).toBe(false);
-    },
-  );
+  it.each(["", "chat", "website", "WhatsApp", "sms", "website-chat/extra"])("rejects %s", (key) => {
+    expect(isChannelPageKey(key)).toBe(false);
+  });
 });
 
 describe("roadmap area status inside the studio", () => {
