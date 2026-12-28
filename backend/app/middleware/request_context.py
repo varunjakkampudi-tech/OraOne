@@ -10,7 +10,10 @@ stack. For each request it:
   structlog line emitted while the request runs (see ``add_request_context``);
 * emits one ``request.completed`` access line with status and duration;
 * on a 5xx response or an unhandled exception, records a scrubbed ``error_events``
-  row through ``app.services.error_events.record_failure``.
+  row through ``app.services.error_events.record_failure``;
+* counts every response into the persisted hourly request buckets
+  (``app.services.request_buckets``) that power the platform-wide
+  Super Admin error rate.
 
 Route templates are used instead of raw paths, so bot tokens and share links
 never reach a log line.
@@ -143,8 +146,8 @@ class RequestContextMiddleware:
 
             status = response_state["status"] or 500
             duration_ms = int((time.perf_counter() - started_at) * 1000)
-            # In-process request counters power the Super Admin error-rate
-            # target (<0.5% 5xx). Per worker, reset on restart — the
+            # In-process request counters are the console's fallback
+            # error-rate source. Per worker, reset on restart — the
             # console labels that scope instead of implying history.
             try:
                 from app.services import metrics
@@ -153,6 +156,12 @@ class RequestContextMiddleware:
                 metrics.observe("http_request_duration_ms", duration_ms)
             except Exception:  # noqa: BLE001 — metrics never fail a request
                 pass
+            # Persisted hourly buckets: batched, fail-open (note_request
+            # never raises), so the console error rate is platform-wide
+            # and survives restarts.
+            from app.services.request_buckets import note_request
+
+            await note_request(status)
             access_logger.info(
                 "request.completed",
                 request_id=request_id,

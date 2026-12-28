@@ -450,11 +450,14 @@ async def list_security_events(
 # - channel_inbound_receipts: provider redelivery windows are hours to a
 #   few days; 90 days of dedupe memory is far beyond any retry schedule.
 # - api_request_logs: dashboards read at most the trailing weeks.
+# - request_hourly_buckets: the console reads at most 7 days; 90 days
+#   keeps a quarter of error-rate history for trend checks.
 ERROR_EVENT_RETENTION_DAYS = 30
 OUTBOX_COMPLETED_RETENTION_DAYS = 30
 OUTBOX_FAILED_RETENTION_DAYS = 90
 INBOUND_RECEIPT_RETENTION_DAYS = 90
 API_REQUEST_LOG_RETENTION_DAYS = 90
+REQUEST_BUCKET_RETENTION_DAYS = 90
 
 
 async def _delete_count(session: AsyncSession, statement: Any) -> int:
@@ -502,6 +505,7 @@ async def prune_retention(
 
     from app.database.models.channel_inbound_receipt import ChannelInboundReceipt
     from app.database.models.error_event import ErrorEvent
+    from app.database.models.operations import RequestHourlyBucket
     from app.database.models.webhook import OutboxStatus, WebhookOutbox
 
     moment = now or _utcnow()
@@ -543,6 +547,12 @@ async def prune_retention(
             session,
             delete(ApiRequestLog).where(
                 ApiRequestLog.created_at < cutoff(API_REQUEST_LOG_RETENTION_DAYS)
+            ),
+        ),
+        "request_hourly_buckets": await _delete_count(
+            session,
+            delete(RequestHourlyBucket).where(
+                RequestHourlyBucket.bucket_start < cutoff(REQUEST_BUCKET_RETENTION_DAYS)
             ),
         ),
     }

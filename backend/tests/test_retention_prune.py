@@ -37,7 +37,7 @@ def _sql(stmt) -> str:
 
 
 async def test_prune_retention_deletes_only_expired_operational_rows():
-    session = _DeleteSession(rowcounts=[1, 2, 3, 4, 5])
+    session = _DeleteSession(rowcounts=[1, 2, 3, 4, 5, 6])
     now = datetime(2026, 12, 28, tzinfo=timezone.utc)
 
     removed = await ops_service.prune_retention(session, now=now)
@@ -48,6 +48,7 @@ async def test_prune_retention_deletes_only_expired_operational_rows():
         "webhook_outbox_failed": 3,
         "channel_inbound_receipts": 4,
         "api_request_logs": 5,
+        "request_hourly_buckets": 6,
     }
     # One commit for the whole pass: a failed pass deletes nothing.
     assert session.commits == 1
@@ -61,6 +62,8 @@ async def test_prune_retention_deletes_only_expired_operational_rows():
     assert "'failed'" in sql[2] and "2026-09-29" in sql[2]
     assert "channel_inbound_receipts" in sql[3] and "2026-09-29" in sql[3]
     assert "api_request_logs" in sql[4] and "2026-09-29" in sql[4]
+    # Hourly request buckets: kept 90 days by bucket_start.
+    assert "request_hourly_buckets" in sql[5] and "2026-09-29" in sql[5]
     # Undelivered work is never pruned, however old.
     joined = " ".join(sql)
     assert "'pending'" not in joined
@@ -73,3 +76,4 @@ def test_retention_windows_are_past_every_reader():
     assert ops_service.OUTBOX_FAILED_RETENTION_DAYS == 90
     assert ops_service.INBOUND_RECEIPT_RETENTION_DAYS == 90
     assert ops_service.API_REQUEST_LOG_RETENTION_DAYS == 90
+    assert ops_service.REQUEST_BUCKET_RETENTION_DAYS == 90

@@ -59,6 +59,16 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/billing", "get_billing"),
     ({"GET"}, "/api/super-admin/usage", "get_usage"),
     ({"GET"}, "/api/super-admin/security", "get_security"),
+    (
+        {"POST"},
+        "/api/super-admin/security/events/{event_id}/acknowledge",
+        "post_security_event_acknowledge",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/security/events/{event_id}/resolve",
+        "post_security_event_resolve",
+    ),
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
     ({"GET"}, "/api/super-admin/console-health", "get_console_health"),

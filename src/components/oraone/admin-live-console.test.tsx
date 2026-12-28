@@ -32,14 +32,28 @@ const emptyWindow = {
   cost_note: "Stored cost is a floor, not total provider spend.",
 };
 
+const neverSeenWorker = {
+  status: "never_seen",
+  note: "No worker heartbeat has been recorded yet.",
+  heartbeat_interval_seconds: 30,
+  stale_after_seconds: 90,
+  alive_count: 0,
+  stale_count: 0,
+  last_seen_at: null,
+  last_seen_age_seconds: null,
+  workers: [],
+};
+
 const snapshot: AdminConsoleHealth = {
   generated_at: "2026-12-28T03:15:00Z",
   health: {
     database: { status: "operational", latency_ms: 1.2 },
+    worker: neverSeenWorker,
     host: { cpu: null, ram: null, disk: null, source: "unavailable" },
   },
   requests: {
-    scope: "this worker process since it started; resets on restart",
+    source: "persisted_hourly_buckets",
+    scope: "all workers, persisted hourly buckets (UTC)",
     requests_observed: 0,
     by_status_class: {},
     server_errors_observed: 0,
@@ -47,6 +61,27 @@ const snapshot: AdminConsoleHealth = {
     error_rate_target_pct: 0.5,
     within_target: null,
     avg_duration_ms: null,
+    persisted: {
+      available: true,
+      scope: "all workers, persisted hourly buckets (UTC)",
+      note: "Trailing hourly buckets.",
+      last_24h: {
+        total_requests: 0,
+        server_errors: 0,
+        bucket_count: 0,
+        latest_bucket_start: null,
+        error_rate_pct: null,
+        within_target: null,
+      },
+      last_7d: {
+        total_requests: 0,
+        server_errors: 0,
+        bucket_count: 0,
+        latest_bucket_start: null,
+        error_rate_pct: null,
+        within_target: null,
+      },
+    },
   },
   errors: {
     last_1h: 0,
@@ -56,7 +91,12 @@ const snapshot: AdminConsoleHealth = {
     source: "error_events (scrubbed 5xx records)",
   },
   ai: { last_24h: emptyWindow, last_7d: emptyWindow, last_30d: emptyWindow },
-  automation: { workflows_by_status: [], runs_24h_by_status: [], runs_7d: 0 },
+  automation: {
+    workflows_by_status: [],
+    runs_24h_by_status: [],
+    runs_7d: 0,
+    worker: neverSeenWorker,
+  },
   security: { events_24h: 0, events_7d_by_severity: [] },
   support: { submissions_7d_by_type: [], note: "No ticket status yet." },
   billing: { invoices_by_status: [], note: "Free beta: billing is off." },
@@ -93,6 +133,42 @@ describe("console-health panels show honest empty states", () => {
     expect(screen.getByText(/No server errors were recorded/)).toBeInTheDocument();
   });
 
+  it("monitoring prefers the persisted all-worker error rate when buckets hold data", async () => {
+    vi.mocked(getAdminConsoleHealth).mockResolvedValue({
+      ...snapshot,
+      requests: {
+        ...snapshot.requests,
+        requests_observed: 2000,
+        server_errors_observed: 1,
+        error_rate_pct: 0.05,
+        within_target: true,
+        persisted: {
+          ...snapshot.requests.persisted,
+          last_24h: {
+            total_requests: 2000,
+            server_errors: 1,
+            bucket_count: 24,
+            latest_bucket_start: "2026-12-28T03:00:00Z",
+            error_rate_pct: 0.05,
+            within_target: true,
+          },
+          last_7d: {
+            total_requests: 10000,
+            server_errors: 20,
+            bucket_count: 168,
+            latest_bucket_start: "2026-12-28T03:00:00Z",
+            error_rate_pct: 0.2,
+            within_target: true,
+          },
+        },
+      },
+    });
+    render(<AdminLiveConsoleMonitoring />);
+    expect(await screen.findByText("Error rate (24h, all workers)")).toBeInTheDocument();
+    expect(screen.getByText("0.05%")).toBeInTheDocument();
+    expect(screen.getByText(/Last 7 days: 0\.2%/)).toBeInTheDocument();
+  });
+
   it("AI usage shows stored-cost absence instead of inventing spend", async () => {
     render(<AdminLiveAiUsage />);
     expect((await screen.findAllByText("Not stored")).length).toBe(3);
@@ -102,6 +178,11 @@ describe("console-health panels show honest empty states", () => {
   it("automation and backups report empty/unknown plainly", async () => {
     const { unmount } = render(<AdminLiveAutomation />);
     expect(await screen.findByText("No workflows exist yet.")).toBeInTheDocument();
+    // No heartbeat is shown as never seen, never as operational/alive.
+    expect(screen.getByText("Never seen")).toBeInTheDocument();
+    expect(screen.getAllByText(/No worker heartbeat has been recorded yet/).length).toBeGreaterThan(
+      0,
+    );
     unmount();
     render(<AdminLiveBackups />);
     expect(await screen.findByText("not configured")).toBeInTheDocument();

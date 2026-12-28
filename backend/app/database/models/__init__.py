@@ -132,7 +132,10 @@ from app.database.models.operations import (
     BackupRecordKind,
     BackupRecordStatus,
     BackupStatusRecord,
+    RequestHourlyBucket,
+    WorkerHeartbeat,
     SecurityEvent,
+    SecurityEventStatus,
     SecuritySeverity,
     SecurityEventType,
     FeatureFlag,
@@ -297,6 +300,7 @@ __all__ = [
     "ResourceFollow",
     # R10 — Security & Operations
     "SecurityEvent",
+    "SecurityEventStatus",
     "SecuritySeverity",
     "SecurityEventType",
     "FeatureFlag",
@@ -305,6 +309,8 @@ __all__ = [
     "BackupRecordKind",
     "BackupRecordStatus",
     "BackupStatusRecord",
+    "RequestHourlyBucket",
+    "WorkerHeartbeat",
     # Leads (CRM)
     "Lead",
     "CallCampaign",

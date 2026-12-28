@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,16 +12,72 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.operations import (
     DeploymentRecord,
     SecurityEvent,
+    SecurityEventStatus,
     SecuritySeverity,
 )
 from app.database.models.organization import Organization
 from app.services.platform_admin.common import _host_metrics, log
+from app.services.worker_heartbeat import worker_status_summary
 
 
 # --------------------------------------------------------------------------- #
 # Security                                                                     #
 # --------------------------------------------------------------------------- #
-async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
+class SecurityEventNotFound(LookupError):
+    """No security event with that id (HTTP 404 at the route)."""
+
+
+class SecurityEventTransitionError(ValueError):
+    """The requested triage move is not allowed from the current state.
+
+    Carries the current status so the route can answer 409 with the
+    honest state instead of pretending the move happened.
+    """
+
+    def __init__(self, current_status: str, action: str) -> None:
+        self.current_status = current_status
+        self.action = action
+        super().__init__(f"Cannot {action} a security event that is {current_status}.")
+
+
+def security_event_dict(event: SecurityEvent) -> dict[str, Any]:
+    """Console view of one event, including its triage state."""
+    return {
+        "id": str(event.id),
+        "severity": event.severity,
+        "event_type": event.event_type,
+        "title": event.title,
+        "ip_address": event.ip_address,
+        "created_at": event.created_at.isoformat() if event.created_at else None,
+        "status": event.status,
+        "acknowledged_at": (
+            event.acknowledged_at.isoformat() if event.acknowledged_at else None
+        ),
+        "acknowledged_by_user_id": (
+            str(event.acknowledged_by_user_id)
+            if event.acknowledged_by_user_id
+            else None
+        ),
+        "resolved_at": event.resolved_at.isoformat() if event.resolved_at else None,
+        "resolved_by_user_id": (
+            str(event.resolved_by_user_id) if event.resolved_by_user_id else None
+        ),
+        "resolution_note": event.resolution_note,
+    }
+
+
+async def security(
+    session: AsyncSession,
+    limit: int = 50,
+    status_filter: Optional[str] = None,
+) -> dict[str, Any]:
+    """Security events by severity/type/triage status, plus the recent list.
+
+    ``status_filter`` (open / acknowledged / resolved) narrows only the
+    recent list; the counts always describe every recorded event, and
+    ``by_status`` reports all three states (zero included) so the
+    console filter never hides an empty state.
+    """
     by_sev = (
         await session.execute(
             select(SecurityEvent.severity, func.count(SecurityEvent.id)).group_by(
@@ -35,23 +93,36 @@ async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
             .limit(12)
         )
     ).all()
-    recent = (
+    by_status_rows = (
         await session.execute(
-            select(
-                SecurityEvent.id,
-                SecurityEvent.severity,
-                SecurityEvent.event_type,
-                SecurityEvent.title,
-                SecurityEvent.ip_address,
-                SecurityEvent.created_at,
-                Organization.name,
+            select(SecurityEvent.status, func.count(SecurityEvent.id)).group_by(
+                SecurityEvent.status
             )
-            .outerjoin(Organization, Organization.id == SecurityEvent.organization_id)
-            .order_by(SecurityEvent.created_at.desc())
-            .limit(min(limit, 200))
         )
     ).all()
+    recent_query = (
+        select(
+            SecurityEvent.id,
+            SecurityEvent.severity,
+            SecurityEvent.event_type,
+            SecurityEvent.title,
+            SecurityEvent.ip_address,
+            SecurityEvent.created_at,
+            Organization.name,
+            SecurityEvent.status,
+            SecurityEvent.acknowledged_at,
+            SecurityEvent.resolved_at,
+            SecurityEvent.resolution_note,
+        )
+        .outerjoin(Organization, Organization.id == SecurityEvent.organization_id)
+        .order_by(SecurityEvent.created_at.desc())
+        .limit(min(limit, 200))
+    )
+    if status_filter is not None:
+        recent_query = recent_query.where(SecurityEvent.status == status_filter)
+    recent = (await session.execute(recent_query)).all()
     sev_counts = {s[0]: int(s[1]) for s in by_sev}
+    status_counts = {row[0]: int(row[1]) for row in by_status_rows}
     critical = sev_counts.get(SecuritySeverity.CRITICAL, 0) + sev_counts.get(
         SecuritySeverity.HIGH, 0
     )
@@ -63,6 +134,11 @@ async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
         "security_score": score,
         "by_severity": [{"severity": s[0], "count": int(s[1])} for s in by_sev],
         "by_type": [{"type": t[0], "count": int(t[1])} for t in by_type],
+        "by_status": [
+            {"status": status, "count": status_counts.get(status, 0)}
+            for status in SecurityEventStatus.ALL
+        ],
+        "status_filter": status_filter,
         "recent": [
             {
                 "id": str(r[0]),
@@ -72,10 +148,104 @@ async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
                 "ip_address": r[4],
                 "created_at": r[5].isoformat() if r[5] else None,
                 "organization_name": r[6],
+                "status": r[7],
+                "acknowledged_at": r[8].isoformat() if r[8] else None,
+                "resolved_at": r[9].isoformat() if r[9] else None,
+                "resolution_note": r[10],
             }
             for r in recent
         ],
     }
+
+
+async def _triage_security_event(
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    *,
+    action: str,
+    actor_user_id: uuid.UUID,
+    note: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> tuple[SecurityEvent, bool, str]:
+    """Move one event along open → acknowledged → resolved.
+
+    Returns ``(event, changed, previous_status)``. Repeating the move
+    that produced the current state is idempotent: the original actor
+    and timestamp stand and ``changed`` is False, so a retried request
+    never rewrites history. Skipping a state (resolving an open event)
+    or acting on a resolved event raises
+    :class:`SecurityEventTransitionError`. The row is locked for the
+    update so two administrators cannot race a transition.
+    """
+    event = await session.scalar(
+        select(SecurityEvent).where(SecurityEvent.id == event_id).with_for_update()
+    )
+    if event is None:
+        raise SecurityEventNotFound(str(event_id))
+    previous = event.status
+    target = (
+        SecurityEventStatus.ACKNOWLEDGED
+        if action == "acknowledge"
+        else SecurityEventStatus.RESOLVED
+    )
+    if previous == target:
+        return event, False, previous
+    allowed_from = (
+        SecurityEventStatus.OPEN
+        if action == "acknowledge"
+        else SecurityEventStatus.ACKNOWLEDGED
+    )
+    if previous != allowed_from:
+        raise SecurityEventTransitionError(previous, action)
+    moment = now or datetime.now(timezone.utc)
+    event.status = target
+    if action == "acknowledge":
+        event.acknowledged_at = moment
+        event.acknowledged_by_user_id = actor_user_id
+    else:
+        event.resolved_at = moment
+        event.resolved_by_user_id = actor_user_id
+        cleaned = (note or "").strip()
+        event.resolution_note = cleaned or None
+    await session.commit()
+    await session.refresh(event)
+    return event, True, previous
+
+
+async def acknowledge_security_event(
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    *,
+    actor_user_id: uuid.UUID,
+    now: Optional[datetime] = None,
+) -> tuple[SecurityEvent, bool, str]:
+    """Mark an open event acknowledged (idempotent when already so)."""
+    return await _triage_security_event(
+        session,
+        event_id,
+        action="acknowledge",
+        actor_user_id=actor_user_id,
+        now=now,
+    )
+
+
+async def resolve_security_event(
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    *,
+    actor_user_id: uuid.UUID,
+    note: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> tuple[SecurityEvent, bool, str]:
+    """Resolve an acknowledged event (idempotent when already resolved)."""
+    return await _triage_security_event(
+        session,
+        event_id,
+        action="resolve",
+        actor_user_id=actor_user_id,
+        note=note,
+        now=now,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -84,10 +254,13 @@ async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
 async def infrastructure(session: AsyncSession) -> dict[str, Any]:
     """Service states from real probes and configuration presence only.
 
-    Database is probed live; Redis is pinged when configured; provider
-    rows report whether credentials are configured (never their values);
-    anything this process cannot probe is ``unknown`` — it is not
-    reported operational on faith.
+    Database is probed live; Redis is pinged when configured; the
+    background worker reports from its recorded heartbeats (alive only
+    while a heartbeat is recent, ``stale`` when writes have stopped,
+    ``unknown`` before the first heartbeat); provider rows report
+    whether credentials are configured (never their values); anything
+    this process cannot probe is ``unknown`` — it is not reported
+    operational on faith.
     """
     import os
     import time
@@ -121,13 +294,31 @@ async def infrastructure(session: AsyncSession) -> dict[str, Any]:
             else "not_configured"
         )
 
-    def svc(name, category, status_, latency=None):
+    def svc(name, category, status_, latency=None, detail=None):
         return {
             "name": name,
             "category": category,
             "status": status_,
             "latency_ms": latency,
+            "detail": detail,
         }
+
+    worker = await worker_status_summary(session)
+    if worker["status"] == "alive":
+        worker_status = "operational"
+        worker_detail = (
+            f"Heartbeat {worker['last_seen_age_seconds']} seconds ago "
+            f"({worker['alive_count']} alive, {worker['stale_count']} stale)"
+        )
+    elif worker["status"] == "stale":
+        worker_status = "stale"
+        worker_detail = (
+            f"Last heartbeat {worker['last_seen_age_seconds']} seconds ago; "
+            "scheduled workflows and webhook delivery are not running"
+        )
+    else:
+        worker_status = "unknown"
+        worker_detail = "No worker heartbeat recorded yet"
 
     services = [
         svc("Backend API (this process)", "compute", "operational"),
@@ -141,7 +332,7 @@ async def infrastructure(session: AsyncSession) -> dict[str, Any]:
         ),
         svc("Telephony (Twilio)", "telephony", configured("TWILIO_ACCOUNT_SID")),
         svc("Frontend / CDN", "edge", "unknown"),
-        svc("Background workers", "compute", "unknown"),
+        svc("Background workers", "compute", worker_status, detail=worker_detail),
         svc("Backup storage", "storage", "unknown"),
     ]
     probed = [s for s in services if s["status"] in ("operational", "down")]
@@ -157,12 +348,15 @@ async def infrastructure(session: AsyncSession) -> dict[str, Any]:
             "not_configured": sum(
                 1 for s in services if s["status"] == "not_configured"
             ),
+            "stale": sum(1 for s in services if s["status"] == "stale"),
         },
         "host": _host_metrics(),
-        "note": "Operational/down come from live probes in this process; "
-        "configured means credentials are present (values never shown); "
-        "unknown means this process cannot probe it. Backup detail is on "
-        "the Backups page.",
+        "note": "Operational/down come from live probes in this process "
+        "or a recent worker heartbeat; stale means the worker heartbeat "
+        "has stopped; configured means credentials are present (values "
+        "never shown); unknown means this process cannot probe it. "
+        "Backup detail is on the Backups page.",
+        "worker": worker,
     }
 
 

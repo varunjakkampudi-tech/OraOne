@@ -6,6 +6,7 @@ from typing import (
     Any,
     Optional,
 )
+from uuid import UUID
 from fastapi import (
     APIRouter,
     Depends,
@@ -15,7 +16,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.super_admin.deps import (
     PlatformAdminContext,
@@ -70,10 +71,100 @@ async def get_usage(
 
 @router.get("/security")
 async def get_security(
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(open|acknowledged|resolved)$",
+        description="Narrow the recent list to one triage state.",
+    ),
     admin: PlatformAdminContext = Depends(get_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    return await svc.security(db)
+    return await svc.security(db, status_filter=status_filter)
+
+
+class SecurityEventResolveIn(BaseModel):
+    """Optional operator note stored with the resolution."""
+
+    note: Optional[str] = Field(default=None, max_length=1000)
+
+
+async def _triage_security_event(
+    event_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext,
+    db: AsyncSession,
+    *,
+    action: str,
+    note: Optional[str] = None,
+) -> dict[str, Any]:
+    """Shared acknowledge/resolve handler: state machine + audit.
+
+    The platform-admin dependency has already verified the role and
+    stamped the RLS service context. Invalid transitions answer 409
+    with the current state; repeating the current state's move is an
+    idempotent 200 with ``changed: false`` and the original actor and
+    timestamp preserved. Every accepted call is audit-logged.
+    """
+    try:
+        if action == "acknowledge":
+            event, changed, previous = await svc.acknowledge_security_event(
+                db, event_id, actor_user_id=admin.user_id
+            )
+        else:
+            event, changed, previous = await svc.resolve_security_event(
+                db, event_id, actor_user_id=admin.user_id, note=note
+            )
+    except svc.SecurityEventNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Security event not found.",
+        ) from None
+    except svc.SecurityEventTransitionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+        ) from None
+    result = svc.security_event_dict(event)
+    _audit(
+        admin,
+        "update",
+        "security_event",
+        resource_id=str(event_id),
+        before={"status": previous},
+        after={"status": result["status"]},
+        request=request,
+        triage_action=action,
+        changed=changed,
+    )
+    return {"event": result, "changed": changed}
+
+
+@router.post("/security/events/{event_id}/acknowledge")
+async def post_security_event_acknowledge(
+    event_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Acknowledge an open security event (audit-logged, idempotent)."""
+    return await _triage_security_event(
+        event_id, request, admin, db, action="acknowledge"
+    )
+
+
+@router.post("/security/events/{event_id}/resolve")
+async def post_security_event_resolve(
+    event_id: UUID,
+    payload: SecurityEventResolveIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Resolve an acknowledged security event (audit-logged, idempotent)."""
+    return await _triage_security_event(
+        event_id, request, admin, db, action="resolve", note=payload.note
+    )
 
 
 @router.get("/infrastructure")

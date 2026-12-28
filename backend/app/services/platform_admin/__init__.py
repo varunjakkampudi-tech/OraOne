@@ -43,9 +43,14 @@ from app.services.platform_admin.flags import (
     set_feature_flag,
 )
 from app.services.platform_admin.operations import (
+    SecurityEventNotFound,
+    SecurityEventTransitionError,
+    acknowledge_security_event,
     infrastructure,
     releases,
+    resolve_security_event,
     security,
+    security_event_dict,
 )
 from app.services.platform_admin.overview import (
     _ACTIVITY_LABELS,
@@ -74,6 +79,9 @@ __all__ = [
     "_mrr_cents",
     "_now",
     "_platform_health",
+    "SecurityEventNotFound",
+    "SecurityEventTransitionError",
+    "acknowledge_security_event",
     "activity",
     "audit_logs",
     "backup_record_summary",
@@ -91,8 +99,10 @@ __all__ = [
     "recent_backup_records",
     "record_backup_status",
     "releases",
+    "resolve_security_event",
     "secrets_inventory",
     "security",
+    "security_event_dict",
     "set_feature_flag",
     "usage",
 ]

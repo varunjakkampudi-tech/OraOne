@@ -40,7 +40,11 @@ LATER_TENANT_MIGRATIONS = (
 # Global/platform tables created after the RLS stages carry their
 # service-only policy in their own migration; each such migration names
 # them in GLOBAL_TABLES.
-LATER_GLOBAL_MIGRATIONS = (VERSIONS / "20261228_0090_backup_status_records.py",)
+LATER_GLOBAL_MIGRATIONS = (
+    VERSIONS / "20261228_0090_backup_status_records.py",
+    VERSIONS / "20261228_0091_request_hourly_buckets.py",
+    VERSIONS / "20261228_0092_worker_heartbeats.py",
+)
 
 ORG = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
