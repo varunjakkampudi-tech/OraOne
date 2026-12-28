@@ -1,0 +1,89 @@
+# Super Admin Console — 20-section master checklist
+
+Last audited: 2026-12-28. Scope: the platform-admin console at `/admin`
+(28 route files, 24 sidebar destinations) and its backend
+(`backend/app/api/super_admin/`, `backend/app/services/platform_admin/`,
+plus admin analytics/config/logs/beta modules).
+
+Rules that apply to every section:
+
+- Access is verified server-side on every request
+  (`get_platform_admin`: platform role `super_admin` or `admin`, re-read
+  from PostgreSQL; organization roles never grant platform access). The
+  RLS service context is stamped only after that check and fails closed.
+- Sensitive reads and all writes are audit-logged. Secrets are masked and
+  read-only; plaintext never leaves the server.
+- Real data or an honest empty/unknown state only. No mock records, no
+  invented statuses, costs, backups or uptime. The dev-only design
+  preview is labelled sample data and never calls the API.
+- Free beta: billing is off. No payment is collected, no invoice is
+  issued to customers, and no price is presented as active.
+
+Percentages are an honest completeness estimate for the section as an
+operator tool, not a quality score for the underlying product. Overall
+(section 20) is the mean of sections 1–19: **74%**.
+
+| #   | Section                    |   % | Evidence today                                                                                                                                                                                                                                                 | Main gap                                                                                                                                       | Estimate to close gap                                                          |
+| --- | -------------------------- | --: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1   | Health                     |  80 | `/api/health`, `/ready` (Postgres + Redis probes); console-health DB probe with latency, host CPU/RAM/disk when available; Infrastructure page now reports probed/configured/unknown instead of hardcoded "operational"                                        | No worker/frontend probe, no uptime history, no alerting                                                                                       | 1–2 days (worker heartbeat + alert webhook)                                    |
+| 2   | Errors (target < 0.5%)     |  75 | Scrubbed `error_events` store, Errors page + log viewer with detail/download; request counters now stamped per worker so the 5xx rate is measured against the 0.5% target (no data = "no data yet", never 0%); external `/api/v1` rate labelled with its scope | Counters are per worker and reset on restart; no persisted platform-wide denominator, no error alert                                           | 1 day (persist hourly request buckets) + 0.5 day alert                         |
+| 3   | Customers                  |  85 | Organizations list/detail (members, counts, usage), platform users list with search/paging, overview counts                                                                                                                                                    | No per-user detail, suspension, role change or sign-out controls                                                                               | 1–2 days                                                                       |
+| 4   | Tickets / support          |  55 | Support inbox lists real contact/demo/sales submissions, searchable; 7-day counts by type in console-health                                                                                                                                                    | Read-only: no ticket status, assignment, reply or SLA tracking                                                                                 | 2–3 days                                                                       |
+| 5   | Analytics                  |  80 | Platform analytics overview (30-day series), usage totals and top organizations, overview counts                                                                                                                                                               | No cohort/retention or channel funnel view                                                                                                     | 2 days                                                                         |
+| 6   | Billing                    |  70 | Subscription/plan records with honest free-beta framing; MRR derived only from subscription records                                                                                                                                                            | No payment provider connected — intentional while billing is off                                                                               | Blocked on paid-launch decision; then 1–2 weeks                                |
+| 7   | Invoices                   |  60 | Real invoice rows counted by status on Billing page and console-health; empty state is expected and stated                                                                                                                                                     | No invoice list/detail/document — none are issued in free beta                                                                                 | With billing (above)                                                           |
+| 8   | Security                   |  85 | Security events by severity/type with recent list, audit log, masked secrets inventory, RBAC + RLS enforcement, authz metrics                                                                                                                                  | No acknowledge/resolve workflow for events                                                                                                     | 1 day                                                                          |
+| 9   | Privacy                    |  70 | Live privacy page linked from Legal & Privacy; customer account export/deletion controls in account settings; retention pruning jobs                                                                                                                           | No admin data-subject-request queue or retention status view                                                                                   | 1–2 days                                                                       |
+| 10  | Cookies                    |  65 | Live cookie policy page linked from the console                                                                                                                                                                                                                | No consent-state reporting in the console                                                                                                      | 0.5–1 day                                                                      |
+| 11  | Legal                      |  70 | Legal & Privacy page links the live privacy, terms, cookie, refund and security pages exactly as customers see them                                                                                                                                            | No version/approval history in the console; legal text changes go through release review                                                       | 0.5 day (version stamp display)                                                |
+| 12  | AI monitoring              |  75 | AI Models page: messages, tokens and stored per-message cost (with coverage) for 24h/7d/30d from real message rows                                                                                                                                             | Stored cost is a floor (rows without `cost_usd` excluded); no provider balance, latency or quality alerting                                    | 1 day (record cost on every AI reply) + provider balance check when API allows |
+| 13  | Automation                 |  70 | Automation page: workflows by status, runs in 24h by status, 7-day run total from the workflow store                                                                                                                                                           | No per-run drill-down or pause control from admin; worker heartbeat unknown                                                                    | 1–2 days                                                                       |
+| 14  | Backup                     |  55 | Backups page reports configured/visible/count/latest age from `ORAONE_BACKUP_DIR` without leaking paths; encrypted backup + restore-drill runbook (`BACKUP-RESTORE.md`)                                                                                        | Backups usually live outside the app container, so the console often cannot see them; no schedule or last-restore-drill record in the database | 0.5–1 day (host writes a status record the console can read)                   |
+| 15  | UI                         |  85 | Grouped sidebar, live panels with loading/error/empty states, confirmation dialogs on writes, mobile navigation                                                                                                                                                | New pages have unit tests but no visual-regression pass yet; Admin Settings still needs-setup                                                  | 0.5 day visual pass                                                            |
+| 16  | Testing                    |  85 | Backend and frontend suites cover admin authz sweep, platform-admin units, logs, config, users, support, and now console-health helpers + panels                                                                                                               | No seeded-super-admin end-to-end journey in CI                                                                                                 | 1 day                                                                          |
+| 17  | Targets                    |  60 | Error-rate target (< 0.5% 5xx) defined in code and shown live against measurement                                                                                                                                                                              | No other SLOs (latency, uptime, support response) defined or tracked in the console                                                            | 0.5 day to define, then per-SLO instrumentation                                |
+| 18  | Sidebar / navigation       |  90 | 24 grouped destinations (Platform, Commercial, Operations, Control) including Automation, Backups and Legal & Privacy; route manifest and sitemap rules updated                                                                                                | Admin Settings destination has no live panel yet                                                                                               | 0.5 day                                                                        |
+| 19  | Priorities                 |  90 | This checklist is the priority record; order below                                                                                                                                                                                                             | Needs review after each release                                                                                                                | —                                                                              |
+| 20  | Overall / master checklist |  74 | Mean of sections 1–19                                                                                                                                                                                                                                          | —                                                                                                                                              | —                                                                              |
+
+## Priorities (section 19)
+
+P0 — trust and safety of the numbers themselves:
+
+1. Persist hourly request buckets so the < 0.5% error-rate target is
+   platform-wide and survives restarts; alert when breached. (~1.5 days)
+2. Host-side backup status record + last restore-drill date readable by
+   the console. (~1 day)
+3. Record `cost_usd` on every AI reply so AI spend is complete, not a
+   floor. (~1 day)
+
+P1 — operator workflow:
+
+4. Support ticket status/assignment (section 4). (~2–3 days)
+5. Per-user detail with suspension/role controls, audit-logged. (~1–2 days)
+6. Security-event acknowledge/resolve. (~1 day)
+7. Worker heartbeat so health/automation stop reporting "unknown". (~1 day)
+
+P2 — completeness:
+
+8. Define latency/uptime/support SLOs and show them beside the error
+   target. (~0.5 day + instrumentation)
+9. Privacy request queue, cookie-consent reporting, legal version stamps.
+   (~2 days total)
+10. Admin Settings live panel; visual-regression pass for new pages;
+    seeded-super-admin e2e journey. (~2 days total)
+
+Billing and invoices (sections 6–7) stay intentionally at their honest
+free-beta state until a paid-launch decision is made; nothing in this
+console should simulate payments before then.
+
+## How to re-audit
+
+1. Sign in as a platform admin and open every sidebar destination; each
+   page must show real data, an honest empty state, or an explicit
+   needs-setup note — never sample records.
+2. Check Monitoring: error rate shows a measurement or "No data yet",
+   with the 0.5% target and the counter scope stated.
+3. Check Infrastructure: only probed services say operational/down.
+4. Update the percentages and date in this file in the same change that
+   moves a section.

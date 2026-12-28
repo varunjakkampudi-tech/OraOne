@@ -5,6 +5,24 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Super Admin console health (28 December 2026)
+
+- The admin Monitoring page now measures the server error rate against
+  the below-0.5% target from real request counters and recorded error
+  events; with nothing observed yet it says "No data yet" instead of
+  showing a false 0%.
+- New admin pages: Automation (workflow and run counts), Backups
+  (backup visibility and age, honestly reported when backups cannot be
+  seen from the app), and Legal & Privacy (links to the live public
+  policy pages). The AI Models page now shows real message, token and
+  stored-cost totals.
+- Infrastructure status no longer reports services as operational
+  without a probe: probed, configured, not-configured and unknown are
+  shown separately. Billing shows real invoice counts with the
+  free-beta position stated.
+- A 20-section Super Admin console checklist with honest completeness
+  per section lives in `docs/operations/SUPER-ADMIN-CONSOLE-CHECKLIST.md`.
+
 ### Premium email templates (28 December 2026)
 
 - Every OraOne email — sign-in and email-change codes, team invitations,

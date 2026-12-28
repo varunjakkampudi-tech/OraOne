@@ -177,8 +177,11 @@ async def overview(session: AsyncSession) -> dict[str, Any]:
         "reliability": {
             "error_rate": error_rate,
             "success_rate": success_rate,
-            "webhook_success": success_rate,  # best-effort proxy
+            # No webhook delivery store exists yet; null, not a proxy.
+            "webhook_success": None,
             "api_requests_24h": api_24h,
+            "api_errors_24h": api_errors_24h,
+            "scope": "api_request_logs covers the external /api/v1 surface only",
         },
         "counts": counts,
         "storage": {

@@ -17,6 +17,7 @@ package re-exports its names so existing imports keep working.
 from __future__ import annotations
 
 from app.services.platform_admin.billing import billing, usage
+from app.services.platform_admin.console import console_health
 from app.services.platform_admin.common import (
     _HAS_PSUTIL,
     _count,
@@ -69,6 +70,7 @@ __all__ = [
     "activity",
     "audit_logs",
     "billing",
+    "console_health",
     "conversations",
     "customer_detail",
     "customers",

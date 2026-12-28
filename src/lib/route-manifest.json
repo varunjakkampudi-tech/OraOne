@@ -923,5 +923,20 @@
     "path": "/studio/workflows",
     "title": "Workflows",
     "family": "studio"
+  },
+  {
+    "path": "/admin/automation",
+    "title": "Automation",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/backups",
+    "title": "Backups",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/legal",
+    "title": "Legal & Privacy",
+    "family": "admin"
   }
 ]

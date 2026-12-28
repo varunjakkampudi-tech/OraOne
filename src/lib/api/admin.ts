@@ -30,7 +30,9 @@ export type AdminOverview = {
   reliability: {
     error_rate: number;
     success_rate: number;
-    webhook_success: number;
+    webhook_success: number | null;
+    api_errors_24h: number;
+    scope: string;
     api_requests_24h: number;
   };
   counts: Record<string, number>;
@@ -127,6 +129,8 @@ export type AdminBilling = {
   churn_rate: number;
   by_status: { status: string | null; count: number }[];
   by_plan: { plan: string | null; count: number }[];
+  invoices_by_status: { status: string | null; count: number }[];
+  billing_note: string;
 };
 
 export function getAdminBilling() {
@@ -154,7 +158,14 @@ export function getAdminSecurity() {
 
 export type AdminInfrastructure = {
   services: { name: string; category: string; status: string; latency_ms: number | null }[];
-  summary: { total: number; operational: number; down: number };
+  summary: {
+    total: number;
+    operational: number;
+    down: number;
+    probed: number;
+    unknown: number;
+    not_configured: number;
+  };
   host: { cpu: number | null; ram: number | null; disk: number | null; source: string };
   note: string;
 };
@@ -361,4 +372,61 @@ export function listAdminContactSubmissions(limit = 50, offset = 0, query?: stri
   return apiRequest<AdminContactSubmissionList>(
     `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}`,
   );
+}
+
+export type AdminConsoleHealth = {
+  generated_at: string;
+  health: {
+    database: { status: string; latency_ms: number | null };
+    host: { cpu: number | null; ram: number | null; disk: number | null; source: string };
+  };
+  requests: {
+    scope: string;
+    requests_observed: number;
+    by_status_class: Record<string, number>;
+    server_errors_observed: number;
+    error_rate_pct: number | null;
+    error_rate_target_pct: number;
+    within_target: boolean | null;
+    avg_duration_ms: number | null;
+  };
+  errors: {
+    last_1h: number;
+    last_24h: number;
+    last_7d: number;
+    top_routes_24h: { key: string; count: number }[];
+    source: string;
+  };
+  ai: Record<
+    "last_24h" | "last_7d" | "last_30d",
+    {
+      messages: number;
+      tokens: number;
+      stored_cost_usd: number | null;
+      messages_with_stored_cost: number;
+      cost_note: string;
+    }
+  >;
+  automation: {
+    workflows_by_status: { key: string; count: number }[];
+    runs_24h_by_status: { key: string; count: number }[];
+    runs_7d: number;
+  };
+  security: {
+    events_24h: number;
+    events_7d_by_severity: { key: string; count: number }[];
+  };
+  support: { submissions_7d_by_type: { key: string; count: number }[]; note: string };
+  billing: { invoices_by_status: { key: string; count: number }[]; note: string };
+  backup: {
+    status: string;
+    note: string;
+    backup_count: number | null;
+    latest_backup_at: string | null;
+    latest_age_hours: number | null;
+  };
+};
+
+export function getAdminConsoleHealth() {
+  return apiRequest<AdminConsoleHealth>("/super-admin/console-health");
 }

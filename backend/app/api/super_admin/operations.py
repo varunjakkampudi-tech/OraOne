@@ -16,6 +16,7 @@ from app.api.super_admin.deps import (
     PlatformAdminContext,
     get_platform_admin,
 )
+from app.api.super_admin.helpers import _audit
 from app.database.session import get_db
 from app.services import platform_admin as svc
 
@@ -83,3 +84,19 @@ async def get_releases(
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     return await svc.releases(db)
+
+
+@router.get("/console-health")
+async def get_console_health(
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Real-data operations snapshot for the 20-section console checklist.
+
+    Health/error-rate (vs the <0.5% target), AI usage and stored cost,
+    automation runs, security events, support submissions, invoice
+    records and backup visibility. Unknown figures are null/not_configured
+    with a note, never fabricated. The read is audit-logged.
+    """
+    _audit(admin, "read", "platform_console_health")
+    return await svc.console_health(db)

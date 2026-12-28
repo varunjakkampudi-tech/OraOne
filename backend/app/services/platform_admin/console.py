@@ -1,0 +1,313 @@
+"""Super Admin console health: one honest, real-data operations snapshot.
+
+Every number here is computed from a real store (``error_events``,
+``messages``, ``workflows``/``workflow_runs``, ``security_events``,
+``invoices``, ``contact_submissions``) or from the in-process request
+counters stamped by ``app.middleware.request_context``. Where a figure
+cannot be known (no requests observed since process start, no backup
+directory visible to this process, no stored per-message AI cost) the
+field is ``None``/``not_configured`` with an explanatory note — never a
+fabricated zero dressed up as a measurement.
+
+Reached only through ``get_platform_admin`` (platform role re-checked
+server-side, RLS service context stamped); the route audit-logs the read.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from sqlalchemy import Float, String, cast, func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database.models.billing import Invoice
+from app.database.models.contact import ContactSubmission
+from app.database.models.error_event import ErrorEvent
+from app.database.models.message import Message
+from app.database.models.operations import SecurityEvent
+from app.database.models.workflow import Workflow, WorkflowRun
+from app.services.platform_admin.common import _count, _host_metrics, _now, log
+
+#: Platform error-rate target: server (5xx) errors must stay below this
+#: share of observed requests.
+ERROR_RATE_TARGET_PCT = 0.5
+
+
+def error_rate_pct(errors: int, total: int) -> Optional[float]:
+    """5xx share as a percentage, or ``None`` when nothing was observed.
+
+    Returning 0.0 for an empty window would claim a measurement that was
+    never made, so callers must render ``None`` as "no data yet".
+    """
+    if total <= 0:
+        return None
+    return round((errors / total) * 100, 3)
+
+
+def process_request_metrics(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Summarise the in-process HTTP counters from a metrics snapshot.
+
+    Counters are per worker process and reset on restart; the response
+    says so instead of presenting them as platform-wide history.
+    """
+    counters = snapshot.get("counters") or {}
+    series = counters.get("http_requests_total") or []
+    by_class: dict[str, int] = {}
+    if isinstance(series, list):
+        for entry in series:
+            labels = entry.get("labels") or {}
+            klass = str(labels.get("status_class") or "unknown")
+            by_class[klass] = by_class.get(klass, 0) + int(entry.get("value") or 0)
+    total = sum(by_class.values())
+    server_errors = by_class.get("5xx", 0)
+    rate = error_rate_pct(server_errors, total)
+    histogram = (snapshot.get("histograms") or {}).get("http_request_duration_ms") or {}
+    return {
+        "scope": "this worker process since it started; resets on restart",
+        "requests_observed": total,
+        "by_status_class": by_class,
+        "server_errors_observed": server_errors,
+        "error_rate_pct": rate,
+        "error_rate_target_pct": ERROR_RATE_TARGET_PCT,
+        "within_target": None if rate is None else rate < ERROR_RATE_TARGET_PCT,
+        "avg_duration_ms": histogram.get("avg"),
+    }
+
+
+def backup_status(
+    backup_dir: Optional[str], *, now: Optional[datetime] = None
+) -> dict[str, Any]:
+    """Report backup visibility from ``ORAONE_BACKUP_DIR`` without leaking it.
+
+    The backup script (``scripts/backup.sh``) writes outside the live copy
+    and usually outside this process's mount namespace, so "not visible"
+    is an honest, expected state — it is reported, not hidden. Only counts
+    and ages are returned; the path and passphrase location never leave
+    the server.
+    """
+    if not backup_dir:
+        return {
+            "status": "not_configured",
+            "note": "ORAONE_BACKUP_DIR is not set for this process; backup "
+            "state cannot be verified from the console. See "
+            "docs/operations/BACKUP-RESTORE.md.",
+            "backup_count": None,
+            "latest_backup_at": None,
+            "latest_age_hours": None,
+        }
+    try:
+        entries = [
+            p
+            for p in Path(backup_dir).iterdir()
+            if p.is_file() and p.name.startswith("oraone-backup")
+        ]
+    except OSError:
+        return {
+            "status": "not_visible",
+            "note": "A backup directory is configured but is not readable "
+            "from this process (expected when backups live outside the "
+            "app container). Verify on the host per "
+            "docs/operations/BACKUP-RESTORE.md.",
+            "backup_count": None,
+            "latest_backup_at": None,
+            "latest_age_hours": None,
+        }
+    if not entries:
+        return {
+            "status": "none_found",
+            "note": "The configured backup directory is readable but holds "
+            "no oraone-backup files yet.",
+            "backup_count": 0,
+            "latest_backup_at": None,
+            "latest_age_hours": None,
+        }
+    latest_mtime = max(p.stat().st_mtime for p in entries)
+    latest = datetime.fromtimestamp(latest_mtime, tz=timezone.utc)
+    reference = now or _now()
+    return {
+        "status": "present",
+        "note": "Counts and age only; restore proof is the host-side "
+        "restore drill in docs/operations/BACKUP-RESTORE.md.",
+        "backup_count": len(entries),
+        "latest_backup_at": latest.isoformat(),
+        "latest_age_hours": round((reference - latest).total_seconds() / 3600, 2),
+    }
+
+
+async def _group_counts(session: AsyncSession, stmt) -> list[dict[str, Any]]:
+    try:
+        rows = (await session.execute(stmt)).all()
+    except Exception as e:  # defensive: one bad table must not 500 the console
+        log.warning("console group query failed: %s", type(e).__name__)
+        return []
+    return [
+        {"key": str(r[0]) if r[0] is not None else "unknown", "count": int(r[1] or 0)}
+        for r in rows
+    ]
+
+
+async def _ai_usage(session: AsyncSession, since: datetime) -> dict[str, Any]:
+    tokens = await _count(
+        session,
+        select(func.coalesce(func.sum(Message.token_count), 0)).where(
+            Message.created_at >= since
+        ),
+    )
+    messages = await _count(
+        session, select(func.count(Message.id)).where(Message.created_at >= since)
+    )
+    # Stored per-message provider cost (USD) lives in message metadata as
+    # ``cost_usd`` on rows written by the chat paths that record it. Sum
+    # only rows that actually carry a numeric value and report coverage,
+    # so a partial sum is never presented as total spend.
+    cost_text = Message.metadata_["cost_usd"].astext
+    numeric = cost_text.op("~")(r"^[0-9]+(\.[0-9]+)?$")
+    cost_rows = await _count(
+        session,
+        select(func.count(Message.id)).where(Message.created_at >= since, numeric),
+    )
+    stored_cost: Optional[float] = None
+    if cost_rows:
+        try:
+            value = await session.scalar(
+                select(func.coalesce(func.sum(cast(cost_text, Float)), 0.0)).where(
+                    Message.created_at >= since, numeric
+                )
+            )
+            stored_cost = round(float(value or 0.0), 6)
+        except Exception as e:
+            log.warning("console ai cost query failed: %s", type(e).__name__)
+    return {
+        "messages": messages,
+        "tokens": int(tokens),
+        "stored_cost_usd": stored_cost,
+        "messages_with_stored_cost": cost_rows,
+        "cost_note": "Sum of per-message cost_usd values actually stored; "
+        "rows without stored cost are excluded, so this is a floor, not "
+        "total provider spend. Provider invoices remain the source of truth.",
+    }
+
+
+async def console_health(session: AsyncSession) -> dict[str, Any]:
+    """The 20-section console snapshot (health/errors/AI/automation/etc.)."""
+    now = _now()
+    h1, h24, d7, d30 = (
+        now - timedelta(hours=1),
+        now - timedelta(hours=24),
+        now - timedelta(days=7),
+        now - timedelta(days=30),
+    )
+
+    # Database probe with real latency.
+    db_ok, db_latency_ms = True, None
+    try:
+        started = time.perf_counter()
+        await session.execute(text("SELECT 1"))
+        db_latency_ms = round((time.perf_counter() - started) * 1000, 2)
+    except Exception:
+        db_ok = False
+
+    from app.services import metrics
+
+    errors = {
+        "last_1h": await _count(
+            session,
+            select(func.count(ErrorEvent.id)).where(ErrorEvent.occurred_at >= h1),
+        ),
+        "last_24h": await _count(
+            session,
+            select(func.count(ErrorEvent.id)).where(ErrorEvent.occurred_at >= h24),
+        ),
+        "last_7d": await _count(
+            session,
+            select(func.count(ErrorEvent.id)).where(ErrorEvent.occurred_at >= d7),
+        ),
+        "top_routes_24h": await _group_counts(
+            session,
+            select(ErrorEvent.route, func.count(ErrorEvent.id))
+            .where(ErrorEvent.occurred_at >= h24)
+            .group_by(ErrorEvent.route)
+            .order_by(func.count(ErrorEvent.id).desc())
+            .limit(10),
+        ),
+        "source": "error_events (scrubbed 5xx records); full detail on "
+        "the Errors and Logs pages",
+    }
+
+    return {
+        "generated_at": now.isoformat(),
+        "health": {
+            "database": {
+                "status": "operational" if db_ok else "down",
+                "latency_ms": db_latency_ms,
+            },
+            "host": _host_metrics(),
+        },
+        "requests": process_request_metrics(metrics.snapshot()),
+        "errors": errors,
+        "ai": {
+            "last_24h": await _ai_usage(session, h24),
+            "last_7d": await _ai_usage(session, d7),
+            "last_30d": await _ai_usage(session, d30),
+        },
+        "automation": {
+            "workflows_by_status": await _group_counts(
+                session,
+                select(cast(Workflow.status, String), func.count(Workflow.id))
+                .where(Workflow.deleted_at.is_(None))
+                .group_by(cast(Workflow.status, String)),
+            ),
+            "runs_24h_by_status": await _group_counts(
+                session,
+                select(cast(WorkflowRun.status, String), func.count(WorkflowRun.id))
+                .where(WorkflowRun.created_at >= h24)
+                .group_by(cast(WorkflowRun.status, String)),
+            ),
+            "runs_7d": await _count(
+                session,
+                select(func.count(WorkflowRun.id)).where(WorkflowRun.created_at >= d7),
+            ),
+        },
+        "security": {
+            "events_24h": await _count(
+                session,
+                select(func.count(SecurityEvent.id)).where(
+                    SecurityEvent.created_at >= h24
+                ),
+            ),
+            "events_7d_by_severity": await _group_counts(
+                session,
+                select(
+                    cast(SecurityEvent.severity, String),
+                    func.count(SecurityEvent.id),
+                )
+                .where(SecurityEvent.created_at >= d7)
+                .group_by(cast(SecurityEvent.severity, String)),
+            ),
+        },
+        "support": {
+            "submissions_7d_by_type": await _group_counts(
+                session,
+                select(ContactSubmission.type, func.count(ContactSubmission.id))
+                .where(ContactSubmission.created_at >= d7)
+                .group_by(ContactSubmission.type),
+            ),
+            "note": "Contact/support submissions have no ticket status or "
+            "assignment yet; the Support Queue page lists them for triage.",
+        },
+        "billing": {
+            "invoices_by_status": await _group_counts(
+                session,
+                select(cast(Invoice.status, String), func.count(Invoice.id)).group_by(
+                    cast(Invoice.status, String)
+                ),
+            ),
+            "note": "Free beta: billing is off and no payment is collected. "
+            "Invoice rows, if any, are access records only.",
+        },
+        "backup": backup_status(os.environ.get("ORAONE_BACKUP_DIR")),
+    }
