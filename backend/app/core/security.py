@@ -72,7 +72,11 @@ def create_access_token(
         "jti": str(uuid.uuid4()),
     }
     if extra_claims:
-        claims.update(extra_claims)
+        # Reserved claims always win: a caller-supplied extra claim must
+        # never replace the subject, issuer, expiry or token use that the
+        # verifier relies on.
+        for claim, value in extra_claims.items():
+            claims.setdefault(claim, value)
     token = jose_jwt.encode(claims, settings.jwt_secret_key, algorithm="HS256")
     return token, int(ttl.total_seconds())
 

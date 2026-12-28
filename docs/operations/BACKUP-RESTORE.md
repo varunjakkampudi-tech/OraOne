@@ -238,6 +238,21 @@ flowchart TD
 
 Dated results. Each entry says what was run and what it does not prove.
 
+- **2026-12-28, synthetic bundle drill (not production, no production
+  data).** A bundle in the exact five-file format `scripts/backup.sh`
+  writes was built from synthetic content (500 synthetic rows behind a
+  `PGDMP` header, three synthetic volume archives, a synthetic manifest),
+  GPG-encrypted (AES256, throwaway passphrase) with a `.sha256` sidecar,
+  then restored on the other side: checksum verified, decryption succeeded,
+  exactly the five expected entries were present, all three volume archives
+  passed integrity listing, the dump header matched, and the restored row
+  count (500) and SHA-256 of the synthetic payload matched the source.
+  This proves the bundle format, encryption, checksum and extraction path
+  end to end on a clean machine. It does **not** prove `pg_restore` of the
+  real schema (no Docker/PostgreSQL was available in that environment), the
+  production schedule, the passphrase file, or an off-host copy — those
+  remain operator items on the host, and the monthly drill against a real
+  production bundle is still required.
 - **2026-12-24, production pre-deploy dumps (partial evidence only).**
   Two manual-route deploys that day took gzip-verified pre-deploy
   database dumps before the swap (16:00 and 19:47 IST, about 28 KB

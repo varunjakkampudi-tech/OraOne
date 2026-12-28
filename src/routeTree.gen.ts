@@ -41,6 +41,8 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAiModelsRouteImport } from './routes/admin.ai-models'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminAutomationRouteImport } from './routes/admin.automation'
+import { Route as AdminBackupsRouteImport } from './routes/admin.backups'
 import { Route as AdminBetaRouteImport } from './routes/admin.beta'
 import { Route as AdminBillingRouteImport } from './routes/admin.billing'
 import { Route as AdminConfigRouteImport } from './routes/admin.config'
@@ -48,6 +50,7 @@ import { Route as AdminEntitlementsRouteImport } from './routes/admin.entitlemen
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminFeatureFlagsRouteImport } from './routes/admin.feature-flags'
 import { Route as AdminInfrastructureRouteImport } from './routes/admin.infrastructure'
+import { Route as AdminLegalRouteImport } from './routes/admin.legal'
 import { Route as AdminLogsRouteImport } from './routes/admin.logs'
 import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminOrganizationsRouteImport } from './routes/admin.organizations'
@@ -382,6 +385,16 @@ const AdminAuditRoute = AdminAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAutomationRoute = AdminAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBackupsRoute = AdminBackupsRouteImport.update({
+  id: '/backups',
+  path: '/backups',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminBetaRoute = AdminBetaRouteImport.update({
   id: '/beta',
   path: '/beta',
@@ -415,6 +428,11 @@ const AdminFeatureFlagsRoute = AdminFeatureFlagsRouteImport.update({
 const AdminInfrastructureRoute = AdminInfrastructureRouteImport.update({
   id: '/infrastructure',
   path: '/infrastructure',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLegalRoute = AdminLegalRouteImport.update({
+  id: '/legal',
+  path: '/legal',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLogsRoute = AdminLogsRouteImport.update({
@@ -1375,6 +1393,8 @@ export interface FileRoutesByFullPath {
   '/admin/ai-models': typeof AdminAiModelsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/automation': typeof AdminAutomationRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/beta': typeof AdminBetaRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/config': typeof AdminConfigRoute
@@ -1382,6 +1402,7 @@ export interface FileRoutesByFullPath {
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/feature-flags': typeof AdminFeatureFlagsRoute
   '/admin/infrastructure': typeof AdminInfrastructureRoute
+  '/admin/legal': typeof AdminLegalRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/organizations': typeof AdminOrganizationsRouteWithChildren
@@ -1581,6 +1602,8 @@ export interface FileRoutesByTo {
   '/admin/ai-models': typeof AdminAiModelsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/automation': typeof AdminAutomationRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/beta': typeof AdminBetaRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/config': typeof AdminConfigRoute
@@ -1588,6 +1611,7 @@ export interface FileRoutesByTo {
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/feature-flags': typeof AdminFeatureFlagsRoute
   '/admin/infrastructure': typeof AdminInfrastructureRoute
+  '/admin/legal': typeof AdminLegalRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/products': typeof AdminProductsRoute
@@ -1778,6 +1802,8 @@ export interface FileRoutesById {
   '/admin/ai-models': typeof AdminAiModelsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/automation': typeof AdminAutomationRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/beta': typeof AdminBetaRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/config': typeof AdminConfigRoute
@@ -1785,6 +1811,7 @@ export interface FileRoutesById {
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/feature-flags': typeof AdminFeatureFlagsRoute
   '/admin/infrastructure': typeof AdminInfrastructureRoute
+  '/admin/legal': typeof AdminLegalRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/organizations': typeof AdminOrganizationsRouteWithChildren
@@ -1994,6 +2021,8 @@ export interface FileRouteTypes {
     | '/admin/ai-models'
     | '/admin/analytics'
     | '/admin/audit'
+    | '/admin/automation'
+    | '/admin/backups'
     | '/admin/beta'
     | '/admin/billing'
     | '/admin/config'
@@ -2001,6 +2030,7 @@ export interface FileRouteTypes {
     | '/admin/errors'
     | '/admin/feature-flags'
     | '/admin/infrastructure'
+    | '/admin/legal'
     | '/admin/logs'
     | '/admin/monitoring'
     | '/admin/organizations'
@@ -2200,6 +2230,8 @@ export interface FileRouteTypes {
     | '/admin/ai-models'
     | '/admin/analytics'
     | '/admin/audit'
+    | '/admin/automation'
+    | '/admin/backups'
     | '/admin/beta'
     | '/admin/billing'
     | '/admin/config'
@@ -2207,6 +2239,7 @@ export interface FileRouteTypes {
     | '/admin/errors'
     | '/admin/feature-flags'
     | '/admin/infrastructure'
+    | '/admin/legal'
     | '/admin/logs'
     | '/admin/monitoring'
     | '/admin/products'
@@ -2396,6 +2429,8 @@ export interface FileRouteTypes {
     | '/admin/ai-models'
     | '/admin/analytics'
     | '/admin/audit'
+    | '/admin/automation'
+    | '/admin/backups'
     | '/admin/beta'
     | '/admin/billing'
     | '/admin/config'
@@ -2403,6 +2438,7 @@ export interface FileRouteTypes {
     | '/admin/errors'
     | '/admin/feature-flags'
     | '/admin/infrastructure'
+    | '/admin/legal'
     | '/admin/logs'
     | '/admin/monitoring'
     | '/admin/organizations'
@@ -2837,6 +2873,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/automation': {
+      id: '/admin/automation'
+      path: '/automation'
+      fullPath: '/admin/automation'
+      preLoaderRoute: typeof AdminAutomationRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/backups': {
+      id: '/admin/backups'
+      path: '/backups'
+      fullPath: '/admin/backups'
+      preLoaderRoute: typeof AdminBackupsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/beta': {
       id: '/admin/beta'
       path: '/beta'
@@ -2884,6 +2934,13 @@ declare module '@tanstack/react-router' {
       path: '/infrastructure'
       fullPath: '/admin/infrastructure'
       preLoaderRoute: typeof AdminInfrastructureRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/legal': {
+      id: '/admin/legal'
+      path: '/legal'
+      fullPath: '/admin/legal'
+      preLoaderRoute: typeof AdminLegalRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/logs': {
@@ -4206,6 +4263,8 @@ interface AdminRouteChildren {
   AdminAiModelsRoute: typeof AdminAiModelsRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAuditRoute: typeof AdminAuditRoute
+  AdminAutomationRoute: typeof AdminAutomationRoute
+  AdminBackupsRoute: typeof AdminBackupsRoute
   AdminBetaRoute: typeof AdminBetaRoute
   AdminBillingRoute: typeof AdminBillingRoute
   AdminConfigRoute: typeof AdminConfigRoute
@@ -4213,6 +4272,7 @@ interface AdminRouteChildren {
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeatureFlagsRoute: typeof AdminFeatureFlagsRoute
   AdminInfrastructureRoute: typeof AdminInfrastructureRoute
+  AdminLegalRoute: typeof AdminLegalRoute
   AdminLogsRoute: typeof AdminLogsRoute
   AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminOrganizationsRoute: typeof AdminOrganizationsRouteWithChildren
@@ -4230,6 +4290,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAiModelsRoute: AdminAiModelsRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAuditRoute: AdminAuditRoute,
+  AdminAutomationRoute: AdminAutomationRoute,
+  AdminBackupsRoute: AdminBackupsRoute,
   AdminBetaRoute: AdminBetaRoute,
   AdminBillingRoute: AdminBillingRoute,
   AdminConfigRoute: AdminConfigRoute,
@@ -4237,6 +4299,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeatureFlagsRoute: AdminFeatureFlagsRoute,
   AdminInfrastructureRoute: AdminInfrastructureRoute,
+  AdminLegalRoute: AdminLegalRoute,
   AdminLogsRoute: AdminLogsRoute,
   AdminMonitoringRoute: AdminMonitoringRoute,
   AdminOrganizationsRoute: AdminOrganizationsRouteWithChildren,

@@ -1,0 +1,10 @@
+A question needs your team.
+
+The assistant could not answer this question from your knowledge base on
+{{ channel }}. It was recorded as an escalation so your team can follow up.
+
+Question: {{ question }}
+Contact: {{ contact }}
+
+View escalations:
+{{ app_url }}/studio/escalations

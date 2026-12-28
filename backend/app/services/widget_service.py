@@ -7,6 +7,8 @@ in-memory rate limiter, session resolution, and analytics event logging.
 
 from __future__ import annotations
 
+import hashlib
+import logging
 import os
 import time
 import uuid
@@ -246,6 +248,109 @@ def public_config_dict(widget: Widget, domains: list[str]) -> dict:
 
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# ─────────────────── public loader config cache ───────────────────
+#
+# The loader config is fetched on every page view of every site embedding
+# the widget, and assembling it costs two database queries (widget by
+# public key, then its domain allow-list). It is therefore cached in the
+# shared cache (Redis when configured) under a key derived from a hash of
+# the public key — one entry per widget, so tenants can never read each
+# other's config — for a short TTL.
+#
+# Correctness bounds, deliberately:
+# * Only *published* widgets are cached; unknown/draft/paused keys are
+#   never negative-cached, so a newly published widget works immediately.
+# * Staleness is bounded by the TTL (default 30s): a theme/settings/domain
+#   edit, or pausing the widget, can be reflected in the *loader config*
+#   up to one TTL late if no invalidation ran. Chat, session, lead and
+#   escalation endpoints never use this cache — they re-check the live
+#   widget row and domain allow-list in the database on every call, so a
+#   paused widget cannot take messages from a stale config.
+# * Cache failure fails OPEN to the database path (availability of a
+#   public branding payload beats cache strictness); the failure is
+#   counted in cache_operations_total{namespace="widget-config"}.
+# * Hit/miss is measurable via that same metric. Set
+#   WIDGET_PUBLIC_CONFIG_CACHE_TTL_SECONDS=0 to disable.
+_log = logging.getLogger("app.widget_service")
+
+PUBLIC_CONFIG_CACHE_NAMESPACE = "widget-config"
+DEFAULT_PUBLIC_CONFIG_CACHE_TTL_SECONDS = 30
+
+
+def public_config_cache_ttl() -> int:
+    raw = os.environ.get("WIDGET_PUBLIC_CONFIG_CACHE_TTL_SECONDS", "")
+    try:
+        ttl = (
+            int(raw)
+            if str(raw).strip() != ""
+            else (DEFAULT_PUBLIC_CONFIG_CACHE_TTL_SECONDS)
+        )
+    except (TypeError, ValueError):
+        ttl = DEFAULT_PUBLIC_CONFIG_CACHE_TTL_SECONDS
+    return max(0, min(ttl, 300))
+
+
+def _public_config_cache_key(public_key: str) -> str:
+    digest = hashlib.sha256((public_key or "").encode("utf-8")).hexdigest()
+    return f"config:{digest}"
+
+
+def invalidate_public_config(public_key: str) -> None:
+    """Drop one widget's cached loader config (best-effort, never raises)."""
+    try:
+        get_shared_cache(PUBLIC_CONFIG_CACHE_NAMESPACE).delete(
+            _public_config_cache_key(public_key)
+        )
+    except Exception:  # noqa: BLE001 — TTL is the backstop
+        _log.warning("widget_config_cache_invalidate_failed", exc_info=True)
+
+
+async def cached_public_config(
+    session: AsyncSession, public_key: str
+) -> Optional[tuple[dict, list[str]]]:
+    """``(config, domains)`` for a published widget, else ``None``.
+
+    Serves from the shared cache when possible and falls back to the
+    database on a miss or any cache error. The returned config is the
+    sanitized loader payload (plain JSON types, safe to cache).
+    """
+    ttl = public_config_cache_ttl()
+    cache = None
+    if ttl > 0:
+        try:
+            cache = get_shared_cache(PUBLIC_CONFIG_CACHE_NAMESPACE)
+            cached = cache.get(_public_config_cache_key(public_key))
+            if isinstance(cached, dict) and isinstance(cached.get("config"), dict):
+                domains = cached.get("domains")
+                return cached["config"], (
+                    [str(d) for d in domains] if isinstance(domains, list) else []
+                )
+        except Exception:  # noqa: BLE001 — fail open to the database
+            _log.warning("widget_config_cache_read_failed", exc_info=True)
+            cache = None
+
+    widget = await get_widget_by_key(session, public_key)
+    if widget is None or widget.status != WidgetStatus.published:
+        return None
+    domains = await widget_domains(session, widget.id)
+    config = public_config_dict(widget, domains)
+    for field in ("theme", "settings"):
+        value = config.get(field)
+        model_dump = getattr(value, "model_dump", None)
+        if callable(model_dump):
+            config[field] = model_dump()
+    if cache is not None:
+        try:
+            cache.set(
+                _public_config_cache_key(public_key),
+                {"config": config, "domains": domains},
+                ttl_seconds=ttl,
+            )
+        except Exception:  # noqa: BLE001 — a failed fill must not fail the read
+            _log.warning("widget_config_cache_write_failed", exc_info=True)
+    return config, domains
 
 
 # ─────────────────────── visitor session expiry ───────────────────────

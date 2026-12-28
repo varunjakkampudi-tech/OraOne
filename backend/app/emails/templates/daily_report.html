@@ -1,45 +1,35 @@
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;">
+<p class="o-eyebrow" style="margin:0 0 14px 0; font-size:12px; line-height:16px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:#0F5C54;"><span aria-hidden="true" style="color:#E8A33D;">&#9679;</span>&nbsp;&nbsp;Daily results</p>
+<h1 class="o-h1 o-ink" style="margin:0 0 14px 0; font-size:25px; line-height:33px; font-weight:700; letter-spacing:-0.02em; color:#1C2420;">{{ business_name }} &mdash; {{ date }}</h1>
+<p class="o-body" style="margin:0 0 24px 0; font-size:15px; line-height:24px; color:#2E3833;">{{ summary }}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="o-inset" style="margin:0 0 24px 0; background-color:#FAF7F2; border:1px solid #E7E0D4; border-radius:14px;">
   <tr>
-    <td style="padding-left:0;">
-      <span style="font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#4F46E5;">Daily results</span>
+    <td class="o-body o-row" style="padding:13px 20px; font-size:15px; line-height:22px; color:#2E3833;">Customer conversations</td>
+    <td class="o-ink o-row" align="right" style="padding:13px 20px; font-size:15px; line-height:22px; color:#1C2420; text-align:right;"><strong>{{ conversations }}</strong></td>
+  </tr>
+  <tr>
+    <td class="o-body o-row" style="padding:13px 20px; font-size:15px; line-height:22px; color:#2E3833; border-top:1px solid #E7E0D4;">Answers sent</td>
+    <td class="o-ink o-row" align="right" style="padding:13px 20px; font-size:15px; line-height:22px; color:#1C2420; text-align:right; border-top:1px solid #E7E0D4;"><strong>{{ answers_sent }}</strong></td>
+  </tr>
+  <tr>
+    <td class="o-body o-row" style="padding:13px 20px; font-size:15px; line-height:22px; color:#2E3833; border-top:1px solid #E7E0D4;">Qualified conversations</td>
+    <td class="o-ink o-row" align="right" style="padding:13px 20px; font-size:15px; line-height:22px; color:#1C2420; text-align:right; border-top:1px solid #E7E0D4;"><strong>{{ qualified_conversations }}</strong></td>
+  </tr>
+  <tr>
+    <td class="o-body o-row" style="padding:13px 20px; font-size:15px; line-height:22px; color:#2E3833; border-top:1px solid #E7E0D4;">Leads captured</td>
+    <td class="o-ink o-row" align="right" style="padding:13px 20px; font-size:15px; line-height:22px; color:#1C2420; text-align:right; border-top:1px solid #E7E0D4;"><strong>{{ leads_captured }}</strong></td>
+  </tr>
+  <tr>
+    <td class="o-body o-row" style="padding:13px 20px; font-size:15px; line-height:22px; color:#2E3833; border-top:1px solid #E7E0D4;">Questions needing a person</td>
+    <td class="o-ink o-row" align="right" style="padding:13px 20px; font-size:15px; line-height:22px; color:#1C2420; text-align:right; border-top:1px solid #E7E0D4;"><strong>{{ needs_person }}</strong></td>
+  </tr>
+</table>
+<p class="o-body" style="margin:0 0 24px 0; font-size:15px; line-height:24px; color:#2E3833;">Still open and waiting for a person: <strong>{{ open_needs_person }}</strong>.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
+  <tr>
+    <td>
+      <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{ app_url }}/studio" style="width:240px;height:48px;v-text-anchor:middle;" arcsize="25%" fillcolor="#0F5C54" strokecolor="#0F5C54"><v:textbox inset="0,0,0,0"><center style="font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;">Open OraOne</center></v:textbox></v:roundrect><![endif]-->
+      <!--[if !mso]><!--><a class="o-cta" href="{{ app_url }}/studio" style="display:inline-block; background-color:#0F5C54; border-radius:12px; padding:14px 28px; font-size:15px; line-height:20px; font-weight:600; color:#FFFFFF; text-decoration:none;">Open OraOne</a><!--<![endif]-->
     </td>
   </tr>
 </table>
-
-<h1 style="margin:0 0 12px 0; font-size:22px; line-height:30px; font-weight:800; color:#0A0E1A;">{{ business_name }} — {{ date }}</h1>
-<p style="margin:0 0 20px 0; font-size:15px; line-height:24px; color:#334155;">
-  {{ summary }}
-</p>
-
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0; border:1px solid #E6E8EF; border-radius:12px;">
-  <tr>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A;">Customer conversations</td>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right;"><strong>{{ conversations }}</strong></td>
-  </tr>
-  <tr>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Answers sent</td>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ answers_sent }}</strong></td>
-  </tr>
-  <tr>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Qualified conversations</td>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ qualified_conversations }}</strong></td>
-  </tr>
-  <tr>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Leads captured</td>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ leads_captured }}</strong></td>
-  </tr>
-  <tr>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; border-top:1px solid #E6E8EF;">Questions needing a person</td>
-    <td style="padding:12px 16px; font-size:15px; line-height:24px; color:#0A0E1A; text-align:right; border-top:1px solid #E6E8EF;"><strong>{{ needs_person }}</strong></td>
-  </tr>
-</table>
-
-<p style="margin:0 0 20px 0; font-size:14px; line-height:22px; color:#334155;">
-  Still open and waiting for a person: <strong>{{ open_needs_person }}</strong>.
-  Open OraOne to reply and follow up on leads.
-</p>
-
-<p style="margin:0; font-size:13px; line-height:20px; color:#94A3B8;">
-  You asked OraOne to email this daily report. It contains counts only — no
-  visitor names, contact details or message text.
-</p>
+<p class="o-muted" style="margin:0 0 0px 0; font-size:13px; line-height:20px; color:#5A655F;">You asked OraOne to email this daily report. It contains counts only &mdash; no visitor names, contact details or message text.</p>

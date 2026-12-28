@@ -432,11 +432,11 @@ flowchart TB
 
 Errors reach the log viewer through `request_context`: each 5xx response and unhandled exception
 writes one scrubbed `error_events` row. Rows older than 30 days are deleted once a day by the
-`workers` process (`ERROR_EVENT_RETENTION_DAYS = 30`, `ops_service.prune_error_events`).
+`workers` process (`ERROR_EVENT_RETENTION_DAYS = 30`, `ops_service.prune_retention`, which also prunes terminal webhook-outbox rows, inbound receipts and API request logs — see [DATA](DATA.md) retention).
 
 ## 8. Background work and outbound webhooks
 
-- `workers` runs three loops: the scheduler (section 6), the webhook outbox, and the daily prune.
+- `workers` runs six loops: the workflow scheduler (section 6), the webhook outbox drain, escalation delivery, the stuck-job sweep, daily reports, and the daily retention prune. Every loop is watched by name in `worker.py`: if any loop dies or fails to start, the process exits so the container restart policy brings back a worker with every loop running, instead of a healthy-looking container with one loop silently stopped.
 - The webhook outbox (`backend/app/services/webhook_outbox.py`) polls every 5 seconds, claims up
   to 20 rows, and runs at most 5 rounds per row (waits of 5, 10, 20 and 40 seconds between
   rounds); each round tries up to 3 times, so one event can produce up to 15 requests. Emitters

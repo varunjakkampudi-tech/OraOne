@@ -38,6 +38,9 @@ _PLACEHOLDER_MARKERS = (
     "your-",
     "xxxx",
     "todo",
+    "ci-only",
+    "local-dev",
+    "dev-secret",
 )
 
 
@@ -110,6 +113,19 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
     elif _is_placeholder(_value(source, "OPENROUTER_API_KEY")):
         add("OPENROUTER_API_KEY (placeholder value; set a real key)")
 
+    # The provider API key is sent to this base URL, so a production-like
+    # deployment must never point it at a plain-HTTP endpoint. Empty keeps
+    # the built-in https default; local stubs run in development only.
+    openrouter_base = _value(source, "OPENROUTER_BASE_URL")
+    if openrouter_base and not openrouter_base.lower().startswith("https://"):
+        add("OPENROUTER_BASE_URL (must be an https:// URL in production)")
+
+    # Optional signing/inbound secrets: when set, they must not be the
+    # public placeholder values from the templates or CI fixtures.
+    for optional_secret in ("SECRET_KEY", "EMAIL_INBOUND_SECRET"):
+        if _is_placeholder(_value(source, optional_secret)):
+            add(f"{optional_secret} (placeholder value; set a real secret)")
+
     # Sign-up and sign-in codes are delivered through Resend in production.
     # SMTP remains a development/CI fallback only, so a production deploy
     # without Resend must fail closed instead of silently losing codes.
@@ -146,9 +162,12 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
             decoded = base64.urlsafe_b64decode(encryption_key.encode("ascii"))
         except Exception:  # noqa: BLE001 - any malformed key is one problem
             decoded = b""
-        if decoded == bytes(32):
+        if decoded == bytes(32) or decoded == bytes(range(32)):
+            # All-zero and the sequential 0..31 test-fixture key are both
+            # public values; either would make stored secrets decryptable
+            # by anyone who has seen the repository.
             add(
-                "INTEGRATIONS_ENCRYPTION_KEY (placeholder all-zero key; "
+                "INTEGRATIONS_ENCRYPTION_KEY (placeholder test key; "
                 "generate a real Fernet key)"
             )
         elif len(decoded) != 32:

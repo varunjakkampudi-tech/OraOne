@@ -1,0 +1,12 @@
+{{ heading }}
+
+{{ intro }}
+
+Service: {{ service }}
+Preferred time: {{ preferred }}
+Status: {{ status_line }}
+Contact: {{ contact }}
+Visitor note: {{ notes }}
+
+View booking requests:
+{{ app_url }}/studio/booking-requests

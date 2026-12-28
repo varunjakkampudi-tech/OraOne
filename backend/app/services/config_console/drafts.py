@@ -41,7 +41,7 @@ async def save_draft(
     clean_value: Optional[str] = None
     if value is not None:
         try:
-            clean_value = _validate_value(value)
+            clean_value = _validate_value(value, key=key, environment=environment)
         except ConfigConsoleError as exc:
             raise _reject(
                 ctx,

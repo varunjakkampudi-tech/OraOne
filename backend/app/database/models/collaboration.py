@@ -97,6 +97,9 @@ class NotificationType:
     DOCUMENT_PROCESSED = "document_processed"
     AGENT_CHANGED = "agent_changed"
     TEAM_INVITE = "team_invite"
+    LEAD_CAPTURED = "lead_captured"
+    BOOKING_REQUEST = "booking_request"
+    ESCALATION_CREATED = "escalation_created"
     ALL = (
         MENTION,
         COMMENT,
@@ -107,6 +110,9 @@ class NotificationType:
         DOCUMENT_PROCESSED,
         AGENT_CHANGED,
         TEAM_INVITE,
+        LEAD_CAPTURED,
+        BOOKING_REQUEST,
+        ESCALATION_CREATED,
     )
 
 

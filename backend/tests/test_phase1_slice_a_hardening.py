@@ -119,7 +119,7 @@ def test_startup_requires_mail_and_dedicated_encryption_key():
         LEGAL_TERMS_VERSION="2026-12-21",
         LEGAL_PRIVACY_VERSION="2026-12-21",
         LEGAL_MARKETING_VERSION="2026-12-21",
-        INTEGRATIONS_ENCRYPTION_KEY="AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        INTEGRATIONS_ENCRYPTION_KEY="BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
     )
     assert find_configuration_problems(env) == []
     smtp_only = dict(env)

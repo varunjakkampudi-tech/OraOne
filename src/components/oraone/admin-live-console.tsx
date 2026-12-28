@@ -1,0 +1,239 @@
+import { Link } from "@tanstack/react-router";
+import { getAdminConsoleHealth } from "@/lib/api/admin";
+import { Panel, Table } from "./admin-live-shared";
+import { num, useLoad, when } from "./admin-live-helpers";
+
+// Console-health panels (monitoring, AI usage, automation, backups) all
+// read the one real snapshot from GET /super-admin/console-health. Unknown
+// figures arrive as null/not_configured with a note and are shown as such;
+// nothing here invents a status, a cost or a backup.
+
+function MetricCards({ items }: { items: { title: string; value: string; text: string }[] }) {
+  return (
+    <div className="admin-metrics">
+      {items.map((m) => (
+        <article key={m.title}>
+          <div>
+            <span>{m.title}</span>
+          </div>
+          <strong>{m.value}</strong>
+          <p>{m.text}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+export function AdminLiveConsoleMonitoring() {
+  const state = useLoad(getAdminConsoleHealth);
+  return (
+    <Panel
+      title="Monitoring & error rate"
+      summary="Live probes and recorded server errors. The error-rate target is below 0.5% server (5xx) errors; with no requests observed yet the rate is shown as no data, not zero."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <MetricCards
+            items={[
+              {
+                title: "Database",
+                value: d.health.database.status,
+                text:
+                  d.health.database.latency_ms === null
+                    ? "Probe latency unavailable"
+                    : `Probe ${d.health.database.latency_ms} ms`,
+              },
+              {
+                title: "Error rate (this worker)",
+                value:
+                  d.requests.error_rate_pct === null
+                    ? "No data yet"
+                    : `${d.requests.error_rate_pct}%`,
+                text:
+                  d.requests.within_target === null
+                    ? `Target below ${d.requests.error_rate_target_pct}% · ${num(d.requests.requests_observed)} requests observed`
+                    : `${d.requests.within_target ? "Within" : "Above"} the ${d.requests.error_rate_target_pct}% target · ${num(d.requests.server_errors_observed)} server errors in ${num(d.requests.requests_observed)} requests`,
+              },
+              {
+                title: "Server errors (24h)",
+                value: num(d.errors.last_24h),
+                text: `${num(d.errors.last_1h)} in 1 hour · ${num(d.errors.last_7d)} in 7 days`,
+              },
+              {
+                title: "Security events (24h)",
+                value: num(d.security.events_24h),
+                text: "Detail on the Security page",
+              },
+            ]}
+          />
+          <p className="text-sm text-muted-foreground">
+            Request counters cover {d.requests.scope}. Error counts come from {d.errors.source}.
+            Generated {when(d.generated_at)}.
+          </p>
+          <h3>Top error routes (24h)</h3>
+          <Table
+            columns={["Route", "Server errors"]}
+            emptyText="No server errors were recorded in the last 24 hours."
+            rows={d.errors.top_routes_24h.map((r) => ({
+              id: r.key,
+              cells: [r.key, num(r.count)],
+            }))}
+          />
+          <p>
+            <Link to="/admin/errors">Open Errors &amp; Alerts</Link> ·{" "}
+            <Link to="/admin/logs">Open the log viewer</Link>
+          </p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function AdminLiveAiUsage() {
+  const state = useLoad(getAdminConsoleHealth);
+  return (
+    <Panel
+      title="AI usage & stored cost"
+      summary="Real message and token counts across every organization. Provider keys and model settings live in the configuration console."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <Table
+            columns={["Window", "Messages", "Tokens", "Stored cost (USD)", "Cost coverage"]}
+            emptyText="No AI messages have been recorded."
+            rows={(
+              [
+                ["Last 24 hours", d.ai.last_24h],
+                ["Last 7 days", d.ai.last_7d],
+                ["Last 30 days", d.ai.last_30d],
+              ] as const
+            ).map(([label, w]) => ({
+              id: label,
+              cells: [
+                label,
+                num(w.messages),
+                num(w.tokens),
+                w.stored_cost_usd === null ? "Not stored" : `$${w.stored_cost_usd}`,
+                `${num(w.messages_with_stored_cost)} of ${num(w.messages)} messages`,
+              ],
+            }))}
+          />
+          <p className="text-sm text-muted-foreground">{d.ai.last_30d.cost_note}</p>
+          <p>
+            <Link to="/admin/config">Open configuration</Link> ·{" "}
+            <Link to="/admin/usage">Open usage by workspace</Link>
+          </p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function AdminLiveAutomation() {
+  const state = useLoad(getAdminConsoleHealth);
+  return (
+    <Panel
+      title="Automation"
+      summary="Customer workflows and their runs across every organization, from the workflow store."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <MetricCards
+            items={[
+              {
+                title: "Workflow runs (7d)",
+                value: num(d.automation.runs_7d),
+                text: "All triggers, all organizations",
+              },
+            ]}
+          />
+          <h3>Workflows by status</h3>
+          <Table
+            columns={["Status", "Workflows"]}
+            emptyText="No workflows exist yet."
+            rows={d.automation.workflows_by_status.map((r) => ({
+              id: r.key,
+              cells: [r.key, num(r.count)],
+            }))}
+          />
+          <h3>Runs in the last 24 hours by status</h3>
+          <Table
+            columns={["Status", "Runs"]}
+            emptyText="No workflow runs in the last 24 hours."
+            rows={d.automation.runs_24h_by_status.map((r) => ({
+              id: r.key,
+              cells: [r.key, num(r.count)],
+            }))}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function AdminLiveBackups() {
+  const state = useLoad(getAdminConsoleHealth);
+  return (
+    <Panel
+      title="Backups"
+      summary="Backup visibility from this process. Backups are operator-managed on the host; this page never claims a backup exists when it cannot see one."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <MetricCards
+            items={[
+              { title: "Status", value: d.backup.status.replaceAll("_", " "), text: d.backup.note },
+              {
+                title: "Backups visible",
+                value: d.backup.backup_count === null ? "Unknown" : num(d.backup.backup_count),
+                text:
+                  d.backup.latest_backup_at === null
+                    ? "Latest backup time unknown from here"
+                    : `Latest ${when(d.backup.latest_backup_at)} (${d.backup.latest_age_hours} hours ago)`,
+              },
+            ]}
+          />
+          <p className="text-sm text-muted-foreground">
+            Encrypted backup and restore-drill procedure: docs/operations/BACKUP-RESTORE.md in the
+            repository. A backup is only proven by a restore drill on the host.
+          </p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function AdminLiveLegal() {
+  const pages = [
+    { title: "Privacy Policy", path: "/privacy", text: "How personal data is handled" },
+    { title: "Terms of Service", path: "/terms", text: "The customer agreement" },
+    { title: "Cookie Policy", path: "/cookies", text: "Cookies and similar storage" },
+    { title: "Refund Policy", path: "/refund-policy", text: "Refunds once billing exists" },
+    { title: "Security", path: "/security", text: "Public security commitments" },
+  ] as const;
+  return (
+    <section className="admin-section">
+      <h2>Legal, privacy &amp; cookies</h2>
+      <p className="admin-table-summary">
+        The live public pages, exactly as customers see them. This console does not edit legal text;
+        changes go through review and a normal release.
+      </p>
+      <div className="admin-summary-grid">
+        {pages.map((p) => (
+          <Link to={p.path} key={p.path}>
+            <h3>{p.title}</h3>
+            <p>{p.text}</p>
+          </Link>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Free beta: billing is off, so the refund policy has no active payments to refund today.
+        Account data export and deletion controls live in each customer&apos;s account settings.
+      </p>
+    </section>
+  );
+}

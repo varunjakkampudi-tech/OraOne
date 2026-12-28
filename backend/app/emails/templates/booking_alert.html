@@ -1,31 +1,23 @@
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;">
+<p class="o-eyebrow" style="margin:0 0 14px 0; font-size:12px; line-height:16px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:#0F5C54;"><span aria-hidden="true" style="color:#E8A33D;">&#9679;</span>&nbsp;&nbsp;{{ eyebrow }}</p>
+<h1 class="o-h1 o-ink" style="margin:0 0 14px 0; font-size:25px; line-height:33px; font-weight:700; letter-spacing:-0.02em; color:#1C2420;">{{ heading }}</h1>
+<p class="o-body" style="margin:0 0 24px 0; font-size:15px; line-height:24px; color:#2E3833;">{{ intro }}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
   <tr>
-    <td style="padding-left:0;">
-      <span style="font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#2563EB;">{{ eyebrow }}</span>
+    <td class="o-inset" style="background-color:#FAF7F2; border:1px solid #E7E0D4; border-radius:14px; padding:18px 20px; font-size:15px; line-height:24px; color:#1C2420;">
+      <div style=""><span class="o-muted" style="font-size:12px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:#5A655F;">Service</span><br /><span class="o-ink" style="color:#1C2420;">{{ service }}</span></div>
+      <div style="padding-top:10px;"><span class="o-muted" style="font-size:12px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:#5A655F;">Preferred time</span><br /><span class="o-ink" style="color:#1C2420;">{{ preferred }}</span></div>
+      <div style="padding-top:10px;"><span class="o-muted" style="font-size:12px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:#5A655F;">Status</span><br /><span class="o-ink" style="color:#1C2420;">{{ status_line }}</span></div>
+      <div style="padding-top:10px;"><span class="o-muted" style="font-size:12px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:#5A655F;">Contact</span><br /><span class="o-ink" style="color:#1C2420;">{{ contact }}</span></div>
+      <div style="padding-top:10px;"><span class="o-muted" style="font-size:12px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:#5A655F;">Visitor note</span><br /><span class="o-ink" style="color:#1C2420;">{{ notes }}</span></div>
     </td>
   </tr>
 </table>
-
-<h1 style="margin:0 0 12px 0; font-size:22px; line-height:30px; font-weight:800; color:#0F172A;">{{ heading }}</h1>
-<p style="margin:0 0 20px 0; font-size:15px; line-height:24px; color:#334155;">
-  {{ intro }}
-</p>
-
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
   <tr>
-    <td style="background-color:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px; padding:18px 16px; font-size:15px; line-height:24px; color:#0F172A;">
-      <strong>Service:</strong> {{ service }}<br>
-      <strong>Preferred time:</strong> {{ preferred }}<br>
-      <strong>Status:</strong> {{ status_line }}<br>
-      <strong>Contact:</strong> {{ contact }}
+    <td>
+      <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{ app_url }}/studio/booking-requests" style="width:240px;height:48px;v-text-anchor:middle;" arcsize="25%" fillcolor="#0F5C54" strokecolor="#0F5C54"><v:textbox inset="0,0,0,0"><center style="font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;">View booking requests</center></v:textbox></v:roundrect><![endif]-->
+      <!--[if !mso]><!--><a class="o-cta" href="{{ app_url }}/studio/booking-requests" style="display:inline-block; background-color:#0F5C54; border-radius:12px; padding:14px 28px; font-size:15px; line-height:20px; font-weight:600; color:#FFFFFF; text-decoration:none;">View booking requests</a><!--<![endif]-->
     </td>
   </tr>
 </table>
-
-<p style="margin:0 0 20px 0; font-size:14px; line-height:22px; color:#334155;">
-  <strong>Visitor note:</strong> {{ notes }}
-</p>
-
-<p style="margin:0; font-size:13px; line-height:20px; color:#94A3B8;">
-  Open the booking requests list in OraOne to confirm, decline or follow up.
-</p>
+<p class="o-muted" style="margin:0 0 0px 0; font-size:13px; line-height:20px; color:#5A655F;">You are receiving this because you are an owner or admin of this OraOne workspace.</p>

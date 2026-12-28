@@ -33,6 +33,7 @@ vi.mock("@tanstack/react-router", async () => {
 
 vi.mock("@/lib/api/admin", () => ({
   getAdminBilling: vi.fn(),
+  getAdminConsoleHealth: vi.fn(),
   getAdminEntitlementsOverview: vi.fn(),
   getAdminInfrastructure: vi.fn(),
   getAdminOrganization: vi.fn(),

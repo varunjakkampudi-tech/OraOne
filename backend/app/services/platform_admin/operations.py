@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,19 +82,46 @@ async def security(session: AsyncSession, limit: int = 50) -> dict[str, Any]:
 # Infrastructure                                                               #
 # --------------------------------------------------------------------------- #
 async def infrastructure(session: AsyncSession) -> dict[str, Any]:
-    # Real DB reachability check.
-    db_ok = True
+    """Service states from real probes and configuration presence only.
+
+    Database is probed live; Redis is pinged when configured; provider
+    rows report whether credentials are configured (never their values);
+    anything this process cannot probe is ``unknown`` — it is not
+    reported operational on faith.
+    """
+    import os
+    import time
+
+    db_ok, db_latency = True, None
     try:
+        started = time.perf_counter()
         await session.execute(select(1))
+        db_latency = round((time.perf_counter() - started) * 1000, 2)
     except Exception:
         db_ok = False
 
-    def svc(
-        name: str,
-        category: str,
-        status_: str = "operational",
-        latency: Optional[int] = None,
-    ) -> dict[str, Any]:
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    if not redis_url:
+        redis_status = "not_configured"
+    else:
+        try:
+            import redis as _redis
+
+            _redis.Redis.from_url(
+                redis_url, socket_connect_timeout=2, socket_timeout=2
+            ).ping()
+            redis_status = "operational"
+        except Exception:
+            redis_status = "down"
+
+    def configured(*keys: str) -> str:
+        return (
+            "configured"
+            if any(os.environ.get(k, "").strip() for k in keys)
+            else "not_configured"
+        )
+
+    def svc(name, category, status_, latency=None):
         return {
             "name": name,
             "category": category,
@@ -103,30 +130,39 @@ async def infrastructure(session: AsyncSession) -> dict[str, Any]:
         }
 
     services = [
-        svc("Frontend (CDN)", "edge"),
-        svc("Backend API", "compute"),
-        svc("API Gateway", "edge"),
-        svc("Auth (self-hosted)", "auth"),
-        svc("PostgreSQL", "database", "operational" if db_ok else "down"),
-        svc("Redis", "cache"),
-        svc("Local file storage", "storage"),
-        svc("OpenRouter (LLM)", "ai"),
-        svc("Twilio", "telephony"),
-        svc("Email (SMTP)", "messaging"),
-        svc("WebSocket Gateway", "realtime"),
-        svc("Background Workers", "compute"),
-        svc("Cron Scheduler", "compute"),
+        svc("Backend API (this process)", "compute", "operational"),
+        svc("PostgreSQL", "database", "operational" if db_ok else "down", db_latency),
+        svc("Redis", "cache", redis_status),
+        svc("AI provider (OpenRouter)", "ai", configured("OPENROUTER_API_KEY")),
+        svc(
+            "Email provider",
+            "messaging",
+            configured("RESEND_API_KEY", "SMTP_HOST", "SMTP_PASSWORD"),
+        ),
+        svc("Telephony (Twilio)", "telephony", configured("TWILIO_ACCOUNT_SID")),
+        svc("Frontend / CDN", "edge", "unknown"),
+        svc("Background workers", "compute", "unknown"),
+        svc("Backup storage", "storage", "unknown"),
     ]
-    healthy = sum(1 for s in services if s["status"] == "operational")
+    probed = [s for s in services if s["status"] in ("operational", "down")]
+    healthy = sum(1 for s in probed if s["status"] == "operational")
     return {
         "services": services,
         "summary": {
             "total": len(services),
             "operational": healthy,
-            "down": len(services) - healthy,
+            "down": len(probed) - healthy,
+            "probed": len(probed),
+            "unknown": sum(1 for s in services if s["status"] == "unknown"),
+            "not_configured": sum(
+                1 for s in services if s["status"] == "not_configured"
+            ),
         },
         "host": _host_metrics(),
-        "note": "Service states are representative; wire live probes per provider for production telemetry.",
+        "note": "Operational/down come from live probes in this process; "
+        "configured means credentials are present (values never shown); "
+        "unknown means this process cannot probe it. Backup detail is on "
+        "the Backups page.",
     }
 
 

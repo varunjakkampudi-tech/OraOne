@@ -1,0 +1,7 @@
+Your OraOne email change code is {{ code }}.
+
+It expires in {{ expires_in }} and works once. Do not share it with anyone.
+
+If you did not ask to change the email address on an OraOne account, you
+can ignore this email. Nothing changes without this code, and it expires
+automatically.

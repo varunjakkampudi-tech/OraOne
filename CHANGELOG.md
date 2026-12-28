@@ -5,6 +5,91 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Super Admin console health (28 December 2026)
+
+- The admin Monitoring page now measures the server error rate against
+  the below-0.5% target from real request counters and recorded error
+  events; with nothing observed yet it says "No data yet" instead of
+  showing a false 0%.
+- New admin pages: Automation (workflow and run counts), Backups
+  (backup visibility and age, honestly reported when backups cannot be
+  seen from the app), and Legal & Privacy (links to the live public
+  policy pages). The AI Models page now shows real message, token and
+  stored-cost totals.
+- Infrastructure status no longer reports services as operational
+  without a probe: probed, configured, not-configured and unknown are
+  shown separately. Billing shows real invoice counts with the
+  free-beta position stated.
+- A 20-section Super Admin console checklist with honest completeness
+  per section lives in `docs/operations/SUPER-ADMIN-CONSOLE-CHECKLIST.md`.
+
+### Premium email templates (28 December 2026)
+
+- Every OraOne email — sign-in and email-change codes, team invitations,
+  lead, booking and escalation alerts, daily results, newsletter
+  confirmation and workflow messages — now uses one branded design in the
+  deep teal and marigold theme, readable on mobile and in dark mode, with
+  a plain-text version of the same message and working links throughout.
+- Channel verification codes now use the same branded email instead of a
+  plain unformatted message.
+- Welcome, security-alert and billing email designs are ready for their
+  flows. Billing wording states the free-beta position plainly: no
+  payment has been taken and nothing is due.
+
+### Owner alerts and public config cache (28 December 2026)
+
+- New leads, booking requests and unanswered visitor questions now also
+  appear as in-app notifications for workspace owners and admins, even when
+  no email provider is configured. Each alert appears once per person, and
+  lead/booking alert email is capped per workspace per hour so a flood of
+  submissions cannot flood inboxes; the leads themselves are always stored.
+- The public widget loader config is cached briefly in the shared cache, so
+  busy embedding sites load the widget faster. Chat still checks the live
+  widget on every message, so pausing a widget takes effect immediately
+  where it matters.
+
+### Security and environment-leak hardening (28 December 2026)
+
+- Log and error scrubbing now also removes URL passwords, token-bearing
+  link paths, JSON-shaped secret pairs and the credential shapes of the
+  providers the platform uses.
+- The admin configuration console validates each value against its key
+  (endpoint URLs, CORS origins, trusted proxies, switches and numeric
+  limits), and production startup refuses a plain-HTTP provider
+  endpoint, placeholder optional secrets and the public test encryption
+  key.
+- The web build refuses secret-named `VITE_` variables and never
+  publishes source maps; Docker build contexts exclude credential
+  files. Full record: `docs/security/ENV-LEAK-AUDIT-2026-12-28.md`.
+
+### Reliability hardening (28 December 2026)
+
+- The background worker now watches every loop it owns by name — including
+  the workflow scheduler and webhook delivery, which previously ran
+  unwatched. If any loop dies or fails to start, the worker exits so it is
+  restarted whole instead of looking healthy with one job silently stopped.
+- API worker count is pinned to the server container limits (2 workers for
+  the default 1 CPU / 1 GB) instead of the host's core count, and empty
+  server settings in the templates no longer risk a failed start.
+- Old operational records are now cleaned up daily: completed webhook
+  deliveries after 30 days, failed deliveries, inbound-message receipts and
+  API request logs after 90 days. Undelivered webhooks are never deleted.
+- The operations runbook gained an incident section: severity levels, a
+  customer message template, provider-outage, disk-full, database
+  connection, and TLS-expiry procedures, recovery objectives, and a
+  postmortem checklist.
+
+### Route inventory and page caching (28 December 2026)
+
+- The route inventory now lists every page, including the home page,
+  the signed-in studio, and the platform analytics, beta flags and
+  system logs admin pages, so search, sitemap and preview generation
+  stay in step with the real routes. A test fails if a page is ever
+  added without an inventory entry again.
+- Public marketing pages now carry a short browser cache lifetime so
+  repeat visits load faster; signed-in, account and admin pages are
+  explicitly marked never to be stored by any cache.
+
 ### Leads CSV export (28 December 2026)
 
 - Leads can now be downloaded as a CSV file from the Leads page
@@ -13,6 +98,7 @@ All notable changes to OraOne are recorded here. The format follows
   permission as the lead list, is capped at 10,000 leads per download,
   and neutralises spreadsheet formulas in visitor-supplied fields so the
   file is safe to open. Your leads are yours to take with you.
+
 ### AI calling guardrails (28 December 2026)
 
 - Voice calling now stays off unless it is explicitly enabled on the

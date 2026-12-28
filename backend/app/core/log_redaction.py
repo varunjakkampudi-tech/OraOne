@@ -60,18 +60,59 @@ _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{
 _KNOWN_SECRET_RE = re.compile(
     r"\b(?:sk|pk|rk|whsec|xox[abprs]|ghp|gho|github_pat)[-_][A-Za-z0-9_-]{8,}"
     r"|\bAKIA[0-9A-Z]{16}\b"
+    # Providers this platform actually uses: Resend, Google OAuth client
+    # secrets, Google API keys, Meta access tokens, Twilio API keys and
+    # Telegram bot tokens (``<bot-id>:<secret>``).
+    r"|\bre_[A-Za-z0-9]{16,}\b"
+    r"|\bGOCSPX-[A-Za-z0-9_-]{10,}"
+    r"|\bAIza[0-9A-Za-z_-]{35}\b"
+    r"|\bEAA[A-Za-z0-9]{30,}\b"
+    r"|\bSK[0-9a-f]{32}\b"
+    r"|\b\d{8,10}:[A-Za-z0-9_-]{30,}\b"
 )
+# ``key=value``, ``key: value`` and JSON ``"key": "value"`` shapes. The key
+# may carry a prefix/suffix (``client_secret``, ``auth_token``); the value
+# may be quoted. A bare ``code`` key stays covered for sign-in codes.
 _KEY_VALUE_RE = re.compile(
-    r"(?i)\b(token|access_token|refresh_token|secret|password|passwd|api[_-]?key"
-    r"|authorization|signature|code)\b(\s*[=:]\s*)[^\s,;&\"']+"
+    r"(?i)([\"']?\b(?:[a-z0-9_-]*?(?:token|secret|password|passwd|api[_-]?key"
+    r"|authorization|signature|private[_-]?key)[a-z0-9_-]*|code)\b[\"']?)"
+    r"(\s*[=:]\s*)[\"']?[^\s,;&\"']+"
 )
 _LONG_TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{32,}")
 
 
+def _redact_path_segment(segment: str) -> str:
+    """Redact a URL path segment that looks like a credential.
+
+    Share links and the Telegram webhook carry their token as a path
+    segment, so keeping the raw path would keep the secret. Ordinary
+    route words (short, or letters only) stay readable for debugging.
+    """
+    if (
+        len(segment) >= 16
+        and re.search(r"\d", segment)
+        and re.search(r"[A-Za-z]", segment)
+    ):
+        return REDACTED
+    if ":" in segment and len(segment) >= 16:
+        return REDACTED
+    return segment
+
+
 def _strip_url(match: "re.Match[str]") -> str:
     parts = urlsplit(match.group(0))
+    # Userinfo carries credentials (``https://user:pass@host/``); only the
+    # host and port are safe to keep.
+    host = parts.hostname or ""
+    netloc = f"[{host}]" if ":" in host else host
+    try:
+        if parts.port:
+            netloc = f"{netloc}:{parts.port}"
+    except ValueError:
+        pass
+    path = "/".join(_redact_path_segment(s) for s in parts.path.split("/"))
     # Query strings and fragments carry share tokens, reset codes and signatures.
-    stripped = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    stripped = urlunsplit((parts.scheme, netloc, path, "", ""))
     return f"{stripped}?{REDACTED}" if parts.query else stripped
 
 

@@ -1,0 +1,8 @@
+Your OraOne sign-in code is {{ code }}.
+
+It expires in {{ expires_in }} and works once. Do not share it with anyone.
+OraOne will never ask for this code.
+
+If you did not ask to sign in, you can ignore this email. No one can sign
+in without this code, and it expires automatically. If this keeps
+happening, reply to this email and we will help you secure your account.

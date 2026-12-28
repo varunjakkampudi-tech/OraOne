@@ -72,7 +72,8 @@ Still open, with the reason:
 - Streaming replies are not grounding-checked. Needs buffering, a product decision.
 - Usage metering on the agentless chat path, and a model allowlist for caller-chosen models.
 - Subscription enforcement on public API routes (the authorization pipeline is not called on v1 routes).
-- Dashboard screen for the escalation queue.
+- Teach from escalation (one-tap answer into knowledge). Not built; ranked spec with the
+  blockers verified in code: [TEACH-FROM-ESCALATION](TEACH-FROM-ESCALATION.md).
 - Marketing campaigns still send during the run rather than from a durable queue.
 - Per-organization daily spending caps.
 - Browser tests against a real backend.

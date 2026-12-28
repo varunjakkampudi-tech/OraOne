@@ -773,5 +773,170 @@
     "path": "/terms",
     "title": "Terms of Service",
     "family": "public"
+  },
+  {
+    "path": "/",
+    "title": "Home",
+    "family": "public"
+  },
+  {
+    "path": "/admin/analytics",
+    "title": "Platform Analytics",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/beta",
+    "title": "Beta Feature Flags",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/logs",
+    "title": "System Logs",
+    "family": "admin"
+  },
+  {
+    "path": "/app/products/chat/assistants/demo",
+    "title": "Sample Assistant",
+    "family": "workspace"
+  },
+  {
+    "path": "/app/workspaces/$id",
+    "title": "Workspace",
+    "family": "workspace"
+  },
+  {
+    "path": "/auth",
+    "title": "Account",
+    "family": "auth"
+  },
+  {
+    "path": "/studio",
+    "title": "OraOne OS",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/account",
+    "title": "Account",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/analytics",
+    "title": "Analytics",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/api-keys",
+    "title": "API keys",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/assistants",
+    "title": "Your assistants",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/assistants/$id",
+    "title": "Assistant",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/assistants/$id/install",
+    "title": "Install assistant",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/billing",
+    "title": "Billing",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/booking-requests",
+    "title": "Booking requests",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/calls",
+    "title": "Calls",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/channels/$channel",
+    "title": "Channel setup",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/escalations",
+    "title": "Escalations",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/getting-started",
+    "title": "Getting started",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/inbox",
+    "title": "Inbox",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/inbox/$conversationId",
+    "title": "Conversation",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/integrations",
+    "title": "Integrations",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/knowledge",
+    "title": "Knowledge",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/leads",
+    "title": "Leads",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/marketing",
+    "title": "Marketing",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/marketplace",
+    "title": "Marketplace",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/team",
+    "title": "Team",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/webhooks",
+    "title": "Webhooks",
+    "family": "studio"
+  },
+  {
+    "path": "/studio/workflows",
+    "title": "Workflows",
+    "family": "studio"
+  },
+  {
+    "path": "/admin/automation",
+    "title": "Automation",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/backups",
+    "title": "Backups",
+    "family": "admin"
+  },
+  {
+    "path": "/admin/legal",
+    "title": "Legal & Privacy",
+    "family": "admin"
   }
 ]

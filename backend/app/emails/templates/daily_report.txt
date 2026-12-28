@@ -1,0 +1,17 @@
+{{ business_name }} - {{ date }}
+
+{{ summary }}
+
+Customer conversations: {{ conversations }}
+Answers sent: {{ answers_sent }}
+Qualified conversations: {{ qualified_conversations }}
+Leads captured: {{ leads_captured }}
+Questions needing a person: {{ needs_person }}
+
+Still open and waiting for a person: {{ open_needs_person }}.
+
+Open OraOne:
+{{ app_url }}/studio
+
+This report contains counts only - no visitor names, contact details or
+message text.

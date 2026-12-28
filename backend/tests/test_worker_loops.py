@@ -159,14 +159,16 @@ async def test_prune_loop_polls_and_commits(monkeypatch):
 
     async def prune(_session):
         stop.set()
-        return 3
+        return {"error_events": 3}
 
-    monkeypatch.setattr(worker, "prune_error_events", prune)
+    monkeypatch.setattr(worker, "prune_retention", prune)
 
     await asyncio.wait_for(worker._prune_error_events_daily(stop), timeout=1)
 
-    assert session.commits == 1
-    assert reasons == ["worker_prune_error_events"]
+    # prune_retention commits itself; the loop must not commit a second time
+    # on top of a pass it did not own.
+    assert session.commits == 0
+    assert reasons == ["worker_prune_retention"]
 
 
 async def test_sweep_spawns_reruns_only_after_the_claim_commits(monkeypatch):
@@ -256,7 +258,9 @@ async def test_stop_if_a_loop_dies_sets_stop_for_a_dead_loop():
     await asyncio.sleep(0.05)
     assert dead.done()
 
-    await asyncio.wait_for(worker._stop_if_a_loop_dies(stop, [dead]), timeout=1)
+    await asyncio.wait_for(
+        worker._stop_if_a_loop_dies(stop, [("escalations", dead)]), timeout=1
+    )
 
     assert stop.is_set()
     assert isinstance(dead.exception(), RuntimeError)
@@ -270,7 +274,9 @@ async def test_stop_if_a_loop_dies_leaves_healthy_loops_alone():
         await release.wait()
 
     task = asyncio.create_task(healthy())
-    watcher = asyncio.create_task(worker._stop_if_a_loop_dies(stop, [task]))
+    watcher = asyncio.create_task(
+        worker._stop_if_a_loop_dies(stop, [("escalations", task)])
+    )
     await asyncio.sleep(0.05)
     assert not watcher.done()
     assert not stop.is_set()
@@ -282,15 +288,44 @@ async def test_stop_if_a_loop_dies_leaves_healthy_loops_alone():
 
 
 def install_fake_main_parts(
-    monkeypatch, events: list[str], *, dying: str | None = None
+    monkeypatch,
+    events: list[str],
+    *,
+    dying: str | None = None,
+    scheduler_starts: bool = True,
 ):
     monkeypatch.setattr(worker, "init_engine", lambda: events.append("init_engine"))
-    monkeypatch.setattr(
-        worker, "start_scheduler", lambda: events.append("start_scheduler")
-    )
-    monkeypatch.setattr(
-        worker, "start_outbox_worker", lambda: events.append("start_outbox_worker")
-    )
+    monkeypatch.setattr(worker, "WATCH_INTERVAL_SECONDS", 0.01)
+
+    def make_owned_loop(name: str):
+        async def owned() -> None:
+            events.append(f"{name}:start")
+            if name == dying:
+                raise RuntimeError(f"{name} died")
+            await asyncio.Event().wait()
+
+        return owned
+
+    owned_tasks: dict[str, asyncio.Task] = {}
+
+    def start_scheduler():
+        events.append("start_scheduler")
+        if not scheduler_starts:
+            return None
+        owned_tasks["workflow-scheduler"] = asyncio.create_task(
+            make_owned_loop("workflow-scheduler")()
+        )
+        return owned_tasks["workflow-scheduler"]
+
+    def start_outbox_worker():
+        events.append("start_outbox_worker")
+        owned_tasks["webhook-outbox"] = asyncio.create_task(
+            make_owned_loop("webhook-outbox")()
+        )
+        return owned_tasks["webhook-outbox"]
+
+    monkeypatch.setattr(worker, "start_scheduler", start_scheduler)
+    monkeypatch.setattr(worker, "start_outbox_worker", start_outbox_worker)
 
     def make_loop(name: str):
         async def loop(stop: asyncio.Event) -> None:
@@ -312,9 +347,17 @@ def install_fake_main_parts(
 
     async def stop_scheduler():
         events.append("stop_scheduler")
+        task = owned_tasks.get("workflow-scheduler")
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def stop_outbox_worker():
         events.append("stop_outbox_worker")
+        task = owned_tasks.get("webhook-outbox")
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def dispose_engine():
         events.append("dispose_engine")
@@ -367,3 +410,36 @@ async def test_main_still_cleans_up_when_a_loop_has_died(monkeypatch):
     assert "_prune_error_events_daily:exit" in events
     assert "_sweep_stuck_jobs:exit" in events
     assert "_deliver_daily_reports:exit" in events
+
+
+@pytest.mark.parametrize("dying", ["workflow-scheduler", "webhook-outbox"])
+async def test_main_stops_for_restart_when_scheduler_or_outbox_dies(monkeypatch, dying):
+    """The scheduler and outbox loops are watched like every other loop.
+
+    Regression: they used to run unwatched, so their death left a healthy-
+    looking container with scheduled workflows / webhook delivery stopped.
+    Uses the real _stop_if_a_loop_dies heartbeat.
+    """
+    events: list[str] = []
+    install_fake_main_parts(monkeypatch, events, dying=dying)
+
+    await asyncio.wait_for(worker.main(), timeout=2)
+
+    assert events[-3:] == ["stop_scheduler", "stop_outbox_worker", "dispose_engine"]
+    # The four owned loops were stopped cleanly, not abandoned.
+    for name in (
+        "_prune_error_events_daily",
+        "_deliver_escalations",
+        "_sweep_stuck_jobs",
+        "_deliver_daily_reports",
+    ):
+        assert f"{name}:exit" in events
+
+
+async def test_main_stops_for_restart_when_scheduler_never_starts(monkeypatch):
+    events: list[str] = []
+    install_fake_main_parts(monkeypatch, events, scheduler_starts=False)
+
+    await asyncio.wait_for(worker.main(), timeout=2)
+
+    assert events[-3:] == ["stop_scheduler", "stop_outbox_worker", "dispose_engine"]

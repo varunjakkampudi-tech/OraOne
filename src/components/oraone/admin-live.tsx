@@ -69,9 +69,9 @@ export function AdminLiveOverview() {
             ))}
           </div>
           <p className="text-sm text-muted-foreground">
-            Platform health: {d.health.status} · API error rate {d.reliability.error_rate}% over{" "}
-            {num(d.reliability.api_requests_24h)} requests in 24 hours · Storage {d.storage.gb} GB ·
-            Generated {when(d.generated_at)}.
+            Platform health: {d.health.status} · External API (/api/v1) error rate{" "}
+            {d.reliability.error_rate}% over {num(d.reliability.api_requests_24h)} requests in 24
+            hours · Storage {d.storage.gb} GB · Generated {when(d.generated_at)}.
           </p>
           <div className="admin-summary-grid">
             {[
@@ -292,6 +292,15 @@ export function AdminLiveBilling() {
             }))}
           />
           <Table
+            columns={["Invoice status", "Invoices"]}
+            emptyText="No invoices exist. Billing is off in the free beta, so none are issued."
+            rows={d.invoices_by_status.map((s, i) => ({
+              id: `${s.status ?? "unknown"}-${i}`,
+              cells: [s.status ?? "Unknown", num(s.count)],
+            }))}
+          />
+          <p className="text-sm text-muted-foreground">{d.billing_note}</p>
+          <Table
             columns={["Plan", "Subscriptions"]}
             emptyText="No plan assignments exist yet."
             rows={d.by_plan.map((p, i) => ({
@@ -358,55 +367,10 @@ export function AdminLiveInfrastructure() {
             ))}
           </div>
           <p className="text-sm text-muted-foreground">
-            {d.summary.operational} of {d.summary.total} services reported operational. {d.note}
+            {d.summary.operational} of {d.summary.probed} probed services operational ·{" "}
+            {d.summary.unknown} unknown · {d.summary.not_configured} not configured. {d.note}
           </p>
         </>
-      )}
-    </Panel>
-  );
-}
-
-export function AdminLiveMonitoring() {
-  const state = useLoad(getAdminOverview);
-  return (
-    <Panel
-      title="Monitoring"
-      summary="Request and error rates from the platform API. There is no separate metrics or alerting service connected yet."
-      state={state}
-    >
-      {(d) => (
-        <div className="admin-metrics">
-          {[
-            {
-              title: "API requests (24h)",
-              value: num(d.reliability.api_requests_24h),
-              text: `${d.live.api_requests_per_sec}/sec in the last minute`,
-            },
-            {
-              title: "Error rate",
-              value: `${d.reliability.error_rate}%`,
-              text: "Server errors in 24 hours",
-            },
-            {
-              title: "Success rate",
-              value: `${d.reliability.success_rate}%`,
-              text: "Requests without a server error",
-            },
-            {
-              title: "Platform health",
-              value: d.health.status,
-              text: `Generated ${when(d.generated_at)}`,
-            },
-          ].map((m) => (
-            <article key={m.title}>
-              <div>
-                <span>{m.title}</span>
-              </div>
-              <strong>{m.value}</strong>
-              <p>{m.text}</p>
-            </article>
-          ))}
-        </div>
       )}
     </Panel>
   );
@@ -454,3 +418,10 @@ export {
   AdminLiveProducts,
 } from "./admin-live-registry";
 export { AdminLiveSupport, AdminLiveUsers } from "./admin-live-directory";
+export {
+  AdminLiveAiUsage,
+  AdminLiveAutomation,
+  AdminLiveBackups,
+  AdminLiveConsoleMonitoring,
+  AdminLiveLegal,
+} from "./admin-live-console";

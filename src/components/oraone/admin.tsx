@@ -15,13 +15,17 @@ import { Brand } from "./shell";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAdminAccess } from "@/lib/admin-access";
 import {
+  AdminLiveAiUsage,
   AdminLiveAudit,
+  AdminLiveAutomation,
+  AdminLiveBackups,
+  AdminLiveConsoleMonitoring,
+  AdminLiveLegal,
   AdminLiveBilling,
   AdminLiveEntitlements,
   AdminLiveErrors,
   AdminLiveFeatureFlags,
   AdminLiveInfrastructure,
-  AdminLiveMonitoring,
   AdminLiveOrganizationDetail,
   AdminLiveOrganizations,
   AdminLiveOverview,
@@ -235,7 +239,14 @@ export function AdminPage({
             <AdminProducts />
           ) : tableDefinitions[slug] ? (
             <AdminTable definition={tableDefinitions[slug]} />
-          ) : ["monitoring", "infrastructure", "ai-models"].includes(slug) ? (
+          ) : [
+              "monitoring",
+              "infrastructure",
+              "ai-models",
+              "automation",
+              "backups",
+              "legal",
+            ].includes(slug) ? (
             <AdminOperations slug={slug} />
           ) : slug === "security" ? (
             <AdminSecurity />
@@ -278,7 +289,10 @@ function adminDescription(slug: string, detail: boolean, verified: boolean): str
     config: "Core platform settings.",
     infrastructure: "Core services.",
     logs: "Recent platform events.",
-    monitoring: "Live channel checks.",
+    monitoring: "Health, error rate against the 0.5% target, and recorded server errors.",
+    automation: "Customer workflows and runs across organizations.",
+    backups: "Backup visibility and restore-drill status.",
+    legal: "Live privacy, terms, cookie, refund and security pages.",
     security: "Passwordless sign-in and access rules.",
     settings: "Internal console preferences.",
   };
@@ -338,7 +352,7 @@ function AdminLiveBody({
     case "infrastructure":
       return <AdminLiveInfrastructure />;
     case "monitoring":
-      return <AdminLiveMonitoring />;
+      return <AdminLiveConsoleMonitoring />;
     case "errors":
       return <AdminLiveErrors />;
     case "products":
@@ -359,14 +373,13 @@ function AdminLiveBody({
     case "support":
       return <AdminLiveSupport />;
     case "ai-models":
-      return (
-        <AdminNeedsSetup
-          title="AI providers"
-          text="Provider keys and model settings live in the configuration console (super-admin only). There is no separate platform AI-provider API yet, and no provider status is invented here."
-          linkTo="/admin/config"
-          linkLabel="Open configuration"
-        />
-      );
+      return <AdminLiveAiUsage />;
+    case "automation":
+      return <AdminLiveAutomation />;
+    case "backups":
+      return <AdminLiveBackups />;
+    case "legal":
+      return <AdminLiveLegal />;
     case "settings":
       return (
         <AdminNeedsSetup

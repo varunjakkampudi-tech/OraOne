@@ -1,0 +1,10 @@
+Confirm your OraOne newsletter subscription.
+
+Your subscription starts only after you open the confirmation link below,
+which stays valid for {{ expires_in }}:
+
+{{ confirm_url }}
+
+If you did not request this, ignore this email and you will not be
+subscribed. You can also unsubscribe at any time:
+{{ unsubscribe_url }}

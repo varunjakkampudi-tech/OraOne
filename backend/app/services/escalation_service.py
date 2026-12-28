@@ -308,6 +308,27 @@ async def deliver_due(
         "no_recipients": 0,
         "skipped": 0,
     }
+    now = now or _now()
+    due = (await session.execute(due_query(now, limit))).scalars().all()
+
+    # In-app alerts first, deduped per escalation: the team sees the
+    # unanswered question in Studio even when no mail provider is
+    # configured, and repeat worker passes never duplicate it. The
+    # question text stored on the row is already scrubbed; contact
+    # details stay out of the notification body.
+    for row in due:
+        await notifications.in_app_best_effort(
+            session,
+            row.organization_id,
+            type="escalation_created",
+            title="A visitor question needs your team",
+            body=scrub_text(row.question or "", limit=300)
+            or "The assistant could not answer a visitor question.",
+            link="/studio/escalations",
+            resource_type="escalation",
+            resource_id=str(row.id),
+        )
+
     if not email_service.delivery_configured():
         # Leave rows pending and do not spend attempts while mail is unconfigured.
         counts["skipped"] = (
@@ -317,10 +338,8 @@ async def deliver_due(
                 )
             )
         ) or 0
+        await session.flush()
         return counts
-
-    now = now or _now()
-    due = (await session.execute(due_query(now, limit))).scalars().all()
 
     for row in due:
         # Lease the row before any external call. The row lock held by this

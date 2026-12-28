@@ -143,6 +143,16 @@ class RequestContextMiddleware:
 
             status = response_state["status"] or 500
             duration_ms = int((time.perf_counter() - started_at) * 1000)
+            # In-process request counters power the Super Admin error-rate
+            # target (<0.5% 5xx). Per worker, reset on restart — the
+            # console labels that scope instead of implying history.
+            try:
+                from app.services import metrics
+
+                metrics.inc("http_requests_total", status_class=f"{status // 100}xx")
+                metrics.observe("http_request_duration_ms", duration_ms)
+            except Exception:  # noqa: BLE001 — metrics never fail a request
+                pass
             access_logger.info(
                 "request.completed",
                 request_id=request_id,

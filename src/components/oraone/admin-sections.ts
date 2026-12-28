@@ -3,15 +3,18 @@ import {
   Building2,
   ChartNoAxesCombined,
   CreditCard,
+  DatabaseBackup,
   FileText,
   Flag,
   KeyRound,
   Layers,
   Network,
   Settings,
+  Scale,
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Workflow,
 } from "lucide-react";
 
 export const sections = [
@@ -40,10 +43,13 @@ export const sections = [
   },
   { name: "Audit Log", path: "/admin/audit", icon: FileText, group: "OPERATIONS" },
   { name: "Support Queue", path: "/admin/support", icon: Users, group: "OPERATIONS" },
+  { name: "Automation", path: "/admin/automation", icon: Workflow, group: "OPERATIONS" },
+  { name: "Backups", path: "/admin/backups", icon: DatabaseBackup, group: "OPERATIONS" },
   { name: "Feature Flags", path: "/admin/feature-flags", icon: Flag, group: "CONTROL" },
   { name: "Beta Feature Flags", path: "/admin/beta", icon: Flag, group: "CONTROL" },
   { name: "Entitlements", path: "/admin/entitlements", icon: KeyRound, group: "CONTROL" },
   { name: "Security Controls", path: "/admin/security", icon: ShieldCheck, group: "CONTROL" },
+  { name: "Legal & Privacy", path: "/admin/legal", icon: Scale, group: "CONTROL" },
   { name: "Admin Settings", path: "/admin/settings", icon: Settings, group: "CONTROL" },
   { name: "System Config", path: "/admin/config", icon: SlidersHorizontal, group: "CONTROL" },
 ];

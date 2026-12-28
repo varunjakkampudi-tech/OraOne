@@ -18,16 +18,21 @@ const pagesPreview = process.env["PAGES_PREVIEW"] === "1";
 // links return 200 with that route's own title/robots instead of the
 // homepage shell with a 404. Legal drafts and private/sample/auth routes
 // already emit noindex (and no canonical) from pageHead; only truly
-// unknown paths fall back to 404.html. Admin routes stay out: they are
-// never linked publicly and must not be baked into the static preview.
+// unknown paths fall back to 404.html. Admin and studio routes stay out:
+// they are never linked publicly and must not be baked into the static
+// preview (the studio is client-rendered behind sign-in).
 const routeManifest = JSON.parse(
   readFileSync(fileURLToPath(new URL("./src/lib/route-manifest.json", import.meta.url)), "utf-8"),
 ) as Array<{ path: string; family: string }>;
 const prerenderPaths = [
-  "/",
-  ...routeManifest
-    .filter((route) => route.family !== "admin" && !route.path.includes("$"))
-    .map((route) => route.path),
+  ...new Set(
+    routeManifest
+      .filter(
+        (route) =>
+          route.family !== "admin" && route.family !== "studio" && !route.path.includes("$"),
+      )
+      .map((route) => route.path),
+  ),
 ];
 
 /** Backend origin used by the development server and the preview server. */
@@ -48,8 +53,22 @@ const srcDir = fileURLToPath(new URL("./src", import.meta.url));
 
 export default defineConfig(({ command, mode }) => {
   // Expose only VITE_* variables to client code, as import.meta.env.<NAME>.
+  const clientEnv = loadEnv(mode, process.cwd(), "VITE_");
+  // Everything under VITE_ is inlined into the public browser bundle.
+  // Refuse to build when a secret-shaped name appears there, so a
+  // misnamed server credential can never ship to every visitor.
+  const secretNamed = Object.keys(clientEnv).filter((key) =>
+    /(SECRET|TOKEN|PASSWORD|PRIVATE|API_KEY|CREDENTIAL)/.test(key),
+  );
+  if (secretNamed.length > 0) {
+    throw new Error(
+      `Refusing to build: ${secretNamed.join(", ")} would be inlined into ` +
+        "the public client bundle. Server credentials belong in the " +
+        "backend environment only, never in a VITE_ variable.",
+    );
+  }
   const envDefine = Object.fromEntries(
-    Object.entries(loadEnv(mode, process.cwd(), "VITE_")).map(([key, value]) => [
+    Object.entries(clientEnv).map(([key, value]) => [
       `import.meta.env.${key}`,
       JSON.stringify(value),
     ]),
@@ -61,6 +80,10 @@ export default defineConfig(({ command, mode }) => {
     // served from the server, not GitHub Pages.
     base: "/",
     define: envDefine,
+    // Never publish source maps: they would hand every visitor the full
+    // client source layout. This is Vite's default; pinning it here keeps
+    // a future config edit from enabling maps by accident.
+    build: { sourcemap: false },
     resolve: {
       alias: { "@": srcDir },
       dedupe: [

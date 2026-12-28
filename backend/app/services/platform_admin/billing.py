@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models.billing import Plan, Subscription
+from app.database.models.billing import Invoice, Plan, Subscription
 from app.database.models.organization import Organization
 from app.database.models.usage import UsageCounter
 from app.services.platform_admin.common import _count, _mrr_cents
@@ -54,6 +54,20 @@ async def billing(session: AsyncSession) -> dict[str, Any]:
         "churn_rate": churn,
         "by_status": [{"status": s[0], "count": int(s[1])} for s in statuses],
         "by_plan": [{"plan": p[0], "count": int(p[1])} for p in plan_dist],
+        # Real invoice rows only. Free beta collects no payment, so an
+        # empty list is the expected, honest state.
+        "invoices_by_status": [
+            {"status": s[0], "count": int(s[1])}
+            for s in (
+                await session.execute(
+                    select(
+                        cast(Invoice.status, String), func.count(Invoice.id)
+                    ).group_by(cast(Invoice.status, String))
+                )
+            ).all()
+        ],
+        "billing_note": "Free beta: billing is off, no payment is "
+        "collected and no invoice is issued to customers today.",
     }
 
 

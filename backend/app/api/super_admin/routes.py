@@ -39,6 +39,7 @@ from app.api.super_admin.customers import (
 from app.api.super_admin.operations import (
     get_audit_logs,
     get_billing,
+    get_console_health,
     get_conversations,
     get_infrastructure,
     get_releases,
@@ -104,6 +105,7 @@ __all__ = [
     "get_authz_metrics",
     "get_benchmarking",
     "get_billing",
+    "get_console_health",
     "get_compliance",
     "get_contact_submissions",
     "get_conversations",

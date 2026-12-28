@@ -1,0 +1,13 @@
+{{ heading }}
+
+{{ detail }}
+
+Workspace: {{ org_name }}
+Plan: {{ plan_name }}
+Status: {{ status_line }}
+
+View billing:
+{{ cta_url }}
+
+OraOne is in free beta. We will always tell you before any charge, and no
+payment is taken without your explicit approval.
