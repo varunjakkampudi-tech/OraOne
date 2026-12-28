@@ -22,7 +22,7 @@ from app.services import escalation_service, stuck_jobs
 from app.services.analytics_service.daily_report_email import (
     deliver_due_daily_reports,
 )
-from app.services.ops_service import prune_error_events
+from app.services.ops_service import prune_retention
 from app.services.webhook_outbox import start_outbox_worker, stop_outbox_worker
 from app.services.workflow_scheduler import start_scheduler, stop_scheduler
 from app.database.rls import service_session
@@ -129,41 +129,68 @@ async def _deliver_daily_reports(stop_event: asyncio.Event) -> None:
 
 
 async def _prune_error_events_daily(stop_event: asyncio.Event) -> None:
-    """Delete error records past their retention period, once a day."""
+    """Delete operational records past their retention period, once a day.
+
+    Covers error events, terminal webhook-outbox rows, inbound-message
+    receipts and API request logs (windows in ``ops_service``). Pending or
+    processing outbox rows are undelivered work and are never pruned.
+    """
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():
         try:
             async with service_session(
-                db_session.AsyncSessionLocal, reason="worker_prune_error_events"
+                db_session.AsyncSessionLocal, reason="worker_prune_retention"
             ) as session:
-                removed = await prune_error_events(session)
-                await session.commit()
-            log.info("error_events_pruned removed=%s", removed)
+                removed = await prune_retention(session)
+            log.info("retention_pruned removed=%s", removed)
         except Exception:  # noqa: BLE001 - a failed prune must not stop the worker
-            log.exception("error_events_prune_failed")
+            log.exception("retention_prune_failed")
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=PRUNE_INTERVAL_SECONDS)
         except asyncio.TimeoutError:
             continue
 
 
-async def _stop_if_a_loop_dies(
-    stop_event: asyncio.Event, loop_tasks: list[asyncio.Task]
-) -> None:
-    """Return when a shutdown is requested or any background loop has died.
+WATCH_INTERVAL_SECONDS = 10
 
-    A dead loop leaves the worker half-working. Returning here stops the process,
-    so the container restart policy brings it back with every loop running.
+
+async def _stop_if_a_loop_dies(
+    stop_event: asyncio.Event,
+    loop_tasks: list[tuple[str, asyncio.Task]],
+) -> None:
+    """Heartbeat: return on shutdown, or as soon as any watched loop dies.
+
+    Every loop this process owns is watched by name — including the
+    workflow scheduler and the webhook outbox drain, which used to run
+    unwatched: if either died, the container stayed "healthy" (the process
+    was alive) while scheduled workflows or webhook delivery silently
+    stopped. A dead loop leaves the worker half-working, so returning here
+    stops the process and the container restart policy brings it back with
+    every loop running.
     """
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():
-        dead = [t for t in loop_tasks if t.done()]
+        dead = [(name, task) for name, task in loop_tasks if task.done()]
         if dead:
-            log.error("worker loop exited unexpectedly; stopping for restart")
+            for name, task in dead:
+                # Name + exception type only: exception text can carry
+                # tenant data or provider details into the log.
+                failure = (
+                    "cancelled"
+                    if task.cancelled()
+                    else type(task.exception()).__name__
+                    if task.exception() is not None
+                    else "exited cleanly"
+                )
+                log.error(
+                    "worker loop %s exited unexpectedly (%s); stopping for restart",
+                    name,
+                    failure,
+                )
             stop_event.set()
             return
         try:
-            await asyncio.wait_for(stop_event.wait(), timeout=10)
+            await asyncio.wait_for(stop_event.wait(), timeout=WATCH_INTERVAL_SECONDS)
         except asyncio.TimeoutError:
             continue
 
@@ -171,13 +198,27 @@ async def _stop_if_a_loop_dies(
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     init_engine()
-    start_scheduler()
-    start_outbox_worker()
     stop_event = asyncio.Event()
-    prune_task = asyncio.create_task(_prune_error_events_daily(stop_event))
-    escalation_task = asyncio.create_task(_deliver_escalations(stop_event))
-    sweep_task = asyncio.create_task(_sweep_stuck_jobs(stop_event))
-    daily_report_task = asyncio.create_task(_deliver_daily_reports(stop_event))
+    scheduler_task = start_scheduler()
+    outbox_task = start_outbox_worker()
+    if scheduler_task is None or outbox_task is None:
+        # In this process there is always a running loop, so a missing task
+        # means a core loop never started. Fail the process (the restart
+        # policy retries) instead of running without workflows/webhooks.
+        logging.getLogger("app.worker").error(
+            "workflow scheduler or webhook outbox did not start; stopping for restart"
+        )
+        stop_event.set()
+    prune_task = asyncio.create_task(
+        _prune_error_events_daily(stop_event), name="retention-prune"
+    )
+    escalation_task = asyncio.create_task(
+        _deliver_escalations(stop_event), name="escalations"
+    )
+    sweep_task = asyncio.create_task(_sweep_stuck_jobs(stop_event), name="stuck-sweep")
+    daily_report_task = asyncio.create_task(
+        _deliver_daily_reports(stop_event), name="daily-reports"
+    )
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -186,10 +227,17 @@ async def main() -> None:
             # Windows event loops do not implement add_signal_handler.
             signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop_event.set))
     try:
-        await _stop_if_a_loop_dies(
-            stop_event,
-            [prune_task, escalation_task, sweep_task, daily_report_task],
-        )
+        watched: list[tuple[str, asyncio.Task]] = [
+            ("retention-prune", prune_task),
+            ("escalations", escalation_task),
+            ("stuck-sweep", sweep_task),
+            ("daily-reports", daily_report_task),
+        ]
+        if scheduler_task is not None:
+            watched.append(("workflow-scheduler", scheduler_task))
+        if outbox_task is not None:
+            watched.append(("webhook-outbox", outbox_task))
+        await _stop_if_a_loop_dies(stop_event, watched)
     finally:
         stop_event.set()
         # Gather with return_exceptions: a loop that died (the case

@@ -27,6 +27,37 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 export const STRICT_TRANSPORT_SECURITY = "max-age=63072000; includeSubDomains";
 
 /**
+ * Cache policy for HTML documents. Public marketing pages are identical for
+ * every visitor, so a short shared cache absorbs repeat visits and crawler
+ * bursts while a deploy still propagates within a minute (stale copies may
+ * be served for five more minutes while revalidating). Signed-in, account
+ * and admin documents must never be stored by any cache: they are shells
+ * today, but the policy must stay correct if a leaf ever server-renders
+ * account data. Keep the private prefixes in sync with isPrivatePath in
+ * src/lib/oraone.ts. Non-HTML responses (hashed assets, the widget loader,
+ * API-shaped payloads) keep whatever policy their own layer set.
+ */
+export const PUBLIC_HTML_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
+export const PRIVATE_HTML_CACHE_CONTROL = "private, no-store";
+
+const PRIVATE_PATH = /^\/(app|admin|auth|onboarding|studio)(\/|$)/;
+
+export function cacheControlForHtml(response: Response, requestUrl?: string): string | null {
+  if (response.status !== 200 || response.headers.has("cache-control")) return null;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/html")) return null;
+  let pathname: string;
+  try {
+    pathname = new URL(requestUrl ?? "/").pathname;
+  } catch {
+    return null;
+  }
+  return PRIVATE_PATH.test(pathname) || pathname === "/reset-password"
+    ? PRIVATE_HTML_CACHE_CONTROL
+    : PUBLIC_HTML_CACHE_CONTROL;
+}
+
+/**
  * Return the response with any missing security headers added. Existing
  * header values win (the edge proxy may legitimately be stricter), and the
  * body stream is passed through untouched. HSTS is added only when the
@@ -37,6 +68,8 @@ export function withSecurityHeaders(response: Response, requestUrl?: string): Re
   if (requestUrl?.startsWith("https://")) {
     wanted["Strict-Transport-Security"] = STRICT_TRANSPORT_SECURITY;
   }
+  const cacheControl = cacheControlForHtml(response, requestUrl);
+  if (cacheControl) wanted["Cache-Control"] = cacheControl;
   const missing = Object.entries(wanted).filter(([name]) => !response.headers.has(name));
   if (missing.length === 0) return response;
   try {

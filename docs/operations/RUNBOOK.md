@@ -316,6 +316,128 @@ silent during a known outage, test the webhook URL and the uptime checker
 first — an untested alert path is assumed broken. Caddy access logging stays
 off on purpose (Telegram bot token in the webhook URL path); use backend logs.
 
+## 18. Incident response (severity, communications, common outages)
+
+### Severity — pick one in the first 15 minutes
+
+| Severity | Meaning                                              | Examples                                                                                       | Response                                                                                |
+| -------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| SEV-1    | Customers cannot use the product, or data is at risk | Site/API down, sign-in broken for everyone, database down or corrupt, suspected data exposure  | Work it now, one person leads, update affected customers at least hourly until resolved |
+| SEV-2    | A core path is degraded; a workaround exists         | AI replies failing but leads/escalations still captured, email codes delayed, one channel down | Work it the same day, update affected customers when status changes                     |
+| SEV-3    | Minor or internal only                               | One workspace affected, cosmetic defect, a non-critical job delayed                            | Normal queue, no customer broadcast                                                     |
+
+When unsure, choose the higher severity and downgrade later. A suspected data
+exposure is always SEV-1 until ruled out; preserve logs and do not delete
+anything while investigating.
+
+### Communications template
+
+Send from the support address, plain language, no internal detail, no blame,
+no promised fix time you do not control:
+
+```text
+Subject: OraOne service issue — <short plain summary>
+
+We are aware of an issue affecting <what customers see, e.g. "AI replies on
+website chat"> since about <time, timezone>. <What still works, e.g. "Your
+leads and messages are still being captured."> We are working on it and will
+update you by <time> or sooner if it is resolved.
+
+— OraOne support
+```
+
+Resolved message: what happened in one plain sentence, when it started and
+ended, whether any data was lost (say so plainly either way), and what was
+changed so it does not repeat. Never claim "no data loss" unless the checks
+below actually prove it.
+
+### Provider outage — OpenRouter (AI replies)
+
+Symptom: website-chat replies fail or fall back, knowledge search/embedding
+jobs fail, while sign-in, leads and the dashboard still work. Check the
+provider status page and the backend log for provider errors first; check
+the account balance/credit limit second (an exhausted balance looks exactly
+like an outage). Do not rotate keys or change models during an outage unless
+the evidence points at the key/model. Inbound messages and escalations are
+stored independently of the AI reply, so lead capture continues; tell
+customers that (SEV-2 template above). After recovery, check for stuck
+document/crawl jobs (the workers sweep requeues them) and watch error rate
+for 30 minutes before declaring resolved.
+
+### Provider outage — Resend / email
+
+Symptom: sign-in codes do not arrive (section 7), escalation alerts and
+daily reports queue or fail. Sign-in fails closed: no code is issued when
+the send fails, so users see an error rather than a code that never comes.
+Check the provider status page, then `RESEND_API_KEY` and the verified
+sending domain, then the SMTP fallback settings. Escalation alerts retry
+with backoff and are recorded per recipient, so a short outage delays rather
+than loses them; check the escalation queue for `dead_letter` after recovery
+and contact those workspaces directly if any alert never landed.
+
+### Disk full
+
+Symptom: deploys, backups, uploads or Postgres writes fail; containers may
+restart-loop. Check `df -h` and `docker system df` first. Safe to remove, in
+order: dangling images (`docker image prune -f` — the deploy already does
+this), old release copies beyond the current and previous, and container
+logs past the Compose rotation (10 MB × 5 per service). Never delete the
+Postgres, uploads or Caddy volumes, the backup directory, or the current /
+previous release to free space. Backups, images and logs share the host
+disk: if backups are the growth, fix the off-host copy and retention
+([BACKUP-RESTORE](BACKUP-RESTORE.md)) instead of deleting the only copies.
+After freeing space, verify `/api/health/ready`, run a backup, and add a
+disk alert at 80% if one is not already firing (section 17).
+
+### Database connection exhaustion
+
+Symptom: requests hang then fail, logs show pool timeouts or Postgres
+`too many connections`. The math: `(GUNICORN_WORKERS + 2) × (DB_POOL_SIZE +
+DB_MAX_OVERFLOW)` must stay well under `POSTGRES_MAX_CONNECTIONS` (defaults:
+`(2 + 2) × 5 = 20` of 60). Check for a leaked pool first (a container that
+restart-looped, a second stack running against the same database), then
+`SELECT count(*), state FROM pg_stat_activity GROUP BY state;` inside the
+postgres container. Do not raise `max_connections` as the first fix — it
+moves the failure to memory. Restarting the backend/workers releases their
+pools and is safe; restarting Postgres drops every connection and is the
+last resort. If workers were raised without the backend CPU/memory limits,
+restore the pinned sizing (see [CONFIGURATION](CONFIGURATION.md),
+`GUNICORN_WORKERS`).
+
+### TLS certificate expiry
+
+Caddy obtains and renews certificates automatically; expiry means renewal
+has been failing, usually DNS no longer pointing at the host, ports 80/443
+blocked, or the Caddy data volume lost. Check the proxy log for ACME errors,
+confirm DNS resolves to this host, and confirm the `oraone_caddy_data`
+volume is the original one (a fresh volume re-issues from scratch and can
+hit Let's Encrypt rate limits). Never disable TLS or serve the app over
+plain HTTP as a workaround. Alert on certificate expiry 14 days out
+(section 17) so this is found before customers see it.
+
+### Recovery objectives (current, honest)
+
+- **RPO (data loss window): up to 24 hours.** Backups are daily plus
+  pre-deploy. Writes since the last successful backup are lost in a
+  host-loss restore. This improves only when backups run more often or a
+  replica/WAL archiving is approved and paid for.
+- **RTO (time to restore service): hours, not minutes.** A host-loss
+  restore is manual: provision, restore the bundle, verify (see
+  [BACKUP-RESTORE](BACKUP-RESTORE.md)). The measured number comes from the
+  latest restore drill evidence there — if no drill is recorded, the RTO is
+  unproven and must be described that way to customers.
+- Redis is not backed up: sign-in codes, rate limits and queues reset on
+  host loss. Users request a new code; nothing durable is lost.
+
+### Postmortem (within 5 working days of any SEV-1/SEV-2)
+
+Blameless, one page, stored with the operations docs: timeline (detected,
+declared, mitigated, resolved — with timezones), customer impact (who, how
+long, any data loss), root cause, what detection missed, and follow-up
+actions each with an owner and a date. A follow-up that is not scheduled
+does not exist. Link the postmortem from the incident messages so customers
+who ask get the same account.
+
 ---
 
 ## Where to look first

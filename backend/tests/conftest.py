@@ -38,3 +38,24 @@ def _isolated_middleware_stores(monkeypatch):
     idempotency_store = InProcessCacheBackend()
     monkeypatch.setattr(rate_limit, "_cache", lambda: rate_store)
     monkeypatch.setattr(idempotency, "_cache", lambda: idempotency_store)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_notification_and_widget_config_caches():
+    """Fresh owner-email throttle + public widget config stores per test.
+
+    Both live in process-wide shared-cache singletons (Redis in CI): without
+    isolation, one test's throttle reservations could suppress a later
+    test's alert email for the same fixture organization, and a cached
+    loader config could outlive the widget row a later test recreates.
+    """
+    from app.services import cache as cache_module
+    from app.services.cache import InProcessCacheBackend
+
+    for namespace in ("notify-throttle", "widget-config"):
+        backend = InProcessCacheBackend()
+        backend.namespace = namespace
+        cache_module._namespaced_singletons[namespace] = backend
+    yield
+    for namespace in ("notify-throttle", "widget-config"):
+        cache_module._namespaced_singletons.pop(namespace, None)

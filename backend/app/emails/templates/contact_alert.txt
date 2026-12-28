@@ -1,0 +1,7 @@
+A new {{ type }} enquiry arrived.
+
+Someone submitted the website contact form. The submission is stored;
+reply to them directly at the address below.
+
+Contact: {{ contact }}
+Message: {{ message }}

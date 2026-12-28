@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -25,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import redact_email, scrub_text
 from app.database.models.booking_request import BookingRequest
+from app.database.models.collaboration import Notification
 from app.database.models.lead import Lead
 from app.database.models.organization_member import (
     MemberRole,
@@ -75,6 +77,175 @@ async def org_admin_recipients(
     return sorted(by_lower.values(), key=str.lower)
 
 
+async def org_admin_user_ids(
+    session: AsyncSession, organization_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Active owner/admin user ids for an organization (in-app recipients).
+
+    Same eligibility rules as :func:`org_admin_recipients`: active
+    membership, owner/admin role, active non-deleted user.
+    """
+    rows = await session.execute(
+        select(User.id)
+        .join(OrganizationMember, OrganizationMember.user_id == User.id)
+        .where(OrganizationMember.organization_id == organization_id)
+        .where(OrganizationMember.status == MemberStatus.active)
+        .where(
+            or_(
+                OrganizationMember.role == MemberRole.owner,
+                OrganizationMember.role == MemberRole.admin,
+            )
+        )
+        .where(OrganizationMember.deleted_at.is_(None))
+        .where(User.status == UserStatus.active)
+        .where(User.deleted_at.is_(None))
+    )
+    return sorted({row[0] for row in rows.all()}, key=str)
+
+
+def _record_notification(channel: str, outcome: str) -> None:
+    """Measurable notification outcomes; never breaks the alert itself."""
+    try:
+        from app.services import metrics
+
+        metrics.inc("owner_notifications_total", channel=channel, outcome=outcome)
+    except Exception:  # noqa: BLE001 — metrics are best-effort
+        pass
+
+
+async def notify_org_admins_in_app(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+    *,
+    type: str,
+    title: str,
+    body: Optional[str] = None,
+    link: Optional[str] = None,
+    resource_type: Optional[str] = None,
+    resource_id: Optional[str] = None,
+    exclude_user_id: Optional[uuid.UUID] = None,
+) -> int:
+    """Create one in-app notification per owner/admin, deduped per resource.
+
+    A repeat call for the same ``(type, resource_type, resource_id)`` —
+    a retried background task, an enriched lead re-submit, the escalation
+    worker's next pass — creates nothing for admins already notified, so
+    in-app alerts are not duplicated per admin per event in normal
+    operation (callers are single background tasks / the row-locked
+    escalation worker; there is no unique index, so two truly concurrent
+    duplicate calls could both insert). Bodies must not carry visitor contact
+    details; the linked Studio page shows those under normal permissions.
+
+    Flushes but does not commit: the caller owns the transaction. Returns
+    how many notifications were created.
+    """
+    user_ids = await org_admin_user_ids(session, organization_id)
+    if exclude_user_id is not None:
+        user_ids = [uid for uid in user_ids if uid != exclude_user_id]
+    if not user_ids:
+        return 0
+    already: set[uuid.UUID] = set()
+    if resource_type and resource_id:
+        rows = await session.execute(
+            select(Notification.user_id)
+            .where(Notification.organization_id == organization_id)
+            .where(Notification.type == type)
+            .where(Notification.resource_type == resource_type)
+            .where(Notification.resource_id == resource_id)
+            .where(Notification.user_id.in_(user_ids))
+        )
+        already = {row[0] for row in rows.all()}
+    created = 0
+    for user_id in user_ids:
+        if user_id in already:
+            continue
+        session.add(
+            Notification(
+                organization_id=organization_id,
+                user_id=user_id,
+                type=type,
+                title=title[:255],
+                body=body,
+                link=link,
+                resource_type=resource_type,
+                resource_id=resource_id,
+            )
+        )
+        created += 1
+    if created:
+        await session.flush()
+        _record_notification("in_app", "created")
+    return created
+
+
+async def in_app_best_effort(session: AsyncSession, organization_id, **kwargs) -> int:
+    """In-app alert that must never break the email alert or the caller.
+
+    Runs in a savepoint so a failure rolls back only the notification
+    insert — never the caller's transaction, row locks, or the lead /
+    booking / escalation row the alert describes.
+    """
+    try:
+        begin_nested = getattr(session, "begin_nested", None)
+        if begin_nested is None:
+            return await notify_org_admins_in_app(session, organization_id, **kwargs)
+        async with begin_nested():
+            return await notify_org_admins_in_app(session, organization_id, **kwargs)
+    except Exception:  # noqa: BLE001 — email path remains the primary alert
+        log.exception("in_app_notify_failed org=%s", organization_id)
+        _record_notification("in_app", "failed")
+        return 0
+
+
+#: Owner-alert emails (lead + booking) allowed per organization per hour.
+#: A lead flood — spam form submits, a viral post — must not turn into an
+#: unbounded email flood to every admin; the leads themselves are stored
+#: and in-app notifications are not throttled, so nothing is lost when the
+#: email cap bites. Escalation (unanswered-question) email is exempt: it
+#: is already deduped per conversation and retried with backoff, and
+#: delaying it would hide a waiting visitor. ``0`` disables the cap.
+OWNER_ALERT_EMAIL_LIMIT_ENV = "OWNER_ALERT_EMAIL_LIMIT_PER_HOUR"
+_DEFAULT_OWNER_ALERT_EMAIL_LIMIT = 60
+
+
+def _owner_email_throttle_allows(organization_id: uuid.UUID, count: int) -> bool:
+    """Reserve ``count`` owner-alert email slots for this org/hour.
+
+    All-or-nothing: either every pending admin is emailed or none is, so
+    coverage never depends on recipient ordering. Fails OPEN when the
+    shared cache is unreachable — losing an alert is worse than sending
+    one extra — and counts the bypass so the outage stays measurable.
+    """
+    raw = os.environ.get(OWNER_ALERT_EMAIL_LIMIT_ENV, "")
+    try:
+        limit = int(raw) if str(raw).strip() != "" else _DEFAULT_OWNER_ALERT_EMAIL_LIMIT
+    except (TypeError, ValueError):
+        limit = _DEFAULT_OWNER_ALERT_EMAIL_LIMIT
+    if limit <= 0 or count <= 0:
+        return True
+    try:
+        from app.services.cache import get_shared_cache
+
+        cache = get_shared_cache("notify-throttle")
+        hour_bucket = int(time.time() // 3600)
+        key = f"owner-email:{organization_id}:{hour_bucket}"
+        used = cache.increment_by(key, count, ttl_seconds=3660)
+        if used > limit:
+            cache.increment_by(key, -count, ttl_seconds=3660)
+            _record_notification("email", "throttled")
+            log.warning(
+                "owner_alert_email_throttled org=%s limit_per_hour=%s",
+                organization_id,
+                limit,
+            )
+            return False
+        return True
+    except Exception:  # noqa: BLE001 — fail open, alert beats throttle
+        _record_notification("email", "throttle_bypass_cache_error")
+        log.warning("owner_alert_throttle_unavailable org=%s", organization_id)
+        return True
+
+
 def _contact_line(*parts: Optional[str]) -> str:
     return " / ".join(part.strip() for part in parts if part and part.strip())
 
@@ -94,15 +265,31 @@ async def notify_lead_captured(session: AsyncSession, lead: Lead) -> dict:
         counts["skipped"] = 1
         log.info("lead_notify_skipped lead=%s reason=no_contact", lead.id)
         return counts
+    # In-app first: it works with no mail provider configured, and is
+    # deduped per lead, so the team sees the lead in Studio either way.
+    in_app_created = await in_app_best_effort(
+        session,
+        lead.organization_id,
+        type="lead_captured",
+        title="New lead captured",
+        body="A visitor shared their contact details. Open Leads to follow up.",
+        link="/studio/leads",
+        resource_type="lead",
+        resource_id=str(lead.id),
+    )
     if not email_service.delivery_configured():
         counts["skipped"] = 1
         log.info("lead_notify_skipped lead=%s reason=mail_not_configured", lead.id)
+        if in_app_created:
+            await session.commit()
         return counts
 
     recipients = await org_admin_recipients(session, lead.organization_id)
     if not recipients:
         counts["no_recipients"] = 1
         log.warning("lead_notify_no_recipients lead=%s", lead.id)
+        if in_app_created:
+            await session.commit()
         return counts
 
     extra = dict(lead.extra or {})
@@ -110,6 +297,15 @@ async def notify_lead_captured(session: AsyncSession, lead: Lead) -> dict:
     pending = [address for address in recipients if address not in already]
     if not pending:
         counts["skipped"] = 1
+        if in_app_created:
+            await session.commit()
+        return counts
+    if not _owner_email_throttle_allows(lead.organization_id, len(pending)):
+        # Lead + in-app alert are stored; only the email is held back.
+        counts["skipped"] = 1
+        log.info("lead_notify_skipped lead=%s reason=email_throttled", lead.id)
+        if in_app_created:
+            await session.commit()
         return counts
 
     context = {
@@ -142,6 +338,7 @@ async def notify_lead_captured(session: AsyncSession, lead: Lead) -> dict:
         extra["owner_notified_addresses"] = sorted(already)
         extra["owner_notified_at"] = datetime.now(timezone.utc).isoformat()
         lead.extra = extra
+    if counts["sent"] or in_app_created:
         await session.commit()
     return counts
 
@@ -286,6 +483,17 @@ async def _notify_booking(
     failures stay unrecorded so a later call can retry just those.
     """
     counts = {"sent": 0, "failed": 0, "skipped": 0, "no_recipients": 0}
+    in_app_created = await in_app_best_effort(
+        session,
+        row.organization_id,
+        type="booking_request",
+        title=subject,
+        body="Open Booking requests to review it.",
+        link="/studio/booking-requests",
+        resource_type="booking_request",
+        resource_id=f"{row.id}:{event_key}"[:80],
+        exclude_user_id=exclude_user_id,
+    )
     if not email_service.delivery_configured():
         counts["skipped"] = 1
         log.info(
@@ -293,6 +501,8 @@ async def _notify_booking(
             row.id,
             event_key,
         )
+        if in_app_created:
+            await session.commit()
         return counts
 
     recipients = await org_admin_recipients(session, row.organization_id)
@@ -301,6 +511,8 @@ async def _notify_booking(
         log.warning(
             "booking_notify_no_recipients booking=%s event=%s", row.id, event_key
         )
+        if in_app_created:
+            await session.commit()
         return counts
 
     if exclude_user_id is not None:
@@ -322,6 +534,8 @@ async def _notify_booking(
                 row.id,
                 event_key,
             )
+            if in_app_created:
+                await session.commit()
             return counts
 
     notification_log = dict(row.notification_log or {})
@@ -334,6 +548,18 @@ async def _notify_booking(
     pending = [a for a in recipients if a.lower() not in already]
     if not pending:
         counts["skipped"] = 1
+        if in_app_created:
+            await session.commit()
+        return counts
+    if not _owner_email_throttle_allows(row.organization_id, len(pending)):
+        counts["skipped"] = 1
+        log.info(
+            "booking_notify_skipped booking=%s event=%s reason=email_throttled",
+            row.id,
+            event_key,
+        )
+        if in_app_created:
+            await session.commit()
         return counts
 
     sent_addresses = set(already)
@@ -370,6 +596,8 @@ async def _notify_booking(
                 break
             del notification_log[oldest]
         row.notification_log = notification_log
+        await session.commit()
+    elif in_app_created:
         await session.commit()
     return counts
 

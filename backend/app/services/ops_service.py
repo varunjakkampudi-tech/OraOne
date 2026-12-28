@@ -440,7 +440,26 @@ async def list_security_events(
 
 
 # ─────────────────────────── retention ───────────────────────────
+# Operational records only — never customer/business data. Each window is
+# comfortably past the longest reader of the table:
+# - error_events: the admin log viewer refuses ranges past 30 days.
+# - webhook_outbox completed: delivery proof; the webhook_deliveries rows
+#   remain the per-endpoint record. Failed (dead-letter) rows are kept
+#   longer for investigation. Pending/processing rows are never pruned —
+#   they are undelivered work, however old.
+# - channel_inbound_receipts: provider redelivery windows are hours to a
+#   few days; 90 days of dedupe memory is far beyond any retry schedule.
+# - api_request_logs: dashboards read at most the trailing weeks.
 ERROR_EVENT_RETENTION_DAYS = 30
+OUTBOX_COMPLETED_RETENTION_DAYS = 30
+OUTBOX_FAILED_RETENTION_DAYS = 90
+INBOUND_RECEIPT_RETENTION_DAYS = 90
+API_REQUEST_LOG_RETENTION_DAYS = 90
+
+
+async def _delete_count(session: AsyncSession, statement: Any) -> int:
+    result = await session.execute(statement)
+    return int(cast("CursorResult[Any]", result).rowcount or 0)
 
 
 async def prune_error_events(
@@ -459,8 +478,73 @@ async def prune_error_events(
     from app.database.models.error_event import ErrorEvent
 
     cutoff = (now or _utcnow()) - timedelta(days=older_than_days)
-    result = await session.execute(
-        delete(ErrorEvent).where(ErrorEvent.occurred_at < cutoff)
+    removed = await _delete_count(
+        session, delete(ErrorEvent).where(ErrorEvent.occurred_at < cutoff)
     )
     await session.commit()
-    return int(cast("CursorResult[Any]", result).rowcount or 0)
+    return removed
+
+
+async def prune_retention(
+    session: AsyncSession,
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, int]:
+    """Delete every operational record past its retention window, once.
+
+    Returns rows removed per table. Idempotent and safe to repeat; the
+    worker runs it daily in a service session (the tables are tenant-scoped
+    under row-level security, so a tenant session would prune one tenant).
+    One commit at the end: a failed pass deletes nothing and retries the
+    next day.
+    """
+    from sqlalchemy import delete
+
+    from app.database.models.channel_inbound_receipt import ChannelInboundReceipt
+    from app.database.models.error_event import ErrorEvent
+    from app.database.models.webhook import OutboxStatus, WebhookOutbox
+
+    moment = now or _utcnow()
+
+    def cutoff(days: int) -> datetime:
+        return moment - timedelta(days=days)
+
+    removed = {
+        "error_events": await _delete_count(
+            session,
+            delete(ErrorEvent).where(
+                ErrorEvent.occurred_at < cutoff(ERROR_EVENT_RETENTION_DAYS)
+            ),
+        ),
+        "webhook_outbox_completed": await _delete_count(
+            session,
+            delete(WebhookOutbox).where(
+                WebhookOutbox.status == OutboxStatus.COMPLETED,
+                WebhookOutbox.processed_at.is_not(None),
+                WebhookOutbox.processed_at < cutoff(OUTBOX_COMPLETED_RETENTION_DAYS),
+            ),
+        ),
+        "webhook_outbox_failed": await _delete_count(
+            session,
+            delete(WebhookOutbox).where(
+                WebhookOutbox.status == OutboxStatus.FAILED,
+                WebhookOutbox.processed_at.is_not(None),
+                WebhookOutbox.processed_at < cutoff(OUTBOX_FAILED_RETENTION_DAYS),
+            ),
+        ),
+        "channel_inbound_receipts": await _delete_count(
+            session,
+            delete(ChannelInboundReceipt).where(
+                ChannelInboundReceipt.created_at
+                < cutoff(INBOUND_RECEIPT_RETENTION_DAYS)
+            ),
+        ),
+        "api_request_logs": await _delete_count(
+            session,
+            delete(ApiRequestLog).where(
+                ApiRequestLog.created_at < cutoff(API_REQUEST_LOG_RETENTION_DAYS)
+            ),
+        ),
+    }
+    await session.commit()
+    return removed

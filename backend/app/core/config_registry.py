@@ -187,7 +187,7 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "GUNICORN_WORKERS",
         "Core",
-        "Number of Gunicorn worker processes in production.",
+        "Number of Gunicorn worker processes in production, pinned to the backend container CPU/memory limits (default 2 for 1.0 CPU / 1G).",
         environments=(PRODUCTION,),
         console_managed=False,
     ),
@@ -678,6 +678,16 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "RATE_LIMIT_EMAIL_CHANGE_PER_15_MINUTES",
         "Limits",
         "Email-change requests and verifications allowed per signed-in user each 15 minutes. Default 10.",
+    ),
+    _key(
+        "WIDGET_PUBLIC_CONFIG_CACHE_TTL_SECONDS",
+        "Widget",
+        "Seconds the public widget loader config is cached in the shared cache. Default 30, clamped to 0-300; 0 disables the cache.",
+    ),
+    _key(
+        "OWNER_ALERT_EMAIL_LIMIT_PER_HOUR",
+        "Limits",
+        "Lead and booking alert emails allowed per organisation per hour. Default 60; 0 disables the cap. In-app alerts and unanswered-question email are not capped.",
     ),
     _key(
         "WIDGET_SESSION_TTL_DAYS",

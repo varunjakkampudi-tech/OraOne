@@ -74,17 +74,38 @@ def _interval_minutes(cfg: dict) -> Optional[int]:
     return _PRESET_MINUTES.get(every)
 
 
-def start_scheduler() -> None:
-    """Launch the scheduler loop once (idempotent)."""
+def _log_loop_death(task: asyncio.Task) -> None:
+    if task.cancelled():
+        return
+    failure = task.exception()
+    if failure is not None:
+        # Exception type only: text can carry tenant/provider details.
+        log.error("workflow scheduler loop died (%s)", type(failure).__name__)
+
+
+def start_scheduler() -> Optional[asyncio.Task]:
+    """Launch the scheduler loop once (idempotent).
+
+    Returns the loop task so the owning process can watch it: if the loop
+    dies, the owner must restart rather than keep running half-working
+    (``backend/worker.py`` does exactly that). Returns ``None`` when no
+    event loop is running and nothing was started.
+    """
     global _task
     if _task is not None and not _task.done():
-        return
+        return _task
     try:
-        loop = asyncio.get_event_loop()
-        _task = loop.create_task(_loop())
-        log.info("workflow scheduler started")
+        loop = asyncio.get_running_loop()
     except RuntimeError:
         log.warning("no running event loop; scheduler not started")
+        return None
+    _task = loop.create_task(_loop(), name="workflow-scheduler")
+    # Death must never be silent, including when the loop runs inside an API
+    # process (RUN_BACKGROUND_WORKERS) where no worker watcher restarts it.
+    # The dedicated worker additionally watches this task and exits.
+    _task.add_done_callback(_log_loop_death)
+    log.info("workflow scheduler started")
+    return _task
 
 
 async def stop_scheduler() -> None:
@@ -109,6 +130,7 @@ async def stop_scheduler() -> None:
             log.warning(
                 "scheduler stopped with %d run(s) still in flight", len(pending)
             )
+    _task = None
     log.info("workflow scheduler stopped")
 
 

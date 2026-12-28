@@ -73,10 +73,12 @@ services:
         limits:
           cpus: "${POSTGRES_CPU_LIMIT:-1.0}"
           memory: ${POSTGRES_MEMORY_LIMIT:-1G}
-    # Explicit connection ceiling, sized for the app pools: up to 8 API
-    # workers + 1 background worker + the one-shot migrate job, each with
+    # Explicit connection ceiling, sized for the app pools: GUNICORN_WORKERS
+    # API workers (pinned to 2 below, matching the backend's 1.0 CPU / 1G
+    # limits) + 1 background worker + the one-shot migrate job, each with
     # DB_POOL_SIZE + DB_MAX_OVERFLOW connections (backend defaults 2 + 3),
-    # peak at 45. Raise this together with those values / GUNICORN_WORKERS.
+    # peak at 20. Raise this together with those values / GUNICORN_WORKERS:
+    # (workers + 2) x (pool_size + max_overflow) must stay well under it.
     command:
       - postgres
       - -c
@@ -191,6 +193,12 @@ services:
     environment:
       <<: *backend-environment
       RUN_BACKGROUND_WORKERS: "false"
+      # Pinned to the limits above (1.0 CPU / 1G -> 2 async workers), NOT
+      # the host's core count. This overrides backend/.env.production.
+      # Raise only together with BACKEND_CPU_LIMIT / BACKEND_MEMORY_LIMIT
+      # (roughly 2 workers per CPU, 256M budgeted per worker + 256M
+      # reserve) and check the Postgres connection math above.
+      GUNICORN_WORKERS: "${GUNICORN_WORKERS:-2}"
     # Migrations run once in the migrate service above (depends_on waits for
     # it); override the image CMD so the API does not migrate a second time.
     command: ["gunicorn", "server:app", "-c", "gunicorn.conf.py"]

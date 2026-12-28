@@ -25,8 +25,9 @@ def base_env(environment: str = "production", **extra: str) -> dict[str, str]:
         "LEGAL_TERMS_VERSION": "2026-12-21",
         "LEGAL_PRIVACY_VERSION": "2026-12-21",
         "LEGAL_MARKETING_VERSION": "2026-12-21",
-        # urlsafe-base64 of 32 zero bytes: a clearly fake Fernet-shaped key.
-        "INTEGRATIONS_ENCRYPTION_KEY": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        # urlsafe-base64 of 32 repeated bytes: a clearly fake Fernet-shaped key
+        # (not the public sequential test key, which startup now refuses).
+        "INTEGRATIONS_ENCRYPTION_KEY": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
     }
     env.update(extra)
     return env

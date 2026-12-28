@@ -97,26 +97,24 @@ def _mark_verified(row: AgentChannel) -> None:
 
 
 async def _deliver_code_email(address: str, code: str) -> bool:
-    """Email the challenge code to the claimed inbox. False if mail is off."""
+    """Email the challenge code to the claimed inbox. False if mail is off.
+
+    Goes through the branded transactional template like every other
+    OraOne email (Resend primary, SMTP fallback, HTML + text parts).
+    """
+    import asyncio
+
     from app.services import email_service
 
-    cfg = email_service._smtp_config()  # same SMTP settings as sign-in mail
-    if not cfg:
+    if not email_service.delivery_configured():
         return False
-    body = (
-        "<p>Your OraOne channel verification code is:</p>"
-        f'<p style="font-size:24px;letter-spacing:4px"><strong>{code}</strong></p>'
-        "<p>Enter it in your OraOne dashboard within 72 hours to prove you "
-        "control this inbox. If you did not request this, ignore this email "
-        "— no messages will be routed anywhere.</p>"
-    )
     try:
         return bool(
-            email_service._send_via_smtp(
-                to=address,
-                subject="Your OraOne verification code",
-                html_body=body,
-                cfg=cfg,
+            await asyncio.to_thread(
+                email_service.send_channel_verification_code,
+                address,
+                code=code,
+                expires_in="72 hours",
             )
         )
     except Exception as e:  # noqa: BLE001 — report undelivered honestly

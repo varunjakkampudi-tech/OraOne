@@ -35,7 +35,6 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.message import Message, MessageSender
-from app.database.models.widget import WidgetStatus
 from app.database.models.widget_event import WidgetEventType
 from app.database.session import get_db
 from app.schemas.widget import (
@@ -106,10 +105,13 @@ async def widget_config(
     # indistinguishable from unknown keys here: the dashboard preview reads
     # the authenticated widget record, so nothing legitimate needs an
     # unpublished widget's branding/settings over this unauthenticated route.
-    widget = await _resolve_widget(session, key)
-    if widget is None or widget.status != WidgetStatus.published:
+    # Served through the short-TTL shared cache (see
+    # widget_service.cached_public_config for the staleness bounds; the
+    # chat/session endpoints still check the live widget row every call).
+    resolved = await widget_service.cached_public_config(session, key)
+    if resolved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Widget not found.")
-    domains = await widget_service.widget_domains(session, widget.id)
+    config, domains = resolved
     host = widget_service.origin_host(origin, referer)
     if not widget_service.domain_allowed(
         domains, host, require_allow_list=widget_service.domains_required()
@@ -118,7 +120,7 @@ async def widget_config(
             status.HTTP_403_FORBIDDEN,
             "This widget is not authorized for this domain.",
         )
-    return WidgetPublicConfig(**widget_service.public_config_dict(widget, []))
+    return WidgetPublicConfig(**config)
 
 
 # ─────────────────── session ───────────────────

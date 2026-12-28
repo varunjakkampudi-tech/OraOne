@@ -122,13 +122,20 @@ def reserve_platform_ai_call(*, prompt_tokens: int, max_output_tokens: int) -> b
 
         cache = get_shared_cache("platform-ai-cap")
         day = period_key("day")
-        calls = cache.increment(f"calls:{day}", ttl_seconds=2 * 24 * 3600)
+        ttl = 2 * 24 * 3600
+        # Reserve both budgets with atomic increments (Redis INCRBY / locked
+        # in-process), never a read-modify-write: concurrent operator calls
+        # must not race past the token cap. Whichever reservation loses is
+        # rolled back, so a refused call consumes neither budget.
+        calls = cache.increment(f"calls:{day}", ttl_seconds=ttl)
         if calls > max_calls:
+            cache.increment_by(f"calls:{day}", -1, ttl_seconds=ttl)
             return False
-        used = int(cache.get(f"tokens:{day}") or 0)
-        if used + estimate > max_tokens:
+        used = cache.increment_by(f"tokens:{day}", estimate, ttl_seconds=ttl)
+        if used > max_tokens:
+            cache.increment_by(f"tokens:{day}", -estimate, ttl_seconds=ttl)
+            cache.increment_by(f"calls:{day}", -1, ttl_seconds=ttl)
             return False
-        cache.set(f"tokens:{day}", used + estimate, ttl_seconds=2 * 24 * 3600)
         return True
     except Exception as e:  # noqa: BLE001 — fail closed, never spend uncounted
         log.warning("platform AI cap unavailable (%s); refusing call", type(e).__name__)

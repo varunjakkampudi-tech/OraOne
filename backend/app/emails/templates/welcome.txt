@@ -1,0 +1,16 @@
+{{ greeting }}
+
+{{ workspace_line }} Your AI chat assistant answers visitor questions from
+your own documents and captures leads while you are away.
+
+Step 1: Create your assistant and name it for your business.
+Step 2: Add your knowledge - pages, documents and answers your customers
+        ask for.
+Step 3: Add the chat to your website and start capturing leads.
+
+Set up your assistant:
+{{ cta_url }}
+
+OraOne is in free beta and no payment details are needed. Sign-in is
+passwordless - we email you a code each time, so there is no password to
+remember or lose.

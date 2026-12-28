@@ -1,0 +1,10 @@
+You're invited to join {{ org_name }} on OraOne.
+
+{{ inviter_name }} has invited you to collaborate as a {{ role }}.
+Accept the invitation to see the workspace, its assistants and its leads:
+
+{{ cta_url }}
+
+This invitation expires in {{ expires_in }}. If you were not expecting it,
+you can ignore this email - nothing is created and no one gains access to
+your account.

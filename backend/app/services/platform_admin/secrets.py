@@ -43,7 +43,8 @@ def secrets_inventory() -> dict[str, Any]:
     Editing/rotation is intentionally **not** exposed over the web API —
     plaintext secrets never leave the server. Only set/unset status and a
     masked value (at most a 4-char tail, and none for short values) are
-    returned.
+    returned. The exact length is not returned either: it narrows a
+    brute-force search and has no operational use.
     """
     items = []
     for key, category, label in _SECRET_CATALOG:
@@ -55,7 +56,6 @@ def secrets_inventory() -> dict[str, Any]:
                 "category": category,
                 "is_set": bool(raw),
                 "masked": _mask(raw) if raw else None,
-                "length": len(raw) if raw else 0,
             }
         )
     return {

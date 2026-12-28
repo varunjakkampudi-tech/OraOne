@@ -1,0 +1,8 @@
+Your OraOne channel verification code is {{ code }}.
+
+Enter it in your OraOne dashboard within {{ expires_in }} to prove you
+control this inbox. Messages are not routed to this inbox until
+verification is complete. Do not share the code with anyone.
+
+If you did not request this, ignore this email - no messages will be
+routed anywhere, and the code expires automatically.

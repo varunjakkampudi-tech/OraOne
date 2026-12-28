@@ -497,12 +497,16 @@ async def test_worker_start_stop_is_clean_and_idempotent():
     a stale event loop."""
     from app.services import webhook_outbox
 
-    webhook_outbox.start_outbox_worker()
-    assert webhook_outbox._task is not None
-    assert not webhook_outbox._task.done()
+    task = webhook_outbox.start_outbox_worker()
+    assert task is not None
+    assert webhook_outbox._task is task
+    assert not task.done()
+    # Starting again returns the same watched task, never a second loop.
+    assert webhook_outbox.start_outbox_worker() is task
 
     await webhook_outbox.stop_outbox_worker()
-    assert webhook_outbox._task.cancelled() or webhook_outbox._task.done()
+    assert task.cancelled() or task.done()
+    assert webhook_outbox._task is None
 
     # Calling stop again (already stopped) must be a safe no-op.
     await webhook_outbox.stop_outbox_worker()

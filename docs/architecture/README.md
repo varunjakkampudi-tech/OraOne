@@ -16,6 +16,7 @@ Older and supporting documents:
 - [Authentication and RBAC](AUTHENTICATION-RBAC.md)
 - [AI and RAG](AI-RAG.md)
 - [Events and workers](EVENTS-WORKERS.md)
+- [Cache, Redis and owner notifications](CACHE-AND-NOTIFICATIONS.md)
 - [Environment and storage](../guides/ENVIRONMENT.md)
 
 Mermaid sources are in ../diagrams (nine `.mmd` files). The local validator checks source-to-embed parity. GitHub rendering is presentation evidence, not runtime evidence.

@@ -55,8 +55,9 @@ def _pool_setting(env_key: str, default: int, *, minimum: int) -> int:
     background worker process owns its own pool, so per-process
     ``pool_size + max_overflow`` multiplies across processes and must stay
     well under Postgres ``max_connections`` (60 in docker-compose.prod.yml:
-    up to 8 API workers + 1 background worker + migrations, at the
-    2 + 3 default, peak at 45 connections).
+    GUNICORN_WORKERS is pinned to 2 for the backend's 1.0 CPU / 1G limits,
+    so 2 API workers + 1 background worker + migrations, at the 2 + 3
+    default, peak at 20 connections).
     """
     raw = os.environ.get(env_key, "").strip()
     if not raw:

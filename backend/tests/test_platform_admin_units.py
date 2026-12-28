@@ -122,7 +122,7 @@ def test_secrets_inventory_unset_entries_are_empty_and_read_only(monkeypatch):
     for item in result["items"]:
         assert item["is_set"] is False
         assert item["masked"] is None
-        assert item["length"] == 0
+        assert "length" not in item
         assert item["label"]
         assert item["category"]
 
@@ -140,7 +140,7 @@ def test_secrets_inventory_never_contains_plaintext(monkeypatch):
     by_key = {item["key"]: item for item in result["items"]}
     assert by_key["OPENROUTER_API_KEY"]["is_set"] is True
     assert by_key["OPENROUTER_API_KEY"]["masked"] == BULLET * 8 + "2468"
-    assert by_key["OPENROUTER_API_KEY"]["length"] == len(long_fake)
+    assert "length" not in by_key["OPENROUTER_API_KEY"]
     # A short configured value reveals none of its characters.
     assert by_key["SMTP_PASSWORD"]["is_set"] is True
     assert by_key["SMTP_PASSWORD"]["masked"] == BULLET * 8

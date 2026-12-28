@@ -55,6 +55,31 @@ class CacheBackend(ABC):
     #: Human-readable id for diagnostics / metrics.
     name: str = "cache"
 
+    #: Logical namespace this instance serves (``ratelimit``, ``refresh`` …).
+    #: Set by the factories; used only as a bounded-cardinality metric label,
+    #: never derived from caller/tenant input.
+    namespace: str = "default"
+
+    def _record(self, operation: str, outcome: str) -> None:
+        """Count one cache operation so hit rates are measurable.
+
+        ``cache_operations_total{backend,namespace,operation,outcome}`` is
+        exposed through the existing super-admin metrics snapshot. Recording
+        must never break the cache operation itself, so failures are ignored.
+        """
+        try:
+            from app.services import metrics
+
+            metrics.inc(
+                "cache_operations_total",
+                backend=self.name,
+                namespace=self.namespace,
+                operation=operation,
+                outcome=outcome,
+            )
+        except Exception:  # noqa: BLE001 — metrics are best-effort
+            pass
+
     @abstractmethod
     def get(self, key: str) -> Optional[Any]: ...
 
@@ -106,7 +131,19 @@ class CacheBackend(ABC):
 
     def increment(self, key: str, ttl_seconds: Optional[float] = None) -> int:
         """Increment a counter, using an atomic implementation when available."""
-        value = int(self.get(key) or 0) + 1
+        return self.increment_by(key, 1, ttl_seconds=ttl_seconds)
+
+    def increment_by(
+        self, key: str, amount: int, ttl_seconds: Optional[float] = None
+    ) -> int:
+        """Atomically add ``amount`` (may be negative, for rollback) to a counter.
+
+        The base implementation is a best-effort fallback; the in-process
+        and Redis backends override it with a locked / ``INCRBY`` version so
+        concurrent reservations (for example the platform AI token cap)
+        cannot overshoot by racing a read-modify-write.
+        """
+        value = int(self.get(key) or 0) + int(amount)
         self.set(key, value, ttl_seconds=ttl_seconds)
         return value
 
@@ -156,12 +193,15 @@ class InProcessCacheBackend(CacheBackend):
 
     def get(self, key: str) -> Optional[Any]:
         with self._lock:
-            return self._get_locked(key)
+            value = self._get_locked(key)
+        self._record("get", "hit" if value is not None else "miss")
+        return value
 
     def set(self, key: str, value: Any, ttl_seconds: Optional[float] = None) -> None:
         with self._lock:
             self._purge_expired_locked(time.monotonic())
             self._store[key] = (value, self._expiry(ttl_seconds))
+        self._record("set", "ok")
 
     def consume(self, key: str) -> Optional[Any]:
         """Atomically return and remove a value (single winner under threads)."""
@@ -179,19 +219,22 @@ class InProcessCacheBackend(CacheBackend):
             self._store[key] = (value, self._expiry(ttl_seconds))
             return True
 
-    def increment(self, key: str, ttl_seconds: Optional[float] = None) -> int:
+    def increment_by(
+        self, key: str, amount: int, ttl_seconds: Optional[float] = None
+    ) -> int:
         with self._lock:
             existing = self._store.get(key)
             current = self._get_locked(key)
-            value = int(current or 0) + 1
-            # Like Redis INCR + EXPIRE-on-first-write: keep the original
+            value = int(current or 0) + int(amount)
+            # Like Redis INCRBY + EXPIRE-on-first-write: keep the original
             # expiry for an existing counter instead of extending the window.
             if current is not None and existing is not None:
                 expires_at = existing[1]
             else:
                 expires_at = self._expiry(ttl_seconds)
             self._store[key] = (value, expires_at)
-            return value
+        self._record("increment", "ok")
+        return value
 
     def delete_if_value(self, key: str, value: Any) -> bool:
         with self._lock:
@@ -209,7 +252,8 @@ class InProcessCacheBackend(CacheBackend):
 
     def delete(self, key: str) -> None:
         with self._lock:
-            self._store.pop(key, None)
+            existed = self._store.pop(key, None) is not None
+        self._record("delete", "hit" if existed else "miss")
 
     def clear(self) -> None:
         with self._lock:
@@ -251,20 +295,35 @@ class RedisCacheBackend(CacheBackend):
         return f"{self._prefix}{key}"
 
     def get(self, key: str) -> Optional[Any]:  # pragma: no cover — needs redis
-        raw = cast("str | None", self._redis.get(self._k(key)))
+        try:
+            raw = cast("str | None", self._redis.get(self._k(key)))
+        except Exception:
+            self._record("get", "error")
+            raise
+        self._record("get", "hit" if raw is not None else "miss")
         return json.loads(raw) if raw is not None else None
 
     def set(
         self, key: str, value: Any, ttl_seconds: Optional[float] = None
     ) -> None:  # pragma: no cover
         payload = json.dumps(value, default=str)
-        if ttl_seconds and ttl_seconds > 0:
-            self._redis.set(self._k(key), payload, ex=int(ttl_seconds))
-        else:
-            self._redis.set(self._k(key), payload)
+        try:
+            if ttl_seconds and ttl_seconds > 0:
+                self._redis.set(self._k(key), payload, ex=int(ttl_seconds))
+            else:
+                self._redis.set(self._k(key), payload)
+        except Exception:
+            self._record("set", "error")
+            raise
+        self._record("set", "ok")
 
     def delete(self, key: str) -> None:  # pragma: no cover — needs redis
-        self._redis.delete(self._k(key))
+        try:
+            removed = int(cast(int, self._redis.delete(self._k(key))))
+        except Exception:
+            self._record("delete", "error")
+            raise
+        self._record("delete", "hit" if removed else "miss")
 
     def consume(self, key: str) -> Optional[Any]:  # pragma: no cover
         raw = cast("str | None", self._redis.getdel(self._k(key)))
@@ -287,12 +346,21 @@ class RedisCacheBackend(CacheBackend):
             )
         )
 
-    def increment(
-        self, key: str, ttl_seconds: Optional[float] = None
+    def increment_by(
+        self, key: str, amount: int, ttl_seconds: Optional[float] = None
     ) -> int:  # pragma: no cover
-        value = int(cast(int, self._redis.incr(self._k(key))))
-        if value == 1 and ttl_seconds:
-            self._redis.expire(self._k(key), int(ttl_seconds))
+        # INCRBY is atomic in Redis; the expiry is set only when this call
+        # created the counter (result == amount), matching the in-process
+        # fixed-window semantics. A rollback (negative amount) on an
+        # existing counter therefore never extends its window.
+        try:
+            value = int(cast(int, self._redis.incrby(self._k(key), int(amount))))
+            if value == int(amount) and ttl_seconds:
+                self._redis.expire(self._k(key), int(ttl_seconds))
+        except Exception:
+            self._record("increment", "error")
+            raise
+        self._record("increment", "ok")
         return value
 
     def delete_if_value(self, key: str, value: Any) -> bool:  # pragma: no cover
@@ -344,9 +412,12 @@ def get_cache_backend() -> CacheBackend:
                 "%s Falling back to in-process cache for local development.",
                 message,
             )
-            return InProcessCacheBackend()
+            backend: CacheBackend = InProcessCacheBackend()
+            backend.namespace = "entitlements"
+            return backend
         try:
             backend = RedisCacheBackend(url)
+            backend.namespace = "entitlements"
             # Never log the Redis URL: it may embed a password.
             log.info("entitlement cache backend: redis")
             return backend
@@ -362,8 +433,12 @@ def get_cache_backend() -> CacheBackend:
                 "for local development.",
                 type(e).__name__,
             )
-            return InProcessCacheBackend()
-    return InProcessCacheBackend()
+            backend = InProcessCacheBackend()
+            backend.namespace = "entitlements"
+            return backend
+    backend = InProcessCacheBackend()
+    backend.namespace = "entitlements"
+    return backend
 
 
 _namespaced_singletons: dict[str, CacheBackend] = {}
@@ -410,5 +485,6 @@ def get_shared_cache(namespace: str) -> CacheBackend:
                 f"for namespace '{namespace}'. Set REDIS_URL."
             )
         backend = InProcessCacheBackend()
+    backend.namespace = namespace
     _namespaced_singletons[namespace] = backend
     return backend

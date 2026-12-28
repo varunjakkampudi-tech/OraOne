@@ -1,0 +1,14 @@
+Security alert: {{ event }}
+
+{{ detail }}
+
+Account: {{ account_email }}
+When: {{ when_line }}
+Where: {{ where_line }}
+
+Review your account security:
+{{ cta_url }}
+
+If this was not you, open OraOne and review your account security right
+away. Sign-in codes are sent only to your email address, and OraOne will
+never ask you to share one.

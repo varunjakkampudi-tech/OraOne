@@ -1,0 +1,10 @@
+A visitor shared their contact details.
+
+A new lead was captured through {{ source }} and saved to your leads list.
+A quick reply while they are still interested works best.
+
+Contact: {{ contact }}
+Message: {{ message }}
+
+View leads:
+{{ app_url }}/studio/leads
