@@ -149,9 +149,7 @@ class RequestContextMiddleware:
             try:
                 from app.services import metrics
 
-                metrics.inc(
-                    "http_requests_total", status_class=f"{status // 100}xx"
-                )
+                metrics.inc("http_requests_total", status_class=f"{status // 100}xx")
                 metrics.observe("http_request_duration_ms", duration_ms)
             except Exception:  # noqa: BLE001 — metrics never fail a request
                 pass
