@@ -23,6 +23,7 @@ _SECRET_CATALOG: list[tuple[str, str, str]] = [
     ("REDIS_URL", "cache", "Redis URL"),
     ("SMTP_HOST", "messaging", "SMTP Host"),
     ("SMTP_PASSWORD", "messaging", "SMTP Password"),
+    ("ORAONE_BACKUP_STATUS_TOKEN", "operations", "Backup Status Recording Token"),
 ]
 
 

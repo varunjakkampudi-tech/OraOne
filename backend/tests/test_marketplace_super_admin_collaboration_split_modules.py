@@ -62,6 +62,8 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
     ({"GET"}, "/api/super-admin/console-health", "get_console_health"),
+    ({"GET"}, "/api/super-admin/backup-status", "get_backup_status"),
+    ({"POST"}, "/api/super-admin/backup-status", "post_backup_status_admin"),
     ({"GET"}, "/api/super-admin/feature-flags", "get_feature_flags"),
     ({"PATCH"}, "/api/super-admin/feature-flags/{key}", "patch_feature_flag"),
     ({"GET"}, "/api/super-admin/products", "get_products"),
@@ -192,10 +194,12 @@ def test_super_admin_route_inventory_and_order_unchanged() -> None:
         _inventory(dashboard, customers, operations, controls, intelligence, copilot)
         == EXPECTED_SUPER_ADMIN_ROUTES
     )
-    # Aggregator must not double the /api/super-admin prefix.
+    # Aggregator must not double the /api/super-admin prefix. The one
+    # non-super-admin path is the token-authenticated host recording
+    # endpoint for backup status.
     assert _openapi_paths(super_admin_routes.router) == {
         path for _, path, _ in EXPECTED_SUPER_ADMIN_ROUTES
-    }
+    } | {"/api/internal/backup-status"}
 
 
 def test_collaboration_endpoint_ownership() -> None:

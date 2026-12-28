@@ -129,6 +129,9 @@ from app.database.models.collaboration import (
     ResourceFollow,
 )
 from app.database.models.operations import (
+    BackupRecordKind,
+    BackupRecordStatus,
+    BackupStatusRecord,
     SecurityEvent,
     SecuritySeverity,
     SecurityEventType,
@@ -299,6 +302,9 @@ __all__ = [
     "FeatureFlag",
     "DeploymentRecord",
     "DeploymentStatus",
+    "BackupRecordKind",
+    "BackupRecordStatus",
+    "BackupStatusRecord",
     # Leads (CRM)
     "Lead",
     "CallCampaign",

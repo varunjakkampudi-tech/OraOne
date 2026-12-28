@@ -2,7 +2,9 @@
 
 Every function here reads/writes **across all tenants** — it is only ever
 reached through the :func:`app.api.super_admin.deps.get_platform_admin`
-dependency. Functions are defensive: a missing table or unexpected row shape
+dependency, except ``record_backup_status``, which the host backup
+scripts also reach through the token-authenticated internal endpoint
+(fail-closed when no recording token is configured). Functions are defensive: a missing table or unexpected row shape
 degrades to a safe empty/zero result rather than 500-ing the whole console.
 
 Where a metric can be derived from real data (counts, recent-window rates) it
@@ -16,6 +18,11 @@ package re-exports its names so existing imports keep working.
 
 from __future__ import annotations
 
+from app.services.platform_admin.backup_records import (
+    backup_record_summary,
+    recent_backup_records,
+    record_backup_status,
+)
 from app.services.platform_admin.billing import billing, usage
 from app.services.platform_admin.console import console_health
 from app.services.platform_admin.common import (
@@ -69,6 +76,7 @@ __all__ = [
     "_platform_health",
     "activity",
     "audit_logs",
+    "backup_record_summary",
     "billing",
     "console_health",
     "conversations",
@@ -80,6 +88,8 @@ __all__ = [
     "log",
     "overview",
     "psutil",
+    "recent_backup_records",
+    "record_backup_status",
     "releases",
     "secrets_inventory",
     "security",

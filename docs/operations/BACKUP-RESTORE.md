@@ -65,6 +65,31 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
   list (dead-man's-switch style; see
   [DEPLOYMENT](DEPLOYMENT.md) "Monitoring and alert hooks").
 
+- `ORAONE_BACKUP_STATUS_URL` + `ORAONE_BACKUP_STATUS_TOKEN` (optional,
+  recommended): record each backup and restore-drill outcome in the
+  database (`backup_status_records`, migration `0090`) so the Super
+  Admin console Backups page shows the last successful backup and
+  restore drill with age and staleness warnings (backup stale after
+  36 hours, drill stale after 35 days), instead of only reporting
+  whether this process can see the backup directory. Set the URL to
+  the app's internal endpoint, for example
+  `https://oraone.in/api/internal/backup-status`, generate a long
+  random token (at least 32 characters), and set the **same** token
+  value in the host script environment and in `backend/.env.production`.
+  The scripts send it in the `X-OraOne-Backup-Token` header via curl
+  stdin config, never in the argument list. Recording is best-effort:
+  it never fails a backup or drill, each run records at most once
+  (idempotency key per run), and a record that does not arrive leaves
+  the console honestly showing stale/never-recorded — never a claimed
+  success. With no token configured on the backend the endpoint
+  refuses recordings (fail closed). Only the outcome, time, size, mode,
+  a plain location label (`ORAONE_BACKUP_LOCATION_LABEL`, default
+  `host backup directory` — never a path or URL) and, for drills, the
+  Alembic revision are stored; no path or passphrase location is
+  recorded. A platform admin can also record a manual backup/drill
+  outcome from the console API (`POST /api/super-admin/backup-status`,
+  audit-logged).
+
 ## Schedule and retention
 
 - **Daily** scheduled backup (cron or systemd timer on the host), e.g.:
@@ -138,7 +163,8 @@ of production data, so remove it (`docker rm -f -v <name>`, printed by the
 script) as soon as inspection is done. `--dry-run` prints the plan,
 verifies the checksum sidecar read-only, touches nothing else, and exits
 non-zero when a prerequisite is missing or unsafe. Record each drill in
-the evidence section below. A backup that has never been restore-drilled
+the evidence section below; with status recording configured the
+script also records the outcome for the console automatically. A backup that has never been restore-drilled
 is an assumption, not a backup.
 
 ## Real restore procedure

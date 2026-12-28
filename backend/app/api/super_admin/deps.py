@@ -28,7 +28,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,3 +102,42 @@ async def get_platform_admin(
         full_name=user.full_name,
         role=user.role,
     )
+
+
+async def require_backup_recording_token(
+    x_oraone_backup_token: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> None:
+    """Authenticate a host backup/drill status recording.
+
+    The backup scripts run on the host with no user session, so they
+    present the shared ``ORAONE_BACKUP_STATUS_TOKEN`` in the
+    ``X-OraOne-Backup-Token`` header. Fails closed: no token (or one
+    shorter than the minimum) configured on the server means recording
+    is unavailable (503), and a missing/wrong token is refused (401)
+    with a constant-time comparison. Only after authentication is the
+    RLS service context stamped, so the write lands under the same
+    service-only policy the console reads through.
+    """
+    from app.services.platform_admin.backup_records import (
+        verify_recording_token,
+    )
+
+    verdict = verify_recording_token(x_oraone_backup_token)
+    if verdict == "not_configured":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Backup status recording is not configured.",
+        )
+    if verdict != "ok":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Backup recording authentication required.",
+        )
+    try:
+        await stamp_service_context(session, reason="backup_status_recording")
+    except RLSContextError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Platform context could not be established. Please retry.",
+        ) from None

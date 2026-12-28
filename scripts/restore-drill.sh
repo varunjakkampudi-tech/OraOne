@@ -21,6 +21,13 @@
 #   ORAONE_BACKUP_PASSPHRASE_FILE  absolute path to the file holding the GPG
 #                                  passphrase (chmod 600, no group/other
 #                                  access)
+# Optional:
+#   ORAONE_BACKUP_STATUS_URL / ORAONE_BACKUP_STATUS_TOKEN
+#                                  record the drill outcome for the Super
+#                                  Admin console (see scripts/backup.sh).
+#                                  Best-effort; never changes the drill
+#                                  result. Token goes via curl stdin
+#                                  config, never the argument list.
 #
 # Guard rails: the drill target is hard-coded to a randomly named
 # disposable container and the oraone_drill database; it refuses to reuse
@@ -77,6 +84,7 @@ WORK=""
 CONTAINER_CREATED=0
 DRY_PROBLEMS=0
 MANIFEST_REVISION=""
+STATUS_SENT=0
 
 log() { echo "[restore-drill] $*"; }
 fail() {
@@ -94,6 +102,54 @@ DRILL_CONTAINER="oraone-restore-drill-$$-$drill_suffix"
 if [ "$DRILL_CONTAINER" = "$PROD_CONTAINER" ] || [ "$DRILL_DB" = "oraone" ]; then
   fail "drill target collides with production; refusing to run"
 fi
+
+record_status() {
+  # $1 = succeeded|failed. Best-effort, at most once, never in dry-run,
+  # never changes the drill result: the console reports the drill as
+  # never recorded/stale honestly when a record does not arrive.
+  local escaped_url escaped_token size_json occurred revision_json
+  if [ "$DRY_RUN" != "0" ] || [ "$STATUS_SENT" != "0" ]; then
+    return
+  fi
+  if [ -z "${ORAONE_BACKUP_STATUS_URL:-}" ] && [ -z "${ORAONE_BACKUP_STATUS_TOKEN:-}" ]; then
+    return
+  fi
+  STATUS_SENT=1
+  if [ -z "${ORAONE_BACKUP_STATUS_URL:-}" ] || [ -z "${ORAONE_BACKUP_STATUS_TOKEN:-}" ]; then
+    log "backup status recording needs both ORAONE_BACKUP_STATUS_URL and ORAONE_BACKUP_STATUS_TOKEN; not recording"
+    return
+  fi
+  case "$ORAONE_BACKUP_STATUS_URL" in
+    *$'\n'* | *$'\r'*)
+      log "backup status URL contains a newline; not recording"
+      return
+      ;;
+  esac
+  case "$ORAONE_BACKUP_STATUS_TOKEN" in
+    *$'\n'* | *$'\r'*)
+      log "backup status token contains a newline; not recording"
+      return
+      ;;
+  esac
+  size_json="null"
+  if [ -n "$BACKUP_FILE" ] && [ -f "$BACKUP_FILE" ]; then
+    size_json="$(stat -c %s -- "$BACKUP_FILE" 2>/dev/null || echo null)"
+    case "$size_json" in *[!0-9]*) size_json="null" ;; esac
+  fi
+  revision_json="null"
+  if [[ "$MANIFEST_REVISION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+    revision_json="\"$MANIFEST_REVISION\""
+  fi
+  occurred="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  escaped_url="${ORAONE_BACKUP_STATUS_URL//\\/\\\\}"
+  escaped_url="${escaped_url//\"/\\\"}"
+  escaped_token="${ORAONE_BACKUP_STATUS_TOKEN//\\/\\\\}"
+  escaped_token="${escaped_token//\"/\\\"}"
+  printf 'url = "%s"\nheader = "X-OraOne-Backup-Token: %s"\n' "$escaped_url" "$escaped_token" \
+    | curl -fsS --max-time 10 -K - -H 'Content-Type: application/json' \
+        -d "{\"kind\":\"restore_drill\",\"status\":\"$1\",\"mode\":\"restore_drill\",\"occurred_at\":\"$occurred\",\"size_bytes\":$size_json,\"alembic_revision\":$revision_json,\"idempotency_key\":\"restore-drill-$drill_suffix\"}" \
+        >/dev/null 2>&1 || log "backup status recording failed (ignored; console will show drill stale/never recorded)"
+}
 
 cleanup() {
   local status=$?
@@ -124,6 +180,11 @@ cleanup() {
   fi
   if [ "$cleanup_failed" = "1" ] && [ "$status" -eq 0 ]; then
     status=1
+  fi
+  if [ "$status" -eq 0 ]; then
+    record_status succeeded
+  else
+    record_status failed
   fi
   exit "$status"
 }

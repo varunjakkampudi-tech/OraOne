@@ -30,6 +30,7 @@ from app.database.models.error_event import ErrorEvent
 from app.database.models.message import Message, MessageSender
 from app.database.models.operations import SecurityEvent
 from app.database.models.workflow import Workflow, WorkflowRun
+from app.services.platform_admin.backup_records import backup_record_summary
 from app.services.platform_admin.common import _count, _host_metrics, _now, log
 
 #: Platform error-rate target: server (5xx) errors must stay below this
@@ -136,6 +137,39 @@ def backup_status(
         "latest_backup_at": latest.isoformat(),
         "latest_age_hours": round((reference - latest).total_seconds() / 3600, 2),
     }
+
+
+async def backup_console_status(
+    session: AsyncSession,
+    backup_dir: Optional[str],
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Console backup section: host-recorded runs first, directory second.
+
+    The recorded runs (``backup_status_records``) are the primary
+    signal because backups usually live outside this process. When a
+    record exists the headline ``status`` reflects it (ok / stale /
+    failed); with no record the directory-visibility status stands and
+    ``record_status`` says ``never_recorded`` — unknown, never success.
+    """
+    visibility = backup_status(backup_dir, now=now)
+    summary = await backup_record_summary(session, now=now)
+    merged = {**visibility, **summary}
+    if summary["record_status"] in ("ok", "stale", "failed"):
+        merged["status"] = summary["record_status"]
+        merged["note"] = (
+            "Status from backup runs recorded by the host; directory "
+            "visibility from this process is reported alongside. "
+            "Restore proof is the recorded restore drill; procedure in "
+            "docs/operations/BACKUP-RESTORE.md."
+        )
+    elif summary["record_status"] == "never_recorded":
+        merged["note"] = (
+            visibility["note"] + " No backup run has been recorded yet, so the last "
+            "backup and restore drill are unknown from the console."
+        )
+    return merged
 
 
 async def _group_counts(session: AsyncSession, stmt) -> list[dict[str, Any]]:
@@ -358,5 +392,7 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
             "note": "Free beta: billing is off and no payment is collected. "
             "Invoice rows, if any, are access records only.",
         },
-        "backup": backup_status(os.environ.get("ORAONE_BACKUP_DIR")),
+        "backup": await backup_console_status(
+            session, os.environ.get("ORAONE_BACKUP_DIR"), now=now
+        ),
     }

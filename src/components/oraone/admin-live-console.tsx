@@ -181,7 +181,7 @@ export function AdminLiveBackups() {
   return (
     <Panel
       title="Backups"
-      summary="Backup visibility from this process. Backups are operator-managed on the host; this page never claims a backup exists when it cannot see one."
+      summary="Backup runs recorded by the host, plus backup-directory visibility from this process. Backups are operator-managed on the host; this page never claims a backup exists when none has been recorded or seen."
       state={state}
     >
       {(d) => (
@@ -189,6 +189,30 @@ export function AdminLiveBackups() {
           <MetricCards
             items={[
               { title: "Status", value: d.backup.status.replaceAll("_", " "), text: d.backup.note },
+              {
+                title: "Last recorded backup",
+                value:
+                  d.backup.last_successful_backup?.occurred_at == null
+                    ? "Never recorded"
+                    : when(d.backup.last_successful_backup.occurred_at),
+                text:
+                  d.backup.last_successful_backup == null
+                    ? d.backup.recording_configured
+                      ? "Recording is configured; no successful backup has been recorded yet"
+                      : "Recording is not configured on the server, so host backup runs cannot be recorded"
+                    : `${d.backup.last_success_age_hours} hours ago${d.backup.backup_stale ? ` — stale (over ${d.backup.stale_after_hours} hours)` : ""}${d.backup.last_successful_backup.location_label ? ` · ${d.backup.last_successful_backup.location_label}` : ""}`,
+              },
+              {
+                title: "Last restore drill",
+                value:
+                  d.backup.last_successful_drill?.occurred_at == null
+                    ? "Never recorded"
+                    : when(d.backup.last_successful_drill.occurred_at),
+                text:
+                  d.backup.last_successful_drill == null
+                    ? "A backup that has never been restore-drilled is unproven"
+                    : `${d.backup.last_drill_age_days} days ago${d.backup.drill_stale ? ` — stale (over ${d.backup.drill_stale_after_days} days)` : ""}`,
+              },
               {
                 title: "Backups visible",
                 value: d.backup.backup_count === null ? "Unknown" : num(d.backup.backup_count),
@@ -199,6 +223,13 @@ export function AdminLiveBackups() {
               },
             ]}
           />
+          {d.backup.warnings.length > 0 ? (
+            <ul className="text-sm text-muted-foreground">
+              {d.backup.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             Encrypted backup and restore-drill procedure: docs/operations/BACKUP-RESTORE.md in the
             repository. A backup is only proven by a restore drill on the host.

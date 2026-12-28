@@ -428,6 +428,24 @@ export type AdminConsoleHealth = {
     backup_count: number | null;
     latest_backup_at: string | null;
     latest_age_hours: number | null;
+    // Host-recorded runs (backup_status_records). "never_recorded" is
+    // unknown, never a claimed success.
+    record_status: string;
+    recording_configured: boolean;
+    warnings: string[];
+    last_successful_backup: {
+      occurred_at: string | null;
+      size_bytes: number | null;
+      location_label: string | null;
+      mode: string | null;
+    } | null;
+    last_success_age_hours: number | null;
+    backup_stale: boolean | null;
+    stale_after_hours: number;
+    last_successful_drill: { occurred_at: string | null } | null;
+    last_drill_age_days: number | null;
+    drill_stale: boolean | null;
+    drill_stale_after_days: number;
   };
 };
 

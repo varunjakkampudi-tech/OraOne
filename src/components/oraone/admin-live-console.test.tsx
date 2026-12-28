@@ -66,6 +66,17 @@ const snapshot: AdminConsoleHealth = {
     backup_count: null,
     latest_backup_at: null,
     latest_age_hours: null,
+    record_status: "never_recorded",
+    recording_configured: false,
+    warnings: ["No backup run has been recorded yet."],
+    last_successful_backup: null,
+    last_success_age_hours: null,
+    backup_stale: null,
+    stale_after_hours: 36,
+    last_successful_drill: null,
+    last_drill_age_days: null,
+    drill_stale: true,
+    drill_stale_after_days: 35,
   },
 };
 
@@ -95,6 +106,9 @@ describe("console-health panels show honest empty states", () => {
     render(<AdminLiveBackups />);
     expect(await screen.findByText("not configured")).toBeInTheDocument();
     expect(screen.getByText("Unknown")).toBeInTheDocument();
+    // No recorded run is shown as never recorded, never as a success.
+    expect(screen.getAllByText("Never recorded")).toHaveLength(2);
+    expect(screen.getByText(/Recording is not configured on the server/)).toBeInTheDocument();
   });
 
   it("legal page links the real public pages", () => {

@@ -5,6 +5,21 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Backup status records (28 December 2026)
+
+- The Super Admin Backups page now reads host-recorded backup and
+  restore-drill outcomes (migration `0090_backup_status_records`)
+  instead of only reporting whether the app process can see the backup
+  directory: last successful backup and drill, age, size, location
+  label, and explicit staleness warnings (36 hours / 35 days). No
+  record shows as never recorded — unknown, never a claimed success.
+- `scripts/backup.sh` and `scripts/restore-drill.sh` record each run
+  when `ORAONE_BACKUP_STATUS_URL` and `ORAONE_BACKUP_STATUS_TOKEN` are
+  set (same token in the backend environment; recording fails closed
+  without it and never fails the backup itself). Platform admins can
+  also record a manual outcome, audit-logged. No path or passphrase
+  location is stored.
+
 ### Inbound call metering (28 December 2026)
 
 - Answered inbound voice calls now count against the same hard minute and

@@ -38,6 +38,7 @@ from app.api.super_admin.customers import (
 )
 from app.api.super_admin.operations import (
     get_audit_logs,
+    get_backup_status,
     get_billing,
     get_console_health,
     get_conversations,
@@ -89,6 +90,7 @@ router = APIRouter(tags=["super-admin"])
 router.include_router(dashboard.router)
 router.include_router(customers.router)
 router.include_router(operations.router)
+router.include_router(operations.internal_router)
 router.include_router(controls.router)
 router.include_router(intelligence.router)
 router.include_router(copilot.router)
@@ -102,6 +104,7 @@ __all__ = [
     "generate_report",
     "get_activity",
     "get_audit_logs",
+    "get_backup_status",
     "get_authz_metrics",
     "get_benchmarking",
     "get_billing",
