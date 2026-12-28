@@ -61,6 +61,7 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/security", "get_security"),
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
+    ({"GET"}, "/api/super-admin/console-health", "get_console_health"),
     ({"GET"}, "/api/super-admin/feature-flags", "get_feature_flags"),
     ({"PATCH"}, "/api/super-admin/feature-flags/{key}", "patch_feature_flag"),
     ({"GET"}, "/api/super-admin/products", "get_products"),
