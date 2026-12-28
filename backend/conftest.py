@@ -51,6 +51,23 @@ def _ai_budget_allows_by_default(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _calling_guardrails_enabled(monkeypatch):
+    """Voice/calling tests exercise the enabled path explicitly.
+
+    Production calling is off unless the guardrail settings are deliberately
+    configured (see app.services.calls.guardrails). Tests that verify the
+    fail-closed defaults override or delete these values themselves.
+    """
+    monkeypatch.setenv("VOICE_CALLING_ENABLED", "true")
+    monkeypatch.delenv("VOICE_CALLING_KILL_SWITCH", raising=False)
+    monkeypatch.setenv("VOICE_CALLING_ORG_MINUTE_CAP", "100000")
+    monkeypatch.setenv("VOICE_CALLING_ORG_SPEND_CAP_INR", "1000000")
+    monkeypatch.setenv("VOICE_CALLING_ESTIMATED_COST_PER_MINUTE_INR", "15")
+    monkeypatch.delenv("VOICE_CALLING_MAX_CALL_SECONDS", raising=False)
+    monkeypatch.delenv("VOICE_CALLING_CAP_WINDOW_DAYS", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _no_live_mail_provider(monkeypatch):
     """Tests never reach the mail provider.
 

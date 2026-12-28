@@ -150,10 +150,17 @@ Section 13 lists additional names, including the OAuth and port names the code r
 
 ## 8. Voice
 
-| Variable               | Required | Default | Console | Missing behaviour and notes                                                                                                                    |
-| ---------------------- | -------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VOICE_HANDOFF_NUMBER` | No       | unset   | Yes     | E.164 number that a caller is transferred to when they ask for a person. Unset: the caller hears that no line is available, and the call ends. |
-| `VOICE_SAY_VOICE`      | No       | `alice` | Yes     | Twilio voice used for spoken prompts.                                                                                                          |
+| Variable                                      | Required | Default | Console | Missing behaviour and notes                                                                                                                                                                          |
+| --------------------------------------------- | -------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VOICE_CALLING_ENABLED`                       | No       | unset   | No      | Master switch for AI voice calling. Calling stays off unless this is exactly `true` and both caps plus the per-minute estimate are set. See [AI calling pilot runbook](AI-CALLING-PILOT-RUNBOOK.md). |
+| `VOICE_CALLING_KILL_SWITCH`                   | No       | unset   | No      | Emergency stop. When `true`, no call is placed or continued, whatever the other voice settings say.                                                                                                  |
+| `VOICE_CALLING_ORG_MINUTE_CAP`                | No       | none    | No      | Hard cap on billed calling minutes per organization in the cap window. No default; calling cannot be enabled without it.                                                                             |
+| `VOICE_CALLING_ORG_SPEND_CAP_INR`             | No       | none    | No      | Hard cap on estimated calling spend per organization in the cap window, in rupees. No default.                                                                                                       |
+| `VOICE_CALLING_ESTIMATED_COST_PER_MINUTE_INR` | No       | none    | No      | Estimated all-in cost of one billed calling minute in rupees, used to price usage against the spend cap. Set it at or above the provider rate.                                                       |
+| `VOICE_CALLING_MAX_CALL_SECONDS`              | No       | `300`   | No      | Maximum length of one call in seconds, enforced at the provider and reserved against the caps before dialing.                                                                                        |
+| `VOICE_CALLING_CAP_WINDOW_DAYS`               | No       | `30`    | No      | Rolling window in days over which the per-organization minute and spend caps apply.                                                                                                                  |
+| `VOICE_HANDOFF_NUMBER`                        | No       | unset   | Yes     | E.164 number that a caller is transferred to when they ask for a person. Unset: the caller hears that no line is available, and the call ends.                                                       |
+| `VOICE_SAY_VOICE`                             | No       | `alice` | Yes     | Twilio voice used for spoken prompts.                                                                                                                                                                |
 
 ElevenLabs speech is documented in section 13.
 

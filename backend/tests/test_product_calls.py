@@ -358,7 +358,7 @@ def test_dial_places_the_next_allowed_call_and_records_the_sid(
         twilio_call_sid=None,
     )
     session = FakeSession(
-        scalars=[campaign, attempt],
+        scalars=[campaign, org, attempt],
         objects={lead.id: lead},
     )
     session.queue_scalars([])  # no call in progress
@@ -386,7 +386,7 @@ def test_quiet_hours_at_dial_time_skip_the_queued_lead_and_complete_the_campaign
         attempted_at=None,
         twilio_call_sid=None,
     )
-    session = FakeSession(scalars=[campaign, attempt], objects={lead.id: lead})
+    session = FakeSession(scalars=[campaign, org, attempt], objects={lead.id: lead})
     session.queue_scalars([])
 
     dialed = asyncio.run(svc.dial_next(session, campaign_id=campaign.id, now=NIGHT))
@@ -410,7 +410,7 @@ def test_a_lead_from_another_organization_is_never_dialled(calling_configured, d
         twilio_call_sid=None,
     )
     session = FakeSession(
-        scalars=[campaign, attempt], objects={foreign_lead.id: foreign_lead}
+        scalars=[campaign, org, attempt], objects={foreign_lead.id: foreign_lead}
     )
     session.queue_scalars([])
 

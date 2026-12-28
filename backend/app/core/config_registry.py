@@ -527,6 +527,51 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Exact public https address Twilio calls. Required with Twilio, because Twilio signs this exact URL.",
     ),
     # ---- Voice ------------------------------------------------------------
+    # Calling guardrails are process-level safety settings: they stay in the
+    # deployment environment (console_managed=False) so no web request can
+    # enable calling, raise a cap or clear the kill switch.
+    _key(
+        "VOICE_CALLING_ENABLED",
+        "Voice",
+        "Master switch for AI voice calling. Calling stays off unless this is exactly true and the minute and spend caps below are set. Default off.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_KILL_SWITCH",
+        "Voice",
+        "Emergency stop for AI voice calling. When true, no call is placed or continued, whatever the other voice settings say. Default off.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_ORG_MINUTE_CAP",
+        "Voice",
+        "Hard cap on billed calling minutes per organization in the cap window. Required before calling can be enabled; there is no default.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_ORG_SPEND_CAP_INR",
+        "Voice",
+        "Hard cap on estimated calling spend per organization in the cap window, in rupees. Required before calling can be enabled; there is no default.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_ESTIMATED_COST_PER_MINUTE_INR",
+        "Voice",
+        "Estimated all-in cost of one billed calling minute in rupees, used to price usage against the spend cap. Set it at or above the provider rate. Required before calling can be enabled.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_MAX_CALL_SECONDS",
+        "Voice",
+        "Maximum length of one call in seconds, enforced at the provider and reserved against the caps before dialing. Default 300.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_CALLING_CAP_WINDOW_DAYS",
+        "Voice",
+        "Rolling window in days over which the per-organization minute and spend caps apply. Default 30.",
+        console_managed=False,
+    ),
     _key(
         "VOICE_HANDOFF_NUMBER",
         "Voice",

@@ -32,7 +32,9 @@ from app.database.models.call_campaign import (
     CampaignStatus,
 )
 from app.database.models.lead import Lead
+from app.database.models.organization import Organization
 from app.services import contact_policy_service
+from app.services.calls import guardrails
 from app.services.channels.config import get_channels_config
 from app.services.egress_guard import JSON_MAX_BYTES, provider_request_capped
 from app.services.outreach_policy import ContactState, Decision, check_outbound
@@ -97,12 +99,21 @@ def missing_calling_config() -> list[str]:
 
 
 def require_calling_config() -> None:
+    """Refuse unless the provider is configured and every guardrail is satisfied.
+
+    Guardrails are fail-closed: calling stays off until it is explicitly
+    enabled with minute and spend caps set, and the kill switch overrides the
+    enable switch. See :mod:`app.services.calls.guardrails`.
+    """
     missing = missing_calling_config()
     if missing:
         raise CallingNotConfigured(
             503,
             "Calling is not configured. Set " + ", ".join(missing) + " on the server.",
         )
+    block = guardrails.config_block_reason()
+    if block is not None:
+        raise CallingNotConfigured(503, block)
 
 
 def validate_timezone(name: str) -> str:
@@ -594,6 +605,37 @@ async def dial_next(
         await session.commit()
         return None
 
+    # Hard minute/spend caps, checked before any attempt is claimed. The
+    # organization row lock serializes dialing across the organization's
+    # campaigns until the claim commits, so two campaigns cannot both pass
+    # the cap check against the same remaining minutes. A blocked campaign
+    # is paused so the queue does not retry against a reached cap; an
+    # operator restarts it deliberately after reviewing usage.
+    org_locked = await session.scalar(
+        select(Organization.id)
+        .where(Organization.id == campaign.organization_id)
+        .with_for_update()
+    )
+    cap_block = (
+        "Calling is off: the organization could not be verified."
+        if org_locked is None
+        else await guardrails.check_org_caps(
+            session,
+            organization_id=campaign.organization_id,
+            reserve=True,
+            now=now,
+        )
+    )
+    if cap_block is not None:
+        campaign.status = CampaignStatus.paused
+        await session.commit()
+        log.warning(
+            "call_campaign_paused_by_guardrails campaign=%s org=%s",
+            campaign_id,
+            campaign.organization_id,
+        )
+        return None
+
     claimed: Optional[CallAttempt] = None
     lead: Optional[Lead] = None
     while True:
@@ -691,6 +733,11 @@ async def place_call(attempt: CallAttempt, *, to_number: str) -> str:
         "To": to_number,
         "Url": f"{base}/api/voice/twiml?attempt={attempt.id}",
         "StatusCallback": f"{base}/api/voice/status",
+        # Hard maximum call length, matching the minutes reserved against the
+        # caps before dialing. Recording stays explicitly off: only the
+        # transcript is stored, as disclosed in the opening greeting.
+        "TimeLimit": str(guardrails.load_guardrails().max_call_seconds),
+        "Record": "false",
     }
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:

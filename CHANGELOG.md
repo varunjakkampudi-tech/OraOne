@@ -5,6 +5,30 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Leads CSV export (28 December 2026)
+
+- Leads can now be downloaded as a CSV file from the Leads page
+  (**Export CSV**), for Excel, Google Sheets or another CRM. The export
+  follows the current status filter and the same workspace scoping and
+  permission as the lead list, is capped at 10,000 leads per download,
+  and neutralises spreadsheet formulas in visitor-supplied fields so the
+  file is safe to open. Your leads are yours to take with you.
+### AI calling guardrails (28 December 2026)
+
+- Voice calling now stays off unless it is explicitly enabled on the
+  server with a hard per-organization minute cap, a hard spend cap and a
+  per-minute cost estimate all set. A kill switch stops new calls and ends
+  in-progress conversations at the next speech turn, each call has an
+  enforced maximum length reserved against the caps before dialing, and a
+  campaign pauses instead of retrying when a cap is reached.
+- Call openings disclose that the caller is speaking with an AI assistant
+  and that the conversation may be transcribed and stored; outbound calls
+  also state the opt-out route. Audio recording stays off.
+- The pilot runbook documents the caps, kill switch procedure, consent
+  script, India compliance checklist, payment conditions and the metrics
+  report required before any further spend. Voice calls remain
+  "Coming soon" in the product.
+
 ### Inbox quick replies and comparison clarity (28 December 2026)
 
 - The team inbox reply box now offers quick-reply starters (checking,

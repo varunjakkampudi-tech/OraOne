@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/api/client";
 import {
   LEAD_STATUSES,
+  exportLeadsCsv,
   getLeadStats,
   listLeadFollowUps,
   listLeads,
@@ -213,6 +214,8 @@ export function LeadsPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [members, setMembers] = useState<TeamMember[] | null>(null);
   const [membersError, setMembersError] = useState("");
@@ -302,6 +305,33 @@ export function LeadsPage() {
     }
   }
 
+  async function downloadExport() {
+    if (!workspace.id || exporting) return;
+    setExporting(true);
+    setExportMessage("");
+    setError("");
+    try {
+      const { blob, filename } = await exportLeadsCsv(workspace.id, statusFilter || undefined);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename ?? "oraone-leads.csv";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setExportMessage(
+        statusFilter
+          ? `Leads with status "${statusFilter}" downloaded as a CSV file. It opens in Excel or Google Sheets.`
+          : "All leads downloaded as a CSV file. It opens in Excel or Google Sheets.",
+      );
+    } catch (err) {
+      setError(messageOf(err, "The export couldn't be downloaded. Please try again."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const term = search.trim().toLowerCase();
   const visibleLeads = (leads ?? []).filter(
     (lead) =>
@@ -323,14 +353,24 @@ export function LeadsPage() {
           live={live}
           action={
             workspace.id ? (
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                Import contacts
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setImportOpen(true)}>
+                  Import contacts
+                </Button>
+                <Button variant="outline" onClick={downloadExport} disabled={exporting}>
+                  {exporting ? "Preparing download…" : "Export CSV"}
+                </Button>
+              </div>
             ) : undefined
           }
         />
+        {exportMessage && (
+          <div className="mt-4">
+            <Notice>{exportMessage}</Notice>
+          </div>
+        )}
         <ProductGuide
-          whatItDoes="Lists the contacts your assistants captured and lets you update each lead's status. You can also import contacts from a CSV or Excel file."
+          whatItDoes="Lists the contacts your assistants captured and lets you update each lead's status. You can import contacts from a CSV or Excel file, and download your leads as a CSV file any time — your leads are yours to take with you."
           needs={[
             "A .csv or .xlsx file of up to 5,000 rows and 5 MB. Macro-enabled .xlsm files are not accepted.",
             "Columns named Name, Phone, Email, Company, Notes, and an optional Consent column (yes, no, or blank).",

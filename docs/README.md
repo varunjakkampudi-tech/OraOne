@@ -27,6 +27,7 @@
 | Public media provenance        | [Media review](operations/MEDIA-REVIEW.md)                                                                                                                                                                        |
 | Known cleanup candidates       | [Cleanup inventory](operations/CLEANUP-INVENTORY.md) (list only; nothing deleted)                                                                                                                                 |
 | Common problems and fixes      | [Runbook](operations/RUNBOOK.md)                                                                                                                                                                                  |
+| AI calling pilot guardrails    | [AI calling pilot runbook](operations/AI-CALLING-PILOT-RUNBOOK.md)                                                                                                                                                |
 | Admin console and secrets      | [Admin and configuration guide](guides/ADMIN-CONFIG.md)                                                                                                                                                           |
 
 ## More documents

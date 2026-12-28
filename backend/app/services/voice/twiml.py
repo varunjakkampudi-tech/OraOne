@@ -14,7 +14,14 @@ from xml.sax.saxutils import escape
 DEFAULT_VOICE = "alice"
 MAX_ANSWER_CHARS = 600
 
-GREETING_TEXT = "Hello, thanks for calling. How can I help you today?"
+# The opening line always discloses that the caller is speaking with an AI
+# assistant and that the conversation may be transcribed and stored. Audio
+# recording is off; if recording is ever enabled, this disclosure must say so
+# before anything is recorded.
+GREETING_TEXT = (
+    "Hello, thanks for calling. You are speaking with an AI assistant, and "
+    "this conversation may be transcribed and stored. How can I help you today?"
+)
 RETRY_TEXT = "Sorry, I didn't catch that. Could you say it again?"
 SILENT_GOODBYE_TEXT = "I haven't heard anything, so I'll end the call. Goodbye."
 ERROR_TEXT = "Sorry, something went wrong on our side. Please try again later. Goodbye."
