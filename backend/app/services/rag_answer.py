@@ -30,6 +30,7 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.log_redaction import scrub_secrets
+from app.core.model_catalogue import cost_metadata
 from app.providers import AIProviderError, ChatMessage, DEFAULT_MODEL, get_provider
 from app.services import (
     assistant_profiles,
@@ -145,6 +146,15 @@ def _result(
         if usage
         else 0
     )
+    # A model call happened when it produced the text, reported usage, or
+    # is named (e.g. it answered "no information" and we handed off).
+    # Greetings/refusals/passage-only fallbacks name no model and cost 0.
+    cost = cost_metadata(
+        model,
+        prompt_tokens,
+        completion_tokens,
+        model_called=generated or model is not None or total_tokens > 0,
+    )
     return {
         # Customer-facing text: never echo a credential found in a source passage.
         "answer": scrub_secrets(answer),
@@ -161,6 +171,9 @@ def _result(
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
         "total_tokens": total_tokens,
+        # None when usage was unavailable: never an invented figure.
+        "cost_usd": cost.get("cost_usd"),
+        "cost_status": cost["cost_status"],
     }
 
 

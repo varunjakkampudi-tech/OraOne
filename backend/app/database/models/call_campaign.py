@@ -1,9 +1,12 @@
-"""Outbound calling campaigns and their per-lead attempts.
+"""Calling records: outbound campaigns, their attempts, and inbound usage.
 
 A ``CallCampaign`` is a named batch of leads to call in one project. Planning
 creates one ``CallAttempt`` per lead: ``queued`` when the outreach policy allows
 the call, or ``skipped`` with a plain-language ``skip_reason`` when it does not.
-Every row carries ``organization_id`` and every query must filter on it.
+An ``InboundCallUsage`` row is the durable metering record for one answered
+inbound call, keyed by the provider call id so webhook retries cannot count
+the same call twice. Every row carries ``organization_id`` and every query
+must filter on it.
 """
 
 from __future__ import annotations
@@ -137,6 +140,51 @@ class CallAttempt(Base):
     )
     duration_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     outcome: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class InboundCallUsage(Base):
+    """Metering record for one answered inbound call.
+
+    Written when the call is admitted, before the greeting is served, with
+    ``reserved_minutes`` set to the maximum call length rounded up. The real
+    duration is not reported back for inbound calls, so the full reservation
+    is what counts against the organization's minute and spend caps — the
+    same treatment an outbound attempt with an unknown duration gets.
+    ``twilio_call_sid`` is unique, so a retried webhook finds this row and
+    does not meter the call again. No caller number is stored.
+    """
+
+    __tablename__ = "inbound_call_usage"
+    __table_args__ = (
+        CheckConstraint(
+            "reserved_minutes > 0",
+            name="ck_inbound_call_usage_reserved_minutes",
+        ),
+        Index("ix_inbound_call_usage_organization_id", "organization_id"),
+        Index("ix_inbound_call_usage_org_started", "organization_id", "started_at"),
+        Index(
+            "ix_inbound_call_usage_twilio_call_sid",
+            "twilio_call_sid",
+            unique=True,
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    twilio_call_sid: Mapped[str] = mapped_column(String(64), nullable=False)
+    reserved_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -33,7 +33,10 @@ STAGE1_PATH = VERSIONS / "20261219_0078_rls_stage01.py"
 STAGE2_PATH = VERSIONS / "20261219_0079_rls_stage2.py"
 # Tenant tables created after the RLS stages carry the same policy in
 # their own migration; each such migration names them in TENANT_TABLES.
-LATER_TENANT_MIGRATIONS = (VERSIONS / "20261223_0085_booking_requests.py",)
+LATER_TENANT_MIGRATIONS = (
+    VERSIONS / "20261223_0085_booking_requests.py",
+    VERSIONS / "20261228_0089_inbound_call_usage.py",
+)
 
 ORG = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

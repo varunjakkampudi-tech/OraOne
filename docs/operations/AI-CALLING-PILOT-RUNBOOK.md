@@ -42,10 +42,17 @@ How the caps bind:
   conversation instead of spending further.
 - Invalid values (zero, negative, non-numeric, out of range) block calling.
   They never fall back to a permissive default.
-- Inbound minutes are not yet recorded against the caps; inbound answering
-  is still gated by the switches and by the organization's recorded
-  outbound usage. Metering inbound duration is required before any
-  customer-facing launch.
+- Inbound calls are metered against the same caps. Before an inbound call
+  is answered, admission records a durable metering row (migration
+  `0089_inbound_call_usage`) reserving one maximum-length call, keyed by the
+  provider call id so a retried webhook cannot count the same call twice.
+  The reservation counts in full for the whole cap window, because the real
+  inbound duration is not reported back. Admission is serialized per
+  organization with outbound dialing, and any failure to verify usage or
+  record the metering row refuses the call with the unavailable message
+  instead of answering it uncounted. A speech turn for a call with no
+  metering record is refused, and a turn past the maximum call length ends
+  the call.
 
 The provider balance is a second, structural cap: auto-recharge stays off,
 so usage cannot continue past the prepaid balance.

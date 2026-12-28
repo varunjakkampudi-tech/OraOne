@@ -5,6 +5,27 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Inbound call metering (28 December 2026)
+
+- Answered inbound voice calls now count against the same hard minute and
+  spend caps and kill switch as outbound calls. Admission writes a durable
+  metering record (migration `0089_inbound_call_usage`) reserving the
+  maximum call length before the greeting is served, idempotently by
+  provider call id, and refuses the call when either cap is reached or
+  metering cannot be recorded. Speech turns for unmetered calls, or past
+  the maximum call length, end the call.
+### Complete AI reply cost recording (28 December 2026)
+
+- Every assistant reply now stores its cost: workspace chat (including
+  streamed and regenerated replies), website widget, messaging channels
+  and the public API write `cost_usd` with an explicit status —
+  recorded from provider token usage, estimated for streamed replies,
+  zero when no model produced the reply, or marked unavailable when the
+  model reported no token split instead of showing an invented figure.
+- The admin AI Models page measures cost coverage against AI replies
+  only, so customer and team-written messages no longer understate it.
+
+
 ### Super Admin console health (28 December 2026)
 
 - The admin Monitoring page now measures the server error rate against

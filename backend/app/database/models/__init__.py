@@ -141,7 +141,11 @@ from app.database.models.booking_request import (
     BookingRequest,
     BookingRequestStatus,
 )
-from app.database.models.call_campaign import CallAttempt, CallCampaign
+from app.database.models.call_campaign import (
+    CallAttempt,
+    CallCampaign,
+    InboundCallUsage,
+)
 from app.database.models.do_not_contact import ContactScope, ContactSource, DoNotContact
 from app.database.models.visitor_profile import VisitorProfile
 from app.database.models.feature_request import (
@@ -299,6 +303,7 @@ __all__ = [
     "Lead",
     "CallCampaign",
     "CallAttempt",
+    "InboundCallUsage",
     # Do-not-contact list (organization-wide suppression)
     "DoNotContact",
     "ContactScope",

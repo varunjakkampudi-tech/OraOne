@@ -299,11 +299,19 @@ async def create_message(
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
 
+    metadata = dict(payload.metadata or {})
+    if sender == MessageSender.agent and "cost_status" not in metadata:
+        # Manually inserted agent rows carry no verified provider usage.
+        # Label them so cost coverage never counts them as measured; a
+        # caller-supplied figure is labelled as exactly that.
+        metadata["cost_status"] = (
+            "caller_supplied" if "cost_usd" in metadata else "usage_unavailable"
+        )
     msg = Message(
         sender=sender,
         message=payload.message,
         audio_url=payload.audio_url,
-        metadata_=payload.metadata,
+        metadata_=metadata,
     )
     repo = OrgScopedMessageRepository(session, ctx)
     try:

@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.billing import Invoice
 from app.database.models.contact import ContactSubmission
 from app.database.models.error_event import ErrorEvent
-from app.database.models.message import Message
+from app.database.models.message import Message, MessageSender
 from app.database.models.operations import SecurityEvent
 from app.database.models.workflow import Workflow, WorkflowRun
 from app.services.platform_admin.common import _count, _host_metrics, _now, log
@@ -150,6 +150,18 @@ async def _group_counts(session: AsyncSession, stmt) -> list[dict[str, Any]]:
     ]
 
 
+def cost_coverage_pct(with_cost: int, ai_replies: int) -> Optional[float]:
+    """Share of AI replies carrying a stored cost, or ``None`` with no replies.
+
+    Customer messages and human-written agent replies are not in the
+    denominator: no model cost applies to them, so counting them would
+    understate coverage forever.
+    """
+    if ai_replies <= 0:
+        return None
+    return round((with_cost / ai_replies) * 100, 1)
+
+
 async def _ai_usage(session: AsyncSession, since: datetime) -> dict[str, Any]:
     tokens = await _count(
         session,
@@ -160,35 +172,72 @@ async def _ai_usage(session: AsyncSession, since: datetime) -> dict[str, Any]:
     messages = await _count(
         session, select(func.count(Message.id)).where(Message.created_at >= since)
     )
+    # AI replies are the cost denominator: agent rows a person did not write.
+    not_human = Message.metadata_["human"].astext.is_distinct_from("true")
+    ai_reply = (Message.sender == MessageSender.agent) & not_human
+    ai_replies = await _count(
+        session,
+        select(func.count(Message.id)).where(Message.created_at >= since, ai_reply),
+    )
     # Stored per-message provider cost (USD) lives in message metadata as
-    # ``cost_usd`` on rows written by the chat paths that record it. Sum
-    # only rows that actually carry a numeric value and report coverage,
-    # so a partial sum is never presented as total spend.
+    # ``cost_usd``; every current reply path writes it or an explicit
+    # ``cost_status`` marker (no model call / usage unavailable). Sum only
+    # rows that actually carry a numeric value and report coverage against
+    # AI replies, so a partial sum is never presented as total spend.
     cost_text = Message.metadata_["cost_usd"].astext
     numeric = cost_text.op("~")(r"^[0-9]+(\.[0-9]+)?$")
     cost_rows = await _count(
         session,
-        select(func.count(Message.id)).where(Message.created_at >= since, numeric),
+        select(func.count(Message.id)).where(
+            Message.created_at >= since, ai_reply, numeric
+        ),
+    )
+    status_rows = await _count(
+        session,
+        select(func.count(Message.id)).where(
+            Message.created_at >= since,
+            ai_reply,
+            Message.metadata_["cost_status"].astext.is_not(None),
+        ),
     )
     stored_cost: Optional[float] = None
     if cost_rows:
         try:
             value = await session.scalar(
                 select(func.coalesce(func.sum(cast(cost_text, Float)), 0.0)).where(
-                    Message.created_at >= since, numeric
+                    Message.created_at >= since, ai_reply, numeric
                 )
             )
             stored_cost = round(float(value or 0.0), 6)
         except Exception as e:
             log.warning("console ai cost query failed: %s", type(e).__name__)
+    coverage = cost_coverage_pct(cost_rows, ai_replies)
+    if ai_replies and cost_rows >= ai_replies:
+        note = (
+            "Every AI reply in this window carries a stored cost_usd "
+            "(replies no model produced are stored as 0). Auxiliary calls "
+            "such as titles and follow-up suggestions are metered "
+            "separately and are not attributed to a reply, so provider "
+            "invoices remain the source of truth for total spend."
+        )
+    else:
+        note = (
+            "Sum of per-message cost_usd values actually stored; AI "
+            "replies without stored cost (older rows, or a model that "
+            "reported no token split) are excluded, so this is a floor, "
+            "not total provider spend. Provider invoices remain the "
+            "source of truth."
+        )
     return {
         "messages": messages,
+        "ai_replies": ai_replies,
         "tokens": int(tokens),
         "stored_cost_usd": stored_cost,
         "messages_with_stored_cost": cost_rows,
-        "cost_note": "Sum of per-message cost_usd values actually stored; "
-        "rows without stored cost are excluded, so this is a floor, not "
-        "total provider spend. Provider invoices remain the source of truth.",
+        "messages_with_cost_status": status_rows,
+        "messages_without_stored_cost": max(0, ai_replies - cost_rows),
+        "cost_coverage_pct": coverage,
+        "cost_note": note,
     }
 
 

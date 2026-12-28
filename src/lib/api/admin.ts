@@ -401,9 +401,13 @@ export type AdminConsoleHealth = {
     "last_24h" | "last_7d" | "last_30d",
     {
       messages: number;
+      ai_replies: number;
       tokens: number;
       stored_cost_usd: number | null;
       messages_with_stored_cost: number;
+      messages_with_cost_status: number;
+      messages_without_stored_cost: number;
+      cost_coverage_pct: number | null;
       cost_note: string;
     }
   >;

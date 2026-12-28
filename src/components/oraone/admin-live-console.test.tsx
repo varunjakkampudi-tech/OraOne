@@ -22,9 +22,13 @@ vi.mock("@/lib/api/admin", () => ({ getAdminConsoleHealth: vi.fn() }));
 
 const emptyWindow = {
   messages: 0,
+  ai_replies: 0,
   tokens: 0,
   stored_cost_usd: null,
   messages_with_stored_cost: 0,
+  messages_with_cost_status: 0,
+  messages_without_stored_cost: 0,
+  cost_coverage_pct: null,
   cost_note: "Stored cost is a floor, not total provider spend.",
 };
 

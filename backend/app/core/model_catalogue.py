@@ -118,6 +118,66 @@ def cost_for(model_id: str | None, prompt_tokens: int, completion_tokens: int) -
     return round(cost, 6)
 
 
+def cost_metadata(
+    model_id: str | None,
+    prompt_tokens: int | None,
+    completion_tokens: int | None,
+    *,
+    model_called: bool = True,
+    estimated: bool = False,
+) -> dict:
+    """Per-message cost fields for ``Message.metadata_``.
+
+    Every assistant reply carries an explicit ``cost_status`` so coverage
+    can be measured instead of guessed:
+
+    - ``recorded``: provider token usage priced with :func:`cost_for`.
+    - ``estimated``: token counts are estimates (streamed replies report
+      no usage block), priced the same way and labelled as such.
+    - ``no_model_call``: the reply text was not produced by a model call
+      (greeting, refusal, passage-only fallback), so its reply cost is
+      genuinely 0. Auxiliary calls (titles, follow-up suggestions) are
+      metered separately and are not attributed to the reply.
+    - ``usage_unavailable``: a model produced the reply but reported no
+      token split. No ``cost_usd`` is stored rather than inventing one.
+    """
+    prompt = max(0, int(prompt_tokens or 0))
+    completion = max(0, int(completion_tokens or 0))
+    if prompt + completion > 0:
+        return {
+            "cost_usd": cost_for(model_id, prompt, completion),
+            "cost_status": "estimated" if estimated else "recorded",
+        }
+    if not model_called:
+        return {"cost_usd": 0.0, "cost_status": "no_model_call"}
+    return {"cost_status": "usage_unavailable"}
+
+
+def cost_metadata_from_result(result: dict) -> dict:
+    """Cost fields for an ``answer_query`` result dict.
+
+    Prefers the fields ``answer_query`` computed itself; recomputes from
+    the token split for results built by other producers.
+    """
+    status = result.get("cost_status")
+    if isinstance(status, str) and status:
+        fields: dict = {"cost_status": status}
+        cost = result.get("cost_usd")
+        if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+            fields["cost_usd"] = round(float(cost), 6)
+        return fields
+    prompt = int(result.get("prompt_tokens") or 0)
+    completion = int(result.get("completion_tokens") or 0)
+    model_called = (
+        bool(result.get("generated"))
+        or bool(result.get("model"))
+        or (prompt + completion > 0)
+    )
+    return cost_metadata(
+        result.get("model"), prompt, completion, model_called=model_called
+    )
+
+
 def is_entitled(model: dict, plan_code: str) -> bool:
     return plan_rank(plan_code) >= plan_rank(model.get("min_plan", "free"))
 

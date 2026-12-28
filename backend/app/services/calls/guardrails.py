@@ -19,12 +19,15 @@ guardrail below is explicitly configured and satisfied:
   (``VOICE_CALLING_MAX_CALL_SECONDS``, enforced at the provider as the call
   time limit), stays within both caps.
 
-Usage is counted from outbound call attempts: a finished attempt counts its
-billed minutes (duration rounded up to whole minutes), an attempt still in
-progress counts a full maximum-length reservation, and a completed attempt
-with no recorded duration also counts a full reservation, because its real
-length is unknown. Counting unknown usage at the maximum keeps the caps hard
-rather than optimistic.
+Usage is counted from outbound call attempts and inbound metering records:
+a finished attempt counts its billed minutes (duration rounded up to whole
+minutes), an attempt still in progress counts a full maximum-length
+reservation, and a completed attempt with no recorded duration also counts a
+full reservation, because its real length is unknown. An answered inbound
+call is metered the same way: admission writes a durable record reserving
+the maximum call length (see :func:`admit_inbound_call`), and that
+reservation counts against both caps for the whole cap window. Counting
+unknown usage at the maximum keeps the caps hard rather than optimistic.
 
 Settings are read from the process environment on every check, never cached,
 so a recreated process with the kill switch set stops calling immediately.
@@ -50,7 +53,12 @@ from typing import Mapping, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models.call_campaign import AttemptStatus, CallAttempt
+from app.database.models.call_campaign import (
+    AttemptStatus,
+    CallAttempt,
+    InboundCallUsage,
+)
+from app.database.models.organization import Organization
 
 log = logging.getLogger("app.calls.guardrails")
 
@@ -243,7 +251,11 @@ async def org_used_minutes(
     config: GuardrailConfig,
     now: Optional[datetime] = None,
 ) -> int:
-    """Billed/reserved outbound minutes for one organization in the cap window."""
+    """Billed/reserved minutes for one organization in the cap window.
+
+    Counts outbound attempts (see :func:`billed_minutes`) plus the reserved
+    minutes of every inbound call admitted in the window.
+    """
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=config.cap_window_days)
     rows = (
@@ -263,7 +275,7 @@ async def org_used_minutes(
             )
         )
     ).all()
-    return sum(
+    outbound = sum(
         billed_minutes(
             status=status,
             duration_seconds=duration,
@@ -271,6 +283,14 @@ async def org_used_minutes(
         )
         for status, duration in rows
     )
+    inbound_rows = (
+        await session.execute(
+            select(InboundCallUsage.reserved_minutes)
+            .where(InboundCallUsage.organization_id == organization_id)
+            .where(InboundCallUsage.started_at >= since)
+        )
+    ).all()
+    return outbound + sum(int(reserved) for (reserved,) in inbound_rows)
 
 
 async def check_org_caps(
@@ -306,6 +326,140 @@ async def check_org_caps(
     if reason is not None:
         log.info(
             "calling_blocked org=%s reason=cap used_minutes=%s",
+            organization_id,
+            used,
+        )
+    return reason
+
+
+async def _inbound_usage_row(
+    session: AsyncSession, call_sid: str
+) -> Optional[InboundCallUsage]:
+    return await session.scalar(
+        select(InboundCallUsage).where(InboundCallUsage.twilio_call_sid == call_sid)
+    )
+
+
+async def admit_inbound_call(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    call_sid: str,
+    now: Optional[datetime] = None,
+) -> Optional[str]:
+    """Meter and admit one inbound call, or return the reason it is refused.
+
+    The organization row is locked for the rest of the transaction — the same
+    lock outbound dialing takes — so concurrent inbound admissions and
+    outbound dials for one organization cannot both pass the cap check
+    against the same remaining minutes. A new call is admitted only when
+    recorded usage plus a maximum-length reservation fits both caps, and its
+    metering record is written in the same transaction. The caller must
+    commit before serving the greeting and must refuse the call if the
+    commit fails, so an unmetered call is never answered.
+
+    A retried webhook for an already-metered call (same provider call id)
+    finds the existing record and is admitted without reserving again,
+    provided the caps still hold for recorded usage. A call id metered to a
+    different organization is refused outright.
+    """
+    config = load_guardrails()
+    if config.problems:
+        log.info(
+            "calling_blocked org=%s reason=config problems=%s",
+            organization_id,
+            len(config.problems),
+        )
+        return "Calling is off: " + "; ".join(config.problems) + "."
+    sid = (call_sid or "").strip()
+    if not sid or len(sid) > 64:
+        # Without a provider call id the call cannot be metered idempotently.
+        log.info("calling_blocked org=%s reason=no_call_sid", organization_id)
+        return "Calling is off: the call could not be identified for metering."
+    org_locked = await session.scalar(
+        select(Organization.id)
+        .where(Organization.id == organization_id)
+        .with_for_update()
+    )
+    if org_locked is None:
+        log.info("calling_blocked org=%s reason=org_unverified", organization_id)
+        return "Calling is off: the organization could not be verified."
+    existing = await _inbound_usage_row(session, sid)
+    if existing is not None and existing.organization_id != organization_id:
+        log.info("calling_blocked org=%s reason=call_sid_org_mismatch", organization_id)
+        return "Calling is off: the call could not be verified."
+    now = now or datetime.now(timezone.utc)
+    used = await org_used_minutes(
+        session, organization_id=organization_id, config=config, now=now
+    )
+    reason = cap_block_reason(
+        config,
+        used_minutes=used,
+        reserve_minutes=0 if existing is not None else config.reservation_minutes,
+    )
+    if reason is not None:
+        log.info(
+            "calling_blocked org=%s reason=cap used_minutes=%s inbound=true",
+            organization_id,
+            used,
+        )
+        return reason
+    if existing is None:
+        session.add(
+            InboundCallUsage(
+                id=uuid.uuid4(),
+                organization_id=organization_id,
+                twilio_call_sid=sid,
+                reserved_minutes=config.reservation_minutes,
+                started_at=now,
+            )
+        )
+        await session.flush()
+        log.info(
+            "inbound_call_metered org=%s reserved_minutes=%s",
+            organization_id,
+            config.reservation_minutes,
+        )
+    return None
+
+
+async def inbound_continuation_block_reason(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    call_sid: str,
+    now: Optional[datetime] = None,
+) -> Optional[str]:
+    """Reason an in-progress inbound call must end at this turn, or None.
+
+    The call must have a metering record from admission — a speech turn for
+    a call that was never metered is refused rather than served uncounted —
+    it must still be inside the maximum call length its reservation paid
+    for, and recorded usage must still fit both caps (the kill switch and
+    configuration are re-checked too, so turning either off ends the call).
+    """
+    config = load_guardrails()
+    if config.problems:
+        return "Calling is off: " + "; ".join(config.problems) + "."
+    sid = (call_sid or "").strip()
+    row = await _inbound_usage_row(session, sid) if sid else None
+    if row is None or row.organization_id != organization_id:
+        log.info("calling_blocked org=%s reason=inbound_unmetered", organization_id)
+        return "Calling is off: this call was not metered."
+    now = now or datetime.now(timezone.utc)
+    started_at = row.started_at
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=timezone.utc)
+    if now > started_at + timedelta(seconds=config.max_call_seconds):
+        log.info("calling_blocked org=%s reason=inbound_max_length", organization_id)
+        return "The maximum call length has been reached."
+    used = await org_used_minutes(
+        session, organization_id=organization_id, config=config, now=now
+    )
+    reason = cap_block_reason(config, used_minutes=used, reserve_minutes=0)
+    if reason is not None:
+        log.info(
+            "calling_blocked org=%s reason=cap used_minutes=%s inbound=true",
             organization_id,
             used,
         )

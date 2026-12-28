@@ -8,6 +8,7 @@ for real. Bindings and agent names come from fakes. No call is placed and no aud
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -75,6 +76,21 @@ def voice(monkeypatch):
         session.commits += 1
 
     session.commit = commit
+
+    async def scalar(stmt):
+        session.statements.append(stmt)
+        text = str(stmt)
+        if "inbound_call_usage" in text:
+            # The call was metered at admission, just now.
+            return SimpleNamespace(
+                organization_id="org-a",
+                started_at=datetime.now(timezone.utc),
+            )
+        if "organizations" in text:
+            return "org-a"
+        return None
+
+    session.scalar = scalar
     state.session = session
 
     monkeypatch.setattr(voice_routes, "_resolve_binding", resolve)
