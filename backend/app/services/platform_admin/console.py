@@ -1,10 +1,12 @@
 """Super Admin console health: one honest, real-data operations snapshot.
 
 Every number here is computed from a real store (``error_events``,
-``messages``, ``workflows``/``workflow_runs``, ``security_events``,
-``invoices``, ``contact_submissions``) or from the in-process request
-counters stamped by ``app.middleware.request_context``. Where a figure
-cannot be known (no requests observed since process start, no backup
+``request_hourly_buckets``, ``messages``,
+``workflows``/``workflow_runs``, ``security_events``, ``invoices``,
+``contact_submissions``) or, as a labelled fallback, from the
+in-process request counters stamped by
+``app.middleware.request_context``. Where a figure cannot be known
+(no requests in the persisted buckets or since process start, no backup
 directory visible to this process, no stored per-message AI cost) the
 field is ``None``/``not_configured`` with an explanatory note — never a
 fabricated zero dressed up as a measurement.
@@ -30,7 +32,9 @@ from app.database.models.error_event import ErrorEvent
 from app.database.models.message import Message, MessageSender
 from app.database.models.operations import SecurityEvent
 from app.database.models.workflow import Workflow, WorkflowRun
+from app.services.platform_admin.backup_records import backup_record_summary
 from app.services.platform_admin.common import _count, _host_metrics, _now, log
+from app.services.worker_heartbeat import worker_status_summary
 
 #: Platform error-rate target: server (5xx) errors must stay below this
 #: share of observed requests.
@@ -75,6 +79,91 @@ def process_request_metrics(snapshot: dict[str, Any]) -> dict[str, Any]:
         "error_rate_target_pct": ERROR_RATE_TARGET_PCT,
         "within_target": None if rate is None else rate < ERROR_RATE_TARGET_PCT,
         "avg_duration_ms": histogram.get("avg"),
+    }
+
+
+PERSISTED_SCOPE = (
+    "all workers, persisted hourly buckets (UTC); each worker flushes "
+    "at least every 10 seconds or 50 requests"
+)
+
+
+def _window_rate(window: dict[str, Any]) -> dict[str, Any]:
+    """Add the target comparison to one persisted-bucket window."""
+    total = int(window.get("total_requests") or 0)
+    errors = int(window.get("server_errors") or 0)
+    rate = error_rate_pct(errors, total)
+    return {
+        **window,
+        "error_rate_pct": rate,
+        "error_rate_target_pct": ERROR_RATE_TARGET_PCT,
+        "within_target": None if rate is None else rate < ERROR_RATE_TARGET_PCT,
+    }
+
+
+def combined_request_metrics(
+    process: dict[str, Any],
+    persisted_24h: Optional[dict[str, Any]],
+    persisted_7d: Optional[dict[str, Any]],
+) -> dict[str, Any]:
+    """Headline error rate: persisted buckets first, counters as fallback.
+
+    Persisted hourly buckets are platform-wide and survive restarts, so
+    they win whenever they hold requests. Per-worker counters (reset on
+    restart) are used only when the buckets are empty or unreadable,
+    and the ``source``/``scope`` fields say which figure is shown. With
+    nothing observed anywhere the rate is ``None`` — "no data yet",
+    never a fabricated 0%.
+    """
+    persisted: dict[str, Any] = {
+        "available": persisted_24h is not None,
+        "scope": PERSISTED_SCOPE,
+        "last_24h": _window_rate(persisted_24h) if persisted_24h else None,
+        "last_7d": _window_rate(persisted_7d) if persisted_7d else None,
+        "note": (
+            "Trailing hourly buckets: the current partial UTC hour plus "
+            "the previous buckets in the window."
+            if persisted_24h is not None
+            else "Persisted hourly buckets could not be read (migration "
+            "0091 may not be applied yet); showing per-worker counters."
+        ),
+    }
+    headline_24h = persisted["last_24h"]
+    if headline_24h and headline_24h["total_requests"] > 0:
+        return {
+            "source": "persisted_hourly_buckets",
+            "scope": PERSISTED_SCOPE,
+            "requests_observed": headline_24h["total_requests"],
+            "by_status_class": process["by_status_class"],
+            "server_errors_observed": headline_24h["server_errors"],
+            "error_rate_pct": headline_24h["error_rate_pct"],
+            "error_rate_target_pct": ERROR_RATE_TARGET_PCT,
+            "within_target": headline_24h["within_target"],
+            "avg_duration_ms": process["avg_duration_ms"],
+            "persisted": persisted,
+            "process": process,
+        }
+    if process["requests_observed"] > 0 or persisted_24h is None:
+        return {
+            **process,
+            "source": "process_counters",
+            "persisted": persisted,
+            "process": process,
+        }
+    # Buckets readable but empty and this worker has seen nothing:
+    # honest no-data against the persisted scope.
+    return {
+        "source": "persisted_hourly_buckets",
+        "scope": PERSISTED_SCOPE,
+        "requests_observed": 0,
+        "by_status_class": process["by_status_class"],
+        "server_errors_observed": 0,
+        "error_rate_pct": None,
+        "error_rate_target_pct": ERROR_RATE_TARGET_PCT,
+        "within_target": None,
+        "avg_duration_ms": process["avg_duration_ms"],
+        "persisted": persisted,
+        "process": process,
     }
 
 
@@ -136,6 +225,39 @@ def backup_status(
         "latest_backup_at": latest.isoformat(),
         "latest_age_hours": round((reference - latest).total_seconds() / 3600, 2),
     }
+
+
+async def backup_console_status(
+    session: AsyncSession,
+    backup_dir: Optional[str],
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Console backup section: host-recorded runs first, directory second.
+
+    The recorded runs (``backup_status_records``) are the primary
+    signal because backups usually live outside this process. When a
+    record exists the headline ``status`` reflects it (ok / stale /
+    failed); with no record the directory-visibility status stands and
+    ``record_status`` says ``never_recorded`` — unknown, never success.
+    """
+    visibility = backup_status(backup_dir, now=now)
+    summary = await backup_record_summary(session, now=now)
+    merged = {**visibility, **summary}
+    if summary["record_status"] in ("ok", "stale", "failed"):
+        merged["status"] = summary["record_status"]
+        merged["note"] = (
+            "Status from backup runs recorded by the host; directory "
+            "visibility from this process is reported alongside. "
+            "Restore proof is the recorded restore drill; procedure in "
+            "docs/operations/BACKUP-RESTORE.md."
+        )
+    elif summary["record_status"] == "never_recorded":
+        merged["note"] = (
+            visibility["note"] + " No backup run has been recorded yet, so the last "
+            "backup and restore drill are unknown from the console."
+        )
+    return merged
 
 
 async def _group_counts(session: AsyncSession, stmt) -> list[dict[str, Any]]:
@@ -261,6 +383,14 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
         db_ok = False
 
     from app.services import metrics
+    from app.services.request_buckets import flush_pending, persisted_totals
+
+    # Flush this worker's pending bucket counts so the persisted
+    # figure includes its latest requests. Fail-open: a failed flush
+    # leaves the counts pending and the read below still runs.
+    await flush_pending()
+    persisted_24h = await persisted_totals(session, now=now, hours=24)
+    persisted_7d = await persisted_totals(session, now=now, hours=24 * 7)
 
     errors = {
         "last_1h": await _count(
@@ -287,6 +417,10 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
         "the Errors and Logs pages",
     }
 
+    # Background-worker liveness from its recorded heartbeats: alive
+    # only while a heartbeat is recent, stale/never_seen otherwise.
+    worker = await worker_status_summary(session, now=now)
+
     return {
         "generated_at": now.isoformat(),
         "health": {
@@ -294,9 +428,12 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
                 "status": "operational" if db_ok else "down",
                 "latency_ms": db_latency_ms,
             },
+            "worker": worker,
             "host": _host_metrics(),
         },
-        "requests": process_request_metrics(metrics.snapshot()),
+        "requests": combined_request_metrics(
+            process_request_metrics(metrics.snapshot()), persisted_24h, persisted_7d
+        ),
         "errors": errors,
         "ai": {
             "last_24h": await _ai_usage(session, h24),
@@ -320,6 +457,9 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
                 session,
                 select(func.count(WorkflowRun.id)).where(WorkflowRun.created_at >= d7),
             ),
+            # The scheduler/outbox run in the background worker; its
+            # heartbeat state belongs beside the run counts.
+            "worker": worker,
         },
         "security": {
             "events_24h": await _count(
@@ -358,5 +498,7 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
             "note": "Free beta: billing is off and no payment is collected. "
             "Invoice rows, if any, are access records only.",
         },
-        "backup": backup_status(os.environ.get("ORAONE_BACKUP_DIR")),
+        "backup": await backup_console_status(
+            session, os.environ.get("ORAONE_BACKUP_DIR"), now=now
+        ),
     }

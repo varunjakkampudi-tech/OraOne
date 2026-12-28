@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  acknowledgeAdminSecurityEvent,
   getAdminBilling,
   getAdminInfrastructure,
   getAdminOrganization,
@@ -9,9 +10,12 @@ import {
   getAdminUsage,
   listAdminAuditLogs,
   listAdminOrganizations,
+  resolveAdminSecurityEvent,
+  type AdminSecurityEvent,
+  type AdminSecurityEventStatus,
 } from "@/lib/api/admin";
 import { listAdminErrors } from "@/lib/api/admin-logs";
-import { Panel, Table } from "./admin-live-shared";
+import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
 import { num, useLoad, when } from "./admin-live-helpers";
 
 // Live admin panels for the verified console. Each panel reads one real
@@ -314,29 +318,142 @@ export function AdminLiveBilling() {
   );
 }
 
+const SECURITY_STATUS_LABELS: Record<AdminSecurityEventStatus, string> = {
+  open: "Open",
+  acknowledged: "Acknowledged",
+  resolved: "Resolved",
+};
+
+/**
+ * Triage action for one event: open events can be acknowledged,
+ * acknowledged events resolved (with an optional note), resolved
+ * events show when they closed. Every write goes through the
+ * confirmation dialog and the list reloads from the server afterwards,
+ * so the badge always shows the server's state.
+ */
+function SecurityEventTriage({
+  event,
+  onChanged,
+}: {
+  event: AdminSecurityEvent;
+  onChanged: () => void;
+}) {
+  const [note, setNote] = useState("");
+  if (event.status === "resolved") {
+    return (
+      <span className="text-sm text-muted-foreground">
+        Resolved {when(event.resolved_at)}
+        {event.resolution_note ? ` — ${event.resolution_note}` : ""}
+      </span>
+    );
+  }
+  if (event.status === "acknowledged") {
+    return (
+      <ConfirmWrite
+        triggerLabel="Resolve"
+        title="Resolve this security event?"
+        description={`"${event.title ?? event.event_type ?? "Security event"}" will be marked resolved. This is recorded in the audit log and cannot be undone here; a recurrence is recorded as a new event.`}
+        confirmLabel="Resolve event"
+        onConfirm={async () => {
+          await resolveAdminSecurityEvent(event.id, note.trim() || undefined);
+          onChanged();
+        }}
+      >
+        <label className="text-sm">
+          Resolution note (optional){" "}
+          <textarea
+            value={note}
+            maxLength={1000}
+            rows={3}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What was checked or fixed"
+          />
+        </label>
+      </ConfirmWrite>
+    );
+  }
+  return (
+    <ConfirmWrite
+      triggerLabel="Acknowledge"
+      title="Acknowledge this security event?"
+      description={`"${event.title ?? event.event_type ?? "Security event"}" will be marked acknowledged by your account. This is recorded in the audit log.`}
+      confirmLabel="Acknowledge event"
+      onConfirm={async () => {
+        await acknowledgeAdminSecurityEvent(event.id);
+        onChanged();
+      }}
+    />
+  );
+}
+
 export function AdminLiveSecurity() {
-  const state = useLoad(getAdminSecurity);
+  const [statusFilter, setStatusFilter] = useState<"" | AdminSecurityEventStatus>("");
+  const [refresh, setRefresh] = useState(0);
+  const state = useLoad(
+    useCallback(() => {
+      // `refresh` is the reload key after a confirmed triage write.
+      void refresh;
+      return getAdminSecurity(statusFilter || undefined);
+    }, [statusFilter, refresh]),
+  );
   return (
     <Panel
       title="Security operations"
-      summary="Recorded security events. Platform roles (super_admin, admin, manager, user) are separate from organization roles and are enforced by the server on every request."
+      summary="Recorded security events with operator triage: open events are acknowledged, then resolved. Platform roles (super_admin, admin, manager, user) are separate from organization roles and are enforced by the server on every request."
       state={state}
     >
       {(d) => (
         <>
           <p className="text-sm text-muted-foreground">
-            Security score {d.security_score}/100, derived from recorded event severities.
+            Security score {d.security_score}/100, derived from recorded event severities.{" "}
+            {d.by_status
+              .map((row) => `${num(row.count)} ${SECURITY_STATUS_LABELS[row.status].toLowerCase()}`)
+              .join(" · ")}
+            .
           </p>
+          <div className="admin-filter">
+            <label>
+              Triage status{" "}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as "" | AdminSecurityEventStatus)}
+              >
+                <option value="">All statuses</option>
+                {(Object.keys(SECURITY_STATUS_LABELS) as AdminSecurityEventStatus[]).map(
+                  (status) => (
+                    <option key={status} value={status}>
+                      {SECURITY_STATUS_LABELS[status]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+          </div>
           <Table
-            columns={["Event", "Severity", "Organization", "Time"]}
-            emptyText="No security events have been recorded."
+            columns={["Event", "Severity", "Organization", "Status", "Time", "Triage"]}
+            emptyText={
+              statusFilter
+                ? `No ${SECURITY_STATUS_LABELS[statusFilter].toLowerCase()} security events.`
+                : "No security events have been recorded."
+            }
             rows={d.recent.map((r) => ({
               id: r.id,
               cells: [
                 r.title ?? r.event_type ?? "—",
                 r.severity ?? "—",
                 r.organization_name ?? "Platform",
+                <span
+                  key="status"
+                  className={`status-pill ${r.status === "resolved" ? "" : "planned"}`}
+                >
+                  {SECURITY_STATUS_LABELS[r.status]}
+                </span>,
                 when(r.created_at),
+                <SecurityEventTriage
+                  key="triage"
+                  event={r}
+                  onChanged={() => setRefresh((value) => value + 1)}
+                />,
               ],
             }))}
           />
@@ -359,7 +476,12 @@ export function AdminLiveInfrastructure() {
           <div className="admin-service-list">
             {d.services.map((s) => (
               <div key={s.name}>
-                <span>{s.name}</span>
+                <span>
+                  {s.name}
+                  {s.detail ? (
+                    <span className="text-sm text-muted-foreground"> — {s.detail}</span>
+                  ) : null}
+                </span>
                 <span className={`status-pill ${s.status === "operational" ? "" : "planned"}`}>
                   {s.status}
                 </span>
@@ -368,7 +490,8 @@ export function AdminLiveInfrastructure() {
           </div>
           <p className="text-sm text-muted-foreground">
             {d.summary.operational} of {d.summary.probed} probed services operational ·{" "}
-            {d.summary.unknown} unknown · {d.summary.not_configured} not configured. {d.note}
+            {d.summary.unknown} unknown · {d.summary.not_configured} not configured
+            {d.summary.stale > 0 ? ` · ${d.summary.stale} stale` : ""}. {d.note}
           </p>
         </>
       )}

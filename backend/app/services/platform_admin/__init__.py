@@ -2,7 +2,9 @@
 
 Every function here reads/writes **across all tenants** — it is only ever
 reached through the :func:`app.api.super_admin.deps.get_platform_admin`
-dependency. Functions are defensive: a missing table or unexpected row shape
+dependency, except ``record_backup_status``, which the host backup
+scripts also reach through the token-authenticated internal endpoint
+(fail-closed when no recording token is configured). Functions are defensive: a missing table or unexpected row shape
 degrades to a safe empty/zero result rather than 500-ing the whole console.
 
 Where a metric can be derived from real data (counts, recent-window rates) it
@@ -16,6 +18,11 @@ package re-exports its names so existing imports keep working.
 
 from __future__ import annotations
 
+from app.services.platform_admin.backup_records import (
+    backup_record_summary,
+    recent_backup_records,
+    record_backup_status,
+)
 from app.services.platform_admin.billing import billing, usage
 from app.services.platform_admin.console import console_health
 from app.services.platform_admin.common import (
@@ -36,9 +43,14 @@ from app.services.platform_admin.flags import (
     set_feature_flag,
 )
 from app.services.platform_admin.operations import (
+    SecurityEventNotFound,
+    SecurityEventTransitionError,
+    acknowledge_security_event,
     infrastructure,
     releases,
+    resolve_security_event,
     security,
+    security_event_dict,
 )
 from app.services.platform_admin.overview import (
     _ACTIVITY_LABELS,
@@ -67,8 +79,12 @@ __all__ = [
     "_mrr_cents",
     "_now",
     "_platform_health",
+    "SecurityEventNotFound",
+    "SecurityEventTransitionError",
+    "acknowledge_security_event",
     "activity",
     "audit_logs",
+    "backup_record_summary",
     "billing",
     "console_health",
     "conversations",
@@ -80,9 +96,13 @@ __all__ = [
     "log",
     "overview",
     "psutil",
+    "recent_backup_records",
+    "record_backup_status",
     "releases",
+    "resolve_security_event",
     "secrets_inventory",
     "security",
+    "security_event_dict",
     "set_feature_flag",
     "usage",
 ]

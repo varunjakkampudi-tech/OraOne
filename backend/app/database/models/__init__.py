@@ -129,7 +129,13 @@ from app.database.models.collaboration import (
     ResourceFollow,
 )
 from app.database.models.operations import (
+    BackupRecordKind,
+    BackupRecordStatus,
+    BackupStatusRecord,
+    RequestHourlyBucket,
+    WorkerHeartbeat,
     SecurityEvent,
+    SecurityEventStatus,
     SecuritySeverity,
     SecurityEventType,
     FeatureFlag,
@@ -294,11 +300,17 @@ __all__ = [
     "ResourceFollow",
     # R10 — Security & Operations
     "SecurityEvent",
+    "SecurityEventStatus",
     "SecuritySeverity",
     "SecurityEventType",
     "FeatureFlag",
     "DeploymentRecord",
     "DeploymentStatus",
+    "BackupRecordKind",
+    "BackupRecordStatus",
+    "BackupStatusRecord",
+    "RequestHourlyBucket",
+    "WorkerHeartbeat",
     # Leads (CRM)
     "Lead",
     "CallCampaign",

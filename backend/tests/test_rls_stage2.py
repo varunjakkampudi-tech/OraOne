@@ -37,6 +37,14 @@ LATER_TENANT_MIGRATIONS = (
     VERSIONS / "20261223_0085_booking_requests.py",
     VERSIONS / "20261228_0089_inbound_call_usage.py",
 )
+# Global/platform tables created after the RLS stages carry their
+# service-only policy in their own migration; each such migration names
+# them in GLOBAL_TABLES.
+LATER_GLOBAL_MIGRATIONS = (
+    VERSIONS / "20261228_0090_backup_status_records.py",
+    VERSIONS / "20261228_0091_request_hourly_buckets.py",
+    VERSIONS / "20261228_0092_worker_heartbeats.py",
+)
 
 ORG = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -94,11 +102,17 @@ def test_every_orm_table_is_classified_exactly_once():
     later: set[str] = set()
     for path in LATER_TENANT_MIGRATIONS:
         later |= set(_load(path, path.stem).TENANT_TABLES)
+    later_global: set[str] = set()
+    for path in LATER_GLOBAL_MIGRATIONS:
+        later_global |= set(_load(path, path.stem).GLOBAL_TABLES)
     assert not (core & tenant), "stage 2 must not re-policy stage-1 tables"
     assert not (core & GLOBAL_PLATFORM_TABLES)
     assert not (tenant & GLOBAL_PLATFORM_TABLES)
     assert not (later & (core | tenant | GLOBAL_PLATFORM_TABLES))
-    assert core | tenant | later | GLOBAL_PLATFORM_TABLES == set(_all_orm_tables())
+    assert not (later_global & (core | tenant | later | GLOBAL_PLATFORM_TABLES))
+    assert core | tenant | later | later_global | GLOBAL_PLATFORM_TABLES == set(
+        _all_orm_tables()
+    )
 
 
 def test_direct_and_nullable_tables_match_orm_org_column():

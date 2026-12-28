@@ -3,7 +3,8 @@
 Every endpoint is gated by :func:`get_platform_admin` (platform role
 ``super_admin`` or ``admin``, re-checked server-side on every request) and
 therefore reads across all tenants. Sensitive reads are audited; writes are
-the product, entitlement and feature-flag PATCH endpoints below. Secrets are
+the product, entitlement and feature-flag PATCH endpoints and the
+security-event acknowledge/resolve endpoints below. Secrets are
 exposed **masked and read-only** — plaintext never leaves the server.
 
 Implementation split into ``helpers`` (audit), ``dashboard``, ``customers``
@@ -38,6 +39,7 @@ from app.api.super_admin.customers import (
 )
 from app.api.super_admin.operations import (
     get_audit_logs,
+    get_backup_status,
     get_billing,
     get_console_health,
     get_conversations,
@@ -45,6 +47,8 @@ from app.api.super_admin.operations import (
     get_releases,
     get_security,
     get_usage,
+    post_security_event_acknowledge,
+    post_security_event_resolve,
 )
 from app.api.super_admin.controls import (
     FeatureFlagPatch,
@@ -89,6 +93,7 @@ router = APIRouter(tags=["super-admin"])
 router.include_router(dashboard.router)
 router.include_router(customers.router)
 router.include_router(operations.router)
+router.include_router(operations.internal_router)
 router.include_router(controls.router)
 router.include_router(intelligence.router)
 router.include_router(copilot.router)
@@ -102,6 +107,7 @@ __all__ = [
     "generate_report",
     "get_activity",
     "get_audit_logs",
+    "get_backup_status",
     "get_authz_metrics",
     "get_benchmarking",
     "get_billing",
@@ -135,6 +141,8 @@ __all__ = [
     "patch_customer_entitlement",
     "patch_feature_flag",
     "patch_product",
+    "post_security_event_acknowledge",
+    "post_security_event_resolve",
     "ProductPatch",
     "router",
     "svc",

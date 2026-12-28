@@ -9,10 +9,14 @@ release log used by the Operations dashboard and release pipeline.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any, Optional
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
+    CheckConstraint,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -65,6 +69,20 @@ class SecurityEventType:
     )
 
 
+class SecurityEventStatus:
+    """Operator triage state: open → acknowledged → resolved.
+
+    Events are recorded ``open``; only a platform administrator moves
+    them (Super Admin console, audit-logged). ``resolved`` is terminal —
+    a recurrence is a new event, not a reopened one.
+    """
+
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    RESOLVED = "resolved"
+    ALL = (OPEN, ACKNOWLEDGED, RESOLVED)
+
+
 class SecurityEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """A security-relevant signal (threat detections, auth anomalies, …)."""
 
@@ -74,6 +92,11 @@ class SecurityEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_security_events_severity", "severity"),
         Index("ix_security_events_type", "event_type"),
         Index("ix_security_events_created", "created_at"),
+        Index("ix_security_events_status", "status"),
+        CheckConstraint(
+            "status IN ('open', 'acknowledged', 'resolved')",
+            name="ck_security_events_status",
+        ),
     )
 
     organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
@@ -96,6 +119,33 @@ class SecurityEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     meta: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )
+    # Operator triage (migration 0093). Existing rows start ``open``:
+    # they were never triaged, and the console must not imply otherwise.
+    # Actor columns keep the platform admin who acted; ON DELETE SET
+    # NULL so removing an admin account never deletes the event history.
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=SecurityEventStatus.OPEN,
+        server_default=SecurityEventStatus.OPEN,
+    )
+    acknowledged_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    acknowledged_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    resolved_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    resolution_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
 class FeatureFlag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -173,4 +223,148 @@ class DeploymentRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     meta: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
+    )
+
+
+class BackupRecordKind:
+    BACKUP = "backup"
+    RESTORE_DRILL = "restore_drill"
+    ALL = (BACKUP, RESTORE_DRILL)
+
+
+class BackupRecordStatus:
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    ALL = (SUCCEEDED, FAILED)
+
+
+class BackupStatusRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One host-reported backup or restore-drill outcome.
+
+    Backups run on the host, usually outside the app container, so the
+    console cannot see the backup directory. The backup/drill scripts
+    (or a platform admin recording a manual run) write one row per run
+    here instead; the Super Admin console reads the latest rows and
+    reports age/staleness. No path, passphrase location or other secret
+    is stored — ``location_label`` is a short operator label such as
+    "host backup directory", validated to reject path-like values.
+    Platform/global data: service-context-only under RLS (migration
+    ``0090_backup_status_records``).
+    """
+
+    __tablename__ = "backup_status_records"
+    __table_args__ = (
+        Index("ix_backup_status_records_kind_occurred", "kind", "occurred_at"),
+        Index("ix_backup_status_records_occurred", "occurred_at"),
+        UniqueConstraint(
+            "idempotency_key", name="uq_backup_status_records_idempotency_key"
+        ),
+        CheckConstraint(
+            "kind IN ('backup', 'restore_drill')",
+            name="ck_backup_status_records_kind",
+        ),
+        CheckConstraint(
+            "status IN ('succeeded', 'failed')",
+            name="ck_backup_status_records_status",
+        ),
+        CheckConstraint(
+            "size_bytes IS NULL OR size_bytes >= 0",
+            name="ck_backup_status_records_size_bytes",
+        ),
+    )
+
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # scheduled / pre_deploy / manual for backups; restore_drill for drills.
+    mode: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    size_bytes: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    location_label: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    alembic_revision: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    # Short machine-readable failure code (never a raw error message,
+    # which could carry host paths).
+    error_code: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    # host (token-authenticated script) or admin (console manual record).
+    source: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="host", server_default="host"
+    )
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+
+
+class RequestHourlyBucket(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Total and server-error (5xx) HTTP requests in one UTC hour.
+
+    Every worker accumulates counts in-process and flushes them here
+    in batches with an atomic upsert on ``bucket_start``
+    (``app.services.request_buckets``), so the Super Admin error rate
+    is platform-wide and survives restarts. Counts only — no path,
+    actor or tenant data. Platform/global data: service-context-only
+    under RLS (migration ``0091_request_hourly_buckets``).
+    """
+
+    __tablename__ = "request_hourly_buckets"
+    __table_args__ = (
+        Index("ix_request_hourly_buckets_bucket_start", "bucket_start"),
+        UniqueConstraint("bucket_start", name="uq_request_hourly_buckets_bucket_start"),
+        CheckConstraint(
+            "total_requests >= 0",
+            name="ck_request_hourly_buckets_total_requests",
+        ),
+        CheckConstraint(
+            "server_errors >= 0 AND server_errors <= total_requests",
+            name="ck_request_hourly_buckets_server_errors",
+        ),
+    )
+
+    # Start of the UTC hour the counts belong to; the upsert key.
+    bucket_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    total_requests: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    server_errors: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+
+
+class WorkerHeartbeat(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One background-worker process identity and its last heartbeat.
+
+    The dedicated worker process (``backend/worker.py``) upserts its row
+    every 30 seconds; the Super Admin console reports the worker alive
+    only while a heartbeat is recent, stale when rows exist but none is
+    recent, and never seen when the table is empty. Platform/global
+    data: service-context-only under RLS (migration
+    ``0092_worker_heartbeats``). No tenant data or credential is stored.
+    """
+
+    __tablename__ = "worker_heartbeats"
+    __table_args__ = (
+        Index("ix_worker_heartbeats_last_seen", "last_seen_at"),
+        Index("ix_worker_heartbeats_name_seen", "worker_name", "last_seen_at"),
+        UniqueConstraint(
+            "worker_name",
+            "hostname",
+            "pid",
+            name="uq_worker_heartbeats_identity",
+        ),
+        CheckConstraint("pid > 0", name="ck_worker_heartbeats_pid"),
+        CheckConstraint("heartbeat_count >= 1", name="ck_worker_heartbeats_count"),
+    )
+
+    worker_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    hostname: Mapped[str] = mapped_column(String(255), nullable=False)
+    pid: Mapped[int] = mapped_column(Integer, nullable=False)
+    version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    heartbeat_count: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=1, server_default="1"
     )

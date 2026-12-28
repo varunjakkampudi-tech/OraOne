@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
+import socket
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -22,8 +25,12 @@ from app.services import escalation_service, stuck_jobs
 from app.services.analytics_service.daily_report_email import (
     deliver_due_daily_reports,
 )
-from app.services.ops_service import prune_retention
+from app.services.ops_service import APP_VERSION, prune_retention
 from app.services.webhook_outbox import start_outbox_worker, stop_outbox_worker
+from app.services.worker_heartbeat import (
+    HEARTBEAT_INTERVAL_SECONDS,
+    record_heartbeat,
+)
 from app.services.workflow_scheduler import start_scheduler, stop_scheduler
 from app.database.rls import service_session
 
@@ -151,6 +158,43 @@ async def _prune_error_events_daily(stop_event: asyncio.Event) -> None:
             continue
 
 
+async def _write_heartbeat(stop_event: asyncio.Event) -> None:
+    """Record this process's liveness for the Super Admin console.
+
+    Fail-open by design: every failure (database unreachable, heartbeat
+    table not migrated yet) is logged by exception type only and retried
+    on the next interval, so heartbeat problems can never stop the
+    scheduler, webhook outbox or any other loop in this process. The
+    console reports alive only while a heartbeat is recent, stale when
+    writes stop, and never seen before the first successful write.
+    """
+    log = logging.getLogger("app.worker")
+    started_at = datetime.now(timezone.utc)
+    hostname = socket.gethostname()[:255]
+    pid = os.getpid()
+    while not stop_event.is_set():
+        try:
+            async with service_session(
+                db_session.AsyncSessionLocal, reason="worker_heartbeat"
+            ) as session:
+                await record_heartbeat(
+                    session,
+                    hostname=hostname,
+                    pid=pid,
+                    version=APP_VERSION,
+                    started_at=started_at,
+                )
+                await session.commit()
+        except Exception as e:  # noqa: BLE001 - heartbeat must never stop the worker
+            log.warning("worker_heartbeat_failed %s", type(e).__name__)
+        try:
+            await asyncio.wait_for(
+                stop_event.wait(), timeout=HEARTBEAT_INTERVAL_SECONDS
+            )
+        except asyncio.TimeoutError:
+            continue
+
+
 WATCH_INTERVAL_SECONDS = 10
 
 
@@ -219,6 +263,7 @@ async def main() -> None:
     daily_report_task = asyncio.create_task(
         _deliver_daily_reports(stop_event), name="daily-reports"
     )
+    heartbeat_task = asyncio.create_task(_write_heartbeat(stop_event), name="heartbeat")
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -232,6 +277,7 @@ async def main() -> None:
             ("escalations", escalation_task),
             ("stuck-sweep", sweep_task),
             ("daily-reports", daily_report_task),
+            ("heartbeat", heartbeat_task),
         ]
         if scheduler_task is not None:
             watched.append(("workflow-scheduler", scheduler_task))
@@ -248,6 +294,7 @@ async def main() -> None:
             escalation_task,
             sweep_task,
             daily_report_task,
+            heartbeat_task,
             return_exceptions=True,
         )
         for result in results:

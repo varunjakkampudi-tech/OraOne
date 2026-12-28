@@ -33,6 +33,14 @@ LATER_TENANT_MIGRATIONS = (
     VERSIONS / "20261223_0085_booking_requests.py",
     VERSIONS / "20261228_0089_inbound_call_usage.py",
 )
+# Global/platform tables created after the RLS stages carry their
+# service-only policy in their own migration; each such migration names
+# them in GLOBAL_TABLES.
+LATER_GLOBAL_MIGRATIONS = (
+    VERSIONS / "20261228_0090_backup_status_records.py",
+    VERSIONS / "20261228_0091_request_hourly_buckets.py",
+    VERSIONS / "20261228_0092_worker_heartbeats.py",
+)
 
 EXPECTED_TABLES = {
     "admin_config_drafts",
@@ -84,12 +92,18 @@ def test_every_orm_table_now_carries_a_policy_exactly_once():
     later: set[str] = set()
     for path in LATER_TENANT_MIGRATIONS:
         later |= set(_load(path, path.stem).TENANT_TABLES)
+    later_global: set[str] = set()
+    for path in LATER_GLOBAL_MIGRATIONS:
+        later_global |= set(_load(path, path.stem).GLOBAL_TABLES)
     assert global_tables == EXPECTED_TABLES
     assert not (core & tenant)
     assert not (core & global_tables)
     assert not (tenant & global_tables)
     assert not (later & (core | tenant | global_tables))
-    assert core | tenant | global_tables | later == set(_all_orm_tables())
+    assert not (later_global & (core | tenant | global_tables | later))
+    assert core | tenant | global_tables | later | later_global == set(
+        _all_orm_tables()
+    )
 
 
 def test_global_tables_have_no_org_column_to_scope_by():

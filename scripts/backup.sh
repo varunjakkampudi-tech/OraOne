@@ -33,6 +33,18 @@
 #                                  sets this.
 #   ORAONE_ALERT_WEBHOOK_URL       pinged with a small JSON status on success
 #                                  and failure (dead-man's-switch style)
+#   ORAONE_BACKUP_STATUS_URL       app endpoint that records each run for
+#                                  the Super Admin console, e.g.
+#                                  https://oraone.in/api/internal/backup-status
+#   ORAONE_BACKUP_STATUS_TOKEN     shared recording token (at least 32
+#                                  characters; same value as the backend's).
+#                                  Sent in a header via curl stdin config,
+#                                  never in the argument list. Both must be
+#                                  set to record; recording is best-effort
+#                                  and never fails the backup itself.
+#   ORAONE_BACKUP_LOCATION_LABEL   plain label recorded with the run
+#                                  (default "host backup directory";
+#                                  never a path or URL)
 #
 # Safety properties: one backup at a time per backup directory (flock), an
 # existing output file is never overwritten, every required volume must
@@ -80,6 +92,7 @@ WORK=""
 TMP_OUTPUT=""
 TMP_SIDECAR=""
 ALERT_SENT=0
+STATUS_SENT=0
 DRY_PROBLEMS=0
 
 log() { echo "[backup] $*"; }
@@ -107,9 +120,61 @@ alert() {
   fi
 }
 
+record_status() {
+  # $1 = succeeded|failed. Best-effort, at most once per run, never in
+  # dry-run, and never fails the backup: the console reports "never
+  # recorded"/stale honestly when a record does not arrive. The token
+  # goes to curl via a stdin config file, not its argument list.
+  local escaped_url escaped_token label api_mode size_json occurred
+  if [ "$DRY_RUN" != "0" ] || [ "$STATUS_SENT" != "0" ]; then
+    return
+  fi
+  if [ -z "${ORAONE_BACKUP_STATUS_URL:-}" ] && [ -z "${ORAONE_BACKUP_STATUS_TOKEN:-}" ]; then
+    return
+  fi
+  STATUS_SENT=1
+  if [ -z "${ORAONE_BACKUP_STATUS_URL:-}" ] || [ -z "${ORAONE_BACKUP_STATUS_TOKEN:-}" ]; then
+    log "backup status recording needs both ORAONE_BACKUP_STATUS_URL and ORAONE_BACKUP_STATUS_TOKEN; not recording"
+    return
+  fi
+  case "$ORAONE_BACKUP_STATUS_URL" in
+    *$'\n'* | *$'\r'*)
+      log "backup status URL contains a newline; not recording"
+      return
+      ;;
+  esac
+  case "$ORAONE_BACKUP_STATUS_TOKEN" in
+    *$'\n'* | *$'\r'*)
+      log "backup status token contains a newline; not recording"
+      return
+      ;;
+  esac
+  label="${ORAONE_BACKUP_LOCATION_LABEL:-host backup directory}"
+  if ! [[ "$label" =~ ^[A-Za-z0-9][A-Za-z0-9._\ -]{0,119}$ ]]; then
+    log "ORAONE_BACKUP_LOCATION_LABEL is not a plain label; not recording"
+    return
+  fi
+  if [ "$MODE" = "predeploy" ]; then api_mode="pre_deploy"; else api_mode="scheduled"; fi
+  size_json="null"
+  if [ -n "$OUTPUT" ] && [ -f "$OUTPUT" ]; then
+    size_json="$(stat -c %s -- "$OUTPUT" 2>/dev/null || echo null)"
+    case "$size_json" in *[!0-9]*) size_json="null" ;; esac
+  fi
+  occurred="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  escaped_url="${ORAONE_BACKUP_STATUS_URL//\\/\\\\}"
+  escaped_url="${escaped_url//\"/\\\"}"
+  escaped_token="${ORAONE_BACKUP_STATUS_TOKEN//\\/\\\\}"
+  escaped_token="${escaped_token//\"/\\\"}"
+  printf 'url = "%s"\nheader = "X-OraOne-Backup-Token: %s"\n' "$escaped_url" "$escaped_token" \
+    | curl -fsS --max-time 10 -K - -H 'Content-Type: application/json' \
+        -d "{\"kind\":\"backup\",\"status\":\"$1\",\"mode\":\"$api_mode\",\"occurred_at\":\"$occurred\",\"size_bytes\":$size_json,\"location_label\":\"$label\",\"idempotency_key\":\"backup-$MODE-$TIMESTAMP\"}" \
+        >/dev/null 2>&1 || log "backup status recording failed (ignored; console will show stale/never recorded)"
+}
+
 fail() {
   log "ERROR: $*"
   alert failed
+  record_status failed
   exit 1
 }
 
@@ -130,6 +195,7 @@ cleanup() {
   # explicit failure instead of silence.
   if [ "$status" -ne 0 ]; then
     alert failed
+    record_status failed
   fi
   exit "$status"
 }
@@ -257,8 +323,8 @@ for tool in docker gpg tar sha256sum flock stat readlink; do
     fi
   fi
 done
-if [ -n "${ORAONE_ALERT_WEBHOOK_URL:-}" ] && ! command -v curl >/dev/null 2>&1; then
-  log "tool missing:    curl (alert webhook is configured but cannot be pinged)"
+if { [ -n "${ORAONE_ALERT_WEBHOOK_URL:-}" ] || [ -n "${ORAONE_BACKUP_STATUS_URL:-}" ]; } && ! command -v curl >/dev/null 2>&1; then
+  log "tool missing:    curl (alert webhook / backup status recording is configured but cannot be sent)"
   if [ "$DRY_RUN" = "1" ]; then
     DRY_PROBLEMS=$((DRY_PROBLEMS + 1))
   fi
@@ -519,4 +585,5 @@ if [ "$retention_failures" -gt 0 ]; then
 fi
 
 alert ok
+record_status succeeded
 log "done"

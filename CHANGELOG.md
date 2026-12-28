@@ -5,6 +5,56 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Persisted hourly request buckets (28 December 2026)
+
+- The Super Admin error rate is now platform-wide and survives
+  restarts: every worker flushes batched request counts into hourly
+  buckets (`request_hourly_buckets`, migration
+  `0091_request_hourly_buckets`) with an atomic upsert, and the
+  Monitoring page measures the below-0.5% server-error target over the
+  trailing 24 hourly buckets with a 7-day figure alongside. With no
+  requests recorded yet it still says "No data yet", never 0%;
+  per-worker counters remain a labelled fallback. Recording is
+  fail-open and never affects responses. Breach alerting is not built
+  yet — there is no operator alert webhook — and stays on the console
+  checklist.
+### Worker heartbeat (28 December 2026)
+
+- The background worker process now records a heartbeat every
+  30 seconds (migration `0092_worker_heartbeats`, service-only RLS):
+  worker name, hostname, pid, application version, start time and
+  last-seen time. The Super Admin Monitoring, Automation and
+  Infrastructure pages report the worker as alive only while a
+  heartbeat is under 90 seconds old, stale when heartbeats have
+  stopped, and never seen before the first heartbeat — it is no
+  longer reported as unknown forever, and never as operational
+  without proof. Heartbeat writes are fail-open: a database problem
+  can never stop scheduled workflows or webhook delivery.
+### Security event triage (28 December 2026)
+
+- Security events in the Super Admin console now have an operator
+  workflow: open → acknowledged → resolved (migration
+  `0093_security_event_triage`), with a status filter, status badges,
+  confirmation before each change, and an optional resolution note.
+  Only platform administrators can acknowledge or resolve, every change
+  is audit-logged, repeating a step is safe, and events recorded
+  before this change start as open — never implied handled.
+
+### Backup status records (28 December 2026)
+
+- The Super Admin Backups page now reads host-recorded backup and
+  restore-drill outcomes (migration `0090_backup_status_records`)
+  instead of only reporting whether the app process can see the backup
+  directory: last successful backup and drill, age, size, location
+  label, and explicit staleness warnings (36 hours / 35 days). No
+  record shows as never recorded — unknown, never a claimed success.
+- `scripts/backup.sh` and `scripts/restore-drill.sh` record each run
+  when `ORAONE_BACKUP_STATUS_URL` and `ORAONE_BACKUP_STATUS_TOKEN` are
+  set (same token in the backend environment; recording fails closed
+  without it and never fails the backup itself). Platform admins can
+  also record a manual outcome, audit-logged. No path or passphrase
+  location is stored.
+
 ### Inbound call metering (28 December 2026)
 
 - Answered inbound voice calls now count against the same hard minute and

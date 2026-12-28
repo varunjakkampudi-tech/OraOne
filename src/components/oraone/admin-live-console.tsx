@@ -24,12 +24,31 @@ function MetricCards({ items }: { items: { title: string; value: string; text: s
   );
 }
 
+function workerValue(status: string): string {
+  if (status === "alive") return "Alive";
+  if (status === "stale") return "Stale";
+  return "Never seen";
+}
+
+function workerText(w: {
+  status: string;
+  last_seen_age_seconds: number | null;
+  stale_after_seconds: number;
+}): string {
+  if (w.status === "never_seen" || w.last_seen_age_seconds === null) {
+    return "No heartbeat recorded yet — worker state unknown";
+  }
+  return w.status === "alive"
+    ? `Last heartbeat ${w.last_seen_age_seconds} seconds ago`
+    : `Last heartbeat ${w.last_seen_age_seconds} seconds ago (stale after ${w.stale_after_seconds})`;
+}
+
 export function AdminLiveConsoleMonitoring() {
   const state = useLoad(getAdminConsoleHealth);
   return (
     <Panel
       title="Monitoring & error rate"
-      summary="Live probes and recorded server errors. The error-rate target is below 0.5% server (5xx) errors; with no requests observed yet the rate is shown as no data, not zero."
+      summary="Live probes and recorded server errors. The error-rate target is below 0.5% server (5xx) errors, measured from persisted hourly request buckets across all workers; with no requests recorded yet the rate is shown as no data, not zero."
       state={state}
     >
       {(d) => (
@@ -45,7 +64,10 @@ export function AdminLiveConsoleMonitoring() {
                     : `Probe ${d.health.database.latency_ms} ms`,
               },
               {
-                title: "Error rate (this worker)",
+                title:
+                  d.requests.source === "persisted_hourly_buckets"
+                    ? "Error rate (24h, all workers)"
+                    : "Error rate (this worker)",
                 value:
                   d.requests.error_rate_pct === null
                     ? "No data yet"
@@ -61,6 +83,11 @@ export function AdminLiveConsoleMonitoring() {
                 text: `${num(d.errors.last_1h)} in 1 hour · ${num(d.errors.last_7d)} in 7 days`,
               },
               {
+                title: "Background worker",
+                value: workerValue(d.health.worker.status),
+                text: workerText(d.health.worker),
+              },
+              {
                 title: "Security events (24h)",
                 value: num(d.security.events_24h),
                 text: "Detail on the Security page",
@@ -68,8 +95,12 @@ export function AdminLiveConsoleMonitoring() {
             ]}
           />
           <p className="text-sm text-muted-foreground">
-            Request counters cover {d.requests.scope}. Error counts come from {d.errors.source}.
-            Generated {when(d.generated_at)}.
+            Request counts cover {d.requests.scope}.
+            {d.requests.persisted.last_7d !== null &&
+            d.requests.persisted.last_7d.error_rate_pct !== null
+              ? ` Last 7 days: ${d.requests.persisted.last_7d.error_rate_pct}% (${num(d.requests.persisted.last_7d.server_errors)} server errors in ${num(d.requests.persisted.last_7d.total_requests)} requests).`
+              : ""}{" "}
+            Error counts come from {d.errors.source}. Generated {when(d.generated_at)}.
           </p>
           <h3>Top error routes (24h)</h3>
           <Table
@@ -150,7 +181,29 @@ export function AdminLiveAutomation() {
                 value: num(d.automation.runs_7d),
                 text: "All triggers, all organizations",
               },
+              {
+                title: "Background worker",
+                value: workerValue(d.automation.worker.status),
+                text: workerText(d.automation.worker),
+              },
             ]}
+          />
+          <p className="text-sm text-muted-foreground">{d.automation.worker.note}</p>
+          <h3>Worker heartbeats</h3>
+          <Table
+            columns={["Worker", "Host", "PID", "Version", "State", "Last heartbeat"]}
+            emptyText="No worker heartbeat has been recorded yet."
+            rows={d.automation.worker.workers.map((w) => ({
+              id: `${w.worker_name}-${w.hostname}-${w.pid}`,
+              cells: [
+                w.worker_name,
+                w.hostname,
+                num(w.pid),
+                w.version ?? "Unknown",
+                w.state,
+                `${when(w.last_seen_at)} (${w.age_seconds} seconds ago)`,
+              ],
+            }))}
           />
           <h3>Workflows by status</h3>
           <Table
@@ -181,7 +234,7 @@ export function AdminLiveBackups() {
   return (
     <Panel
       title="Backups"
-      summary="Backup visibility from this process. Backups are operator-managed on the host; this page never claims a backup exists when it cannot see one."
+      summary="Backup runs recorded by the host, plus backup-directory visibility from this process. Backups are operator-managed on the host; this page never claims a backup exists when none has been recorded or seen."
       state={state}
     >
       {(d) => (
@@ -189,6 +242,30 @@ export function AdminLiveBackups() {
           <MetricCards
             items={[
               { title: "Status", value: d.backup.status.replaceAll("_", " "), text: d.backup.note },
+              {
+                title: "Last recorded backup",
+                value:
+                  d.backup.last_successful_backup?.occurred_at == null
+                    ? "Never recorded"
+                    : when(d.backup.last_successful_backup.occurred_at),
+                text:
+                  d.backup.last_successful_backup == null
+                    ? d.backup.recording_configured
+                      ? "Recording is configured; no successful backup has been recorded yet"
+                      : "Recording is not configured on the server, so host backup runs cannot be recorded"
+                    : `${d.backup.last_success_age_hours} hours ago${d.backup.backup_stale ? ` — stale (over ${d.backup.stale_after_hours} hours)` : ""}${d.backup.last_successful_backup.location_label ? ` · ${d.backup.last_successful_backup.location_label}` : ""}`,
+              },
+              {
+                title: "Last restore drill",
+                value:
+                  d.backup.last_successful_drill?.occurred_at == null
+                    ? "Never recorded"
+                    : when(d.backup.last_successful_drill.occurred_at),
+                text:
+                  d.backup.last_successful_drill == null
+                    ? "A backup that has never been restore-drilled is unproven"
+                    : `${d.backup.last_drill_age_days} days ago${d.backup.drill_stale ? ` — stale (over ${d.backup.drill_stale_after_days} days)` : ""}`,
+              },
               {
                 title: "Backups visible",
                 value: d.backup.backup_count === null ? "Unknown" : num(d.backup.backup_count),
@@ -199,6 +276,13 @@ export function AdminLiveBackups() {
               },
             ]}
           />
+          {d.backup.warnings.length > 0 ? (
+            <ul className="text-sm text-muted-foreground">
+              {d.backup.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             Encrypted backup and restore-drill procedure: docs/operations/BACKUP-RESTORE.md in the
             repository. A backup is only proven by a restore drill on the host.

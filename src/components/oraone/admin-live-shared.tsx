@@ -126,6 +126,7 @@ export function ConfirmWrite({
   description,
   confirmLabel,
   onConfirm,
+  children,
 }: {
   triggerLabel: string;
   triggerDisabled?: boolean;
@@ -133,6 +134,8 @@ export function ConfirmWrite({
   description: string;
   confirmLabel: string;
   onConfirm: () => Promise<void>;
+  /** Optional extra fields (for example a note) shown above the actions. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,6 +159,7 @@ export function ConfirmWrite({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {error && <FeedbackBanner kind="error">{error}</FeedbackBanner>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>

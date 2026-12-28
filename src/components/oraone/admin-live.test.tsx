@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import {
+  acknowledgeAdminSecurityEvent,
   getAdminEntitlementsOverview,
+  getAdminSecurity,
   listAdminGlobalFlags,
   listAdminContactSubmissions,
   listAdminOrganizations,
@@ -13,12 +15,15 @@ import {
   patchAdminGlobalFlag,
   patchAdminOrgEntitlement,
   patchAdminProduct,
+  resolveAdminSecurityEvent,
   type AdminProduct,
+  type AdminSecurity,
 } from "@/lib/api/admin";
 import {
   AdminLiveEntitlements,
   AdminLiveFeatureFlags,
   AdminLiveProducts,
+  AdminLiveSecurity,
   AdminLiveSupport,
   AdminLiveUsers,
 } from "./admin-live";
@@ -32,6 +37,7 @@ vi.mock("@tanstack/react-router", async () => {
 });
 
 vi.mock("@/lib/api/admin", () => ({
+  acknowledgeAdminSecurityEvent: vi.fn(),
   getAdminBilling: vi.fn(),
   getAdminConsoleHealth: vi.fn(),
   getAdminEntitlementsOverview: vi.fn(),
@@ -50,6 +56,7 @@ vi.mock("@/lib/api/admin", () => ({
   patchAdminGlobalFlag: vi.fn(),
   patchAdminOrgEntitlement: vi.fn(),
   patchAdminProduct: vi.fn(),
+  resolveAdminSecurityEvent: vi.fn(),
 }));
 vi.mock("@/lib/api/admin-logs", () => ({ listAdminErrors: vi.fn() }));
 
@@ -362,5 +369,89 @@ describe("support inbox", () => {
     expect(
       await screen.findByText("No contact, demo or sales requests have been received yet."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("security event triage", () => {
+  const securityPayload = (status: "open" | "acknowledged" | "resolved"): AdminSecurity => ({
+    security_score: 90,
+    by_severity: [{ severity: "high", count: 1 }],
+    by_type: [{ type: "suspicious_activity", count: 1 }],
+    by_status: [
+      { status: "open", count: status === "open" ? 1 : 0 },
+      { status: "acknowledged", count: status === "acknowledged" ? 1 : 0 },
+      { status: "resolved", count: status === "resolved" ? 1 : 0 },
+    ],
+    status_filter: null,
+    recent: [
+      {
+        id: "event-1",
+        severity: "high",
+        event_type: "suspicious_activity",
+        title: "Repeated failed sign-ins",
+        ip_address: null,
+        created_at: "2026-12-28T00:00:00+00:00",
+        organization_name: null,
+        status,
+        acknowledged_at: status === "open" ? null : "2026-12-28T01:00:00+00:00",
+        resolved_at: status === "resolved" ? "2026-12-28T02:00:00+00:00" : null,
+        resolution_note: status === "resolved" ? "Source blocked." : null,
+      },
+    ],
+  });
+
+  it("acknowledges only after confirmation, then reloads server state", async () => {
+    vi.mocked(getAdminSecurity)
+      .mockResolvedValueOnce(securityPayload("open"))
+      .mockResolvedValueOnce(securityPayload("acknowledged"));
+    vi.mocked(acknowledgeAdminSecurityEvent).mockResolvedValue({
+      event: securityPayload("acknowledged").recent[0]!,
+      changed: true,
+    });
+    render(<AdminLiveSecurity />);
+
+    expect(await screen.findByText("Repeated failed sign-ins")).toBeInTheDocument();
+    expect(screen.getByText("Open", { selector: "span.status-pill" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
+
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(acknowledgeAdminSecurityEvent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Acknowledge event" }));
+
+    await waitFor(() => expect(acknowledgeAdminSecurityEvent).toHaveBeenCalledWith("event-1"));
+    expect(await screen.findByRole("button", { name: "Resolve" })).toBeInTheDocument();
+    expect(screen.getByText("Acknowledged", { selector: "span.status-pill" })).toBeInTheDocument();
+  });
+
+  it("resolves with the operator note after confirmation", async () => {
+    vi.mocked(getAdminSecurity)
+      .mockResolvedValueOnce(securityPayload("acknowledged"))
+      .mockResolvedValueOnce(securityPayload("resolved"));
+    vi.mocked(resolveAdminSecurityEvent).mockResolvedValue({
+      event: securityPayload("resolved").recent[0]!,
+      changed: true,
+    });
+    render(<AdminLiveSecurity />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Resolve" }));
+    fireEvent.change(await screen.findByLabelText(/Resolution note/), {
+      target: { value: "Source blocked." },
+    });
+    expect(resolveAdminSecurityEvent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resolve event" }));
+
+    await waitFor(() =>
+      expect(resolveAdminSecurityEvent).toHaveBeenCalledWith("event-1", "Source blocked."),
+    );
+    expect(await screen.findByText(/Source blocked\./)).toBeInTheDocument();
+  });
+
+  it("filters the list by triage status through the server", async () => {
+    vi.mocked(getAdminSecurity).mockResolvedValue(securityPayload("open"));
+    render(<AdminLiveSecurity />);
+
+    const filter = await screen.findByLabelText(/Triage status/);
+    fireEvent.change(filter, { target: { value: "resolved" } });
+    await waitFor(() => expect(getAdminSecurity).toHaveBeenCalledWith("resolved"));
   });
 });

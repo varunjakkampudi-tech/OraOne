@@ -137,27 +137,90 @@ export function getAdminBilling() {
   return apiRequest<AdminBilling>("/super-admin/billing");
 }
 
+/** Operator triage state of a security event (open → acknowledged → resolved). */
+export type AdminSecurityEventStatus = "open" | "acknowledged" | "resolved";
+
+export type AdminSecurityEvent = {
+  id: string;
+  severity: string | null;
+  event_type: string | null;
+  title: string | null;
+  ip_address: string | null;
+  created_at: string | null;
+  organization_name: string | null;
+  status: AdminSecurityEventStatus;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  resolution_note: string | null;
+};
+
 export type AdminSecurity = {
   security_score: number;
   by_severity: { severity: string | null; count: number }[];
   by_type: { type: string | null; count: number }[];
-  recent: {
-    id: string;
-    severity: string | null;
-    event_type: string | null;
-    title: string | null;
-    ip_address: string | null;
-    created_at: string | null;
-    organization_name: string | null;
+  by_status: { status: AdminSecurityEventStatus; count: number }[];
+  status_filter: AdminSecurityEventStatus | null;
+  recent: AdminSecurityEvent[];
+};
+
+export function getAdminSecurity(status?: AdminSecurityEventStatus) {
+  return apiRequest<AdminSecurity>(
+    status ? `/super-admin/security?status=${status}` : "/super-admin/security",
+  );
+}
+
+/**
+ * Acknowledge an open security event. The server re-checks the platform
+ * role and the state machine; repeating the move answers
+ * `changed: false` with the original acknowledgement preserved.
+ */
+export function acknowledgeAdminSecurityEvent(eventId: string) {
+  return apiRequest<{ event: AdminSecurityEvent; changed: boolean }>(
+    `/super-admin/security/events/${encodeURIComponent(eventId)}/acknowledge`,
+    { method: "POST", body: {} },
+  );
+}
+
+/** Resolve an acknowledged security event, with an optional operator note. */
+export function resolveAdminSecurityEvent(eventId: string, note?: string) {
+  return apiRequest<{ event: AdminSecurityEvent; changed: boolean }>(
+    `/super-admin/security/events/${encodeURIComponent(eventId)}/resolve`,
+    { method: "POST", body: note ? { note } : {} },
+  );
+}
+
+// Background-worker liveness from recorded heartbeats. "never_seen"
+// and "stale" are honest unknown/down states, never operational.
+export type AdminWorkerStatus = {
+  status: string; // alive | stale | never_seen
+  note: string;
+  heartbeat_interval_seconds: number;
+  stale_after_seconds: number;
+  alive_count: number;
+  stale_count: number;
+  last_seen_at: string | null;
+  last_seen_age_seconds: number | null;
+  workers: {
+    worker_name: string;
+    hostname: string;
+    pid: number;
+    version: string | null;
+    started_at: string | null;
+    last_seen_at: string;
+    age_seconds: number;
+    state: string; // alive | stale
+    heartbeat_count: number;
   }[];
 };
 
-export function getAdminSecurity() {
-  return apiRequest<AdminSecurity>("/super-admin/security");
-}
-
 export type AdminInfrastructure = {
-  services: { name: string; category: string; status: string; latency_ms: number | null }[];
+  services: {
+    name: string;
+    category: string;
+    status: string;
+    latency_ms: number | null;
+    detail: string | null;
+  }[];
   summary: {
     total: number;
     operational: number;
@@ -165,9 +228,11 @@ export type AdminInfrastructure = {
     probed: number;
     unknown: number;
     not_configured: number;
+    stale: number;
   };
   host: { cpu: number | null; ram: number | null; disk: number | null; source: string };
   note: string;
+  worker: AdminWorkerStatus;
 };
 
 export function getAdminInfrastructure() {
@@ -378,9 +443,13 @@ export type AdminConsoleHealth = {
   generated_at: string;
   health: {
     database: { status: string; latency_ms: number | null };
+    worker: AdminWorkerStatus;
     host: { cpu: number | null; ram: number | null; disk: number | null; source: string };
   };
   requests: {
+    // Headline figure: persisted hourly buckets when they hold data,
+    // otherwise this worker's counters. `source`/`scope` say which.
+    source: string;
     scope: string;
     requests_observed: number;
     by_status_class: Record<string, number>;
@@ -389,6 +458,27 @@ export type AdminConsoleHealth = {
     error_rate_target_pct: number;
     within_target: boolean | null;
     avg_duration_ms: number | null;
+    persisted: {
+      available: boolean;
+      scope: string;
+      note: string;
+      last_24h: {
+        total_requests: number;
+        server_errors: number;
+        bucket_count: number;
+        latest_bucket_start: string | null;
+        error_rate_pct: number | null;
+        within_target: boolean | null;
+      } | null;
+      last_7d: {
+        total_requests: number;
+        server_errors: number;
+        bucket_count: number;
+        latest_bucket_start: string | null;
+        error_rate_pct: number | null;
+        within_target: boolean | null;
+      } | null;
+    };
   };
   errors: {
     last_1h: number;
@@ -415,6 +505,7 @@ export type AdminConsoleHealth = {
     workflows_by_status: { key: string; count: number }[];
     runs_24h_by_status: { key: string; count: number }[];
     runs_7d: number;
+    worker: AdminWorkerStatus;
   };
   security: {
     events_24h: number;
@@ -428,6 +519,24 @@ export type AdminConsoleHealth = {
     backup_count: number | null;
     latest_backup_at: string | null;
     latest_age_hours: number | null;
+    // Host-recorded runs (backup_status_records). "never_recorded" is
+    // unknown, never a claimed success.
+    record_status: string;
+    recording_configured: boolean;
+    warnings: string[];
+    last_successful_backup: {
+      occurred_at: string | null;
+      size_bytes: number | null;
+      location_label: string | null;
+      mode: string | null;
+    } | null;
+    last_success_age_hours: number | null;
+    backup_stale: boolean | null;
+    stale_after_hours: number;
+    last_successful_drill: { occurred_at: string | null } | null;
+    last_drill_age_days: number | null;
+    drill_stale: boolean | null;
+    drill_stale_after_days: number;
   };
 };
 
