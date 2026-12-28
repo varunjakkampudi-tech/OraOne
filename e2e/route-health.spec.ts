@@ -177,7 +177,7 @@ test.describe("route health", () => {
   });
 
   for (const path of ROUTES) {
-    test(`${path} loads a real screen`, async ({ page }, testInfo) => {
+    test(`${path} loads a real screen`, async ({ page }) => {
       await mockApi(page);
       const errors = trackPageErrors(page);
       const consoleErrors: string[] = [];

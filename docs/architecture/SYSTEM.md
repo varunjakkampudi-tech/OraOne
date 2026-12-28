@@ -94,8 +94,8 @@ Tenant isolation is enforced in application code: queries filter on `organizatio
 The session is also stamped fail-closed with `app.org_id` / `app.user_id` / `app.bypass_rls`
 (`backend/app/database/rls.py`, re-stamped after every commit), and migration
 `0078_rls_stage01` installs a non-owner `oraone_app` role plus fail-closed policies on the
-core tenant tables (`ENABLE`, not `FORCE`). Those policies are inert while the app still
-connects as the owner/superuser role; enforcement starts at the cutover stage. See
+core tenant tables. Since the 27 December 2026 cutover the app connects as the
+non-owner `oraone_app` role under `FORCE ROW LEVEL SECURITY`, so the policies enforce. See
 `docs/security/ROW-LEVEL-SECURITY.md` and section 9.
 
 ## 3. Channel flow
@@ -501,8 +501,8 @@ Controls verified in code:
 - **Tenant isolation.** Application-level `organization_id` filters. Org context is stamped
   fail-closed on the session (`backend/app/database/rls.py`). **PostgreSQL row-level security
   stages 0-3 plus FORCE are installed** (fail-closed policies on all 88 tables, migrations
-  `0078`-`0081` and `0085`) **but inert until the `oraone_app` role cutover** at deployment. Treat tenant isolation as application code, backed by tests, until the
-  cutover in `docs/security/ROW-LEVEL-SECURITY.md` is done and verified.
+  `0078`-`0081` and `0085`) and **enforcing in production since the 27 December 2026
+  `oraone_app` role cutover** (verified; see `docs/security/ROW-LEVEL-SECURITY.md`).
 - **Webhook authenticity.** Twilio, Meta, Telegram, SDK and email checks run before parsing, and
   comparisons are constant time. Missing config means reject.
 - **Replay.** Provider message ids are recorded (`channel_inbound_receipts`). Mutating API calls

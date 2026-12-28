@@ -40,6 +40,14 @@ export const COMPARE_ROWS = [
       "Choose these if WhatsApp is required today. OraOne does not claim WhatsApp as live yet; it is on the roadmap.",
   },
   {
+    group: "Retell, Vapi, Bland, Sarvam voice",
+    bestFor: "Teams with developers who want to build and run their own AI phone agent",
+    channels: "Voice calls; chat and messaging depend on what you build around them",
+    pricing: "Per-minute usage, often plus model, voice and phone charges",
+    choose:
+      "Choose these for full control of the call stack today. OraOne voice is on the roadmap, so it is not presented as a live calling product.",
+  },
+  {
     group: "Yellow.ai, Haptik, Verloop",
     bestFor: "Mid-market and enterprise teams needing multilingual chat and voice at scale",
     channels: "WhatsApp, web, voice, social and contact-centre channels",
@@ -61,6 +69,10 @@ export const COMPARE_FAQS = [
   {
     q: "Can I move my knowledge from another chatbot to OraOne?",
     a: "Yes. Export or collect your FAQs, help articles, price lists and policy documents, add them to OraOne, test the answers against real customer questions, then replace the website widget when the answers are ready.",
+  },
+  {
+    q: "Will I be charged for every AI answer?",
+    a: "Not in the free beta. OraOne asks for no payment details today and has announced no paid plan, so there is no per-answer, per-resolution or per-message bill to surprise you. Check the pricing page for the current position before you rely on it.",
   },
   {
     q: "Is WhatsApp available in OraOne today?",

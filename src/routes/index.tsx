@@ -2,22 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BookOpen,
-  Bot,
-  Check,
-  FileText,
   Globe,
   Inbox,
   Languages,
-  LayoutGrid,
   MessageSquare,
   PhoneCall,
   Plus,
-  Search,
-  Settings,
-  Sparkles,
   Store,
   Zap,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";

@@ -14,9 +14,9 @@ This document establishes the threat model for the core architectural subsystems
 > configured, with SMTP as fallback. Webhook handlers (omnichannel,
 > voice, Stripe) acknowledge only after a successful commit.
 > OpenRouter is the only AI provider; reranking is heuristic/local.
-> Row-level security policies and the non-owner role are in the codebase
-> but the production role cutover is still pending, so RLS is not yet
-> enforcing in production (see section 2).
+> Row-level security is enforcing in production since the 27 December 2026
+> cutover: the app connects as the non-owner `oraone_app` role under FORCE
+> RLS (see section 2).
 
 ## 1. Passwordless Email-Code Authentication
 
@@ -91,7 +91,7 @@ This document establishes the threat model for the core architectural subsystems
 
 ### Residual Risk
 
-- Application-level scoping is currently the primary line of defense: the RLS stages plus FORCE are in the codebase but not yet enforcing in production — the `oraone_app` role cutover at deployment is still pending, so a query that omits `organization_id` is only caught by the database after that cutover is deployed and verified (`docs/security/ROW-LEVEL-SECURITY.md:3-10`). Do not claim RLS enforcement in product copy before then.
+- Application-level scoping and database RLS are independent lines of defense: since the 27 December 2026 cutover the app connects as the non-owner `oraone_app` role under FORCE RLS, so a query that omits `organization_id` is also caught by the database (verified with `backend/scripts/rls_cutover_check.py` against production; `docs/security/ROW-LEVEL-SECURITY.md`).
 - Known finding SEC-T9 (`docs/archive/2026-10-stage-a/GAP_MATRIX.md:127`): routes with low tenant-reference density require systematic individual audits.
 - Multi-organization membership currently resolves only to the most recently joined active organization (`backend/app/middleware/org_context.py:87-101`).
 
@@ -260,7 +260,7 @@ This document establishes the threat model for the core architectural subsystems
 | Area                          | Status   | Primary Mitigations                                                                                  | Unassessed Aspects / Known Deficiencies                                                               |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Passwordless Email Sign-In    | ASSESSED | 5-attempt lockout, 5m TTL, fail-closed guard cache, constant-time compare                            | SEC-T8 (account subject logged in dev warning log)                                                    |
-| Multi-Tenant Authorization    | ASSESSED | Token-derived org ID, mandatory repository WHERE scoping, RLS session stamps                         | RLS role cutover pending (not yet enforcing in production); SEC-T9 per-query audit open               |
+| Multi-Tenant Authorization    | ASSESSED | Token-derived org ID, mandatory repository WHERE scoping, RLS session stamps                         | RLS enforcing in production since 27 December 2026 cutover; SEC-T9 per-query audit open               |
 | Public Website Chat Widget    | ASSESSED | Hashed visitor session tokens, dual visitor/IP rate limits, public-key gating                        | SEC-T5 (widget_event allows require_published=False)                                                  |
 | Inbound Webhooks              | ASSESSED | Cryptographic HMAC validation (Stripe, Twilio, Meta), event replay deduplication                     | SEC-T1 legacy plaintext rows until migrated, SEC-T2 (token in URL path), SEC-T3 (shared email secret) |
 | AI Model Call & Token Budget  | ASSESSED | Two-phase reserve/settle commits, daily/monthly ceilings, extractive fallback, reply secrets masking | Heuristic prompt token estimation margin of error                                                     |

@@ -4,11 +4,14 @@
 #   ssh <host> "bash -s -- deploy <commit-sha> <archive-sha256>" < scripts/deploy-remote.sh
 #   ssh <host> "bash -s -- rollback"            < scripts/deploy-remote.sh
 #
-# Layout on the host:
-#   /opt/oraone            live copy (docker compose runs from here)
-#   /opt/oraone-new        staged copy, extracted from the uploaded git archive
-#   /opt/oraone-prev       previous live copy, kept for rollback
-#   /opt/oraone-failed     a copy that was rolled back, kept for inspection
+# Layout on the host (base overridable with ORAONE_DEPLOY_BASE):
+#   /srv/apps/oraone/app          live copy (docker compose runs from here)
+#   /srv/apps/oraone/app-new      staged copy, extracted from the uploaded archive
+#   /srv/apps/oraone/app-prev     previous live copy, kept for rollback
+#   /srv/apps/oraone/app-failed   a copy that was rolled back, kept for inspection
+#   /srv/apps/oraone/docker-compose.override.yml
+#                                 host override (published ports, proxy profile);
+#                                 included in every Compose call when present
 #
 # ENV-FILE CONTRACT (one name everywhere — never `.env` in production):
 #   <copy>/.env.production          Compose interpolation values (--env-file)
@@ -41,10 +44,12 @@ set -euo pipefail
 MODE="${1:-}"
 IMAGE_TAG_ARG="${2:-}"
 ARCHIVE_SHA256_ARG="${3:-}"
-LIVE=/opt/oraone
-NEW=/opt/oraone-new
-PREV=/opt/oraone-prev
-FAILED=/opt/oraone-failed
+BASE="${ORAONE_DEPLOY_BASE:-/srv/apps/oraone}"
+LIVE="$BASE/app"
+NEW="$BASE/app-new"
+PREV="$BASE/app-prev"
+FAILED="$BASE/app-failed"
+OVERRIDE="$BASE/docker-compose.override.yml"
 ARCHIVE=/tmp/oraone-release.tar.gz
 SWAPPED=0
 
@@ -86,10 +91,25 @@ compose_up() {
     return 1
   fi
   log "starting stack in $dir with IMAGE_TAG=$tag"
+  local override_args=()
+  if [ -f "$OVERRIDE" ]; then
+    override_args=(-f "$OVERRIDE")
+  fi
   if [ "$build" = "no-build" ]; then
-    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml up -d)
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d)
   else
-    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build)
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d --build)
+  fi
+  # The proxy bind-mounts ./Caddyfile and keeps its loaded config in memory.
+  # Compose cannot see a Caddyfile content change (the mount path is the
+  # same string in every copy), so a plain `up -d` leaves the old edge
+  # config running — compression and security headers included. Recreate
+  # the proxy when it is part of the running stack so it re-reads the file
+  # from the copy just swapped in. Brief edge restart; certificates persist
+  # on the oraone_caddy_data volume.
+  if [ "$(docker inspect -f '{{.State.Running}}' oraone-prod-proxy 2>/dev/null || true)" = "true" ]; then
+    log "recreating proxy so it re-reads the Caddyfile from $dir"
+    (cd "$dir" && IMAGE_TAG="$tag" docker compose --env-file .env.production -f docker-compose.prod.yml "${override_args[@]}" up -d --no-deps --force-recreate proxy)
   fi
 }
 
@@ -197,6 +217,18 @@ deploy() {
     exit 1
   fi
 
+  # The app connects as the non-owner oraone_app role (RLS enforcing). The
+  # Compose file carries a non-credential sentinel default so CI can render
+  # the config; a real deploy must have the actual password set, otherwise
+  # the backend would fail database auth after the swap. Refuse up front.
+  app_db_password="$(read_env_key "$LIVE/.env.production" APP_DB_PASSWORD)"
+  if [ -z "$app_db_password" ] || [ "$app_db_password" = "app-db-password-not-set" ]; then
+    log "APP_DB_PASSWORD is not set in $LIVE/.env.production;"
+    log "refusing to deploy (the oraone_app role password is required for RLS)"
+    exit 1
+  fi
+  unset app_db_password
+
   rm -rf "$NEW"
   mkdir -p "$NEW"
   tar -xzf "$ARCHIVE" -C "$NEW"
@@ -210,8 +242,12 @@ deploy() {
   # Validate interpolation in the staged copy before touching the live one.
   # --quiet: plain `config` would print resolved secrets.
   log "validating staged Compose configuration"
+  local override_args=()
+  if [ -f "$OVERRIDE" ]; then
+    override_args=(-f "$OVERRIDE")
+  fi
   (cd "$NEW" && IMAGE_TAG="$IMAGE_TAG_ARG" docker compose --env-file .env.production \
-    -f docker-compose.prod.yml config --quiet)
+    -f docker-compose.prod.yml "${override_args[@]}" config --quiet)
 
   # Backup BEFORE the swap: after this point migrations may run.
   predeploy_backup

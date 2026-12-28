@@ -114,8 +114,10 @@ def test_single_registered_pip_audit_exception() -> None:
     assert "CVE-2026-25990" not in ci
     register = (REPO / "docs" / "security" / "RISK_EXCEPTIONS.md").read_text()
     assert "CVE-2026-137940" in register
-    # Recorded honestly as pending, not as an approved exception.
-    assert "Pending — owner decision required" in register
+    # Owner approval recorded 2026-12-27 with expiry; not a fix claim.
+    assert "Approved by repository owner on 2026-12-27" in register
+    assert "Re-evaluate by 2027-01-24" in register
+    assert "Pending — owner decision required" not in register
 
 
 def test_risk_register_reconciled_with_advisory() -> None:
@@ -125,24 +127,38 @@ def test_risk_register_reconciled_with_advisory() -> None:
     assert "13.1.0" in register
     assert "not on PyPI" in register
     assert "Unknown (advisory severity not recorded" not in register
-    # A concrete re-evaluation date, and still honestly pending.
+    # A concrete re-evaluation date; owner approval recorded 2026-12-27.
     assert "2027-01-24" in register
-    assert "Pending — owner decision required" in register
-    # The docs index must not call a pending item accepted.
+    assert "Approved by repository owner on 2026-12-27" in register
+    assert "Pending — owner decision required" not in register
     index = (REPO / "docs" / "README.md").read_text()
     assert "Accepted risk exceptions" not in index
 
 
-def test_rls_docs_match_migration_0088_and_inert_state() -> None:
+def test_rls_docs_match_migration_0088_and_enforced_state() -> None:
     rls = (REPO / "docs" / "security" / "ROW-LEVEL-SECURITY.md").read_text()
     # 0088 already backfilled; the stage-1 note must not say otherwise.
     assert "backfill before cutover" not in rls
     assert "0088_chunks_org_not_null" in rls
-    # RLS is installed but not enforcing until the role cutover, and
-    # the architecture doc says the same (no doc claims enforcement).
-    assert "not yet enforcing" in rls
+    # Cutover done 27 December 2026: docs claim enforcement, dated, and the
+    # architecture doc agrees (no stale "inert" claim remains).
+    assert "enforcing in production since the cutover on" in rls
+    assert "not yet enforcing" not in rls
     system = (REPO / "docs" / "architecture" / "SYSTEM.md").read_text()
-    assert "inert until the `oraone_app` role cutover" in system
+    assert "enforcing in production since the 27 December 2026" in system
+    assert "inert until the `oraone_app` role cutover" not in system
+    # Compose encodes the app role so a deploy cannot silently revert to
+    # the superuser connection; migrations stay on the owner role.
+    compose = (REPO / "docker-compose.prod.yml").read_text()
+    assert "oraone_app:${APP_DB_PASSWORD" in compose
+    assert "oraone_admin:${DB_PASSWORD" in compose
+    # The sentinel default only lets CI render the Compose config; it can
+    # never authenticate, and the deploy script refuses when the real
+    # APP_DB_PASSWORD is unset, so a missing value still fails closed.
+    assert "app-db-password-not-set" in compose
+    deploy = (REPO / "scripts" / "deploy-remote.sh").read_text()
+    assert 'read_env_key "$LIVE/.env.production" APP_DB_PASSWORD' in deploy
+    assert "app-db-password-not-set" in deploy
 
 
 def test_rls_cutover_check_script_is_readonly_and_fail_closed() -> None:

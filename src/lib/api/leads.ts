@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiDownload, apiRequest } from "./client";
 
 // Leads are scoped to a workspace (project). Pass the workspace id as projectId.
 
@@ -65,6 +65,17 @@ export function listLeadFollowUps(projectId: string, dueOnly = false) {
 
 export function getLeadStats(projectId: string) {
   return apiRequest<LeadStats>("/leads/stats", { projectId });
+}
+
+/**
+ * Downloads the workspace's leads as a CSV file (GET /leads/export.csv),
+ * scoped and permission-checked on the server like the lead list. Pass the
+ * current status filter so the file matches the list on screen. The file
+ * opens in Excel or Google Sheets.
+ */
+export function exportLeadsCsv(projectId: string, status?: string) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiDownload(`/leads/export.csv${query}`, { projectId });
 }
 
 /** Fields accepted by PATCH /leads/{id} (LeadUpdate). Omitted = unchanged. */

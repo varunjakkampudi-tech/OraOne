@@ -86,5 +86,19 @@ def set_auth_cookies(
 
 
 def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/")
-    response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/auth")
+    # Deletion cookies carry the same attributes as the cookies they clear,
+    # so no weaker-attribute variant of either name is ever set.
+    response.delete_cookie(
+        key=ACCESS_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=_secure_flag(),
+        samesite="lax",
+    )
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api/auth",
+        httponly=True,
+        secure=_secure_flag(),
+        samesite="lax",
+    )

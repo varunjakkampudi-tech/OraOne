@@ -6,13 +6,12 @@ import { messageOf } from "@/lib/api/client";
 import { listConversations, type ConversationSummary } from "@/lib/api/inbox";
 import { StudioFrame } from "./studio";
 import { ProductGuide } from "./product-guide";
-import { EmptyState, ErrorNotice, ListSkeleton, Loading, PageHeader } from "./studio-ui";
+import { EmptyState, ErrorNotice, ListSkeleton, PageHeader } from "./studio-ui";
 import { when } from "@/lib/studio-helpers";
 import { OraCore } from "./studio-core";
 import {
   CHANNEL_FILTERS,
   FIELD_CLASS,
-  LEAD_STATUS_NAME,
   CHANNEL_LABEL,
   channelKey,
   channelLabel,

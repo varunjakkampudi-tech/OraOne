@@ -20,12 +20,12 @@ tests use, acting as an owner of organization A; every record under attack
 belongs to organization B, and each resource also gets an own-organization
 positive control so a 404 cannot pass merely because a route is broken.
 
-Database-level row-level security is installed (stage 0+1) but not yet
-enforcing: ``org_context`` stamps ``app.org_id`` / ``app.user_id``
-fail-closed for the policies in migration ``0078_rls_stage01``, and
-application-level scoping is the enforcement today. The last tests pin
-that seam (the stamp, org resolution from membership, and refusal of a
-foreign ``X-Project-Id``) so the RLS cutover has a contract to keep.
+Database-level row-level security enforces tenant isolation in
+production (since the 27 December 2026 ``oraone_app`` cutover):
+``org_context`` stamps ``app.org_id`` / ``app.user_id`` fail-closed for
+the policies, and application-level scoping remains the first line of
+defence. The last tests pin that seam (the stamp, org resolution from
+membership, and refusal of a foreign ``X-Project-Id``).
 """
 
 from __future__ import annotations

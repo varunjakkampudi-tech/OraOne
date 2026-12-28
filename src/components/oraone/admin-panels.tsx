@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
-  Flag,
   LockKeyhole,
   Network,
   Search,
@@ -29,7 +28,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { products } from "@/lib/oraone";
-import { tableDefinitions, type AdminRecord, type TableDefinition } from "./admin-sections";
+import { type AdminRecord, type TableDefinition } from "./admin-sections";
 
 export function AdminOverview() {
   return (

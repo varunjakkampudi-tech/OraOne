@@ -157,7 +157,7 @@ export function ChatOverview() {
             "/app/products/chat/analytics",
             Activity,
           ],
-        ].map(([title, description, to, Icon]) => (
+        ].map(([title, description, to]) => (
           <section className="feature-item" key={String(title)}>
             <BookOpen />
             <h2>{String(title)}</h2>
@@ -179,7 +179,7 @@ export function Templates() {
   return (
     <div className="feature-grid">
       {["Customer Support", "Sales Qualification", "Onboarding Guide", "Product Expert"].map(
-        (name, i) => (
+        (name) => (
           <article className="feature-item" key={name}>
             <span className="assistant-icon">
               <Bot />

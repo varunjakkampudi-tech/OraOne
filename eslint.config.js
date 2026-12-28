@@ -65,8 +65,9 @@ export default tseslint.config(
         },
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      // Unused variables are caught by the TypeScript compiler (noUnusedLocals is not
-      // enabled), so ESLint leaves them alone to avoid duplicate reports.
+      // Unused variables are caught by the TypeScript compiler
+      // (noUnusedLocals/noUnusedParameters in tsconfig.json), so ESLint
+      // leaves them alone to avoid duplicate reports.
       "@typescript-eslint/no-unused-vars": "off",
     },
   },

@@ -77,7 +77,7 @@ class RLSContext:
       admit the pinned user's own identity rows and nothing tenant-scoped;
     - service context: ``service_bypass`` true, no organization — only for
       code paths that are authorised to read across tenants (platform
-      admin today; workers and public-widget resolution at cutover).
+      admin, workers and public-widget resolution).
     """
 
     organization_id: Optional[uuid.UUID] = None
@@ -215,7 +215,7 @@ async def service_session(
     """Open a background session already stamped with service context.
 
     Workers claim/sweep across tenants, so their sessions must never run
-    unstamped (zero rows at cutover) nor silently bypass: the reason is
+    unstamped (zero rows under RLS) nor silently bypass: the reason is
     logged and greppable. Callers that resolve a single tenant should
     re-stamp that organization before tenant work (see notifications and
     the webhook outbox delivery path). A stamp failure raises

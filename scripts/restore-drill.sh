@@ -438,11 +438,16 @@ target_db="$(psql_drill "SELECT current_database()" 2>/dev/null || true)"
 [ "$target_db" = "$DRILL_DB" ] \
   || fail "restore target is not the disposable $DRILL_DB database; refusing to restore"
 
+# The dump carries oraone_app grant ACLs (RLS cutover: the app role's
+# privileges must survive a restore), so the role must exist first.
+psql_drill "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'oraone_app') THEN CREATE ROLE oraone_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; END IF; END \$\$;" >/dev/null \
+  || fail "could not pre-create oraone_app role in drill container"
+
 log "restoring dump into $DRILL_DB"
 docker cp "$WORK/database.dump" "$DRILL_CONTAINER:/tmp/database.dump" \
   || fail "could not copy dump into the disposable container"
 docker exec "$DRILL_CONTAINER" sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone_drill --no-owner --no-privileges /tmp/database.dump' \
+  'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone_drill --no-owner /tmp/database.dump' \
   || fail "pg_restore failed"
 
 revision="$(psql_drill "SELECT version_num FROM alembic_version LIMIT 1" 2>/dev/null || true)"

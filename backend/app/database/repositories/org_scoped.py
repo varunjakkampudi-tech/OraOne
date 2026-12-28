@@ -5,14 +5,12 @@ by `organization_id`. It is the single place where tenant scope is
 enforced at the repository layer, so concrete repos can't accidentally
 forget the filter on a one-off query.
 
-RLS stage 0+1 is installed (fail-closed session stamp in
-``app.database.rls``; non-owner role + core-table policies in migration
-``0078_rls_stage01``), but it does not enforce anything while the app
-connects as the owner/superuser role. Once the cutover in
-``docs/security/ROW-LEVEL-SECURITY.md`` lands, the `organization_id`
-filter becomes belt-and-braces.
-
-Until then, every business-domain repo *must* extend this class and
+PostgreSQL RLS enforces tenant isolation in the database as well
+(fail-closed session stamp in ``app.database.rls``; the app connects as
+the non-owner ``oraone_app`` role since the 27 December 2026 cutover —
+see ``docs/security/ROW-LEVEL-SECURITY.md``), so the `organization_id`
+filter is belt-and-braces. It stays mandatory regardless: every
+business-domain repo *must* extend this class and
 *must* be constructed with an ``OrgContext`` (not just an
 ``AsyncSession``). Routes get the context from the
 ``get_current_organization`` dependency.

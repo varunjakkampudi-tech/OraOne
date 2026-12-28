@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   Code2,
   FlaskConical,
-  Home,
   Hammer,
   Inbox,
   Layers,
@@ -17,18 +16,13 @@ import {
   Phone,
   Plug,
   Reply,
-  Scale,
-  ShoppingBag,
   Smartphone,
   Sparkles,
   Store,
-  Stethoscope,
   Upload,
   Users,
   Wand2,
   Workflow,
-  Wrench,
-  Dumbbell,
   Globe,
   MessageSquareText,
 } from "lucide-react";
@@ -36,15 +30,6 @@ import {
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
 // Icons are chosen by meaning, so each card reads at a glance. Keys match the content.
-
-const USE_CASE_ICON: Record<string, Icon> = {
-  "Dental clinic": Stethoscope,
-  "Plumbing services": Wrench,
-  "Fitness studio": Dumbbell,
-  "Online shop": ShoppingBag,
-  "CA or law practice": Scale,
-  "Real estate agency": Home,
-};
 
 const PRODUCT_ICON: Record<number, Icon> = {
   1: Bot,
@@ -81,10 +66,6 @@ export function capabilityIcon(title: string): Icon {
   if (t.includes("meeting")) return CalendarCheck;
   if (t.includes("setup") || t.includes("simple")) return Hammer;
   return Sparkles;
-}
-
-export function industryIcon(industry: string): Icon {
-  return USE_CASE_ICON[industry] ?? Sparkles;
 }
 
 export function productIcon(id: number): Icon {

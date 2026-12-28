@@ -72,6 +72,10 @@ class _FakeSession:
     async def scalar(self, *_args, **_kwargs):
         return self.scalar_value
 
+    async def execute(self, *_args, **_kwargs):
+        # Guardrail usage query: no recorded call attempts.
+        return SimpleNamespace(all=lambda: [])
+
     async def commit(self):
         self.commits += 1
 
@@ -435,7 +439,10 @@ def test_outbound_twiml_introduces_the_agent_and_asks_to_talk(harness):
     response = _post(harness, "/api/voice/twiml?attempt=camp-42", data)
     root = ET.fromstring(response.content)
     assert _say_text(root) == (
-        "Hi, this is Ada Assistant calling. Is now a good time to talk for a moment?"
+        "Hi, this is Ada Assistant, an AI assistant calling on behalf of the "
+        "business. This conversation may be transcribed and stored. "
+        "Is now a good time to talk for a moment? "
+        "You can say stop at any time to end calls like this."
     )
     assert root.find("Gather").get("action") == (
         f"{PUBLIC_BASE}/api/voice/gather?retry=0&direction=outbound"

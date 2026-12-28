@@ -18,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Brand } from "../shell";
 import { useWorkspace } from "@/lib/workspace-context";
 import { demoAssistants } from "@/lib/oraone";
 import { Knowledge } from "./knowledge";
@@ -241,7 +240,6 @@ export function AssistantDetail({ pagePath }: { pagePath: string }) {
     setInstructions(defaultInstructions);
   }
   const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [widgetColor, setWidgetColor] = useState("blue");
   const [draft, setDraft] = useState("Hi! How can we help you today?");
   const last = pagePath.split("/").at(-1);

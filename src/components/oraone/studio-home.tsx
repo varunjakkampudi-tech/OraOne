@@ -19,12 +19,10 @@ import { EmptyState, ErrorNotice, PageHeader } from "./studio-ui";
 import { StudioFrame } from "./studio-frame";
 import { OraCore } from "./studio-core";
 import {
-  FALLBACK_REPLY_NOTICE,
   PURPOSES,
   toAssistant,
   toWorkspace,
   type Assistant,
-  type ChatTurn,
   type Workspace,
 } from "./studio-shared";
 

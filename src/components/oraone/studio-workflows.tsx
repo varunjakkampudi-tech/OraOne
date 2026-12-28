@@ -16,41 +16,22 @@ import {
   type WorkflowRunDetail,
   type WorkflowStepInput,
 } from "@/lib/api/workflows";
-import {
-  runStatusLabel,
-  STEP_KIND_LABEL,
-  stepLabel,
-  stepReason,
-  stepStatusLabel,
-  triggerLabel,
-  workflowStatusLabel,
-} from "@/lib/workflow-status";
+import { triggerLabel, workflowStatusLabel } from "@/lib/workflow-status";
 import { when } from "@/lib/studio-helpers";
 import { useStudioWorkspace } from "@/lib/studio-workspace";
 import { StudioFrame } from "./studio";
 import { GrowthPage } from "./studio-growth-ui";
 import { ProductGuide } from "./product-guide";
-import { EmptyState, ErrorNotice, ListSkeleton, Loading, Notice, PageHeader } from "./studio-ui";
+import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
 import {
-  CHANNELS,
-  CONDITION_OPS,
-  FIELD_CLASS,
-  MAX_WAIT_SECONDS,
-  SCHEDULE_OPTIONS,
-  STEP_KINDS,
-  TRIGGER_CHOICES,
-  UNIT_SECONDS,
   buildStep,
   buildTrigger,
   newDraft,
-  runStepLabel,
   toSummary,
-  type ConditionOp,
   type DraftStep,
   type PendingAction,
   type StepKind,
   type TriggerChoice,
-  type WaitUnit,
 } from "./studio-workflows-model";
 import { WorkflowCreateForm, WorkflowDetailSection } from "./studio-workflows-sections";
 
@@ -442,7 +423,6 @@ export function WorkflowsPage() {
 
           {selectedId && (
             <WorkflowDetailSection
-              trigger={trigger}
               detail={detail}
               detailError={detailError}
               selectedSummary={selectedSummary}

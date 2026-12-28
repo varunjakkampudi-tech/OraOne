@@ -37,6 +37,17 @@ describe("OraOne indexing boundaries", () => {
       expect(isIndexablePath(path)).toBe(true);
     },
   );
+  it("describes sign-up as sign-up, not sign-in", () => {
+    const descriptionOf = (title: string, path: string) =>
+      pageHead(title, path).meta.find((entry) => "name" in entry && entry.name === "description")
+        ?.content;
+    expect(descriptionOf("Sign Up · Auth", "/auth/sign-up")).toBe(
+      "Create your free OraOne account with a one-time email code. No password.",
+    );
+    expect(descriptionOf("Sign In · Auth", "/auth/sign-in")).toBe(
+      "Sign in to OraOne with a one-time email code. No password.",
+    );
+  });
   it("canonical references the leaf page rather than the homepage", () => {
     expect(pageHead("Contact", "/contact").links).toEqual([
       { rel: "canonical", href: "https://oraone.in/contact" },

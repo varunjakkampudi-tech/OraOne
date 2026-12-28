@@ -10,7 +10,7 @@ touches a real container, network, production path or credential: the
 passphrase and webhook below are test fixtures, the webhook host is
 ``example.invalid`` and ``curl`` itself is stubbed.
 
-``scripts/deploy-remote.sh`` hard-codes production paths (``/opt/...``),
+``scripts/deploy-remote.sh`` defaults to production paths (``/srv/apps/oraone/...``),
 so only its refusal guards -- which exit before touching the filesystem
 or Docker -- are executed. ``scripts/verify.sh`` derives its root from
 its own location, so it is copied byte-for-byte into the sandbox (the
@@ -760,6 +760,8 @@ case "$1" in
         case "$sql" in
           *current_database*)
             printf '%s\n' "${STUB_TARGET_DB:-oraone_drill}" ;;
+          *'CREATE ROLE oraone_app'*)
+            printf 'DO\n' ;;
           *alembic_version*)
             printf '%s\n' "${STUB_DB_REVISION:-0088_test}" ;;
           *pg_extension*)
@@ -932,6 +934,9 @@ def test_restore_drill_success_restores_into_disposable_container_only(
     # Target identity is proven before the dump is copied or restored.
     assert log.index("current_database") < log.index("docker cp ")
     assert log.index("docker cp ") < log.index("pg_restore")
+    # The app role exists before restore so dumped grant ACLs apply cleanly.
+    assert log.index("CREATE ROLE oraone_app") < log.index("pg_restore")
+    assert "--no-privileges" not in log
     assert "oraone_drill" in log
     # Cleanup removes exactly the labelled container it created.
     assert f"docker rm -f -v {container}" in log
@@ -1198,11 +1203,11 @@ def test_restore_drill_cleanup_refuses_unlabelled_container(
 # ───────────────────────── deploy-remote.sh ─────────────────────────
 # Only refusal guards are executed: they exit before any filesystem or
 # Docker access, which matters because the script hard-codes production
-# paths (/opt/oraone*, /tmp/oraone-release.tar.gz). Assertions are
+# paths (/srv/apps/oraone/app*, /tmp/oraone-release.tar.gz). Assertions are
 # behavioural (exit code, no stub invocations) rather than exact message
 # text, so wording changes in the deploy path do not break them. The
 # successful deploy/rollback paths are intentionally not executed here;
-# they would swap directories under /opt.
+# they would swap directories under /srv/apps/oraone.
 
 
 def _deploy_sandbox(tmp_path: Path) -> Sandbox:
@@ -1252,7 +1257,7 @@ def test_deploy_remote_rollback_without_previous_copy_refuses(
     tmp_path: Path,
 ) -> None:
     # Safe only while there is no previous copy to swap in.
-    if Path("/opt/oraone-prev").exists():
+    if Path("/srv/apps/oraone/app-prev").exists():
         pytest.skip("previous copy present on this host; not safe to execute")
     sb = _deploy_sandbox(tmp_path)
     result = sb.run(SCRIPTS / "deploy-remote.sh", ("rollback",))

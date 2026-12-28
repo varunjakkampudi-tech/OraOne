@@ -244,8 +244,8 @@ async def tenant_isolation(session: AsyncSession) -> dict[str, Any]:
         {
             "dimension": "Database engine RLS",
             "isolation": "Postgres row-level security",
-            "status": "available",
-            "detail": "Application tenant scoping is enforced; PostgreSQL RLS stage 0+1 (non-owner role and core-table policies) is installed but not yet enforcing until the application role cutover is deployed and verified.",
+            "status": "enforced",
+            "detail": "Application tenant scoping is enforced, and PostgreSQL row-level security enforces it again in the database: the application connects as the non-owner oraone_app role, every table carries a fail-closed FORCE policy, and unstamped sessions read zero tenant rows (cutover verified 27 December 2026).",
         },
     ]
 

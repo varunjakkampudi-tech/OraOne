@@ -4,11 +4,15 @@ Tenant isolation is enforced today by application queries
 (`organization_id` filters, org resolved server-side from membership).
 This document records the audit of the database-level seam and the
 staged move to PostgreSQL row-level security as a second, independent
-line of defence. **RLS is not yet enforcing anything in production**:
-stages 0–2, stage 3 prep and FORCE below are installed but inert
-until the
-cutover stage switches the application to the non-owner role. Do not claim otherwise
-in product copy.
+line of defence. **RLS is enforcing in production since the cutover on
+27 December 2026**: the application (backend + workers) connects as the
+non-owner `oraone_app` role (`LOGIN NOSUPERUSER NOBYPASSRLS`, password set
+out-of-band, held only in the server root `.env.production` as
+`APP_DB_PASSWORD`), migrations stay on the owner role, and
+`backend/scripts/rls_cutover_check.py` passed against production plus a
+rehearsal restore of the pre-cutover backup (88 tables ENABLE+FORCE with
+policies, unstamped session reads zero tenant rows, wrong-tenant session
+reads/updates zero rows). Product copy may now say RLS is enforced.
 
 ## Audit findings (19 December 2026)
 
@@ -55,7 +59,7 @@ LEVEL SECURITY` is set. Policies without a role split would have
   platform role is verified, instead of merely leaving the session
   unstamped. Policies treat unstamped as "no tenant" (zero rows).
 
-## Stage 1 — role + core-table policies (done, inert until cutover)
+## Stage 1 — role + core-table policies (done; was inert until the 27 December 2026 cutover)
 
 Migration `0078_rls_stage01`:
 
@@ -73,9 +77,10 @@ NOCREATEROLE NOREPLICATION NOBYPASSRLS`, not a table owner. No
   `visitor_profiles`. Predicate (both `USING` and `WITH CHECK`):
   explicit service bypass, or `organization_id =
 app_current_org_id()`. Unstamped sessions match nothing.
-- Because the app still connects as owner/superuser, deploying this
-  migration changes **no runtime behaviour**. That is deliberate: it
-  separates "policies exist and are reviewed" from "policies bite".
+- Because the app then still connected as owner/superuser, deploying this
+  migration changed **no runtime behaviour** at the time. That was
+  deliberate: it separated "policies exist and are reviewed" from
+  "policies bite" (they bite since the 27 December 2026 cutover).
 - Tables not covered by stage 1 (identity tables, org-less child
   tables, nullable-org tables) are covered by stage 2 below, except
   `document_chunks.organization_id` NULL legacy rows: invisible to
@@ -84,7 +89,7 @@ app_current_org_id()`. Unstamped sessions match nothing.
   step 2 below), so no NULL-org chunks remain once that migration
   has run.
 
-## Stage 2 — remaining tenant tables (done, inert until cutover)
+## Stage 2 — remaining tenant tables (done; was inert until the 27 December 2026 cutover)
 
 Migration `0079_rls_stage2` extends the same fail-closed,
 `ENABLE`-not-`FORCE`, `TO oraone_app` policies to every remaining
@@ -131,7 +136,7 @@ decision. Every ORM table's classification is pinned by
 `backend/tests/test_rls_stage3_global.py`; a new table fails those
 tests until it is classified.
 
-## Stage 3 prep — global/platform policies (done, inert until cutover)
+## Stage 3 prep — global/platform policies (done; was inert until the 27 December 2026 cutover)
 
 Migration `0080_rls_stage3_global` installs `ENABLE`-not-`FORCE`,
 `TO oraone_app` policies on the nine remaining tables, so **every ORM
@@ -160,8 +165,8 @@ table (87/87) now carries a policy**:
 
 This closes the old cutover step "decide the nine tables" and removes
 the stage-1-grants write exposure on them once policies bite. It is
-prep, not the cutover: no runtime behaviour changes while the app
-connects as owner/superuser.
+prep, not the cutover: no runtime behaviour changed while the app
+still connected as owner/superuser (until 27 December 2026).
 
 Tenant tables created after these stages carry the same fail-closed
 policy in their own migration (`ENABLE` + `FORCE`, `TO PUBLIC`, direct
@@ -169,7 +174,7 @@ policy in their own migration (`ENABLE` + `FORCE`, `TO PUBLIC`, direct
 `TENANT_TABLES`, which the classification tests check:
 `booking_requests` (migration `0085_booking_requests`, 88 ORM tables).
 
-## Stage 3 — cutover (not done; deployment gate)
+## Stage 3 — cutover (done in production 27 December 2026)
 
 In order, each step verified before the next:
 
@@ -255,10 +260,15 @@ In order, each step verified before the next:
    tenant pin itself, and the Twilio call status callback stamps
    service context after signature verification. Test fixtures that seed or assert directly stamp
    service context, and org-dependency overrides stamp the tenant pin,
-   mirroring production. Still to do in production: set the password
-   out-of-band, switch `DATABASE_URL`, run the `ORPHAN_REPORT_SQL`
-   dry run before the 0088 upgrade, and only then update product copy
-   to say RLS is enforced. Verify the switch (and rehearse it against a
+   mirroring production. Done in production 27 December 2026: password set
+   out-of-band (`APP_DB_PASSWORD` in the server root `.env.production`),
+   `DATABASE_URL` switched to `oraone_app` for backend + workers (host
+   override first, then encoded in `docker-compose.prod.yml`),
+   `rls_cutover_check.py` passed on a rehearsal restore of the pre-cutover
+   backup and then against production, and tenant isolation proven with
+   unstamped/correct-tenant/wrong-tenant counts (writes rolled back).
+   Rollback remains: switch `DATABASE_URL` back to the owner role and
+   restart backend + workers. Verify the switch (and rehearse it against a
    restored backup first) with the read-only, fail-closed
    `backend/scripts/rls_cutover_check.py`: it refuses unless the
    connection is `oraone_app` with `NOSUPERUSER NOBYPASSRLS`, every
@@ -270,18 +280,18 @@ In order, each step verified before the next:
    `tenant_isolation*` policy was recreated `TO PUBLIC` with its
    command/`USING`/`WITH CHECK` preserved exactly, then `FORCE ROW
 LEVEL SECURITY` was set on every policy table, so a non-superuser
-   owner connection fails closed instead of bypassing. Runtime today
-   is unchanged (the app still connects as superuser, which bypasses
-   RLS regardless); Alembic stamps the service context for its own
+   owner connection fails closed instead of bypassing. Runtime was
+   unchanged at the time (the app then still connected as superuser,
+   which bypasses RLS regardless; it connects as `oraone_app` since
+   the 27 December 2026 cutover); Alembic stamps the service context for its own
    connection so data migrations as a non-superuser owner work
    deliberately. Proof: `backend/tests/test_rls_force.py` (static
    order/reversal pins) and the FORCE case in
    `backend/tests/test_rls_live_pg.py` (CI, real PostgreSQL: FORCE on
    - `TO PUBLIC` for every policy, and a scratch table owned by a
      fresh non-superuser role returning zero rows unstamped, only the
-     pinned tenant stamped, wrong-tenant insert rejected). Still to do
-     at cutover: update product/security copy to say RLS is enforced --
-     not before the role switch actually happens.
+     pinned tenant stamped, wrong-tenant insert rejected). Product/security copy was updated to say RLS is enforced only after the
+     27 December 2026 role switch was verified in production.
 
 ## Rollback
 

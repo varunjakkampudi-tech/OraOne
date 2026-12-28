@@ -29,6 +29,7 @@ from app.database.rls import (
 )
 from app.database.session import get_db
 from app.services import omnichannel_service
+from app.services.calls import guardrails
 from app.services.channels import adapters as channel_adapters
 from app.services.channels.config import get_channels_config
 from app.services.voice import tts, twiml
@@ -47,8 +48,14 @@ _HUMAN_REQUEST = re.compile(
     r"\b(human|person|operator|representative|agent|supervisor)\b|\btalk to (?:someone|somebody)\b",
     re.IGNORECASE,
 )
+# Outbound opening: AI identity, transcription disclosure and the opt-out
+# route are stated before anything else. Audio recording is off; enabling it
+# requires updating this disclosure first.
 _OUTBOUND_GREETING = (
-    "Hi, this is {name} calling. Is now a good time to talk for a moment?"
+    "Hi, this is {name}, an AI assistant calling on behalf of the business. "
+    "This conversation may be transcribed and stored. "
+    "Is now a good time to talk for a moment? "
+    "You can say stop at any time to end calls like this."
 )
 _FALLBACK_ANSWER = (
     "Sorry, I couldn't come up with an answer to that. Could you rephrase it?"
@@ -86,6 +93,39 @@ def _is_signed(request: Request, form: dict) -> bool:
         form,
         request.headers.get("x-twilio-signature"),
     )
+
+
+def _calling_blocked_by_config() -> bool:
+    """True when the enable switch, kill switch or cap settings block calling.
+
+    Checked on every voice webhook, so turning the kill switch on stops new
+    calls and ends in-progress conversations at the next speech turn. The
+    caller only hears that the number is unavailable; configuration detail
+    stays in operator logs.
+    """
+    reason = guardrails.config_block_reason()
+    if reason is not None:
+        log.info("voice_call_blocked reason=config")
+        return True
+    return False
+
+
+async def _calling_blocked_for_org(
+    db: AsyncSession, organization_id, *, reserve: bool
+) -> bool:
+    """True when the organization's minute/spend caps block this call.
+
+    Fails closed: if usage cannot be verified, the call does not continue.
+    """
+    try:
+        reason = await guardrails.check_org_caps(
+            db, organization_id=organization_id, reserve=reserve
+        )
+    except Exception:  # noqa: BLE001 - unverifiable usage must not spend
+        await db.rollback()
+        log.exception("voice cap check failed; blocking call")
+        return True
+    return reason is not None
 
 
 def _voice() -> str:
@@ -180,12 +220,16 @@ async def inbound_call(request: Request, db: AsyncSession = Depends(get_db)):
     form = await _read_form(request)
     if not _is_signed(request, form):
         return Response(status_code=401)
+    if _calling_blocked_by_config():
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
     try:
         binding = await _resolve_binding(db, _call_parties(form, "inbound")[0])
     except RLSContextError:
         return Response(status_code=503)
     if binding is None:
         log.info("inbound voice call to an unbound number")
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
+    if await _calling_blocked_for_org(db, binding.organization_id, reserve=True):
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
     verb = await _speak(twiml.GREETING_TEXT)
     return _xml(
@@ -199,6 +243,8 @@ async def gather_speech(request: Request, db: AsyncSession = Depends(get_db)):
     form = await _read_form(request)
     if not _is_signed(request, form):
         return Response(status_code=401)
+    if _calling_blocked_by_config():
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 
     direction = (
         "outbound" if request.query_params.get("direction") == "outbound" else "inbound"
@@ -211,6 +257,11 @@ async def gather_speech(request: Request, db: AsyncSession = Depends(get_db)):
         return Response(status_code=503)
     if binding is None:
         log.info("voice turn for an unbound number (%s)", direction)
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
+    # Continuing-call check: no new reservation (an outbound attempt already
+    # reserved its maximum), but a reached cap or the kill switch ends the
+    # conversation at this turn instead of spending further.
+    if await _calling_blocked_for_org(db, binding.organization_id, reserve=False):
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 
     speech = (form.get("SpeechResult") or "").strip()
@@ -299,6 +350,8 @@ async def outbound_twiml(request: Request, db: AsyncSession = Depends(get_db)):
     form = await _read_form(request)
     if not _is_signed(request, form):
         return Response(status_code=401)
+    if _calling_blocked_by_config():
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 
     attempt = _CAMPAIGN_ID.sub("", request.query_params.get("attempt") or "")[:64]
     log.info("outbound voice call answered (attempt=%s)", attempt or "none")
@@ -309,6 +362,8 @@ async def outbound_twiml(request: Request, db: AsyncSession = Depends(get_db)):
     except RLSContextError:
         return Response(status_code=503)
     if binding is None:
+        return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
+    if await _calling_blocked_for_org(db, binding.organization_id, reserve=False):
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 
     name = await _agent_name(db, binding.agent_id)

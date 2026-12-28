@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import (
@@ -23,6 +23,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy import asc, desc, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -48,7 +49,12 @@ from app.schemas.leads import (
     LeadStats,
     LeadUpdate,
 )
-from app.services import lead_followup, lead_import_service, lead_service
+from app.services import (
+    lead_export_service,
+    lead_followup,
+    lead_import_service,
+    lead_service,
+)
 from app.services.search_terms import ilike
 from app.services.audit import audit
 from app.services.lead_import_service import LeadImportError
@@ -345,6 +351,85 @@ async def lead_follow_ups(
     ).all()
     queue = lead_followup.follow_up_queue(list(rows), due_only=due_only, limit=limit)
     return [_to_read(lead) for lead, _ in queue]
+
+
+@router.get(
+    "/export.csv",
+    summary="Download leads as a CSV file",
+    response_class=StreamingResponse,
+)
+async def export_leads_csv(
+    q: Optional[str] = Query(default=None, max_length=200),
+    status_: Optional[str] = Query(default=None, alias="status"),
+    temperature: Optional[str] = Query(default=None),
+    _: OrgContext = Depends(require_permission(Permission.LEADS_READ)),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """The owner's copy of their leads, for Excel, Google Sheets or another CRM.
+
+    Same organization + project scoping, permission and filters as the lead
+    list, so the file always matches what the owner can see. One export is
+    capped; ``X-Truncated`` says when older leads were left out.
+    """
+    filters = [
+        Lead.organization_id == pctx.organization_id,
+        Lead.project_id == pctx.project_id,
+        Lead.deleted_at.is_(None),
+    ]
+    if status_:
+        filters.append(Lead.status == _parse_status(status_))
+    if temperature:
+        filters.append(Lead.temperature == _parse_temperature(temperature))
+    if q and q.strip():
+        filters.append(
+            or_(
+                ilike(Lead.name, q),
+                ilike(Lead.email, q),
+                ilike(Lead.company, q),
+                ilike(Lead.phone, q),
+                ilike(Lead.intent, q),
+                ilike(Lead.message, q),
+            )
+        )
+
+    cap = lead_export_service.EXPORT_ROW_CAP
+    rows = (
+        await session.scalars(
+            select(Lead)
+            .where(*filters)
+            .order_by(Lead.created_at.desc(), Lead.id.desc())
+            .limit(cap + 1)
+        )
+    ).all()
+    truncated = len(rows) > cap
+    leads = list(rows[:cap])
+
+    audit(
+        "export",
+        resource="lead",
+        organization_id=str(pctx.organization_id),
+        user_id=str(pctx.user_id),
+        meta={
+            "format": "csv",
+            "row_count": len(leads),
+            "truncated": truncated,
+            "status_filter": status_,
+            "temperature_filter": temperature,
+            "search": bool(q and q.strip()),
+        },
+    )
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return StreamingResponse(
+        lead_export_service.stream_csv_export(leads),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="oraone-leads-{stamp}.csv"',
+            "Cache-Control": "no-store",
+            "X-Row-Cap": str(cap),
+            "X-Truncated": "true" if truncated else "false",
+        },
+    )
 
 
 @router.get("/{lead_id}", response_model=LeadRead, summary="Get a lead")

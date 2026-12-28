@@ -34,7 +34,7 @@ its volume, so a container restart does not lose it.
 
 ## Configuration (server only)
 
-Set in `/opt/oraone/.env.production` (see `.env.production.example`):
+Set in `/srv/apps/oraone/app/.env.production` (see `.env.production.example`):
 
 ```text
 ORAONE_BACKUP_DIR=/var/backups/oraone
@@ -42,7 +42,7 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
 ```
 
 - Backup directory: an **absolute** path outside the live copy
-  (`ORAONE_HOME`, default `/opt/oraone`), mode 700, on storage with room for
+  (`ORAONE_HOME`, default `/srv/apps/oraone/app`), mode 700, on storage with room for
   the retention below. The script enforces this (symlinks are resolved
   before the check), creates the directory mode 700 when missing, and
   refuses a pre-existing group/other-accessible directory it does not own
@@ -72,7 +72,7 @@ ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
   ```text
   ORAONE_BACKUP_DIR=/var/backups/oraone
   ORAONE_BACKUP_PASSPHRASE_FILE=/etc/oraone/backup.pass
-  30 2 * * *  /opt/oraone/scripts/backup.sh >> /var/log/oraone-backup.log 2>&1
+  30 2 * * *  /srv/apps/oraone/app/scripts/backup.sh >> /var/log/oraone-backup.log 2>&1
   ```
 
   Set the variables in the cron/systemd environment itself — do not source
@@ -186,7 +186,7 @@ loss of writes since the backup.
    tables="$(docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U oraone_admin -d oraone -tA -c "SELECT count(*) FROM pg_tables WHERE schemaname = '\''public'\''"')"
    [ "$tables" = "0" ] || { echo "oraone database is not empty ($tables public tables); refusing to restore over it" >&2; exit 1; }
    docker cp "$work/database.dump" oraone-prod-postgres:/tmp/
-   docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner --no-privileges /tmp/database.dump'
+   docker exec oraone-prod-postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --exit-on-error -U oraone_admin -d oraone --no-owner /tmp/database.dump'
    ```
 
 5. Restore volumes (uploads must match the database; Caddy volumes restore

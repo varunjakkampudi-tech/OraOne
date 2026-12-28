@@ -20,7 +20,7 @@
 #                                  and outside the backup directory, holding
 #                                  the GPG passphrase
 # Optional:
-#   ORAONE_HOME                    live copy directory (default /opt/oraone)
+#   ORAONE_HOME                    live copy directory (default /srv/apps/oraone/app)
 #   ORAONE_BACKUP_KEEP             scheduled backups to keep, 1-10000
 #                                  (default 14)
 #   ORAONE_BACKUP_PREDEPLOY_KEEP   pre-deploy backups to keep, 1-10000
@@ -60,7 +60,7 @@ for arg in "$@"; do
   esac
 done
 
-ORAONE_HOME="${ORAONE_HOME:-/opt/oraone}"
+ORAONE_HOME="${ORAONE_HOME:-/srv/apps/oraone/app}"
 BACKUP_DIR="${ORAONE_BACKUP_DIR:-}"
 PASSPHRASE_FILE="${ORAONE_BACKUP_PASSPHRASE_FILE:-}"
 POSTGRES_CONTAINER="oraone-prod-postgres"
@@ -375,8 +375,11 @@ chmod 700 "$WORK"
 log "dumping PostgreSQL database 'oraone' from $POSTGRES_CONTAINER"
 # PGPASSWORD is read from the postgres container's own environment; the value
 # never reaches this script, the host shell history, or any log.
+# Privileges are dumped on purpose (no --no-privileges): since the RLS
+# cutover the app connects as oraone_app, and its grants must survive a
+# restore or the restored app cannot read its own tables.
 docker exec "$POSTGRES_CONTAINER" sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U oraone_admin -d oraone --format=custom --no-owner --no-privileges' \
+  'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U oraone_admin -d oraone --format=custom --no-owner' \
   >"$WORK/database.dump" || fail "pg_dump failed"
 [ -s "$WORK/database.dump" ] || fail "pg_dump produced an empty file"
 [ "$(head -c 5 -- "$WORK/database.dump")" = "PGDMP" ] \

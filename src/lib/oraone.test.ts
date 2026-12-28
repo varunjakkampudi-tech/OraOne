@@ -5,6 +5,7 @@ import {
   demoCustomers,
   demoKnowledgeSources,
   sampleDailyActivity,
+  pageHead,
   sampleMetrics,
 } from "./oraone";
 
@@ -74,5 +75,20 @@ describe("sample workspace metrics", () => {
     expect(sampleMetrics.knowledgeWebsites).toBe(
       demoKnowledgeSources.filter((s) => s.type === "Website").length,
     );
+  });
+});
+
+describe("private page descriptions", () => {
+  it("describes sign-up as sign-up, not sign-in, while staying noindex", () => {
+    const head = pageHead("Sign Up · Auth", "/auth/sign-up");
+    const meta = new Map(
+      head.meta.map((entry) => [
+        "title" in entry ? "title" : (entry.name ?? entry.property),
+        "title" in entry ? entry.title : entry.content,
+      ]),
+    );
+    expect(meta.get("description")).toContain("Create your free OraOne account");
+    expect(meta.get("robots")).toBe("noindex, follow");
+    expect(head.links).toEqual([]);
   });
 });

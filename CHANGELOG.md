@@ -5,6 +5,79 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Leads CSV export (28 December 2026)
+
+- Leads can now be downloaded as a CSV file from the Leads page
+  (**Export CSV**), for Excel, Google Sheets or another CRM. The export
+  follows the current status filter and the same workspace scoping and
+  permission as the lead list, is capped at 10,000 leads per download,
+  and neutralises spreadsheet formulas in visitor-supplied fields so the
+  file is safe to open. Your leads are yours to take with you.
+### AI calling guardrails (28 December 2026)
+
+- Voice calling now stays off unless it is explicitly enabled on the
+  server with a hard per-organization minute cap, a hard spend cap and a
+  per-minute cost estimate all set. A kill switch stops new calls and ends
+  in-progress conversations at the next speech turn, each call has an
+  enforced maximum length reserved against the caps before dialing, and a
+  campaign pauses instead of retrying when a cap is reached.
+- Call openings disclose that the caller is speaking with an AI assistant
+  and that the conversation may be transcribed and stored; outbound calls
+  also state the opt-out route. Audio recording stays off.
+- The pilot runbook documents the caps, kill switch procedure, consent
+  script, India compliance checklist, payment conditions and the metrics
+  report required before any further spend. Voice calls remain
+  "Coming soon" in the product.
+
+### Inbox quick replies and comparison clarity (28 December 2026)
+
+- The team inbox reply box now offers quick-reply starters (checking,
+  ask for phone, timing, price follow-up, booking, closing). A starter
+  only fills the box for editing — bracketed parts are prompts to
+  replace — and nothing is sent automatically. A half-written draft is
+  kept when a starter is added.
+- The public comparison page now also covers developer voice
+  platforms (Retell, Vapi, Bland, Sarvam voice) with OraOne voice
+  stated as roadmap, and answers the per-answer charging question
+  plainly for the free beta.
+
+### HTML security headers (28 December 2026)
+
+- First-party HTML responses now carry the content-security policy,
+  clickjacking, sniffing, referrer, opener and permissions headers from
+  the web server itself, matching the edge proxy policy, so a preview or
+  direct deployment is never served without them. HSTS is set over HTTPS.
+- Deploys force-recreate the edge proxy so it re-reads the Caddyfile
+  instead of serving a stale in-memory config, auth pages describe
+  themselves in their meta descriptions, and a multi-size
+  `favicon.ico` is served.
+- Auth cookie deletion now repeats the HttpOnly, Secure and SameSite
+  attributes of the cookies it clears, and the API HSTS header no longer
+  claims preload, matching the edge proxy.
+
+### Row-level security enforcing in production (27 December 2026)
+
+- Production cutover completed: backend and workers now connect as the
+  non-owner `oraone_app` role (`APP_DB_PASSWORD`), so FORCE row-level
+  security policies enforce tenant isolation in the database as a second
+  line of defence behind application scoping. Migrations stay on the
+  owner role. `docker-compose.prod.yml` encodes the app role so a future
+  deploy cannot silently revert to the superuser connection.
+- Backups now dump privileges and the restore drill pre-creates the
+  `oraone_app` role, so the app role's grants survive a restore.
+
+### Codebase clean-up (28 December 2026)
+
+- The sign-up page meta description now describes creating an account
+  instead of saying "Sign in to OraOne", and the sitemap `lastmod`
+  reflects the updated public content.
+- Dead code removed across the frontend: 64 unused imports/bindings,
+  eight unused exported components/constants, and the unused
+  `recharts` and direct `@tanstack/router-plugin` dependencies (the
+  chart is hand-drawn SVG; the plugin arrives transitively).
+  `noUnusedLocals`/`noUnusedParameters` are now enabled so unused
+  bindings cannot creep back.
+
 ### Deploy and RLS cutover hardening (25 December 2026)
 
 - The production deploy now binds the release archive to the exact
