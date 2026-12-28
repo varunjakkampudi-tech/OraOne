@@ -21,7 +21,8 @@ Rules that apply to every section:
 
 Percentages are an honest completeness estimate for the section as an
 operator tool, not a quality score for the underlying product. Overall
-(section 20) is the mean of sections 1–19: **74%**.
+(section 20) is the mean of sections 1–19: **74%** (1415/19 = 74.47,
+rounded).
 
 | #   | Section                    |   % | Evidence today                                                                                                                                                                                                                                                 | Main gap                                                                                                                                       | Estimate to close gap                                                          |
 | --- | -------------------------- | --: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -36,7 +37,7 @@ operator tool, not a quality score for the underlying product. Overall
 | 9   | Privacy                    |  70 | Live privacy page linked from Legal & Privacy; customer account export/deletion controls in account settings; retention pruning jobs                                                                                                                           | No admin data-subject-request queue or retention status view                                                                                   | 1–2 days                                                                       |
 | 10  | Cookies                    |  65 | Live cookie policy page linked from the console                                                                                                                                                                                                                | No consent-state reporting in the console                                                                                                      | 0.5–1 day                                                                      |
 | 11  | Legal                      |  70 | Legal & Privacy page links the live privacy, terms, cookie, refund and security pages exactly as customers see them                                                                                                                                            | No version/approval history in the console; legal text changes go through release review                                                       | 0.5 day (version stamp display)                                                |
-| 12  | AI monitoring              |  75 | AI Models page: messages, tokens and stored per-message cost (with coverage) for 24h/7d/30d from real message rows                                                                                                                                             | Stored cost is a floor (rows without `cost_usd` excluded); no provider balance, latency or quality alerting                                    | 1 day (record cost on every AI reply) + provider balance check when API allows |
+| 12  | AI monitoring              |  85 | AI Models page: messages, tokens and stored per-message cost for 24h/7d/30d from real message rows; every reply path (workspace chat send/regenerate/stream, widget, omnichannel, public API) now writes `cost_usd` plus an explicit `cost_status` (recorded / estimated for streams / no_model_call / usage_unavailable), and coverage is measured against AI replies only (customer and human-written rows excluded) | Rows written before this change and replies whose model reported no token split still lack a stored cost, so older windows remain a floor; auxiliary calls (titles, follow-up suggestions) are metered separately, not attributed to a reply; no provider balance, latency or quality alerting | Provider balance check when API allows; latency/quality alerting ~1 day |
 | 13  | Automation                 |  70 | Automation page: workflows by status, runs in 24h by status, 7-day run total from the workflow store                                                                                                                                                           | No per-run drill-down or pause control from admin; worker heartbeat unknown                                                                    | 1–2 days                                                                       |
 | 14  | Backup                     |  55 | Backups page reports configured/visible/count/latest age from `ORAONE_BACKUP_DIR` without leaking paths; encrypted backup + restore-drill runbook (`BACKUP-RESTORE.md`)                                                                                        | Backups usually live outside the app container, so the console often cannot see them; no schedule or last-restore-drill record in the database | 0.5–1 day (host writes a status record the console can read)                   |
 | 15  | UI                         |  85 | Grouped sidebar, live panels with loading/error/empty states, confirmation dialogs on writes, mobile navigation                                                                                                                                                | New pages have unit tests but no visual-regression pass yet; Admin Settings still needs-setup                                                  | 0.5 day visual pass                                                            |
@@ -44,7 +45,7 @@ operator tool, not a quality score for the underlying product. Overall
 | 17  | Targets                    |  60 | Error-rate target (< 0.5% 5xx) defined in code and shown live against measurement                                                                                                                                                                              | No other SLOs (latency, uptime, support response) defined or tracked in the console                                                            | 0.5 day to define, then per-SLO instrumentation                                |
 | 18  | Sidebar / navigation       |  90 | 24 grouped destinations (Platform, Commercial, Operations, Control) including Automation, Backups and Legal & Privacy; route manifest and sitemap rules updated                                                                                                | Admin Settings destination has no live panel yet                                                                                               | 0.5 day                                                                        |
 | 19  | Priorities                 |  90 | This checklist is the priority record; order below                                                                                                                                                                                                             | Needs review after each release                                                                                                                | —                                                                              |
-| 20  | Overall / master checklist |  74 | Mean of sections 1–19                                                                                                                                                                                                                                          | —                                                                                                                                              | —                                                                              |
+| 20  | Overall / master checklist |  74 | Mean of sections 1–19 (1415/19 = 74.47, rounded)                                                                                                                                                                                                                                          | —                                                                                                                                              | —                                                                              |
 
 ## Priorities (section 19)
 
@@ -54,24 +55,21 @@ P0 — trust and safety of the numbers themselves:
    platform-wide and survives restarts; alert when breached. (~1.5 days)
 2. Host-side backup status record + last restore-drill date readable by
    the console. (~1 day)
-3. Record `cost_usd` on every AI reply so AI spend is complete, not a
-   floor. (~1 day)
-
 P1 — operator workflow:
 
-4. Support ticket status/assignment (section 4). (~2–3 days)
-5. Per-user detail with suspension/role controls, audit-logged. (~1–2 days)
-6. Security-event acknowledge/resolve. (~1 day)
-7. Worker heartbeat so health/automation stop reporting "unknown". (~1 day)
+3. Support ticket status/assignment (section 4). (~2–3 days)
+4. Per-user detail with suspension/role controls, audit-logged. (~1–2 days)
+5. Security-event acknowledge/resolve. (~1 day)
+6. Worker heartbeat so health/automation stop reporting "unknown". (~1 day)
 
 P2 — completeness:
 
-8. Define latency/uptime/support SLOs and show them beside the error
+7. Define latency/uptime/support SLOs and show them beside the error
    target. (~0.5 day + instrumentation)
-9. Privacy request queue, cookie-consent reporting, legal version stamps.
+8. Privacy request queue, cookie-consent reporting, legal version stamps.
    (~2 days total)
-10. Admin Settings live panel; visual-regression pass for new pages;
-    seeded-super-admin e2e journey. (~2 days total)
+9. Admin Settings live panel; visual-regression pass for new pages;
+   seeded-super-admin e2e journey. (~2 days total)
 
 Billing and invoices (sections 6–7) stay intentionally at their honest
 free-beta state until a paid-launch decision is made; nothing in this

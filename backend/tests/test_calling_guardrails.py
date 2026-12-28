@@ -150,7 +150,9 @@ class _FakeUsageSession:
     def __init__(self, rows):
         self.rows = rows
 
-    async def execute(self, *_args, **_kwargs):
+    async def execute(self, stmt, *_args, **_kwargs):
+        if "inbound_call_usage" in str(stmt):
+            return SimpleNamespace(all=lambda: [])
         return SimpleNamespace(all=lambda: self.rows)
 
 

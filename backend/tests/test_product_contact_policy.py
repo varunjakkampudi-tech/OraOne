@@ -691,6 +691,17 @@ async def test_voice_turn_is_recorded_on_the_voice_channel(db_session, monkeypat
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
+            # Admission meters the call; only then are speech turns served.
+            admitted = await client.post(
+                "/api/voice/inbound",
+                data={
+                    "To": TWILIO_NUMBER,
+                    "From": "+447700900123",
+                    "CallSid": "CA" + "1" * 32,
+                },
+            )
+            assert admitted.status_code == 200
+            assert "<Gather" in admitted.text
             resp = await client.post(
                 "/api/voice/gather",
                 data={
@@ -703,6 +714,15 @@ async def test_voice_turn_is_recorded_on_the_voice_channel(db_session, monkeypat
             assert resp.status_code == 200
             assert "nine to five" in resp.text
 
+            admitted = await client.post(
+                "/api/voice/inbound",
+                data={
+                    "To": TWILIO_NUMBER,
+                    "From": "+447700900123",
+                    "CallSid": "CA" + "2" * 32,
+                },
+            )
+            assert admitted.status_code == 200
             stop = await client.post(
                 "/api/voice/gather",
                 data={

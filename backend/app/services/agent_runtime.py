@@ -74,6 +74,9 @@ class AgentRuntime:
         self.session = session
         self.ctx = ctx
         self.provider = get_provider()
+        # Model the most recent stream_reply routed to, so the caller can
+        # price the streamed reply it persists.
+        self.last_stream_model: Optional[str] = None
 
     # ───────────────────────── agent loading ─────────────────────────
 
@@ -377,6 +380,7 @@ class AgentRuntime:
     ) -> AsyncIterator[str]:
         model, temperature, max_tokens = self._model_params(agent)
         model = await self._route_model(model)
+        self.last_stream_model = model
         reservation = await usage_service.reserve_ai_call(
             self.session,
             self.ctx.organization_id,

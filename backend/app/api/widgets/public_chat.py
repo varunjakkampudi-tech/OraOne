@@ -38,6 +38,7 @@ from app.services import lead_service
 from fastapi import APIRouter
 
 from app.services import visitor_service
+from app.core.model_catalogue import cost_metadata_from_result
 from app.services.rag_answer import answer_query
 from app.api.widgets.public_guards import (
     _load_live_widget,
@@ -244,12 +245,17 @@ async def _persist_and_answer(
             conversation_id=conversation.id,
             sender=MessageSender.agent,
             message=result["answer"],
+            token_count=int(result.get("total_tokens") or 0) or None,
             metadata_={
                 "grounded": result.get("grounded"),
                 "confidence": result.get("confidence"),
                 "model": result.get("model"),
                 "generated": generated,
                 "handoff": handoff,
+                "prompt_tokens": int(result.get("prompt_tokens") or 0),
+                "completion_tokens": int(result.get("completion_tokens") or 0),
+                "total_tokens": int(result.get("total_tokens") or 0),
+                **cost_metadata_from_result(result),
                 # Persisted so the inbox/history shows the citations the
                 # visitor was given, not just the live response.
                 "sources": sources,

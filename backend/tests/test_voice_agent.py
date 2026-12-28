@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
@@ -68,13 +69,30 @@ class _FakeSession:
         self.commits = 0
         self.rollbacks = 0
         self.scalar_value = "Ada Assistant"
+        self.organization_id = None
+        self.added = []
 
-    async def scalar(self, *_args, **_kwargs):
+    async def scalar(self, stmt, *_args, **_kwargs):
+        text = str(stmt)
+        if "inbound_call_usage" in text:
+            # The call was metered at admission, just now.
+            return SimpleNamespace(
+                organization_id=self.organization_id,
+                started_at=datetime.now(timezone.utc),
+            )
+        if "organizations" in text:
+            return self.organization_id
         return self.scalar_value
 
     async def execute(self, *_args, **_kwargs):
-        # Guardrail usage query: no recorded call attempts.
+        # Guardrail usage queries: no recorded attempts or inbound usage.
         return SimpleNamespace(all=lambda: [])
+
+    def add(self, obj):
+        self.added.append(obj)
+
+    async def flush(self):
+        return None
 
     async def commit(self):
         self.commits += 1
@@ -96,6 +114,7 @@ def harness(monkeypatch):
         error=None,
         session=_FakeSession(),
     )
+    state.session.organization_id = state.binding.organization_id
     monkeypatch.setattr(voice_routes, "get_channels_config", lambda: state.cfg)
     monkeypatch.setattr(adapters, "get_channels_config", lambda: state.cfg)
 

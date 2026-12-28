@@ -110,6 +110,47 @@ def _calling_blocked_by_config() -> bool:
     return False
 
 
+async def _admit_inbound_call(db: AsyncSession, organization_id, call_sid: str) -> bool:
+    """Meter an inbound call against the caps before it is answered.
+
+    Fails closed: a reached cap, the kill switch, or any failure to record
+    the metering row (including the commit) refuses the call, so inbound
+    minutes are never served uncounted.
+    """
+    try:
+        reason = await guardrails.admit_inbound_call(
+            db, organization_id=organization_id, call_sid=call_sid
+        )
+        if reason is not None:
+            await db.rollback()
+            return False
+        await db.commit()
+    except Exception:  # noqa: BLE001 - unmetered usage must not be answered
+        await db.rollback()
+        log.exception("inbound call metering failed; refusing call")
+        return False
+    return True
+
+
+async def _inbound_continuation_blocked(
+    db: AsyncSession, organization_id, call_sid: str
+) -> bool:
+    """True when an in-progress inbound call must end at this speech turn.
+
+    Fails closed: an unmetered call, a call past its maximum length, a
+    reached cap, or unverifiable usage all end the conversation.
+    """
+    try:
+        reason = await guardrails.inbound_continuation_block_reason(
+            db, organization_id=organization_id, call_sid=call_sid
+        )
+    except Exception:  # noqa: BLE001 - unverifiable usage must not spend
+        await db.rollback()
+        log.exception("inbound continuation check failed; ending call")
+        return True
+    return reason is not None
+
+
 async def _calling_blocked_for_org(
     db: AsyncSession, organization_id, *, reserve: bool
 ) -> bool:
@@ -229,7 +270,12 @@ async def inbound_call(request: Request, db: AsyncSession = Depends(get_db)):
     if binding is None:
         log.info("inbound voice call to an unbound number")
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
-    if await _calling_blocked_for_org(db, binding.organization_id, reserve=True):
+    # Meter before answering: admission reserves the maximum call length
+    # against the organization's minute and spend caps, idempotently by
+    # provider call id, and refuses the call when either cap is reached.
+    if not await _admit_inbound_call(
+        db, binding.organization_id, str(form.get("CallSid") or "")
+    ):
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
     verb = await _speak(twiml.GREETING_TEXT)
     return _xml(
@@ -258,10 +304,20 @@ async def gather_speech(request: Request, db: AsyncSession = Depends(get_db)):
     if binding is None:
         log.info("voice turn for an unbound number (%s)", direction)
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
-    # Continuing-call check: no new reservation (an outbound attempt already
-    # reserved its maximum), but a reached cap or the kill switch ends the
-    # conversation at this turn instead of spending further.
-    if await _calling_blocked_for_org(db, binding.organization_id, reserve=False):
+    # Continuing-call check: no new reservation (the call already reserved
+    # its maximum at admission or dial time), but a reached cap or the kill
+    # switch ends the conversation at this turn instead of spending further.
+    # An inbound turn must also belong to a metered call still inside its
+    # maximum length; anything else is refused rather than served uncounted.
+    if direction == "inbound":
+        blocked = await _inbound_continuation_blocked(
+            db, binding.organization_id, str(form.get("CallSid") or "")
+        )
+    else:
+        blocked = await _calling_blocked_for_org(
+            db, binding.organization_id, reserve=False
+        )
+    if blocked:
         return _xml(twiml.goodbye(twiml.UNAVAILABLE_TEXT, voice=_voice()))
 
     speech = (form.get("SpeechResult") or "").strip()

@@ -129,7 +129,13 @@ async def reply_to_conversation(
         conversation_id=conversation.id,
         sender=MessageSender.agent,
         message=text,
-        metadata_={"human": True, "user_id": str(ctx.user_id), "delivery": "pending"},
+        metadata_={
+            "human": True,
+            "user_id": str(ctx.user_id),
+            "delivery": "pending",
+            # A person wrote this reply; no model cost applies.
+            "cost_status": "not_applicable_human",
+        },
     )
     session.add(message)
     await session.flush()

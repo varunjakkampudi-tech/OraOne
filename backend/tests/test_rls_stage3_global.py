@@ -29,7 +29,10 @@ STAGE2_PATH = VERSIONS / "20261219_0079_rls_stage2.py"
 STAGE3_PATH = VERSIONS / "20261220_0080_rls_stage3_global.py"
 # Tenant tables created after the RLS stages carry the same policy in
 # their own migration; each such migration names them in TENANT_TABLES.
-LATER_TENANT_MIGRATIONS = (VERSIONS / "20261223_0085_booking_requests.py",)
+LATER_TENANT_MIGRATIONS = (
+    VERSIONS / "20261223_0085_booking_requests.py",
+    VERSIONS / "20261228_0089_inbound_call_usage.py",
+)
 
 EXPECTED_TABLES = {
     "admin_config_drafts",

@@ -29,7 +29,7 @@ from app.services import (
     webhook_outbox,
 )
 from app.services.rag_answer import answer_query
-from app.core.model_catalogue import cost_for
+from app.core.model_catalogue import cost_metadata_from_result
 
 from app.api.public_api.helpers import (
     ChatRequest,
@@ -183,7 +183,10 @@ async def chat_v1(
             prompt_tokens + completion_tokens
         )
         used_model = result.get("model")
-        msg_cost = cost_for(used_model, prompt_tokens, completion_tokens)
+        cost_fields = cost_metadata_from_result(result)
+        # Rollup adds only a stored figure; an unavailable cost adds
+        # nothing and is labelled on the message instead of priced at 0.
+        msg_cost = float(cost_fields.get("cost_usd") or 0.0)
         latency_ms = int(result.get("latency_ms") or 0)
         citations = result.get("sources", []) or []
         agent_msg = Message(
@@ -201,7 +204,8 @@ async def chat_v1(
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
                 "total_tokens": total_tokens,
-                "cost_usd": msg_cost,
+                "generated": bool(result.get("generated", False)),
+                **cost_fields,
                 "latency_ms": latency_ms,
             },
         )
@@ -273,11 +277,9 @@ async def chat_v1(
             "prompt_tokens": int(result.get("prompt_tokens") or 0),
             "completion_tokens": int(result.get("completion_tokens") or 0),
             "total_tokens": int(result.get("total_tokens") or 0),
-            "cost_usd": cost_for(
-                result.get("model"),
-                int(result.get("prompt_tokens") or 0),
-                int(result.get("completion_tokens") or 0),
-            ),
+            # None when the model reported no token split.
+            "cost_usd": cost_metadata_from_result(result).get("cost_usd"),
+            "cost_status": cost_metadata_from_result(result)["cost_status"],
             "latency_ms": int(result.get("latency_ms") or 0),
         },
     }

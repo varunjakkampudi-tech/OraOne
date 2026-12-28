@@ -15,6 +15,7 @@ from app.middleware.org_context import OrgContext, get_current_organization
 from app.core.permissions import Permission
 from app.middleware.org_context import require_permission
 from app.providers import AIProviderError, estimate_tokens
+from app.core.model_catalogue import cost_metadata
 from app.providers.base import ChatMessage
 from app.schemas.chat import (
     ChatMessageOut,
@@ -163,6 +164,11 @@ async def regenerate_last(
             "provider": runtime.provider.name,
             "regenerated": True,
             "usage": ai.usage.as_dict(),
+            **cost_metadata(
+                ai.model,
+                getattr(ai.usage, "prompt_tokens", 0),
+                getattr(ai.usage, "completion_tokens", 0),
+            ),
             "context_chunks": len(retrieved),
             "sources": sources,
         },
@@ -315,6 +321,11 @@ async def send_message(
             "provider": runtime.provider.name,
             "finish_reason": ai.finish_reason,
             "usage": ai.usage.as_dict(),
+            **cost_metadata(
+                ai.model,
+                getattr(ai.usage, "prompt_tokens", 0),
+                getattr(ai.usage, "completion_tokens", 0),
+            ),
             "context_chunks": len(retrieved),
             "sources": sources,
         },
@@ -455,8 +466,19 @@ async def stream_message(
                     message=content,
                     token_count=total,
                     metadata_={
+                        "model": getattr(runtime, "last_stream_model", None)
+                        or getattr(agent, "model", None),
                         "provider": runtime.provider.name,
                         "streamed": True,
+                        # Streams report no usage block; the token counts
+                        # below are estimates, and the cost says so.
+                        **cost_metadata(
+                            getattr(runtime, "last_stream_model", None)
+                            or getattr(agent, "model", None),
+                            prompt_tokens,
+                            completion_tokens,
+                            estimated=True,
+                        ),
                         "usage": {
                             "prompt_tokens": prompt_tokens,
                             "completion_tokens": completion_tokens,

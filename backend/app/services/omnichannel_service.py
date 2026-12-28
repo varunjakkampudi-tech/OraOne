@@ -44,6 +44,7 @@ from app.services import (
 )
 from app.services import escalation_service
 from app.services.project_scope import resolve_project_id
+from app.core.model_catalogue import cost_metadata_from_result
 from app.services.rag_answer import answer_query
 
 log = logging.getLogger("app.omnichannel")
@@ -309,6 +310,7 @@ async def handle_inbound(session: AsyncSession, msg: InboundMessage) -> Outbound
             conversation_id=conversation.id,
             sender=MessageSender.agent,
             message=answer,
+            token_count=int(result.get("total_tokens") or 0) or None,
             metadata_={
                 "grounded": result.get("grounded"),
                 "confidence": result.get("confidence"),
@@ -316,6 +318,10 @@ async def handle_inbound(session: AsyncSession, msg: InboundMessage) -> Outbound
                 "channel": msg.channel,
                 "generated": bool(result.get("generated", False)),
                 "handoff": handoff,
+                "prompt_tokens": int(result.get("prompt_tokens") or 0),
+                "completion_tokens": int(result.get("completion_tokens") or 0),
+                "total_tokens": int(result.get("total_tokens") or 0),
+                **cost_metadata_from_result(result),
                 # Persisted so the inbox shows the citations behind the reply.
                 "sources": result.get("sources") or [],
             },

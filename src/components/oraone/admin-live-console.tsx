@@ -116,7 +116,9 @@ export function AdminLiveAiUsage() {
                 num(w.messages),
                 num(w.tokens),
                 w.stored_cost_usd === null ? "Not stored" : `$${w.stored_cost_usd}`,
-                `${num(w.messages_with_stored_cost)} of ${num(w.messages)} messages`,
+                w.cost_coverage_pct === null
+                  ? "No AI replies yet"
+                  : `${num(w.messages_with_stored_cost)} of ${num(w.ai_replies)} AI replies (${w.cost_coverage_pct}%)`,
               ],
             }))}
           />

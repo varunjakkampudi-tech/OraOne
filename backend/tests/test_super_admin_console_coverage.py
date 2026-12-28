@@ -63,32 +63,40 @@ async def test_group_counts_failure_returns_empty_not_500():
 
 @pytest.mark.asyncio
 async def test_ai_usage_without_stored_cost_reports_floor():
-    # _count uses session.scalar; sequence: tokens, messages, cost_rows.
+    # _count uses session.scalar; sequence: tokens, messages, ai_replies,
+    # cost_rows, status_rows.
     session = _FakeSession([], scalar_value=0)
-    values = iter([1200, 40, 0])
+    values = iter([1200, 40, 18, 0, 0])
     session.scalar = lambda stmt: _next(values)  # type: ignore[method-assign]
     result = await console_mod._ai_usage(session, datetime.now(timezone.utc))
     assert result["tokens"] == 1200
     assert result["messages"] == 40
     assert result["stored_cost_usd"] is None
     assert result["messages_with_stored_cost"] == 0
+    assert result["ai_replies"] == 18
+    assert result["messages_without_stored_cost"] == 18
+    assert result["cost_coverage_pct"] == 0.0
     assert "floor" in result["cost_note"]
 
 
 @pytest.mark.asyncio
 async def test_ai_usage_with_stored_cost_sums_only_stored_rows():
     session = _FakeSession([], scalar_value=0)
-    values = iter([5000, 90, 12, 1.2345678])
+    values = iter([5000, 90, 20, 12, 15, 1.2345678])
     session.scalar = lambda stmt: _next(values)  # type: ignore[method-assign]
     result = await console_mod._ai_usage(session, datetime.now(timezone.utc))
     assert result["stored_cost_usd"] == 1.234568
     assert result["messages_with_stored_cost"] == 12
+    # Coverage is against AI replies (20), not all messages (90).
+    assert result["cost_coverage_pct"] == 60.0
+    assert result["messages_with_cost_status"] == 15
+    assert result["messages_without_stored_cost"] == 8
 
 
 @pytest.mark.asyncio
 async def test_ai_usage_cost_query_failure_keeps_none():
     session = _FakeSession([], scalar_value=0)
-    values = iter([10, 2, 1])
+    values = iter([10, 2, 1, 1, 1])
 
     async def flaky(stmt):
         try:
