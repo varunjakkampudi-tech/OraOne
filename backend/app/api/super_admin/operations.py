@@ -351,6 +351,55 @@ async def post_evaluate_error_rate(
     return payload
 
 
+@router.post("/alerts/evaluate-latency")
+async def post_evaluate_latency(
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run one latency breach evaluation now (audit-logged).
+
+    Measures the average recorded response duration over the
+    trailing two hourly buckets against the configured threshold
+    (``ORAONE_LATENCY_ALERT_THRESHOLD_MS``, default 1000ms, ``0``
+    disables) with a minimum-sample floor: fires or updates the
+    ``latency_breach`` alert above the threshold, resolves it at or
+    below the threshold on sufficient samples, and leaves it
+    untouched on insufficient or unreadable data. Transitions page
+    the operator webhook when one is configured.
+    """
+    from app.database.models.operations import OperationalAlertKind
+    from app.services.operational_alerts import evaluate_latency_breach
+    from app.services.operator_paging import (
+        page_alert_transitions,
+        snapshot_alerts,
+    )
+
+    keys = (OperationalAlertKind.LATENCY_BREACH,)
+    before = await snapshot_alerts(db, alert_keys=keys)
+    result = await evaluate_latency_breach(db)
+    await db.commit()
+    outcomes = await page_alert_transitions(db, before=before, alert_keys=keys)
+    payload = {
+        **result.to_dict(),
+        "paging": [outcome.to_dict() for outcome in outcomes],
+    }
+    _audit(
+        admin,
+        "create" if payload["decision"] == "firing" else "update",
+        "platform_operational_alert",
+        resource_id="latency_breach",
+        request=request,
+        after={
+            "decision": payload["decision"],
+            "avg_latency_ms": payload["avg_latency_ms"],
+            "latency_sample_count": payload["latency_sample_count"],
+            "threshold_ms": payload["threshold_ms"],
+        },
+    )
+    return payload
+
+
 @router.post("/alerts/evaluate-stale-signals")
 async def post_evaluate_stale_signals(
     request: Request,
@@ -414,10 +463,11 @@ async def post_evaluate_all_alerts(
 ) -> dict[str, Any]:
     """Run every alert evaluation in one pass (audit-logged).
 
-    The error-rate breach and both stale-signal conditions, each
-    deciding independently under its own fail-closed rules, then
-    operator paging for any transition. The periodic scheduler runs
-    this same pass; calling it here evaluates and pages immediately.
+    The error-rate breach, latency breach and both stale-signal
+    conditions, each deciding independently under its own
+    fail-closed rules, then operator paging for any transition. The
+    periodic scheduler runs this same pass; calling it here
+    evaluates and pages immediately.
     """
     from app.services.alert_evaluation import evaluate_all_alerts
 
@@ -426,6 +476,7 @@ async def post_evaluate_all_alerts(
         payload[key]["decision"] == "firing"
         for key in (
             "error_rate_breach",
+            "latency_breach",
             "worker_stale",
             "security_unacknowledged",
         )
@@ -438,6 +489,7 @@ async def post_evaluate_all_alerts(
         request=request,
         after={
             "error_rate_breach_decision": payload["error_rate_breach"]["decision"],
+            "latency_breach_decision": payload["latency_breach"]["decision"],
             "worker_stale_decision": payload["worker_stale"]["decision"],
             "security_unacknowledged_decision": payload["security_unacknowledged"][
                 "decision"

@@ -11,9 +11,10 @@ stack. For each request it:
 * emits one ``request.completed`` access line with status and duration;
 * on a 5xx response or an unhandled exception, records a scrubbed ``error_events``
   row through ``app.services.error_events.record_failure``;
-* counts every response into the persisted hourly request buckets
-  (``app.services.request_buckets``) that power the platform-wide
-  Super Admin error rate.
+* counts every response, with its measured duration, into the
+  persisted hourly request buckets (``app.services.request_buckets``)
+  that power the platform-wide Super Admin error rate and the
+  latency-breach alert.
 
 Route templates are used instead of raw paths, so bot tokens and share links
 never reach a log line.
@@ -161,7 +162,7 @@ class RequestContextMiddleware:
             # and survives restarts.
             from app.services.request_buckets import note_request
 
-            await note_request(status)
+            await note_request(status, duration_ms=duration_ms)
             access_logger.info(
                 "request.completed",
                 request_id=request_id,

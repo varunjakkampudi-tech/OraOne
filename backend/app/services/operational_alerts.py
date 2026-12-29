@@ -5,8 +5,8 @@ One ``operational_alerts`` row per condition, keyed by a stable
 when it clears, and reopen on recurrence, so a still-true condition
 updates one firing row (``occurrence_count`` grows) instead of
 piling up duplicates. This module is the shared mechanism: the
-error-rate breach evaluator below is the first user, and the
-worker-stale / security-unacknowledged conditions reuse
+error-rate and latency breach evaluators below are its users here,
+and the worker-stale / security-unacknowledged conditions reuse
 :func:`upsert_alert`, :func:`resolve_alert` and :func:`list_alerts`
 with their own keys and kinds.
 
@@ -27,6 +27,8 @@ platform-admin dependency stamps it for console routes.
 from __future__ import annotations
 
 import logging
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -68,6 +70,61 @@ ERROR_RATE_WINDOW_BUCKETS = 2
 #: in ten requests reads as 10%) must not page anyone, and a quiet
 #: window must not clear a firing alert either.
 ERROR_RATE_MIN_REQUESTS = 100
+
+#: Alert identity for the latency breach condition.
+LATENCY_ALERT_KEY = OperationalAlertKind.LATENCY_BREACH
+
+#: Environment override for the latency threshold (see
+#: :func:`latency_threshold_ms_from_env`).
+LATENCY_THRESHOLD_ENV = "ORAONE_LATENCY_ALERT_THRESHOLD_MS"
+
+#: Default average-response-duration ceiling. The measured duration
+#: covers the whole response, including streamed AI replies, so the
+#: ceiling is deliberately coarse: an average above one second across
+#: at least :data:`LATENCY_MIN_SAMPLES` responses in the window is a
+#: degradation worth recording, while normal mixed traffic stays well
+#: under it. Operators with heavier streaming traffic raise it (or set
+#: the environment override to ``0`` to disable latency alerting).
+DEFAULT_LATENCY_THRESHOLD_MS = 1000
+MIN_LATENCY_THRESHOLD_MS = 50
+MAX_LATENCY_THRESHOLD_MS = 60_000
+
+#: Hourly buckets per latency evaluation — the same trailing window
+#: as the error-rate breach (current partial hour plus the previous
+#: complete hour), for the same reasons.
+LATENCY_WINDOW_BUCKETS = ERROR_RATE_WINDOW_BUCKETS
+
+#: Minimum duration samples in the window before the average may
+#: fire or resolve an alert. Below this floor a few slow responses
+#: must not page anyone, and a quiet window (including buckets
+#: written before duration recording existed, which hold zero
+#: samples) must not clear a firing alert either.
+LATENCY_MIN_SAMPLES = 100
+
+
+def latency_threshold_ms_from_env(
+    env: Optional[Mapping[str, str]] = None,
+) -> Optional[int]:
+    """Latency threshold in ms; ``None`` when alerting is disabled.
+
+    Unset uses :data:`DEFAULT_LATENCY_THRESHOLD_MS`. An explicit
+    ``0`` disables the latency evaluator (its decision reads
+    ``disabled`` and it fires and resolves nothing). Other values are
+    clamped to the sane range; a non-numeric value falls back to the
+    default, matching the evaluation-interval handling.
+    """
+    source = os.environ if env is None else env
+    raw = (source.get(LATENCY_THRESHOLD_ENV) or "").strip()
+    if not raw:
+        return DEFAULT_LATENCY_THRESHOLD_MS
+    try:
+        value = int(raw)
+    except ValueError:
+        log.warning("latency alert threshold is not a number; using default")
+        return DEFAULT_LATENCY_THRESHOLD_MS
+    if value == 0:
+        return None
+    return max(MIN_LATENCY_THRESHOLD_MS, min(MAX_LATENCY_THRESHOLD_MS, value))
 
 
 def _now() -> datetime:
@@ -245,8 +302,8 @@ async def evaluate_error_rate_breach(
     read at all, nothing fires and nothing resolves: a quiet or
     unreadable window is not evidence of recovery.
 
-    Buckets store request/error counts only — no latency — so this
-    evaluator makes no latency claim.
+    This evaluator reads counts only; the latency condition over the
+    same buckets is :func:`evaluate_latency_breach`.
     """
     reference = now or _now()
     totals = await request_buckets.persisted_totals(
@@ -329,6 +386,180 @@ async def evaluate_error_rate_breach(
         error_rate_pct=rate,
         target_pct=target_pct,
         min_requests=min_requests,
+        alert=None,
+        resolved=resolved,
+    )
+
+
+@dataclass(frozen=True)
+class LatencyEvaluation:
+    """Decision of one latency evaluation, with its measurements.
+
+    ``decision`` is one of ``firing`` (average duration above the
+    threshold on sufficient samples; alert upserted), ``resolved``
+    (average at or below the threshold on sufficient samples; alert
+    resolved if it was firing), ``insufficient_data`` (window below
+    the sample floor — including buckets recorded before duration
+    capture existed, which hold zero samples; nothing fired or
+    resolved), ``no_data`` (buckets unreadable; nothing fired or
+    resolved) or ``disabled`` (threshold configured to ``0``; the
+    buckets are not even read and nothing fires or resolves).
+    """
+
+    decision: str
+    window_buckets: int
+    window_start: Optional[str]
+    latency_sample_count: Optional[int]
+    avg_latency_ms: Optional[float]
+    max_latency_ms: Optional[int]
+    threshold_ms: Optional[int]
+    min_samples: int
+    alert: Optional[dict[str, Any]]
+    resolved: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "decision": self.decision,
+            "window_buckets": self.window_buckets,
+            "window_start": self.window_start,
+            "latency_sample_count": self.latency_sample_count,
+            "avg_latency_ms": self.avg_latency_ms,
+            "max_latency_ms": self.max_latency_ms,
+            "threshold_ms": self.threshold_ms,
+            "min_samples": self.min_samples,
+            "alert": self.alert,
+            "resolved": self.resolved,
+        }
+
+
+async def evaluate_latency_breach(
+    db: AsyncSession,
+    *,
+    now: Optional[datetime] = None,
+    threshold_ms: Optional[int] = None,
+    min_samples: int = LATENCY_MIN_SAMPLES,
+    window_buckets: int = LATENCY_WINDOW_BUCKETS,
+) -> LatencyEvaluation:
+    """Evaluate average response duration; flush, caller commits.
+
+    Reads the duration aggregates persisted in the hourly buckets
+    (``request_hourly_buckets``, migration ``0097``) over the
+    trailing ``window_buckets`` buckets — the same window as the
+    error-rate breach. The average is over responses that carried a
+    measured duration only; rows recorded before duration capture
+    hold zero samples and contribute nothing, so a window without
+    enough samples decides ``insufficient_data`` instead of
+    reporting a fabricated average.
+
+    ``threshold_ms`` defaults to
+    :func:`latency_threshold_ms_from_env`; pass ``0`` to force the
+    disabled decision. Above the threshold with at least
+    ``min_samples`` samples, the ``latency_breach`` alert is
+    upserted firing at severity medium (degradation, not outage).
+    At or below the threshold with sufficient samples, the alert is
+    resolved. Insufficient or unreadable data fires and resolves
+    nothing: a quiet window is not evidence of recovery.
+    """
+    reference = now or _now()
+    threshold = (
+        latency_threshold_ms_from_env() if threshold_ms is None else threshold_ms
+    )
+    if threshold is not None and threshold <= 0:
+        threshold = None
+    if threshold is None:
+        return LatencyEvaluation(
+            decision="disabled",
+            window_buckets=window_buckets,
+            window_start=None,
+            latency_sample_count=None,
+            avg_latency_ms=None,
+            max_latency_ms=None,
+            threshold_ms=None,
+            min_samples=min_samples,
+            alert=None,
+            resolved=False,
+        )
+    totals = await request_buckets.persisted_totals(
+        db, now=reference, hours=window_buckets
+    )
+    if totals is None:
+        log.warning("latency_breach.no_data")
+        return LatencyEvaluation(
+            decision="no_data",
+            window_buckets=window_buckets,
+            window_start=None,
+            latency_sample_count=None,
+            avg_latency_ms=None,
+            max_latency_ms=None,
+            threshold_ms=threshold,
+            min_samples=min_samples,
+            alert=None,
+            resolved=False,
+        )
+    samples = int(totals["latency_sample_count"])
+    average = totals["avg_latency_ms"]
+    maximum = int(totals["latency_max_ms"])
+    if samples < min_samples:
+        return LatencyEvaluation(
+            decision="insufficient_data",
+            window_buckets=window_buckets,
+            window_start=totals["window_start"],
+            latency_sample_count=samples,
+            avg_latency_ms=average,
+            max_latency_ms=maximum if samples > 0 else None,
+            threshold_ms=threshold,
+            min_samples=min_samples,
+            alert=None,
+            resolved=False,
+        )
+    assert average is not None  # samples >= min_samples >= 1 here
+    details: dict[str, Any] = {
+        "window_buckets": window_buckets,
+        "window_start": totals["window_start"],
+        "latest_bucket_start": totals["latest_bucket_start"],
+        "latency_sample_count": samples,
+        "avg_latency_ms": average,
+        "max_latency_ms": maximum,
+        "threshold_ms": threshold,
+        "min_samples": min_samples,
+    }
+    if average > threshold:
+        row = await upsert_alert(
+            db,
+            alert_key=LATENCY_ALERT_KEY,
+            kind=OperationalAlertKind.LATENCY_BREACH,
+            severity="medium",
+            summary=(
+                f"Average response duration {average}ms over the last "
+                f"{window_buckets} hourly buckets ({samples} measured "
+                f"responses, slowest {maximum}ms) is above the "
+                f"{threshold}ms threshold."
+            ),
+            details=details,
+            now=reference,
+        )
+        return LatencyEvaluation(
+            decision="firing",
+            window_buckets=window_buckets,
+            window_start=totals["window_start"],
+            latency_sample_count=samples,
+            avg_latency_ms=average,
+            max_latency_ms=maximum,
+            threshold_ms=threshold,
+            min_samples=min_samples,
+            alert=alert_dict(row),
+            resolved=False,
+        )
+    resolved = await resolve_alert(db, alert_key=LATENCY_ALERT_KEY, now=reference)
+    return LatencyEvaluation(
+        decision="resolved",
+        window_buckets=window_buckets,
+        window_start=totals["window_start"],
+        latency_sample_count=samples,
+        avg_latency_ms=average,
+        max_latency_ms=maximum,
+        threshold_ms=threshold,
+        min_samples=min_samples,
         alert=None,
         resolved=resolved,
     )

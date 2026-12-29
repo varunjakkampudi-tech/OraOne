@@ -114,7 +114,7 @@ async def test_note_request_batches_until_threshold(monkeypatch):
         await note_request(200, now=NOW, monotonic=100.0)
     assert flushed == []
     assert pending_counts() == {
-        bucket_start_for(NOW): (request_buckets.FLUSH_THRESHOLD - 1, 0)
+        bucket_start_for(NOW): (request_buckets.FLUSH_THRESHOLD - 1, 0, 0, 0, 0)
     }
     await note_request(503, now=NOW, monotonic=100.0)
     assert flushed == [True]
@@ -139,13 +139,13 @@ async def test_note_request_flushes_after_interval(monkeypatch):
         500, now=NOW, monotonic=100.0 + request_buckets.FLUSH_INTERVAL_SECONDS
     )
     assert flushed == [100.0 + request_buckets.FLUSH_INTERVAL_SECONDS]
-    assert pending_counts() == {bucket_start_for(NOW): (3, 1)}
+    assert pending_counts() == {bucket_start_for(NOW): (3, 1, 0, 0, 0)}
 
 
 async def test_flush_upserts_each_bucket_once_and_stamps_service_context():
     session = _FlushSession()
-    await note_request(200, now=NOW, monotonic=0.0)
-    await note_request(502, now=NOW, monotonic=0.0)
+    await note_request(200, duration_ms=120, now=NOW, monotonic=0.0)
+    await note_request(502, duration_ms=900, now=NOW, monotonic=0.0)
     await note_request(200, now=NOW + timedelta(hours=1), monotonic=0.0)
 
     assert await flush_pending(session_factory=lambda: session, monotonic=1.0)
@@ -168,6 +168,20 @@ async def test_flush_upserts_each_bucket_once_and_stamps_service_context():
         in stmt
         for stmt in upserts
     )
+    # Latency sums add atomically; the slowest response keeps the max.
+    assert all(
+        "latency_sample_count = (request_hourly_buckets.latency_sample_count"
+        " + excluded.latency_sample_count)" in stmt
+        for stmt in upserts
+    )
+    assert all(
+        "latency_total_ms = (request_hourly_buckets.latency_total_ms"
+        " + excluded.latency_total_ms)" in stmt
+        for stmt in upserts
+    )
+    assert all(
+        "greatest(request_hourly_buckets.latency_max_ms" in stmt for stmt in upserts
+    )
 
 
 async def test_flush_failure_restores_pending_and_never_raises():
@@ -175,7 +189,7 @@ async def test_flush_failure_restores_pending_and_never_raises():
     assert not await flush_pending(
         session_factory=lambda: _FlushSession(fail=True), monotonic=1.0
     )
-    assert pending_counts() == {bucket_start_for(NOW): (1, 1)}
+    assert pending_counts() == {bucket_start_for(NOW): (1, 1, 0, 0, 0)}
     # Retry against a healthy session drains the same counts once.
     session = _FlushSession()
     assert await flush_pending(session_factory=lambda: session, monotonic=2.0)
@@ -218,7 +232,7 @@ class _ReadSession:
 
 async def test_persisted_totals_sums_trailing_window():
     latest = bucket_start_for(NOW)
-    session = _ReadSession(row=(2000, 1, 24, latest))
+    session = _ReadSession(row=(2000, 1, 24, latest, 2000, 400000, 3000))
     result = await persisted_totals(session, now=NOW, hours=24)
     assert result == {
         "window_hours": 24,
@@ -227,19 +241,28 @@ async def test_persisted_totals_sums_trailing_window():
         "server_errors": 1,
         "bucket_count": 24,
         "latest_bucket_start": latest.isoformat(),
+        "latency_sample_count": 2000,
+        "latency_total_ms": 400000,
+        "latency_max_ms": 3000,
+        "avg_latency_ms": 200.0,
     }
     sql = _sql(session.statements[0])
     assert "sum(request_hourly_buckets.total_requests)" in sql
     assert "request_hourly_buckets.bucket_start >=" in sql
     assert "request_hourly_buckets.bucket_start <=" in sql
+    assert "sum(request_hourly_buckets.latency_sample_count)" in sql
+    assert "max(request_hourly_buckets.latency_max_ms)" in sql
 
 
 async def test_persisted_totals_empty_window_is_zero_not_none():
-    session = _ReadSession(row=(0, 0, 0, None))
+    session = _ReadSession(row=(0, 0, 0, None, 0, 0, 0))
     result = await persisted_totals(session, now=NOW, hours=24)
     assert result is not None
     assert result["total_requests"] == 0
     assert result["latest_bucket_start"] is None
+    # No duration samples: average is unknown, never a fabricated 0ms.
+    assert result["latency_sample_count"] == 0
+    assert result["avg_latency_ms"] is None
 
 
 async def test_persisted_totals_failure_is_none_and_rolls_back():

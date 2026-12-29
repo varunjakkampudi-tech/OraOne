@@ -139,6 +139,19 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
             )
         elif len(operator_webhook) <= len("https://") or " " in operator_webhook:
             add("ORAONE_OPERATOR_ALERT_WEBHOOK_URL (must be a valid https URL)")
+    # Latency threshold: 0 disables latency alerting; any other value
+    # must be whole milliseconds in the sane range.
+    latency_raw = _value(source, "ORAONE_LATENCY_ALERT_THRESHOLD_MS")
+    if latency_raw:
+        try:
+            latency_ms = int(latency_raw)
+        except ValueError:
+            latency_ms = -1
+        if latency_ms != 0 and not 50 <= latency_ms <= 60000:
+            add(
+                "ORAONE_LATENCY_ALERT_THRESHOLD_MS (must be 0 to disable, "
+                "or whole milliseconds between 50 and 60000)"
+            )
     for name, low, high in (
         ("ORAONE_ALERT_EVALUATION_INTERVAL_SECONDS", 60, 3600),
         ("ORAONE_OPERATOR_ALERT_COOLDOWN_SECONDS", 60, 86400),
