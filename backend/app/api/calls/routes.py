@@ -5,6 +5,9 @@ caller's organization and active project, like the leads routes.
 
 ``callback_router`` (prefix ``/api/voice``) receives Twilio status callbacks. It
 has no user session, so it must verify ``X-Twilio-Signature`` and fails closed.
+The same callback ends both directions: an outbound attempt records its final
+status and duration, and an inbound call settles its admission reservation to
+the actual duration (see ``app.services.calls.settling``).
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from app.middleware.project_context import ProjectContext, get_current_project
 from app.schemas.calls import AttemptRead, CampaignCounts, CampaignCreate, CampaignRead
 from app.services import audit as audit_module
 from app.services.authorization import require_permission
-from app.services.calls import campaign_service
+from app.services.calls import campaign_service, settling
 from app.services.calls.campaign_service import CampaignError
 from app.services.channels import adapters
 from app.services.channels.config import get_channels_config
@@ -290,6 +293,47 @@ async def list_attempts(
 # ─────────────────────────── Twilio status callback ───────────────────────────
 
 
+async def _settle_inbound_call(
+    session: AsyncSession, form: dict, *, call_sid: str, call_status: str
+) -> None:
+    """Settle an ended inbound call's reservation to its actual duration.
+
+    Runs in its own transaction after the outbound recorder has committed,
+    and never fails the callback: any problem rolls back, is logged, and
+    leaves the admission reservation counting in full against the caps
+    until a later callback settles the call. Outbound callbacks (the
+    provider reports their direction) skip settling; a missing direction
+    still attempts it, keyed by the unique provider call id.
+    """
+    direction = str(form.get("Direction") or "").strip().lower()
+    if direction and direction != "inbound":
+        return
+    if call_status.strip().lower() not in settling.FINAL_CALL_STATUSES:
+        return
+    try:
+        duration = int(str(form.get("CallDuration") or "").strip())
+    except ValueError:
+        log.warning("inbound_settle_skipped reason=no_duration")
+        return
+    try:
+        await settling.settle_inbound_call(
+            session,
+            call_sid=call_sid,
+            actual_duration_seconds=duration,
+            call_status=call_status,
+        )
+        await session.commit()
+    except settling.SettlementError as e:
+        await session.rollback()
+        # An outbound call id has no inbound metering row; that is expected
+        # when the provider omits the direction, not an operator problem.
+        level = log.info if e.reason == "usage_not_found" else log.warning
+        level("inbound_settle_refused reason=%s", e.reason)
+    except Exception:  # noqa: BLE001 - settling must never fail the callback
+        await session.rollback()
+        log.exception("inbound call settling failed; reservation still counts")
+
+
 @callback_router.post(
     "/status",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -336,6 +380,10 @@ async def twilio_voice_status(
         duration=str(form.get("CallDuration") or "") or None,
     )
     await session.commit()
+
+    await _settle_inbound_call(
+        session, form, call_sid=call_sid, call_status=call_status
+    )
 
     if transition is not None:
         # The call ended: place the next one, if the campaign is still running.

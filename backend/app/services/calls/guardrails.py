@@ -26,8 +26,12 @@ reservation, and a completed attempt with no recorded duration also counts a
 full reservation, because its real length is unknown. An answered inbound
 call is metered the same way: admission writes a durable record reserving
 the maximum call length (see :func:`admit_inbound_call`), and that
-reservation counts against both caps for the whole cap window. Counting
-unknown usage at the maximum keeps the caps hard rather than optimistic.
+reservation counts against both caps until the call-end callback settles
+the record to its actual billed minutes (see
+``app.services.calls.settling.settle_inbound_call``); a settled record
+counts its actual minutes, including any overage past the reservation.
+Counting unknown usage at the maximum keeps the caps hard rather than
+optimistic.
 
 Settings are read from the process environment on every check, never cached,
 so a recreated process with the kill switch set stops calling immediately.
@@ -50,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Mapping, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.call_campaign import (
@@ -253,8 +257,9 @@ async def org_used_minutes(
 ) -> int:
     """Billed/reserved minutes for one organization in the cap window.
 
-    Counts outbound attempts (see :func:`billed_minutes`) plus the reserved
-    minutes of every inbound call admitted in the window.
+    Counts outbound attempts (see :func:`billed_minutes`) plus every inbound
+    call admitted in the window: its actual billed minutes once settled,
+    otherwise the full maximum-length reservation from admission.
     """
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=config.cap_window_days)
@@ -285,12 +290,17 @@ async def org_used_minutes(
     )
     inbound_rows = (
         await session.execute(
-            select(InboundCallUsage.reserved_minutes)
+            select(
+                func.coalesce(
+                    InboundCallUsage.actual_minutes,
+                    InboundCallUsage.reserved_minutes,
+                )
+            )
             .where(InboundCallUsage.organization_id == organization_id)
             .where(InboundCallUsage.started_at >= since)
         )
     ).all()
-    return outbound + sum(int(reserved) for (reserved,) in inbound_rows)
+    return outbound + sum(int(minutes) for (minutes,) in inbound_rows)
 
 
 async def check_org_caps(

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -21,6 +22,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     func,
@@ -149,12 +151,16 @@ class InboundCallUsage(Base):
     """Metering record for one answered inbound call.
 
     Written when the call is admitted, before the greeting is served, with
-    ``reserved_minutes`` set to the maximum call length rounded up. The real
-    duration is not reported back for inbound calls, so the full reservation
-    is what counts against the organization's minute and spend caps — the
-    same treatment an outbound attempt with an unknown duration gets.
-    ``twilio_call_sid`` is unique, so a retried webhook finds this row and
-    does not meter the call again. No caller number is stored.
+    ``reserved_minutes`` set to the maximum call length rounded up. Until the
+    call-end status callback settles the row (see
+    ``app.services.calls.settling.settle_inbound_call``), the full
+    reservation is what counts against the organization's minute and spend
+    caps — the same treatment an outbound attempt with an unknown duration
+    gets. After settling, ``actual_minutes`` (the reported duration rounded
+    up) counts instead: under-use frees headroom and overage past the
+    reservation is counted in full, never hidden. ``twilio_call_sid`` is
+    unique, so a retried webhook finds this row and does not meter or settle
+    the call twice. No caller number is stored.
     """
 
     __tablename__ = "inbound_call_usage"
@@ -162,6 +168,39 @@ class InboundCallUsage(Base):
         CheckConstraint(
             "reserved_minutes > 0",
             name="ck_inbound_call_usage_reserved_minutes",
+        ),
+        CheckConstraint(
+            "actual_duration_seconds IS NULL OR actual_duration_seconds >= 0",
+            name="ck_inbound_call_usage_actual_duration",
+        ),
+        CheckConstraint(
+            "actual_minutes IS NULL OR actual_minutes >= 0",
+            name="ck_inbound_call_usage_actual_minutes",
+        ),
+        CheckConstraint(
+            "settled_cost_inr IS NULL OR settled_cost_inr >= 0",
+            name="ck_inbound_call_usage_settled_cost",
+        ),
+        CheckConstraint(
+            "cost_source IS NULL OR cost_source IN ('provider', 'estimated_rate')",
+            name="ck_inbound_call_usage_cost_source",
+        ),
+        CheckConstraint(
+            "call_status IS NULL OR call_status IN "
+            "('completed', 'busy', 'no-answer', 'failed', 'canceled')",
+            name="ck_inbound_call_usage_call_status",
+        ),
+        # A row is either unsettled (no actuals at all) or settled (duration,
+        # billed minutes, final status and settled_at recorded together).
+        # Cost may stay null on a settled row when no rate is configured.
+        CheckConstraint(
+            "(settled_at IS NULL AND actual_duration_seconds IS NULL "
+            "AND actual_minutes IS NULL AND call_status IS NULL "
+            "AND settled_cost_inr IS NULL AND cost_source IS NULL) "
+            "OR (settled_at IS NOT NULL AND actual_duration_seconds IS NOT NULL "
+            "AND actual_minutes IS NOT NULL AND call_status IS NOT NULL "
+            "AND (settled_cost_inr IS NULL) = (cost_source IS NULL))",
+            name="ck_inbound_call_usage_settlement",
         ),
         Index("ix_inbound_call_usage_organization_id", "organization_id"),
         Index("ix_inbound_call_usage_org_started", "organization_id", "started_at"),
@@ -182,6 +221,18 @@ class InboundCallUsage(Base):
     )
     twilio_call_sid: Mapped[str] = mapped_column(String(64), nullable=False)
     reserved_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    actual_duration_seconds: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True
+    )
+    actual_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    settled_cost_inr: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    cost_source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    call_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    settled_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -70,6 +70,16 @@ async def lifespan(app: FastAPI):
             start_outbox_worker()
         except Exception as e:
             log.warning(f"Background workers not started: {e}")
+    # Periodic operational-alert evaluation + operator paging runs in
+    # every API process as well as the dedicated worker: the worker
+    # cannot report its own death, and a PostgreSQL advisory lock
+    # admits one runner per pass across all processes.
+    try:
+        from app.services.alert_evaluation import start_alert_evaluation
+
+        start_alert_evaluation()
+    except Exception as e:
+        log.warning(f"Alert evaluation not started: {e}")
     # OpenTelemetry tracing — no-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
     try:
         from app.core.tracing import configure_tracing
@@ -97,6 +107,12 @@ async def lifespan(app: FastAPI):
     # shutdown, and a crash-only exit (no cancel) leaves whatever it was
     # doing (e.g. an outbox row claimed PROCESSING) to be reclaimed later
     # by the stale-PROCESSING sweep on the next process's first tick.
+    try:
+        from app.services.alert_evaluation import stop_alert_evaluation
+
+        await stop_alert_evaluation()
+    except Exception:
+        pass
     if os.environ.get("RUN_BACKGROUND_WORKERS", "false").strip().lower() == "true":
         try:
             from app.services.workflow_scheduler import stop_scheduler

@@ -368,3 +368,139 @@ class WorkerHeartbeat(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     heartbeat_count: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=1, server_default="1"
     )
+
+
+class OperationalAlertKind:
+    """Alert conditions the platform evaluates and records."""
+
+    ERROR_RATE_BREACH = "error_rate_breach"
+    WORKER_STALE = "worker_stale"
+    SECURITY_UNACKNOWLEDGED = "security_unacknowledged"
+    ALL = (ERROR_RATE_BREACH, WORKER_STALE, SECURITY_UNACKNOWLEDGED)
+
+
+class OperationalAlertStatus:
+    FIRING = "firing"
+    RESOLVED = "resolved"
+    ALL = (FIRING, RESOLVED)
+
+
+class OperationalAlertPageStatus:
+    """Outcome of the latest operator-paging attempt for an alert.
+
+    ``pending`` is a committed claim whose delivery has not recorded
+    an outcome yet (the sender may still be running, or died
+    mid-send); it is never reported as delivered. ``not_configured``
+    means no operator webhook URL was set, so nothing was sent.
+    """
+
+    PENDING = "pending"
+    SENT = "sent"
+    FAILED = "failed"
+    NOT_CONFIGURED = "not_configured"
+    ALL = (PENDING, SENT, FAILED, NOT_CONFIGURED)
+
+
+class OperationalAlertPageEvent:
+    """Which transition the latest paging attempt announced."""
+
+    FIRING = "firing"
+    ESCALATED = "escalated"
+    REMINDER = "reminder"
+    RESOLVED = "resolved"
+    ALL = (FIRING, ESCALATED, REMINDER, RESOLVED)
+
+
+class OperationalAlert(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One recorded operational alert condition, keyed by ``alert_key``.
+
+    Evaluators (``app.services.operational_alerts``) upsert by the
+    stable ``alert_key``: a condition that is still true updates the
+    same firing row and increments ``occurrence_count`` instead of
+    piling up duplicates, a condition that clears resolves the row,
+    and a recurrence reopens it. This is the durable alert record the
+    Super Admin console reads. Operator paging
+    (``app.services.operator_paging``) records its latest attempt on
+    the ``last_page_*`` columns (migration
+    ``0096_operational_alert_paging``); a firing row alone never
+    implies an operator was paged — only ``last_page_status`` says
+    what delivery actually did. Platform/global data:
+    service-context-only under RLS (migration
+    ``0094_operational_alerts``). No tenant data or credential is
+    stored; ``details`` carries only the measurements behind the
+    decision, and the paging columns never store the webhook URL.
+    """
+
+    __tablename__ = "operational_alerts"
+    __table_args__ = (
+        Index("ix_operational_alerts_status", "status"),
+        Index("ix_operational_alerts_kind", "kind"),
+        Index("ix_operational_alerts_last_evaluated", "last_evaluated_at"),
+        UniqueConstraint("alert_key", name="uq_operational_alerts_alert_key"),
+        CheckConstraint(
+            "status IN ('firing', 'resolved')",
+            name="ck_operational_alerts_status",
+        ),
+        CheckConstraint(
+            "occurrence_count >= 1",
+            name="ck_operational_alerts_occurrence_count",
+        ),
+        CheckConstraint(
+            "last_page_status IS NULL OR last_page_status IN "
+            "('pending', 'sent', 'failed', 'not_configured')",
+            name="ck_operational_alerts_last_page_status",
+        ),
+        CheckConstraint(
+            "last_page_event IS NULL OR last_page_event IN "
+            "('firing', 'escalated', 'reminder', 'resolved')",
+            name="ck_operational_alerts_last_page_event",
+        ),
+        CheckConstraint(
+            "page_count >= 0",
+            name="ck_operational_alerts_page_count",
+        ),
+    )
+
+    # Stable identity of the condition, e.g. "error_rate_breach".
+    alert_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    kind: Mapped[str] = mapped_column(String(48), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default=OperationalAlertStatus.FIRING,
+        server_default=OperationalAlertStatus.FIRING,
+    )
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    first_fired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    last_evaluated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    occurrence_count: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=1, server_default="1"
+    )
+    # Latest operator-paging attempt (app.services.operator_paging).
+    # last_paged_at is the claim time of that attempt, whatever its
+    # outcome; page_count counts attempts actually sent to the
+    # webhook (delivered or failed), never not_configured records.
+    # last_page_error carries a short reason only — never the webhook
+    # URL, which may itself be a secret.
+    last_paged_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_page_status: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    last_page_event: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    last_paged_severity: Mapped[Optional[str]] = mapped_column(
+        String(16), nullable=True
+    )
+    last_page_http_status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    last_page_error: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    page_count: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )

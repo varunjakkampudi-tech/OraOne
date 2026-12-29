@@ -4,8 +4,9 @@ Twilio requests TwiML from these endpoints. Each answer speaks the agent's reply
 and listens again until the caller hangs up or asks for a person. The AI is the
 shared omnichannel pipeline (:func:`omnichannel_service.handle_inbound`), so this
 module only handles telephony: signature checks, agent routing, speech turns and
-TwiML. Campaign status callbacks (``/api/voice/status``) belong to the campaign
-workstream and are deliberately not served here.
+TwiML. Call-end status callbacks (``/api/voice/status``) are served by the
+calls routes, where an ended inbound call settles its admission reservation
+to the actual duration; they are deliberately not served here.
 """
 
 from __future__ import annotations

@@ -98,6 +98,11 @@ Set these in production (see [CONFIGURATION](CONFIGURATION.md) sections 1 to 5):
   rate-limit and email-code protections. The secret key goes in the server env
   file / secret store only.
 - `INTEGRATIONS_ENCRYPTION_KEY`: set it explicitly (a Fernet key) if you use integrations, so that rotating `JWT_SECRET_KEY` does not make stored integration tokens unreadable.
+- `ORAONE_OPERATOR_ALERT_WEBHOOK_URL`: optional operator paging webhook for
+  operational alerts (error-rate breach, stale worker, unacknowledged security
+  events). Set it in `backend/.env.production` to an https receiver you control;
+  unset means alerts are recorded in the console only and nobody is paged. Treat
+  the URL as a secret. See "Monitoring" below.
 - Provider settings only if you use that feature: the Twilio, Meta and Google groups.
   For Twilio, `PUBLIC_API_BASE_URL` must be `https://<your-domain>` and is required by the startup check.
 
@@ -204,7 +209,7 @@ the public origin exactly, with `https://` and no trailing path.
 | Provider                                   | Console URL to configure (replace `<public-origin>`)                              | Server settings                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Twilio messaging (SMS, WhatsApp)           | `<public-origin>/api/channels/twilio/inbound`                                     | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `PUBLIC_API_BASE_URL`                        |
-| Twilio voice (inbound calls)               | `<public-origin>/api/voice/inbound`; speech turns use `/api/voice/gather`         | same, plus `TWILIO_PHONE_NUMBER` for outbound calls                                     |
+| Twilio voice (inbound calls)               | `<public-origin>/api/voice/inbound`; speech turns use `/api/voice/gather`; set the number's status callback to `<public-origin>/api/voice/status` so ended calls settle to their actual duration | same, plus `TWILIO_PHONE_NUMBER` for outbound calls |
 | Twilio call status                         | `<public-origin>/api/voice/status` (set by the application when it places a call) | same                                                                                    |
 | Meta WhatsApp Cloud API                    | `<public-origin>/api/channels/meta/inbound`                                       | `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_VERIFY_TOKEN`, `META_WHATSAPP_ACCESS_TOKEN`  |
 | Meta Instagram                             | `<public-origin>/api/channels/meta_instagram/inbound`                             | `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_VERIFY_TOKEN`, `META_INSTAGRAM_ACCESS_TOKEN` |
@@ -444,11 +449,26 @@ record that dated evidence here when it happens. Wire them up in order:
    `scripts/backup.sh` daily (cron/systemd timer, with
    `ORAONE_ALERT_WEBHOOK_URL` in its environment) so a missed ping means the
    backup or the host died.
-3. **Host/container checks:** alert on disk usage (backups + images + logs),
+3. **Operator alert paging:** set `ORAONE_OPERATOR_ALERT_WEBHOOK_URL` in
+   `backend/.env.production` to an https webhook that reaches the operator
+   (chat/paging/incident tooling). Alert evaluation runs every
+   `ORAONE_ALERT_EVALUATION_INTERVAL_SECONDS` (default 300) in the worker and
+   API processes with one runner per pass, and pages on firing, escalation,
+   a still-firing reminder after `ORAONE_OPERATOR_ALERT_COOLDOWN_SECONDS`
+   (default 3600), and resolution after a firing page. The payload carries
+   alert kind, severity, counts and timestamps only. Delivery outcome is
+   recorded on the alert (`GET /api/super-admin/alerts`, `last_page_*` fields):
+   `not_configured` means no URL was set and nobody was paged. Test-fire after
+   setting it: `POST /api/super-admin/alerts/evaluate-all` as a platform admin
+   and confirm the receiver got the payload for any firing alert, or set the
+   URL before the next firing alert and watch the first real page. This is
+   separate from the backup/deploy dead-man's switch above, which stays the
+   signal for host/worker death.
+4. **Host/container checks:** alert on disk usage (backups + images + logs),
    container restarts/unhealthy status (`docker compose ps`), Redis memory
    (`noeviction` means writes fail loudly when full — see RUNBOOK), and TLS
    certificate expiry (Caddy renews automatically; alert if < 14 days remain).
-4. **Log shipping (optional, later):** containers log to Docker json-file with
+5. **Log shipping (optional, later):** containers log to Docker json-file with
    rotation (10 MB × 5). If central logs are wanted, add a log driver/agent at the
    host level (e.g. Docker `journald`/`syslog` driver or a vector/fluent-bit
    sidecar) rather than changing application code. Keep the privacy rule: backend

@@ -120,6 +120,38 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
     if openrouter_base and not openrouter_base.lower().startswith("https://"):
         add("OPENROUTER_BASE_URL (must be an https:// URL in production)")
 
+    # Operator alert paging: optional, but a configured webhook must be
+    # an https URL with a host. The URL may carry a secret in its path,
+    # so problems name the setting only, never the value. Interval and
+    # cooldown overrides must be whole seconds in their sane ranges;
+    # the runtime clamps as a second line of defence.
+    operator_webhook = _value(source, "ORAONE_OPERATOR_ALERT_WEBHOOK_URL")
+    if operator_webhook:
+        if _is_placeholder(operator_webhook):
+            add(
+                "ORAONE_OPERATOR_ALERT_WEBHOOK_URL (placeholder value; "
+                "set a real webhook URL or leave unset)"
+            )
+        elif not operator_webhook.lower().startswith("https://"):
+            add(
+                "ORAONE_OPERATOR_ALERT_WEBHOOK_URL (must be an https:// "
+                "URL in production)"
+            )
+        elif len(operator_webhook) <= len("https://") or " " in operator_webhook:
+            add("ORAONE_OPERATOR_ALERT_WEBHOOK_URL (must be a valid https URL)")
+    for name, low, high in (
+        ("ORAONE_ALERT_EVALUATION_INTERVAL_SECONDS", 60, 3600),
+        ("ORAONE_OPERATOR_ALERT_COOLDOWN_SECONDS", 60, 86400),
+    ):
+        raw = _value(source, name)
+        if raw:
+            try:
+                seconds = int(raw)
+            except ValueError:
+                seconds = -1
+            if not low <= seconds <= high:
+                add(f"{name} (must be whole seconds between {low} and {high})")
+
     # Optional signing/inbound secrets: when set, they must not be the
     # public placeholder values from the templates or CI fixtures.
     for optional_secret in ("SECRET_KEY", "EMAIL_INBOUND_SECRET"):
