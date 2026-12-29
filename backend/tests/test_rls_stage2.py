@@ -44,6 +44,7 @@ LATER_GLOBAL_MIGRATIONS = (
     VERSIONS / "20261228_0090_backup_status_records.py",
     VERSIONS / "20261228_0091_request_hourly_buckets.py",
     VERSIONS / "20261228_0092_worker_heartbeats.py",
+    VERSIONS / "20261229_0094_operational_alerts.py",
 )
 
 ORG = uuid.UUID("11111111-1111-1111-1111-111111111111")

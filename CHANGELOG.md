@@ -5,6 +5,72 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Operator paging and scheduled alert evaluation (29 December 2026)
+
+- Operational alerts now page an operator. Evaluation of all three
+  conditions (error-rate breach, stale worker, unacknowledged
+  security events) runs every five minutes in the background worker
+  and API processes — one advisory-lock runner per pass, so a dead
+  worker is still evaluated by an API process — and transitions POST
+  a small JSON payload (alert kind, severity, counts, timestamps) to
+  the generic HTTPS webhook in `ORAONE_OPERATOR_ALERT_WEBHOOK_URL`:
+  firing, severity escalation, a still-firing reminder after the
+  one-hour cooldown, and resolution after a firing page. Delivery
+  outcome is recorded on the alert row (migration
+  `0096_operational_alert_paging`) and readable from the Super Admin
+  alerts API. With no webhook URL configured, alerts are recorded
+  only and the outcome reads `not_configured` — nobody is paged
+  until the operator sets the URL. Interval and cooldown are
+  configurable (`ORAONE_ALERT_EVALUATION_INTERVAL_SECONDS`,
+  `ORAONE_OPERATOR_ALERT_COOLDOWN_SECONDS`).
+
+### Inbound call settling (29 December 2026)
+
+- An ended inbound call now settles its admission reservation to the
+  actual duration reported by the call-end status callback
+  (`/api/voice/status`, migration `0095_inbound_call_settling`): the
+  minute and spend caps count the actual billed minutes, so a short call
+  frees the unused headroom and a call that ran past its reservation
+  counts the overage in full. Settling is idempotent for retried
+  callbacks, a conflicting repeat is refused without overwriting, and any
+  invalid or missing report leaves the full reservation counting. Cost is
+  stored as reported by the provider when available, otherwise priced at
+  the configured estimated per-minute rate and marked as estimated; with
+  no rate configured only duration and minutes settle. The business
+  number's status callback must point at `/api/voice/status` for settling
+  to receive call-end reports.
+
+### Stale-signal alerts: worker staleness and unacknowledged security events (29 December 2026)
+
+- Two more conditions now record alerts in `operational_alerts`
+  alongside the error-rate breach. A stale background worker
+  (heartbeat rows exist but none within the 90-second threshold)
+  fires the `worker_stale` alert; a recent heartbeat resolves it,
+  and a worker that has never reported fires and resolves nothing.
+  High/critical security events left open and unacknowledged for
+  over 24 hours fire the `security_unacknowledged` alert (critical
+  severity when an aged critical event is present; acknowledged,
+  resolved and lower-severity events never count), resolving once
+  none remain aged. Platform admins can run both evaluations, or
+  every alert evaluation in one pass, from the Super Admin API
+  (audit-logged). Operator paging and scheduled evaluation for
+  these alerts are covered by the entry above.
+
+### Operational alerts and error-rate breach evaluation (29 December 2026)
+
+- The platform now records operational alerts in `operational_alerts`
+  (migration `0094_operational_alerts`, service-only RLS): one row per
+  condition, firing while it holds, resolved when it clears, reopened
+  on recurrence. The first condition is the server error rate: an
+  evaluation over the trailing two hourly request buckets (current
+  partial hour plus previous complete hour) against the 0.5% target,
+  with a 100-request minimum-volume floor, fires or resolves the
+  `error_rate_breach` alert; a quiet or unreadable window never
+  resolves a firing alert. Platform admins can list alerts and run
+  the evaluation from the Super Admin API (audit-logged). Operator
+  paging and scheduled evaluation are covered by the entry above;
+  the buckets store no latency, so there is no latency alerting.
+
 ### Persisted hourly request buckets (28 December 2026)
 
 - The Super Admin error rate is now platform-wide and survives

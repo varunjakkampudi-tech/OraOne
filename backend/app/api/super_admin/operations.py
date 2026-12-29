@@ -276,6 +276,177 @@ async def post_backup_status_admin(
     return response
 
 
+@router.get("/alerts")
+async def get_alerts(
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(firing|resolved)$",
+        description="Narrow the list to one alert state.",
+    ),
+    limit: int = Query(50, ge=1, le=200),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Recorded operational alerts, most recently evaluated first.
+
+    A firing row means the condition was measured and recorded; the
+    ``last_page_*`` fields say what operator paging actually did
+    (sent, failed, pending, or not configured). Audit-logged.
+    """
+    from app.services.operational_alerts import alert_dict, list_alerts
+
+    _audit(admin, "read", "platform_operational_alerts")
+    rows = await list_alerts(db, status=status_filter, limit=limit)
+    return {
+        "alerts": [alert_dict(row) for row in rows],
+        "status_filter": status_filter,
+    }
+
+
+@router.post("/alerts/evaluate-error-rate")
+async def post_evaluate_error_rate(
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run one error-rate breach evaluation now (audit-logged).
+
+    Measures the persisted hourly buckets over the trailing two
+    buckets against the 0.5% target with a minimum-volume floor:
+    fires or updates the ``error_rate_breach`` alert above target,
+    resolves it at or below target on sufficient volume, and leaves
+    it untouched on insufficient or unreadable data. Transitions
+    page the operator webhook when one is configured.
+    """
+    from app.database.models.operations import OperationalAlertKind
+    from app.services.operational_alerts import evaluate_error_rate_breach
+    from app.services.operator_paging import (
+        page_alert_transitions,
+        snapshot_alerts,
+    )
+
+    keys = (OperationalAlertKind.ERROR_RATE_BREACH,)
+    before = await snapshot_alerts(db, alert_keys=keys)
+    result = await evaluate_error_rate_breach(db)
+    await db.commit()
+    outcomes = await page_alert_transitions(db, before=before, alert_keys=keys)
+    payload = {
+        **result.to_dict(),
+        "paging": [outcome.to_dict() for outcome in outcomes],
+    }
+    _audit(
+        admin,
+        "create" if payload["decision"] == "firing" else "update",
+        "platform_operational_alert",
+        resource_id="error_rate_breach",
+        request=request,
+        after={
+            "decision": payload["decision"],
+            "error_rate_pct": payload["error_rate_pct"],
+            "total_requests": payload["total_requests"],
+            "server_errors": payload["server_errors"],
+        },
+    )
+    return payload
+
+
+@router.post("/alerts/evaluate-stale-signals")
+async def post_evaluate_stale_signals(
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run one stale-signal evaluation now (audit-logged).
+
+    Fires or updates the ``worker_stale`` alert when heartbeat rows
+    exist but none is recent (never-seen or unreadable heartbeats
+    leave it untouched), and the ``security_unacknowledged`` alert
+    when high/critical security events have sat open beyond the
+    ageing threshold; each resolves when its condition clears.
+    Transitions page the operator webhook when one is configured.
+    """
+    from app.database.models.operations import OperationalAlertKind
+    from app.services.operator_paging import (
+        page_alert_transitions,
+        snapshot_alerts,
+    )
+    from app.services.stale_signal_alerts import evaluate_stale_signals
+
+    keys = (
+        OperationalAlertKind.WORKER_STALE,
+        OperationalAlertKind.SECURITY_UNACKNOWLEDGED,
+    )
+    before = await snapshot_alerts(db, alert_keys=keys)
+    result = await evaluate_stale_signals(db)
+    await db.commit()
+    outcomes = await page_alert_transitions(db, before=before, alert_keys=keys)
+    payload = {
+        **result.to_dict(),
+        "paging": [outcome.to_dict() for outcome in outcomes],
+    }
+    firing = any(
+        payload[key]["decision"] == "firing"
+        for key in ("worker_stale", "security_unacknowledged")
+    )
+    _audit(
+        admin,
+        "create" if firing else "update",
+        "platform_operational_alert",
+        resource_id="stale_signals",
+        request=request,
+        after={
+            "worker_stale_decision": payload["worker_stale"]["decision"],
+            "security_unacknowledged_decision": payload["security_unacknowledged"][
+                "decision"
+            ],
+            "security_aged_count": payload["security_unacknowledged"]["aged_count"],
+        },
+    )
+    return payload
+
+
+@router.post("/alerts/evaluate-all")
+async def post_evaluate_all_alerts(
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run every alert evaluation in one pass (audit-logged).
+
+    The error-rate breach and both stale-signal conditions, each
+    deciding independently under its own fail-closed rules, then
+    operator paging for any transition. The periodic scheduler runs
+    this same pass; calling it here evaluates and pages immediately.
+    """
+    from app.services.alert_evaluation import evaluate_all_alerts
+
+    payload = await evaluate_all_alerts(db)
+    firing = any(
+        payload[key]["decision"] == "firing"
+        for key in (
+            "error_rate_breach",
+            "worker_stale",
+            "security_unacknowledged",
+        )
+    )
+    _audit(
+        admin,
+        "create" if firing else "update",
+        "platform_operational_alert",
+        resource_id="all",
+        request=request,
+        after={
+            "error_rate_breach_decision": payload["error_rate_breach"]["decision"],
+            "worker_stale_decision": payload["worker_stale"]["decision"],
+            "security_unacknowledged_decision": payload["security_unacknowledged"][
+                "decision"
+            ],
+        },
+    )
+    return payload
+
+
 # Host scripts have no user session: they authenticate with the shared
 # recording token instead of a platform-admin login. Fail-closed when
 # the token is not configured (see require_backup_recording_token).

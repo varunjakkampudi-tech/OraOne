@@ -74,6 +74,18 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/console-health", "get_console_health"),
     ({"GET"}, "/api/super-admin/backup-status", "get_backup_status"),
     ({"POST"}, "/api/super-admin/backup-status", "post_backup_status_admin"),
+    ({"GET"}, "/api/super-admin/alerts", "get_alerts"),
+    (
+        {"POST"},
+        "/api/super-admin/alerts/evaluate-error-rate",
+        "post_evaluate_error_rate",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/alerts/evaluate-stale-signals",
+        "post_evaluate_stale_signals",
+    ),
+    ({"POST"}, "/api/super-admin/alerts/evaluate-all", "post_evaluate_all_alerts"),
     ({"GET"}, "/api/super-admin/feature-flags", "get_feature_flags"),
     ({"PATCH"}, "/api/super-admin/feature-flags/{key}", "patch_feature_flag"),
     ({"GET"}, "/api/super-admin/products", "get_products"),

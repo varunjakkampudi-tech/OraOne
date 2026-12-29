@@ -31,6 +31,10 @@ from app.services.worker_heartbeat import (
     HEARTBEAT_INTERVAL_SECONDS,
     record_heartbeat,
 )
+from app.services.alert_evaluation import (
+    start_alert_evaluation,
+    stop_alert_evaluation,
+)
 from app.services.workflow_scheduler import start_scheduler, stop_scheduler
 from app.database.rls import service_session
 
@@ -245,12 +249,16 @@ async def main() -> None:
     stop_event = asyncio.Event()
     scheduler_task = start_scheduler()
     outbox_task = start_outbox_worker()
-    if scheduler_task is None or outbox_task is None:
+    # Periodic alert evaluation + operator paging. The same loop runs
+    # in API processes under an advisory lock (one runner per pass),
+    # so a dead worker is still evaluated by an API process.
+    alert_task = start_alert_evaluation()
+    if scheduler_task is None or outbox_task is None or alert_task is None:
         # In this process there is always a running loop, so a missing task
         # means a core loop never started. Fail the process (the restart
-        # policy retries) instead of running without workflows/webhooks.
+        # policy retries) instead of running without workflows/webhooks/alerts.
         logging.getLogger("app.worker").error(
-            "workflow scheduler or webhook outbox did not start; stopping for restart"
+            "a core worker loop did not start; stopping for restart"
         )
         stop_event.set()
     prune_task = asyncio.create_task(
@@ -283,6 +291,8 @@ async def main() -> None:
             watched.append(("workflow-scheduler", scheduler_task))
         if outbox_task is not None:
             watched.append(("webhook-outbox", outbox_task))
+        if alert_task is not None:
+            watched.append(("alert-evaluation", alert_task))
         await _stop_if_a_loop_dies(stop_event, watched)
     finally:
         stop_event.set()
@@ -300,6 +310,7 @@ async def main() -> None:
         for result in results:
             if isinstance(result, Exception):
                 logging.getLogger("app.worker").error("worker loop failed: %r", result)
+        await stop_alert_evaluation()
         await stop_scheduler()
         await stop_outbox_worker()
         await dispose_engine()
