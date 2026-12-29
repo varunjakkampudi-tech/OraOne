@@ -103,7 +103,11 @@ from app.database.models.webhook import (
     OutboxStatus,
 )
 from app.database.models.api_log import ApiRequestLog
-from app.database.models.contact import ContactSubmission, NewsletterSubscriber
+from app.database.models.contact import (
+    ContactSubmission,
+    NewsletterSubscriber,
+    SupportTicketStatus,
+)
 from app.database.models.analytics import (
     AnalyticsEvent,
     DailyMetric,
@@ -281,6 +285,7 @@ __all__ = [
     "OutboxStatus",
     "ApiRequestLog",
     "ContactSubmission",
+    "SupportTicketStatus",
     "NewsletterSubscriber",
     "AnalyticsEvent",
     "DailyMetric",

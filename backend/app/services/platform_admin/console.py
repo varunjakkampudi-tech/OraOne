@@ -485,8 +485,17 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
                 .where(ContactSubmission.created_at >= d7)
                 .group_by(ContactSubmission.type),
             ),
-            "note": "Contact/support submissions have no ticket status or "
-            "assignment yet; the Support Queue page lists them for triage.",
+            "tickets_by_status": await _group_counts(
+                session,
+                select(
+                    ContactSubmission.ticket_status,
+                    func.count(ContactSubmission.id),
+                ).group_by(ContactSubmission.ticket_status),
+            ),
+            "note": "Support submissions carry a ticket status "
+            "(new/in_progress/resolved) and platform-admin assignment; "
+            "replying still happens from the team mailbox — no "
+            "in-console reply or SLA tracking yet.",
         },
         "billing": {
             "invoices_by_status": await _group_counts(

@@ -7,17 +7,44 @@ see app/api/contact/routes.py.
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 
+class SupportTicketStatus:
+    """Operator workflow state for a support submission (ticket).
+
+    A submission arrives ``new``; a platform administrator starts work
+    (``in_progress``, auto-assigned to that administrator when nobody is
+    assigned yet), resolves it (``resolved``, with an optional note), or
+    reopens a resolved ticket back to ``in_progress``. Assignment is to
+    a platform administrator only. Replying still happens from the team
+    mailbox — there is no in-console reply or SLA tracking yet.
+    """
+
+    NEW = "new"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    ALL = (NEW, IN_PROGRESS, RESOLVED)
+
+
 class ContactSubmission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "contact_submissions"
+    __table_args__ = (
+        CheckConstraint(
+            "ticket_status IN ('new', 'in_progress', 'resolved')",
+            name="ck_contact_submissions_ticket_status",
+        ),
+        Index("ix_contact_submissions_ticket_status", "ticket_status"),
+        Index("ix_contact_submissions_assigned_to", "assigned_to_user_id"),
+    )
 
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -26,6 +53,27 @@ class ContactSubmission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     type: Mapped[str] = mapped_column(
         String(20), nullable=False, default="contact", server_default="contact"
     )
+    # Support-ticket workflow (migration 0098). Existing rows start
+    # ``new`` because they were never triaged.
+    ticket_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=SupportTicketStatus.NEW,
+        server_default=SupportTicketStatus.NEW,
+    )
+    assigned_to_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+    )
+    assigned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    status_changed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
+    status_changed_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+    )
+    resolution_note: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class NewsletterSubscriber(UUIDPrimaryKeyMixin, TimestampMixin, Base):

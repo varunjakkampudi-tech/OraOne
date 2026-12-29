@@ -60,6 +60,14 @@ from app.services.platform_admin.overview import (
 )
 from app.services.platform_admin.records import audit_logs, conversations
 from app.services.platform_admin.resources import list_resource
+from app.services.platform_admin.support import (
+    SupportTicketAssigneeError,
+    SupportTicketNotFound,
+    SupportTicketTransitionError,
+    assign_support_ticket,
+    support_ticket_dict,
+    transition_support_ticket,
+)
 from app.services.platform_admin.secrets import (
     _SECRET_CATALOG,
     _mask,
@@ -81,8 +89,12 @@ __all__ = [
     "_platform_health",
     "SecurityEventNotFound",
     "SecurityEventTransitionError",
+    "SupportTicketAssigneeError",
+    "SupportTicketNotFound",
+    "SupportTicketTransitionError",
     "acknowledge_security_event",
     "activity",
+    "assign_support_ticket",
     "audit_logs",
     "backup_record_summary",
     "billing",
@@ -104,5 +116,7 @@ __all__ = [
     "security",
     "security_event_dict",
     "set_feature_flag",
+    "support_ticket_dict",
+    "transition_support_ticket",
     "usage",
 ]

@@ -5,6 +5,23 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Support ticket status and assignment (29 December 2026)
+
+- Contact, demo and sales submissions now carry a ticket workflow
+  (migration `0098_support_ticket_workflow`): status
+  `new` → `in_progress` → `resolved` with reopen back to in progress,
+  assignment to a platform administrator (starting work auto-assigns
+  the acting administrator when nobody is assigned), who last moved
+  the status and when, and an optional resolution note. The Super
+  Admin API gains audit-logged start/resolve/reopen/assign endpoints
+  (invalid moves answer 409, repeats are idempotent, assigning a
+  non-administrator, suspended or deleted account is refused), the
+  support list filters by status/assignee and reports counts by
+  status, and console-health reports ticket counts by status.
+  Replying still happens from the team mailbox — there is no
+  in-console reply or SLA tracking yet, and the console Support page
+  does not offer the workflow controls yet.
+
 ### Latency alerting from recorded response durations (29 December 2026)
 
 - Hourly request buckets now also aggregate measured response

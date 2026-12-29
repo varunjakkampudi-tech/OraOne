@@ -40,6 +40,12 @@ def _submission(**overrides):
         "message": "Please show me a demo.",
         "type": "demo",
         "created_at": datetime(2026, 12, 18, tzinfo=timezone.utc),
+        "ticket_status": "new",
+        "assigned_to_user_id": None,
+        "assigned_at": None,
+        "status_changed_at": None,
+        "status_changed_by_user_id": None,
+        "resolution_note": None,
     }
     fields.update(overrides)
     return SimpleNamespace(**fields)
@@ -58,8 +64,10 @@ class _FakeSession:
         self.executed = []
 
     async def execute(self, stmt):
+        # The by-status count query; one "new" row per listed submission.
         self.executed.append(stmt)
-        return SimpleNamespace()
+        rows = [("new", self._total)] if self._total else []
+        return SimpleNamespace(all=lambda: rows)
 
     async def scalar(self, _stmt):
         self.scalar_calls += 1
@@ -144,7 +152,18 @@ def test_contact_submissions_lists_for_platform_admins(make_client, role):
             "message": "Please show me a demo.",
             "type": "demo",
             "created_at": "2026-12-18T00:00:00+00:00",
+            "ticket_status": "new",
+            "assigned_to_user_id": None,
+            "assigned_at": None,
+            "status_changed_at": None,
+            "status_changed_by_user_id": None,
+            "resolution_note": None,
         }
+    ]
+    assert body["by_status"] == [
+        {"status": "new", "count": 1},
+        {"status": "in_progress", "count": 0},
+        {"status": "resolved", "count": 0},
     ]
 
 
