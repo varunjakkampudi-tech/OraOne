@@ -129,8 +129,9 @@ const SUPPORT_TYPES = [
 
 /**
  * Support inbox: the public contact/demo/sales submissions stored by
- * POST /api/contact, newest first. Read-only — replying happens from the
- * team's mailbox (the mailto link), and no ticket state is invented here.
+ * POST /api/contact, newest first. Ticket status and assignment are
+ * tracked on the server; this page does not offer those controls yet,
+ * and replying happens from the team's mailbox (the mailto link).
  */
 export function AdminLiveSupport() {
   const [copiedId, setCopiedId] = useState("");
@@ -154,7 +155,7 @@ export function AdminLiveSupport() {
   return (
     <Panel
       title="Support inbox"
-      summary="Contact, demo and sales requests sent from the public site, newest first. This list is read-only: reply from the team mailbox, and nothing here marks a request as handled."
+      summary="Contact, demo and sales requests sent from the public site, newest first. Ticket status and assignment are tracked on the server, but the controls are not on this page yet: reply from the team mailbox."
       state={state}
     >
       {(d) => (

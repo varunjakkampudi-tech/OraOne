@@ -54,6 +54,26 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/customers/{org_id}", "get_customer_detail"),
     ({"GET"}, "/api/super-admin/users", "get_users"),
     ({"GET"}, "/api/super-admin/contact-submissions", "get_contact_submissions"),
+    (
+        {"POST"},
+        "/api/super-admin/contact-submissions/{ticket_id}/start",
+        "post_support_ticket_start",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/contact-submissions/{ticket_id}/resolve",
+        "post_support_ticket_resolve",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/contact-submissions/{ticket_id}/reopen",
+        "post_support_ticket_reopen",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/contact-submissions/{ticket_id}/assign",
+        "post_support_ticket_assign",
+    ),
     ({"GET"}, "/api/super-admin/conversations", "get_conversations"),
     ({"GET"}, "/api/super-admin/audit-logs", "get_audit_logs"),
     ({"GET"}, "/api/super-admin/billing", "get_billing"),
