@@ -1,6 +1,12 @@
+import { useCallback, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { getAdminConsoleHealth } from "@/lib/api/admin";
-import { Panel, Table } from "./admin-live-shared";
+import {
+  evaluateAdminAlerts,
+  getAdminAlerts,
+  getAdminConsoleHealth,
+  type AdminOperationalAlert,
+} from "@/lib/api/admin";
+import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
 import { num, useLoad, when } from "./admin-live-helpers";
 
 // Console-health panels (monitoring, AI usage, automation, backups) all
@@ -321,5 +327,88 @@ export function AdminLiveLegal() {
         Account data export and deletion controls live in each customer&apos;s account settings.
       </p>
     </section>
+  );
+}
+
+function pagingText(a: AdminOperationalAlert): string {
+  switch (a.last_page_status) {
+    case "sent":
+      return `Paged ${when(a.last_paged_at)}${a.last_page_event ? ` (${a.last_page_event.replaceAll("_", " ")})` : ""} · ${num(a.page_count)} page${a.page_count === 1 ? "" : "s"} total`;
+    case "failed":
+      return `Last page failed${a.last_page_http_status ? ` (HTTP ${a.last_page_http_status})` : ""}${a.last_page_error ? `: ${a.last_page_error}` : ""}`;
+    case "pending":
+      return "Page delivery in progress";
+    case "not_configured":
+      return "Recorded only — no operator webhook is configured on the server, so nobody was paged";
+    default:
+      return "No page attempted yet";
+  }
+}
+
+export function AdminLiveAlerts() {
+  const [reloads, setReloads] = useState(0);
+  // Loader identity is the request key: a new callback after evaluation
+  // reloads the list from the server instead of showing stale rows.
+  const load = useCallback(() => {
+    void reloads; // identity change is the reload signal (see useLoad)
+    return getAdminAlerts();
+  }, [reloads]);
+  const state = useLoad(load);
+  return (
+    <Panel
+      title="Operational alerts"
+      summary="Recorded alert conditions (error-rate breach, stale worker, unacknowledged security events), evaluated every five minutes. Paging outcome is shown exactly as recorded; with no operator webhook configured on the server, alerts are recorded here only and nobody is paged."
+      state={state}
+    >
+      {(d) => {
+        const firing = d.alerts.filter((a) => a.status === "firing");
+        return (
+          <>
+            <MetricCards
+              items={[
+                {
+                  title: "Firing now",
+                  value: num(firing.length),
+                  text:
+                    firing.length === 0
+                      ? "No alert condition is firing"
+                      : firing.map((a) => a.kind.replaceAll("_", " ")).join(", "),
+                },
+                {
+                  title: "Recorded alerts",
+                  value: num(d.alerts.length),
+                  text: "One row per condition, reopened on recurrence",
+                },
+              ]}
+            />
+            <Table
+              columns={["Alert", "Severity", "Status", "Occurrences", "Last evaluated", "Paging"]}
+              emptyText="No operational alert has been recorded yet. Evaluation runs every five minutes; a condition records a row here the first time it fires."
+              rows={d.alerts.map((a) => ({
+                id: a.id ?? a.alert_key,
+                cells: [
+                  `${a.kind.replaceAll("_", " ")} — ${a.summary}`,
+                  a.severity,
+                  a.status,
+                  num(a.occurrence_count),
+                  when(a.last_evaluated_at),
+                  pagingText(a),
+                ],
+              }))}
+            />
+            <ConfirmWrite
+              triggerLabel="Evaluate now"
+              title="Evaluate all alert conditions now?"
+              description="Runs the error-rate, stale-worker and unacknowledged-security evaluations immediately, including operator paging for any transition. The scheduled five-minute evaluation keeps running either way."
+              confirmLabel="Evaluate now"
+              onConfirm={async () => {
+                await evaluateAdminAlerts();
+                setReloads((n) => n + 1);
+              }}
+            />
+          </>
+        );
+      }}
+    </Panel>
   );
 }

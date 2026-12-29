@@ -1,8 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getAdminConsoleHealth, type AdminConsoleHealth } from "@/lib/api/admin";
 import {
+  getAdminAlerts,
+  getAdminConsoleHealth,
+  type AdminConsoleHealth,
+  type AdminOperationalAlert,
+} from "@/lib/api/admin";
+import {
+  AdminLiveAlerts,
   AdminLiveAiUsage,
   AdminLiveAutomation,
   AdminLiveBackups,
@@ -18,7 +24,11 @@ vi.mock("@tanstack/react-router", async () => {
   };
 });
 
-vi.mock("@/lib/api/admin", () => ({ getAdminConsoleHealth: vi.fn() }));
+vi.mock("@/lib/api/admin", () => ({
+  getAdminConsoleHealth: vi.fn(),
+  getAdminAlerts: vi.fn(),
+  evaluateAdminAlerts: vi.fn(),
+}));
 
 const emptyWindow = {
   messages: 0,
@@ -203,5 +213,45 @@ describe("console-health panels show honest empty states", () => {
       "href",
       "/terms",
     );
+  });
+});
+
+describe("operational alerts panel", () => {
+  const firing: AdminOperationalAlert = {
+    id: "a1",
+    alert_key: "worker_stale",
+    kind: "worker_stale",
+    severity: "high",
+    status: "firing",
+    summary: "Background worker heartbeat is stale",
+    details: null,
+    first_fired_at: "2026-12-29T05:00:00Z",
+    last_evaluated_at: "2026-12-29T05:05:00Z",
+    resolved_at: null,
+    occurrence_count: 2,
+    last_paged_at: null,
+    last_page_status: "not_configured",
+    last_page_event: null,
+    last_paged_severity: null,
+    last_page_http_status: null,
+    last_page_error: null,
+    page_count: 0,
+  };
+
+  it("shows firing state and that nobody was paged without a webhook", async () => {
+    vi.mocked(getAdminAlerts).mockResolvedValue({ alerts: [firing], status_filter: null });
+    render(<AdminLiveAlerts />);
+    expect(await screen.findByText(/worker stale — Background worker/)).toBeInTheDocument();
+    expect(screen.getByText(/nobody was paged/)).toBeInTheDocument();
+    expect(screen.getByText("Firing now")).toBeInTheDocument();
+  });
+
+  it("shows an honest empty state before any alert is recorded", async () => {
+    vi.mocked(getAdminAlerts).mockResolvedValue({ alerts: [], status_filter: null });
+    render(<AdminLiveAlerts />);
+    expect(
+      await screen.findByText(/No operational alert has been recorded yet/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No alert condition is firing")).toBeInTheDocument();
   });
 });

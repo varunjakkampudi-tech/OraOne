@@ -15,6 +15,7 @@ import {
   type AdminSecurityEventStatus,
 } from "@/lib/api/admin";
 import { listAdminErrors } from "@/lib/api/admin-logs";
+import { AdminLiveAlerts } from "./admin-live-console";
 import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
 import { num, useLoad, when } from "./admin-live-helpers";
 
@@ -502,33 +503,36 @@ export function AdminLiveInfrastructure() {
 export function AdminLiveErrors() {
   const state = useLoad(useCallback(() => listAdminErrors("limit=50&offset=0"), []));
   return (
-    <Panel
-      title="Error logs"
-      summary="Recent server errors from the redacted log service. Full detail and downloads are on the Logs page."
-      state={state}
-    >
-      {(d) => (
-        <>
-          <Table
-            columns={["Error", "Route", "Status", "Duration", "Time"]}
-            emptyText="No server errors were recorded in the default range."
-            rows={d.items.map((e) => ({
-              id: e.id,
-              cells: [
-                e.exception_type ?? e.message ?? "Server error",
-                `${e.method} ${e.route}`,
-                num(e.status_code),
-                `${num(e.duration_ms)} ms`,
-                when(e.occurred_at),
-              ],
-            }))}
-          />
-          <p>
-            <Link to="/admin/logs">Open the log viewer</Link>
-          </p>
-        </>
-      )}
-    </Panel>
+    <>
+      <Panel
+        title="Error logs"
+        summary="Recent server errors from the redacted log service. Full detail and downloads are on the Logs page."
+        state={state}
+      >
+        {(d) => (
+          <>
+            <Table
+              columns={["Error", "Route", "Status", "Duration", "Time"]}
+              emptyText="No server errors were recorded in the default range."
+              rows={d.items.map((e) => ({
+                id: e.id,
+                cells: [
+                  e.exception_type ?? e.message ?? "Server error",
+                  `${e.method} ${e.route}`,
+                  num(e.status_code),
+                  `${num(e.duration_ms)} ms`,
+                  when(e.occurred_at),
+                ],
+              }))}
+            />
+            <p>
+              <Link to="/admin/logs">Open the log viewer</Link>
+            </p>
+          </>
+        )}
+      </Panel>
+      <AdminLiveAlerts />
+    </>
   );
 }
 
@@ -542,6 +546,7 @@ export {
 } from "./admin-live-registry";
 export { AdminLiveSupport, AdminLiveUsers } from "./admin-live-directory";
 export {
+  AdminLiveAlerts,
   AdminLiveAiUsage,
   AdminLiveAutomation,
   AdminLiveBackups,

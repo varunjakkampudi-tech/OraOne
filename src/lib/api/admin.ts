@@ -543,3 +543,48 @@ export type AdminConsoleHealth = {
 export function getAdminConsoleHealth() {
   return apiRequest<AdminConsoleHealth>("/super-admin/console-health");
 }
+
+/**
+ * One recorded operational alert from GET /super-admin/alerts. The
+ * last_page_* fields say what operator paging actually did: "sent",
+ * "failed", "pending", or "not_configured" when no webhook URL is set
+ * on the server (recorded only, nobody paged).
+ */
+export type AdminOperationalAlert = {
+  id: string | null;
+  alert_key: string;
+  kind: string;
+  severity: string;
+  status: string; // firing | resolved
+  summary: string;
+  details: Record<string, unknown> | null;
+  first_fired_at: string | null;
+  last_evaluated_at: string | null;
+  resolved_at: string | null;
+  occurrence_count: number;
+  last_paged_at: string | null;
+  last_page_status: string | null;
+  last_page_event: string | null;
+  last_paged_severity: string | null;
+  last_page_http_status: number | null;
+  last_page_error: string | null;
+  page_count: number;
+};
+
+export function getAdminAlerts() {
+  return apiRequest<{ alerts: AdminOperationalAlert[]; status_filter: string | null }>(
+    "/super-admin/alerts",
+  );
+}
+
+/**
+ * Run every alert evaluation now (error-rate breach, stale worker,
+ * unacknowledged security events) including operator paging for any
+ * transition. Audit-logged on the server.
+ */
+export function evaluateAdminAlerts() {
+  return apiRequest<Record<string, { decision: string }>>("/super-admin/alerts/evaluate-all", {
+    method: "POST",
+    body: {},
+  });
+}
