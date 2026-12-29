@@ -5,6 +5,17 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Operational alerts panel in the admin console (29 December 2026)
+
+- The Errors page in the platform admin console now lists recorded
+  operational alerts (error-rate breach, stale worker, unacknowledged
+  security events) with severity, status, occurrence count, last
+  evaluation and the exact operator-paging outcome — including an honest
+  "recorded only, nobody was paged" state while no operator webhook is
+  configured. "Evaluate now" runs every alert evaluation immediately
+  (confirmation dialog, audit-logged) and reloads the list from the
+  server.
+
 ### Operator paging and scheduled alert evaluation (29 December 2026)
 
 - Operational alerts now page an operator. Evaluation of all three
@@ -84,6 +95,7 @@ All notable changes to OraOne are recorded here. The format follows
   fail-open and never affects responses. Breach alerting is not built
   yet — there is no operator alert webhook — and stays on the console
   checklist.
+
 ### Worker heartbeat (28 December 2026)
 
 - The background worker process now records a heartbeat every
@@ -96,6 +108,7 @@ All notable changes to OraOne are recorded here. The format follows
   longer reported as unknown forever, and never as operational
   without proof. Heartbeat writes are fail-open: a database problem
   can never stop scheduled workflows or webhook delivery.
+
 ### Security event triage (28 December 2026)
 
 - Security events in the Super Admin console now have an operator
@@ -130,6 +143,7 @@ All notable changes to OraOne are recorded here. The format follows
   provider call id, and refuses the call when either cap is reached or
   metering cannot be recorded. Speech turns for unmetered calls, or past
   the maximum call length, end the call.
+
 ### Complete AI reply cost recording (28 December 2026)
 
 - Every assistant reply now stores its cost: workspace chat (including
@@ -140,7 +154,6 @@ All notable changes to OraOne are recorded here. The format follows
   model reported no token split instead of showing an invented figure.
 - The admin AI Models page measures cost coverage against AI replies
   only, so customer and team-written messages no longer understate it.
-
 
 ### Super Admin console health (28 December 2026)
 
