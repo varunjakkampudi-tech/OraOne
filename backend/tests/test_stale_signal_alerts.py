@@ -531,13 +531,14 @@ async def test_evaluate_all_route_runs_every_condition_and_audits(monkeypatch):
     session = _FakeSession(
         heartbeats=[fresh],
         events=[],
-        totals_row=(1000, 20, 2, latest),
+        totals_row=(1000, 20, 2, latest, 0, 0, 0),
     )
     audit_service._PENDING.clear()
     payload = await post_evaluate_all_alerts(
         _request(), admin=_admin_context(), db=session
     )
     assert payload["error_rate_breach"]["decision"] == "firing"
+    assert payload["latency_breach"]["decision"] == "insufficient_data"
     assert payload["worker_stale"]["decision"] == "resolved"
     assert payload["security_unacknowledged"]["decision"] == "resolved"
     # Evaluation commit plus the firing alert's paging record.

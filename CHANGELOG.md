@@ -5,6 +5,27 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Latency alerting from recorded response durations (29 December 2026)
+
+- Hourly request buckets now also aggregate measured response
+  durations (migration `0097_request_bucket_latency`): sample count,
+  summed milliseconds and the slowest single response per UTC hour,
+  flushed by every worker in the same atomic bucket upsert as the
+  request/error counts. A new `latency_breach` operational alert
+  fires (severity medium) when the average recorded duration over
+  the trailing two hourly buckets exceeds the threshold — default
+  1000ms across at least 100 measured responses, configurable with
+  `ORAONE_LATENCY_ALERT_THRESHOLD_MS` (`0` disables latency
+  alerting) — and resolves at or below it on sufficient samples.
+  Buckets recorded before duration capture hold zero samples and
+  decide `insufficient_data`, never a fabricated average; a quiet or
+  unreadable window never resolves a firing alert. The condition
+  runs in the scheduled five-minute evaluation and the console
+  "Evaluate now" pass, pages through the same operator webhook with
+  its measurements allowlisted into the payload, and is runnable on
+  its own from the Super Admin API (audit-logged). With no operator
+  webhook configured it is recorded only, like the other alerts.
+
 ### Operational alerts panel in the admin console (29 December 2026)
 
 - The Errors page in the platform admin console now lists recorded

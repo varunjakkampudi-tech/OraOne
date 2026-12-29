@@ -294,14 +294,20 @@ class BackupStatusRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class RequestHourlyBucket(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Total and server-error (5xx) HTTP requests in one UTC hour.
+    """HTTP request counts and response durations in one UTC hour.
 
     Every worker accumulates counts in-process and flushes them here
     in batches with an atomic upsert on ``bucket_start``
     (``app.services.request_buckets``), so the Super Admin error rate
-    is platform-wide and survives restarts. Counts only — no path,
-    actor or tenant data. Platform/global data: service-context-only
-    under RLS (migration ``0091_request_hourly_buckets``).
+    is platform-wide and survives restarts. The latency columns
+    (migration ``0097_request_bucket_latency``) aggregate the
+    middleware-measured duration of each response: how many responses
+    carried a duration sample, their summed milliseconds, and the
+    slowest single response. Rows written before that migration hold
+    zero samples — honestly "no latency recorded", never a fabricated
+    average. Aggregates only — no path, actor or tenant data.
+    Platform/global data: service-context-only under RLS (migration
+    ``0091_request_hourly_buckets``).
     """
 
     __tablename__ = "request_hourly_buckets"
@@ -316,6 +322,14 @@ class RequestHourlyBucket(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "server_errors >= 0 AND server_errors <= total_requests",
             name="ck_request_hourly_buckets_server_errors",
         ),
+        CheckConstraint(
+            "latency_sample_count >= 0 AND latency_sample_count <= total_requests",
+            name="ck_request_hourly_buckets_latency_samples",
+        ),
+        CheckConstraint(
+            "latency_total_ms >= 0 AND latency_max_ms >= 0",
+            name="ck_request_hourly_buckets_latency_ms",
+        ),
     )
 
     # Start of the UTC hour the counts belong to; the upsert key.
@@ -326,6 +340,17 @@ class RequestHourlyBucket(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         BigInteger, nullable=False, default=0, server_default="0"
     )
     server_errors: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    # Responses in this bucket that carried a measured duration, the
+    # sum of those durations, and the slowest one (milliseconds).
+    latency_sample_count: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    latency_total_ms: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    latency_max_ms: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"
     )
 
@@ -374,9 +399,15 @@ class OperationalAlertKind:
     """Alert conditions the platform evaluates and records."""
 
     ERROR_RATE_BREACH = "error_rate_breach"
+    LATENCY_BREACH = "latency_breach"
     WORKER_STALE = "worker_stale"
     SECURITY_UNACKNOWLEDGED = "security_unacknowledged"
-    ALL = (ERROR_RATE_BREACH, WORKER_STALE, SECURITY_UNACKNOWLEDGED)
+    ALL = (
+        ERROR_RATE_BREACH,
+        LATENCY_BREACH,
+        WORKER_STALE,
+        SECURITY_UNACKNOWLEDGED,
+    )
 
 
 class OperationalAlertStatus:

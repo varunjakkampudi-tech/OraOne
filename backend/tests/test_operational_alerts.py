@@ -42,7 +42,8 @@ class _FakeSession:
     """In-memory session: alerts by key plus a bucket-totals row.
 
     ``totals_row`` is the aggregate row ``persisted_totals`` reads
-    (total, errors, bucket_count, latest_bucket_start); ``fail_totals``
+    (total, errors, bucket_count, latest_bucket_start, latency_samples,
+    latency_total_ms, latency_max_ms); ``fail_totals``
     makes that read raise like an unmigrated/unreadable store.
     """
 
@@ -101,7 +102,8 @@ class _FakeSession:
 
 def _totals(total: int, errors: int):
     latest = NOW.replace(minute=0, second=0, microsecond=0)
-    return (total, errors, 2, latest)
+    # Zero latency samples: this suite exercises the error-rate path.
+    return (total, errors, 2, latest, 0, 0, 0)
 
 
 async def _fire(session, *, now=NOW, summary="first"):
@@ -420,6 +422,7 @@ def test_model_contract():
     assert table.c.resolved_at.nullable
     assert OperationalAlertKind.ALL == (
         "error_rate_breach",
+        "latency_breach",
         "worker_stale",
         "security_unacknowledged",
     )

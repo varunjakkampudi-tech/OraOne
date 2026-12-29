@@ -1,8 +1,8 @@
 """Periodic operational-alert evaluation with operator paging.
 
-One pass evaluates every condition (error-rate breach, stale worker,
-unacknowledged security events), commits the recorded alert state,
-then pages the operator about transitions
+One pass evaluates every condition (error-rate breach, latency
+breach, stale worker, unacknowledged security events), commits the
+recorded alert state, then pages the operator about transitions
 (:mod:`app.services.operator_paging`). The same pass backs the Super
 Admin ``evaluate-all`` endpoint, so manual and scheduled evaluation
 behave identically.
@@ -36,7 +36,10 @@ from typing import Any, Optional
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.operational_alerts import evaluate_error_rate_breach
+from app.services.operational_alerts import (
+    evaluate_error_rate_breach,
+    evaluate_latency_breach,
+)
 from app.services.operator_paging import (
     Sender,
     page_alert_transitions,
@@ -84,13 +87,14 @@ async def evaluate_all_alerts(
 ) -> dict[str, Any]:
     """Evaluate every condition, commit, then page transitions.
 
-    Returns the three decisions plus paging outcomes. The caller owns
+    Returns every decision plus paging outcomes. The caller owns
     the session; this function commits (evaluation first, paging
     records after) so a page is never sent for rolled-back state.
     """
     reference = now or datetime.now(timezone.utc)
     before = await snapshot_alerts(db)
     error_rate = await evaluate_error_rate_breach(db, now=reference)
+    latency = await evaluate_latency_breach(db, now=reference)
     stale_signals = await evaluate_stale_signals(db, now=reference)
     await db.commit()
     outcomes = await page_alert_transitions(
@@ -98,6 +102,7 @@ async def evaluate_all_alerts(
     )
     return {
         "error_rate_breach": error_rate.to_dict(),
+        "latency_breach": latency.to_dict(),
         **stale_signals.to_dict(),
         "paging": [outcome.to_dict() for outcome in outcomes],
     }
@@ -167,6 +172,7 @@ async def _loop() -> None:
                     key: result[key]["decision"]
                     for key in (
                         "error_rate_breach",
+                        "latency_breach",
                         "worker_stale",
                         "security_unacknowledged",
                     )

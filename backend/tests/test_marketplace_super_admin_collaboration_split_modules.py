@@ -82,6 +82,11 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ),
     (
         {"POST"},
+        "/api/super-admin/alerts/evaluate-latency",
+        "post_evaluate_latency",
+    ),
+    (
+        {"POST"},
         "/api/super-admin/alerts/evaluate-stale-signals",
         "post_evaluate_stale_signals",
     ),

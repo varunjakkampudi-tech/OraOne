@@ -472,11 +472,13 @@ async def test_evaluate_all_pages_the_firing_transition(monkeypatch):
     latest = NOW.replace(minute=0, second=0, microsecond=0)
     session = _FakeSession(
         heartbeats=[_fresh_heartbeat()],
-        totals_row=(1000, 20, 2, latest),
+        totals_row=(1000, 20, 2, latest, 0, 0, 0),
     )
     sender = _Sender()
     result = await evaluate_all_alerts(session, now=NOW, sender=sender)
     assert result["error_rate_breach"]["decision"] == "firing"
+    # No latency samples recorded: honest insufficient data, no page.
+    assert result["latency_breach"]["decision"] == "insufficient_data"
     assert result["worker_stale"]["decision"] == "resolved"
     assert result["security_unacknowledged"]["decision"] == "resolved"
     assert result["paging"] == [
@@ -505,7 +507,7 @@ async def test_scheduled_pass_releases_the_lock(monkeypatch):
     latest = NOW.replace(minute=0, second=0, microsecond=0)
     session = _FakeSession(
         heartbeats=[_fresh_heartbeat()],
-        totals_row=(1000, 1, 2, latest),
+        totals_row=(1000, 1, 2, latest, 0, 0, 0),
         dialect="postgresql",
         lock_acquired=True,
     )
