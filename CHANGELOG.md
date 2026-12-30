@@ -5,6 +5,31 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Per-user detail in the admin console (30 December 2026)
+
+- The console Platform users page now opens a read-only detail for one
+  registered account (`GET /api/super-admin/users/{id}`, audit-logged,
+  unknown or deleted accounts answer 404): identity and account state,
+  workspace memberships with their stored role and status, plan and
+  subscription status, and recorded usage. Usage is recorded per
+  workspace, so totals cover the workspaces the account is an active
+  member of and are labelled that way, never as the person's own
+  activity. The membership list shows the first 100 rows; counts and
+  usage always cover every membership.
+
+### Per-user account controls in the admin console (30 December 2026)
+
+- The console Platform users page now offers account controls for each
+  registered account: change the platform role (admin / manager /
+  user), suspend the account (every session is revoked), reactivate
+  it, or sign it out everywhere without changing its status. Every
+  change asks for confirmation, is recorded in the audit log by the
+  server, and the list reloads from the server afterwards. The server
+  refuses controls on the caller's own account, on super administrator
+  accounts, and on peer administrators when the caller is an admin; a
+  failed session revocation is reported instead of claimed, and
+  sign-out answers 503 when sessions could not be revoked.
+
 ### Administrator directory for ticket assignment (30 December 2026)
 
 - The Super Admin API gains `GET /api/super-admin/administrators`, a

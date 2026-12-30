@@ -1,14 +1,21 @@
 import { useCallback, useState } from "react";
 import {
   assignAdminSupportTicket,
+  changeAdminUserRole,
+  getAdminUser,
   listAdminContactSubmissions,
   listAdminUsers,
   listAllAdminAdministrators,
+  reactivateAdminUser,
   reopenAdminSupportTicket,
   resolveAdminSupportTicket,
+  signOutAdminUser,
   startAdminSupportTicket,
+  suspendAdminUser,
   type AdminAdministrator,
   type AdminContactSubmission,
+  type AdminPlatformUser,
+  type AdminPlatformUserDetail,
   type AdminSupportTicketStatus,
 } from "@/lib/api/admin";
 import { Button } from "@/components/ui/button";
@@ -22,24 +29,220 @@ import { num, useLoad, when } from "./admin-live-helpers";
 
 const USERS_PAGE_SIZE = 50;
 
-export function AdminLiveUsers() {
-  const [offset, setOffset] = useState(0);
-  const [query, setQuery] = useState("");
-  const [submittedQuery, setSubmittedQuery] = useState("");
+/** Platform roles the console may grant; super administrator is excluded. */
+const ASSIGNABLE_ROLES = ["admin", "manager", "user"] as const;
+
+function userLabel(user: AdminPlatformUser): string {
+  return user.full_name ? `${user.full_name} (${user.email})` : user.email;
+}
+
+/**
+ * Account controls for one platform user: change the platform role,
+ * suspend or reactivate the account, and sign it out everywhere. Every
+ * write goes through ConfirmWrite and the list reloads from the server
+ * afterwards. The server refuses the caller's own account, super
+ * administrator accounts, and peer administrators for an admin caller —
+ * a refusal keeps the dialog open with the server's message, so no
+ * control here can claim a change the server did not make.
+ */
+function PlatformUserActions({
+  user,
+  onChanged,
+}: {
+  user: AdminPlatformUser;
+  onChanged: (notice: string) => void;
+}) {
+  const [roleDraft, setRoleDraft] = useState(user.role);
+  if (user.role === "super_admin") {
+    return (
+      <span className="text-sm text-muted-foreground">
+        Super administrator accounts are not controlled from the console.
+      </span>
+    );
+  }
+  const roleChanged = roleDraft !== user.role;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <label className="text-sm">
+        Role{" "}
+        <select
+          aria-label={`Platform role for ${user.email}`}
+          value={roleDraft}
+          onChange={(e) => setRoleDraft(e.target.value)}
+        >
+          {ASSIGNABLE_ROLES.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ConfirmWrite
+        triggerLabel="Change role"
+        triggerDisabled={!roleChanged}
+        title="Change this account's platform role?"
+        description={`${userLabel(user)} will move from ${user.role} to ${roleDraft}. Platform roles decide who can open this console; the change is recorded in the audit log.`}
+        confirmLabel="Save role"
+        onConfirm={async () => {
+          const result = await changeAdminUserRole(user.id, roleDraft);
+          onChanged(
+            `Saved. The server confirmed ${userLabel(result.user)} now has the ${result.user.role} platform role.`,
+          );
+        }}
+      />
+      {user.status === "active" && (
+        <ConfirmWrite
+          triggerLabel="Suspend"
+          title="Suspend this account?"
+          description={`${userLabel(user)} will be signed out everywhere and cannot sign in again until the account is reactivated. This is recorded in the audit log.`}
+          confirmLabel="Suspend account"
+          onConfirm={async () => {
+            const result = await suspendAdminUser(user.id);
+            onChanged(
+              result.sessions_revoked
+                ? `Saved. The server confirmed ${userLabel(result.user)} is suspended and every session was revoked.`
+                : `Saved. The server confirmed ${userLabel(result.user)} is suspended. Session revocation could not be confirmed, but a suspended account is refused at sign-in refresh.`,
+            );
+          }}
+        />
+      )}
+      {user.status === "suspended" && (
+        <ConfirmWrite
+          triggerLabel="Reactivate"
+          title="Reactivate this account?"
+          description={`${userLabel(user)} will be able to sign in again from scratch; suspension already revoked its sessions and they are not restored. This is recorded in the audit log.`}
+          confirmLabel="Reactivate account"
+          onConfirm={async () => {
+            const result = await reactivateAdminUser(user.id);
+            onChanged(`Saved. The server confirmed ${userLabel(result.user)} is active again.`);
+          }}
+        />
+      )}
+      <ConfirmWrite
+        triggerLabel="Sign out everywhere"
+        title="Sign this account out everywhere?"
+        description={`Every session for ${userLabel(user)} will be revoked on all devices. The account stays ${user.status} and can sign in again. This is recorded in the audit log.`}
+        confirmLabel="Revoke sessions"
+        onConfirm={async () => {
+          await signOutAdminUser(user.id);
+          onChanged(
+            `Saved. The server confirmed every session for ${userLabel(user)} was revoked.`,
+          );
+        }}
+      />
+    </span>
+  );
+}
+
+function usageText(usage: AdminPlatformUserDetail["usage"]): string {
+  if (usage.length === 0) return "No usage recorded.";
+  return usage.map((row) => `${row.metric.replaceAll("_", " ")}: ${num(row.value)}`).join(" · ");
+}
+
+/**
+ * Read-only detail for one platform user: identity, workspace
+ * memberships with their stored role and status, and usage totals.
+ * Usage is recorded per workspace, so the totals cover the workspaces
+ * this account is an active member of and are labelled that way —
+ * never as the person's own activity. Reloads with the list after a
+ * confirmed account write so the two never disagree.
+ */
+function PlatformUserDetail({
+  userId,
+  refresh,
+  onClose,
+}: {
+  userId: string;
+  refresh: number;
+  onClose: () => void;
+}) {
   const state = useLoad(
-    useCallback(
-      () => listAdminUsers(USERS_PAGE_SIZE, offset, submittedQuery || undefined),
-      [offset, submittedQuery],
-    ),
+    useCallback(() => {
+      void refresh;
+      return getAdminUser(userId);
+    }, [userId, refresh]),
   );
   return (
     <Panel
-      title="Platform users"
-      summary="Registered accounts as stored on the server, newest first. This list is read-only — role changes and suspension are not offered here — and the server never sends credential or token material."
+      title="User detail"
+      summary="One registered account as stored on the server: workspace memberships and recorded usage. Usage is recorded per workspace, so totals cover the workspaces this account is an active member of."
       state={state}
     >
       {(d) => (
         <>
+          <p className="text-sm">
+            <strong>{userLabel(d.user)}</strong> · platform role {d.user.role} · account{" "}
+            {d.user.status} · email {d.user.is_email_verified ? "verified" : "not verified"} · last
+            sign-in {when(d.user.last_login_at)} · registered {when(d.user.created_at)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {num(d.summary.workspaces)} workspace memberships ({num(d.summary.active_memberships)}{" "}
+            active, {num(d.summary.invited_memberships)} invited,{" "}
+            {num(d.summary.removed_memberships)} removed), {num(d.summary.owned_workspaces)} owned,{" "}
+            {num(d.summary.agents)} agents and {num(d.summary.conversations)} conversations across
+            active workspaces.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Recorded usage across active workspaces: {usageText(d.usage)}
+          </p>
+          {d.memberships_truncated && (
+            <p className="text-sm text-muted-foreground">
+              Showing the first {num(d.memberships.length)} of {num(d.memberships_total)}{" "}
+              memberships; the counts and usage above cover all of them.
+            </p>
+          )}
+          <Table
+            columns={["Workspace", "Membership", "Plan", "Joined", "Workspace usage"]}
+            emptyText="This account is not a member of any workspace."
+            rows={d.memberships.map((m) => ({
+              id: m.organization_id,
+              cells: [
+                `${m.organization_name} (${m.organization_slug})${m.is_owner ? " · owner" : ""}`,
+                `${m.member_role} · ${m.member_status}`,
+                m.subscription_status
+                  ? `${m.plan ?? "—"} · subscription ${m.subscription_status}`
+                  : (m.plan ?? "—"),
+                when(m.joined_at ?? m.membership_created_at),
+                usageText(m.usage),
+              ],
+            }))}
+          />
+          <Button type="button" size="sm" variant="outline" onClick={onClose}>
+            Close detail
+          </Button>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function AdminLiveUsers() {
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const state = useLoad(
+    useCallback(() => {
+      // `refresh` is the reload key after a confirmed account write.
+      void refresh;
+      return listAdminUsers(USERS_PAGE_SIZE, offset, submittedQuery || undefined);
+    }, [offset, submittedQuery, refresh]),
+  );
+  return (
+    <Panel
+      title="Platform users"
+      summary="Registered accounts as stored on the server, newest first. Open a user detail for workspace memberships and recorded usage. Change a platform role, suspend or reactivate an account, or sign it out everywhere — every change asks for confirmation and is recorded in the audit log. Super administrator accounts are not controlled from the console, and the server never sends credential or token material."
+      state={state}
+    >
+      {(d) => (
+        <>
+          {notice && (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          )}
           <form
             className="admin-filter"
             onSubmit={(e) => {
@@ -83,6 +286,8 @@ export function AdminLiveUsers() {
               "Email verified",
               "Last sign-in",
               "Registered",
+              "Detail",
+              "Account",
             ]}
             emptyText={
               submittedQuery ? "No users match this search." : "No user accounts exist yet."
@@ -96,6 +301,24 @@ export function AdminLiveUsers() {
                 u.is_email_verified ? "Yes" : "No",
                 when(u.last_login_at),
                 when(u.created_at),
+                <Button
+                  key={`detail-${u.id}`}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={`View detail for ${u.email}`}
+                  onClick={() => setDetailUserId(u.id)}
+                >
+                  View detail
+                </Button>,
+                <PlatformUserActions
+                  key={`actions-${u.role}-${u.status}`}
+                  user={u}
+                  onChanged={(message) => {
+                    setNotice(message);
+                    setRefresh((value) => value + 1);
+                  }}
+                />,
               ],
             }))}
           />
@@ -124,6 +347,13 @@ export function AdminLiveUsers() {
               Next
             </Button>
           </div>
+          {detailUserId && (
+            <PlatformUserDetail
+              userId={detailUserId}
+              refresh={refresh}
+              onClose={() => setDetailUserId(null)}
+            />
+          )}
         </>
       )}
     </Panel>

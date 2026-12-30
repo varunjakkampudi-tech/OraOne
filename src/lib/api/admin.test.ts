@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "./client";
 import {
   assignAdminSupportTicket,
+  changeAdminUserRole,
   getAdminOrganization,
+  getAdminUser,
   getAdminOverview,
   isPlatformAdminRole,
   listAdminAuditLogs,
@@ -15,9 +17,12 @@ import {
   patchAdminGlobalFlag,
   patchAdminOrgEntitlement,
   patchAdminProduct,
+  reactivateAdminUser,
   reopenAdminSupportTicket,
   resolveAdminSupportTicket,
+  signOutAdminUser,
   startAdminSupportTicket,
+  suspendAdminUser,
 } from "./admin";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));
@@ -87,6 +92,34 @@ describe("super-admin API helpers", () => {
     );
     await listAdminUsers(50, 0, "   ");
     expect(mock).toHaveBeenCalledWith("/super-admin/users?limit=50&offset=0");
+  });
+
+  it("loads one platform user's detail with an encoded user id", async () => {
+    await getAdminUser("user/1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users/user%2F1");
+  });
+
+  it("posts per-user account controls with an encoded user id", async () => {
+    await suspendAdminUser("user/1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users/user%2F1/suspend", {
+      method: "POST",
+      body: {},
+    });
+    await reactivateAdminUser("user-1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users/user-1/reactivate", {
+      method: "POST",
+      body: {},
+    });
+    await signOutAdminUser("user-1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users/user-1/sign-out", {
+      method: "POST",
+      body: {},
+    });
+    await changeAdminUserRole("user-1", "manager");
+    expect(mock).toHaveBeenCalledWith("/super-admin/users/user-1/role", {
+      method: "POST",
+      body: { role: "manager" },
+    });
   });
 
   it("lists platform administrators paginated, with an optional encoded search", async () => {

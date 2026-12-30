@@ -53,7 +53,24 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/customers", "get_customers"),
     ({"GET"}, "/api/super-admin/customers/{org_id}", "get_customer_detail"),
     ({"GET"}, "/api/super-admin/users", "get_users"),
+    ({"GET"}, "/api/super-admin/users/{user_id}", "get_platform_user_detail"),
     ({"GET"}, "/api/super-admin/administrators", "get_administrators"),
+    (
+        {"POST"},
+        "/api/super-admin/users/{user_id}/suspend",
+        "post_platform_user_suspend",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/users/{user_id}/reactivate",
+        "post_platform_user_reactivate",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/users/{user_id}/sign-out",
+        "post_platform_user_sign_out",
+    ),
+    ({"POST"}, "/api/super-admin/users/{user_id}/role", "post_platform_user_role"),
     ({"GET"}, "/api/super-admin/contact-submissions", "get_contact_submissions"),
     (
         {"POST"},

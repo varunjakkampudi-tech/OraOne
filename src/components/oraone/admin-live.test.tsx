@@ -5,7 +5,9 @@ import { ApiError } from "@/lib/api/client";
 import {
   acknowledgeAdminSecurityEvent,
   assignAdminSupportTicket,
+  changeAdminUserRole,
   getAdminEntitlementsOverview,
+  getAdminUser,
   getAdminSecurity,
   listAdminGlobalFlags,
   listAdminContactSubmissions,
@@ -17,10 +19,13 @@ import {
   patchAdminGlobalFlag,
   patchAdminOrgEntitlement,
   patchAdminProduct,
+  reactivateAdminUser,
   reopenAdminSupportTicket,
   resolveAdminSecurityEvent,
   resolveAdminSupportTicket,
+  signOutAdminUser,
   startAdminSupportTicket,
+  suspendAdminUser,
   type AdminContactSubmission,
   type AdminProduct,
   type AdminSecurity,
@@ -45,6 +50,7 @@ vi.mock("@tanstack/react-router", async () => {
 vi.mock("@/lib/api/admin", () => ({
   acknowledgeAdminSecurityEvent: vi.fn(),
   assignAdminSupportTicket: vi.fn(),
+  changeAdminUserRole: vi.fn(),
   isPlatformAdminRole: (role: string | null | undefined) =>
     role === "super_admin" || role === "admin",
   getAdminBilling: vi.fn(),
@@ -52,6 +58,7 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminEntitlementsOverview: vi.fn(),
   getAdminInfrastructure: vi.fn(),
   getAdminOrganization: vi.fn(),
+  getAdminUser: vi.fn(),
   getAdminOverview: vi.fn(),
   getAdminSecurity: vi.fn(),
   getAdminUsage: vi.fn(),
@@ -66,10 +73,13 @@ vi.mock("@/lib/api/admin", () => ({
   patchAdminGlobalFlag: vi.fn(),
   patchAdminOrgEntitlement: vi.fn(),
   patchAdminProduct: vi.fn(),
+  reactivateAdminUser: vi.fn(),
   reopenAdminSupportTicket: vi.fn(),
   resolveAdminSecurityEvent: vi.fn(),
   resolveAdminSupportTicket: vi.fn(),
+  signOutAdminUser: vi.fn(),
   startAdminSupportTicket: vi.fn(),
+  suspendAdminUser: vi.fn(),
 }));
 vi.mock("@/lib/api/admin-logs", () => ({ listAdminErrors: vi.fn() }));
 
@@ -309,6 +319,172 @@ describe("platform users list", () => {
       "does not have platform administrator access",
     );
   });
+
+  it("suspends, changes role and signs out only after confirmation", async () => {
+    const user = {
+      id: "user-1",
+      email: "person@example.test",
+      full_name: "Example Person",
+      role: "user",
+      status: "active",
+      is_email_verified: true,
+      last_login_at: null,
+      created_at: "2026-11-01T00:00:00Z",
+    };
+    const root = {
+      ...user,
+      id: "root-1",
+      email: "root@example.test",
+      role: "super_admin",
+    };
+    vi.mocked(listAdminUsers).mockResolvedValue({
+      items: [user, root],
+      total: 2,
+      limit: 50,
+      offset: 0,
+    });
+    vi.mocked(suspendAdminUser).mockResolvedValue({
+      user: { ...user, status: "suspended" },
+      changed: true,
+      sessions_revoked: true,
+    });
+    vi.mocked(changeAdminUserRole).mockResolvedValue({
+      user: { ...user, role: "manager" },
+      changed: true,
+    });
+    vi.mocked(signOutAdminUser).mockResolvedValue({
+      user,
+      sessions_revoked: true,
+    });
+    render(<AdminLiveUsers />);
+
+    // Super administrator rows carry no controls.
+    expect(
+      await screen.findByText(/Super administrator accounts are not controlled/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Suspend" })).toHaveLength(1);
+
+    // Confirmation first: nothing is sent until the admin confirms.
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
+    expect(await screen.findByText(/Suspend this account/)).toBeInTheDocument();
+    expect(suspendAdminUser).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Suspend account" }));
+    await waitFor(() => expect(suspendAdminUser).toHaveBeenCalledWith("user-1"));
+    expect(
+      await screen.findByText(/is suspended and every session was revoked/),
+    ).toBeInTheDocument();
+    expect(listAdminUsers).toHaveBeenCalledTimes(2);
+
+    fireEvent.change(screen.getByLabelText("Platform role for person@example.test"), {
+      target: { value: "manager" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(changeAdminUserRole).toHaveBeenCalledWith("user-1", "manager"));
+    expect(await screen.findByText(/now has the manager platform role/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke sessions" }));
+    await waitFor(() => expect(signOutAdminUser).toHaveBeenCalledWith("user-1"));
+    expect(
+      await screen.findByText(
+        /every session for Example Person \(person@example\.test\) was revoked/,
+      ),
+    ).toBeInTheDocument();
+    expect(reactivateAdminUser).not.toHaveBeenCalled();
+  });
+});
+
+it("opens a read-only user detail with memberships and usage, then closes it", async () => {
+  const user = {
+    id: "user-1",
+    email: "person@example.test",
+    full_name: "Example Person",
+    role: "user",
+    status: "active",
+    is_email_verified: true,
+    last_login_at: null,
+    created_at: "2026-11-01T00:00:00Z",
+  };
+  vi.mocked(listAdminUsers).mockResolvedValue({
+    items: [user],
+    total: 1,
+    limit: 50,
+    offset: 0,
+  });
+  vi.mocked(getAdminUser).mockResolvedValue({
+    user,
+    summary: {
+      workspaces: 2,
+      owned_workspaces: 1,
+      active_memberships: 1,
+      invited_memberships: 1,
+      removed_memberships: 0,
+      agents: 3,
+      conversations: 9,
+    },
+    memberships: [
+      {
+        organization_id: "org-1",
+        organization_name: "Example Workspace",
+        organization_slug: "example-workspace",
+        plan: "free",
+        subscription_status: "trialing",
+        member_role: "owner",
+        member_status: "active",
+        is_owner: true,
+        joined_at: "2026-11-01T00:00:00Z",
+        membership_created_at: "2026-11-01T00:00:00Z",
+        organization_created_at: "2026-11-01T00:00:00Z",
+        usage: [{ metric: "ai_messages", value: 42 }],
+      },
+    ],
+    memberships_total: 2,
+    memberships_truncated: true,
+    usage: [{ metric: "ai_messages", value: 42 }],
+  });
+  render(<AdminLiveUsers />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View detail for person@example.test" }),
+  );
+  await waitFor(() => expect(getAdminUser).toHaveBeenCalledWith("user-1"));
+  expect(await screen.findByText("User detail")).toBeInTheDocument();
+  expect(screen.getByText(/2 workspace memberships/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Recorded usage across active workspaces: ai messages: 42/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Example Workspace \(example-workspace\) · owner/)).toBeInTheDocument();
+  expect(screen.getByText(/Showing the first 1 of 2 memberships/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close detail" }));
+  await waitFor(() => expect(screen.queryByText("User detail")).not.toBeInTheDocument());
+});
+
+it("surfaces a detail load failure instead of an empty detail", async () => {
+  const user = {
+    id: "user-1",
+    email: "person@example.test",
+    full_name: null,
+    role: "user",
+    status: "active",
+    is_email_verified: false,
+    last_login_at: null,
+    created_at: null,
+  };
+  vi.mocked(listAdminUsers).mockResolvedValue({
+    items: [user],
+    total: 1,
+    limit: 50,
+    offset: 0,
+  });
+  vi.mocked(getAdminUser).mockRejectedValue(new ApiError(404, "User not found."));
+  render(<AdminLiveUsers />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View detail for person@example.test" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("User not found.");
 });
 
 describe("support inbox", () => {
