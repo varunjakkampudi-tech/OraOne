@@ -32,6 +32,8 @@ from app.database.models.contact import ContactSubmission, SupportTicketStatus
 from app.database.models.user import User, UserRole
 from app.database.session import get_db
 from app.services import platform_admin as svc
+from app.services import token_service
+from app.services.platform_rbac import change_platform_role
 from app.api.super_admin.helpers import _audit
 
 router = APIRouter(prefix="/api/super-admin", tags=["super-admin"])
@@ -112,27 +114,34 @@ async def get_users(
     ).all()
     _audit(admin, "read", "platform_users", q=q, limit=limit, offset=offset)
     return {
-        "items": [
-            {
-                "id": str(user.id),
-                "email": user.email,
-                "full_name": user.full_name,
-                "role": user.role.value,
-                "status": user.status.value,
-                "is_email_verified": bool(user.is_email_verified),
-                "last_login_at": (
-                    user.last_login_at.isoformat() if user.last_login_at else None
-                ),
-                "created_at": (
-                    user.created_at.isoformat() if user.created_at else None
-                ),
-            }
-            for user in rows
-        ],
+        "items": [svc.platform_user_dict(user) for user in rows],
         "total": total,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/users/{user_id}")
+async def get_platform_user_detail(
+    user_id: UUID,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One account's detail (``super_admin``/``admin`` only).
+
+    Identity and account-state fields, workspace memberships with
+    their stored role/status, and usage totals for the workspaces the
+    account is an active member of (usage is recorded per workspace,
+    not per person). Unknown or soft-deleted accounts answer 404,
+    matching the users list. Never credential or token material.
+    """
+    data = await svc.platform_user_detail(db, user_id)
+    if data is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        )
+    _audit(admin, "read", "platform_user", resource_id=str(user_id))
+    return data
 
 
 @router.get("/administrators")
@@ -189,6 +198,188 @@ async def get_administrators(
         "limit": limit,
         "offset": offset,
     }
+
+
+class PlatformUserRoleIn(BaseModel):
+    """Requested platform role (``admin`` / ``manager`` / ``user``)."""
+
+    role: str = Field(min_length=1, max_length=32)
+
+
+def _revoke_all_sessions(user: User) -> bool:
+    """Revoke every session for ``user``; True only when it succeeded.
+
+    Best-effort by design and reported honestly to the caller: a
+    suspended account is refused at token refresh and at the
+    platform-admin gate even if this revocation could not run.
+    """
+    try:
+        token_service.revoke_all_for_user(user.auth_subject)
+    except Exception:  # noqa: BLE001 - reported via the return value
+        return False
+    return True
+
+
+async def _set_platform_user_status(
+    user_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext,
+    db: AsyncSession,
+    *,
+    action: str,
+) -> dict[str, Any]:
+    """Shared suspend/reactivate handler: guard rails + audit.
+
+    Suspension also revokes every session once the status change is
+    committed, so access ends at once instead of at token expiry; the
+    response and audit record say whether that revocation succeeded.
+    """
+    try:
+        user, changed, previous = await svc.set_platform_user_status(
+            db,
+            user_id,
+            action=action,
+            actor_user_id=admin.user_id,
+            actor_role=admin.role,
+        )
+    except svc.PlatformUserNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        ) from None
+    except svc.PlatformUserControlError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e)) from None
+    sessions_revoked = _revoke_all_sessions(user) if action == "suspend" else None
+    result = svc.platform_user_dict(user)
+    _audit(
+        admin,
+        "update",
+        "platform_user",
+        resource_id=str(user_id),
+        before={"status": previous},
+        after={"status": result["status"]},
+        request=request,
+        user_action=action,
+        changed=changed,
+        sessions_revoked=sessions_revoked,
+    )
+    return {"user": result, "changed": changed, "sessions_revoked": sessions_revoked}
+
+
+@router.post("/users/{user_id}/suspend")
+async def post_platform_user_suspend(
+    user_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Suspend an account and revoke its sessions (idempotent).
+
+    Refused for the caller's own account, for ``super_admin`` accounts,
+    and for peer administrators when the caller is an ``admin``.
+    """
+    return await _set_platform_user_status(
+        user_id, request, admin, db, action="suspend"
+    )
+
+
+@router.post("/users/{user_id}/reactivate")
+async def post_platform_user_reactivate(
+    user_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Return a suspended account to active (idempotent).
+
+    The account signs in again from scratch — suspension revoked its
+    sessions and reactivating does not restore them.
+    """
+    return await _set_platform_user_status(
+        user_id, request, admin, db, action="reactivate"
+    )
+
+
+@router.post("/users/{user_id}/sign-out")
+async def post_platform_user_sign_out(
+    user_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Revoke every session for an account without changing its status.
+
+    Answers 503 when the session store could not revoke, so the
+    console never claims a sign-out that did not happen.
+    """
+    try:
+        user = await svc.controllable_platform_user(
+            db, user_id, actor_user_id=admin.user_id, actor_role=admin.role
+        )
+    except svc.PlatformUserNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        ) from None
+    except svc.PlatformUserControlError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e)) from None
+    sessions_revoked = _revoke_all_sessions(user)
+    _audit(
+        admin,
+        "update",
+        "platform_user",
+        resource_id=str(user_id),
+        request=request,
+        user_action="sign_out",
+        sessions_revoked=sessions_revoked,
+    )
+    if not sessions_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Sessions could not be revoked. Please try again shortly.",
+        )
+    return {"user": svc.platform_user_dict(user), "sessions_revoked": True}
+
+
+@router.post("/users/{user_id}/role")
+async def post_platform_user_role(
+    user_id: UUID,
+    payload: PlatformUserRoleIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Change a platform role under the platform-RBAC policy.
+
+    The policy itself lives in ``change_platform_role`` (shared with
+    the RBAC API): nobody grants or holds ``super_admin`` through this
+    surface, an ``admin`` cannot touch a peer administrator, and
+    nobody changes their own role. The response carries the same
+    identity fields as the users list — never token material.
+    """
+    actor = await db.get(User, admin.user_id)
+    if actor is None:  # pragma: no cover - the gate just verified the row
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform administrator access required.",
+        )
+    target_before = await db.get(User, user_id)
+    previous_role = target_before.role.value if target_before else None
+    user = await change_platform_role(
+        db, actor=actor, target_user_id=user_id, new_role=payload.role
+    )
+    await db.commit()
+    result = svc.platform_user_dict(user)
+    _audit(
+        admin,
+        "update",
+        "platform_user",
+        resource_id=str(user_id),
+        before={"role": previous_role},
+        after={"role": result["role"]},
+        request=request,
+        user_action="role_change",
+        changed=previous_role != result["role"],
+    )
+    return {"user": result, "changed": previous_role != result["role"]}
 
 
 @router.get("/contact-submissions")

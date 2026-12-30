@@ -797,9 +797,16 @@ The admin area sits under `/admin` and is for platform staff only.
   confirmed write actions where offered.
 - **Support inbox** (`/admin/support`) lists the contact, demo and sales submissions stored by
   `POST /api/contact` (`GET /api/super-admin/contact-submissions`, platform-admin only, reads
-  audited without submission content), newest first, with search and a type filter. It is
-  read-only: replying happens from the team mailbox (each row links to it), and no ticket
-  status is invented. AI providers and platform settings point to the configuration console.
+  audited without submission content), newest first, with search and type, ticket-status and
+  assignee filters. Tickets move new → in progress → resolved (reopen returns to in progress)
+  and can be assigned to a platform administrator, every change confirmed and audit-logged;
+  replying still happens from the team mailbox (each row links to it) — there is no in-console
+  reply or SLA tracking. AI providers and platform settings point to the configuration console.
+- **Platform users** (`/admin/users`) lists registered accounts with search and paging, and
+  offers per-account controls behind confirmation dialogs: platform-role change (admin /
+  manager / user), suspend (revokes every session), reactivate, and sign out everywhere, all
+  audit-logged. Nobody controls their own account, super administrator accounts are not
+  controlled from the console, and an admin cannot control a peer administrator.
 
 ### Logs, analytics and beta
 
@@ -841,10 +848,11 @@ The full rules, including the audit records, history and key rotation, are in
 
 ### What it does not do yet
 
-- No per-user detail screen: the users directory is live, but role changes, suspension and
-  sign-out controls for an individual account are not offered in this console.
-- The support inbox has no ticket workflow (no assignment, status or in-console reply);
-  requests are answered from the team mailbox.
+- The per-user detail view lists the first 100 workspace memberships (counts and usage
+  cover all of them), and usage is recorded per workspace, so there is no per-person
+  activity view.
+- The support inbox has no in-console reply or SLA tracking; requests are answered from the
+  team mailbox.
 - No single sign-on for administrators. Sign-in is by email code, like every other account.
 
 ### How it is tested

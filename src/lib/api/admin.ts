@@ -410,6 +410,105 @@ export function listAdminUsers(limit = 50, offset = 0, query?: string) {
   );
 }
 
+/** One workspace membership on a platform user's detail view. */
+export type AdminPlatformUserMembership = {
+  organization_id: string;
+  organization_name: string;
+  organization_slug: string;
+  plan: string | null;
+  subscription_status: string | null;
+  member_role: string;
+  member_status: string;
+  is_owner: boolean;
+  joined_at: string | null;
+  membership_created_at: string | null;
+  organization_created_at: string | null;
+  usage: { metric: string; value: number }[];
+};
+
+/**
+ * One platform user's detail: identity, workspace memberships and usage
+ * totals. Usage is recorded per workspace, so the totals cover the
+ * workspaces the account is an active member of — they are not
+ * attributed to the person. The membership list caps at 100 rows;
+ * `memberships_total` and the summary always cover every membership.
+ */
+export type AdminPlatformUserDetail = {
+  user: AdminPlatformUser;
+  summary: {
+    workspaces: number;
+    owned_workspaces: number;
+    active_memberships: number;
+    invited_memberships: number;
+    removed_memberships: number;
+    agents: number;
+    conversations: number;
+  };
+  memberships: AdminPlatformUserMembership[];
+  memberships_total: number;
+  memberships_truncated: boolean;
+  usage: { metric: string; value: number }[];
+};
+
+export function getAdminUser(userId: string) {
+  return apiRequest<AdminPlatformUserDetail>(`/super-admin/users/${encodeURIComponent(userId)}`);
+}
+
+/**
+ * Result of one per-user account control. `changed: false` is an
+ * idempotent repeat; `sessions_revoked` is null when the control does
+ * not touch sessions (reactivate, role change) and otherwise reports
+ * whether the server actually revoked every session.
+ */
+export type AdminPlatformUserResult = {
+  user: AdminPlatformUser;
+  changed?: boolean;
+  sessions_revoked?: boolean | null;
+};
+
+/**
+ * Suspend an account. The server refuses the caller's own account,
+ * super administrator accounts, and peer administrators for an admin
+ * caller; on success it also revokes every session.
+ */
+export function suspendAdminUser(userId: string) {
+  return apiRequest<AdminPlatformUserResult>(
+    `/super-admin/users/${encodeURIComponent(userId)}/suspend`,
+    { method: "POST", body: {} },
+  );
+}
+
+/** Return a suspended account to active; it signs in again from scratch. */
+export function reactivateAdminUser(userId: string) {
+  return apiRequest<AdminPlatformUserResult>(
+    `/super-admin/users/${encodeURIComponent(userId)}/reactivate`,
+    { method: "POST", body: {} },
+  );
+}
+
+/**
+ * Revoke every session for an account without changing its status. The
+ * server answers 503 when the sessions could not be revoked.
+ */
+export function signOutAdminUser(userId: string) {
+  return apiRequest<AdminPlatformUserResult>(
+    `/super-admin/users/${encodeURIComponent(userId)}/sign-out`,
+    { method: "POST", body: {} },
+  );
+}
+
+/**
+ * Change a platform role under the server-side platform-role policy
+ * (admin / manager / user only — super administrator is never granted
+ * or changed from the console).
+ */
+export function changeAdminUserRole(userId: string, role: string) {
+  return apiRequest<AdminPlatformUserResult>(
+    `/super-admin/users/${encodeURIComponent(userId)}/role`,
+    { method: "POST", body: { role } },
+  );
+}
+
 /**
  * One platform administrator as listed by GET /super-admin/administrators.
  * Identity fields only; suspended administrators stay listed with their
