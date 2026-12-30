@@ -493,9 +493,10 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
                 ).group_by(ContactSubmission.ticket_status),
             ),
             "note": "Support submissions carry a ticket status "
-            "(new/in_progress/resolved) and platform-admin assignment; "
-            "replying still happens from the team mailbox — no "
-            "in-console reply or SLA tracking yet.",
+            "(new/in_progress/resolved), platform-admin assignment and "
+            "SLA tracking (start within 24 hours, resolution within 72 "
+            "hours of receipt); replying still happens from the team "
+            "mailbox — no in-console reply yet.",
         },
         "billing": {
             "invoices_by_status": await _group_counts(

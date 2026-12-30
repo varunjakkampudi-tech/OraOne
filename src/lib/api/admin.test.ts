@@ -177,6 +177,21 @@ describe("support inbox helper", () => {
     );
   });
 
+  it("filters by SLA state", async () => {
+    await listAdminContactSubmissions(
+      50,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "breached",
+    );
+    expect(mock).toHaveBeenCalledWith(
+      "/super-admin/contact-submissions?limit=50&offset=0&sla=breached",
+    );
+  });
+
   it("posts ticket start, resolve, reopen and assign to the workflow routes", async () => {
     await startAdminSupportTicket("ticket/1");
     expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket%2F1/start", {

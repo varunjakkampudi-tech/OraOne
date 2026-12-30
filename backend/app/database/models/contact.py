@@ -25,8 +25,10 @@ class SupportTicketStatus:
     (``in_progress``, auto-assigned to that administrator when nobody is
     assigned yet), resolves it (``resolved``, with an optional note), or
     reopens a resolved ticket back to ``in_progress``. Assignment is to
-    a platform administrator only. Replying still happens from the team
-    mailbox — there is no in-console reply or SLA tracking yet.
+    a platform administrator only. SLA state (start within 24 hours of
+    receipt, resolution within 72 hours) is derived from the stored
+    timestamps; replying still happens from the team mailbox — there is
+    no in-console reply yet.
     """
 
     NEW = "new"

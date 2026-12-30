@@ -5,6 +5,19 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Support-ticket SLA tracking in the admin console (30 December 2026)
+
+- The console Support page now tracks each request against two
+  targets from when it was received: start work within 24 hours and
+  resolve within 72 hours. Every request shows its current clock and
+  deadline (breached, due soon, within target, resolved within or
+  after target, or unknown when the stored times cannot decide), the
+  page counts requests by SLA state, and the list can be filtered by
+  SLA state. Only the current state's clock is measured — a late
+  start is not retained once work begins, because only the latest
+  status change is stored. Replying still happens from the team
+  mailbox; there is no in-console reply.
+
 ### Per-user detail in the admin console (30 December 2026)
 
 - The console Platform users page now opens a read-only detail for one

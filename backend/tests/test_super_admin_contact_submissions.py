@@ -64,10 +64,19 @@ class _FakeSession:
         self.executed = []
 
     async def execute(self, stmt):
-        # The by-status count query; one "new" row per listed submission.
         self.executed.append(stmt)
-        rows = [("new", self._total)] if self._total else []
-        return SimpleNamespace(all=lambda: rows)
+        sql = str(stmt)
+        if "GROUP BY" in sql:
+            # The by-status count query; one "new" row per listed submission.
+            rows = [("new", self._total)] if self._total else []
+            return SimpleNamespace(all=lambda: rows)
+        if "FILTER" in sql:
+            # The by-SLA aggregate: counts in SLA_STATES order. The listed
+            # submission was received 2026-12-18 and is still new, so it
+            # counts as breached against the 24-hour start target.
+            counts = (self._total, 0, 0, 0, 0, 0)
+            return SimpleNamespace(one=lambda: counts)
+        return SimpleNamespace(all=lambda: [], one=lambda: (0,) * 6, first=lambda: None)
 
     async def scalar(self, _stmt):
         self.scalar_calls += 1
@@ -143,28 +152,64 @@ def test_contact_submissions_lists_for_platform_admins(make_client, role):
     assert body["total"] == 1
     assert body["limit"] == 10
     assert body["offset"] == 0
-    assert body["items"] == [
-        {
-            "id": str(row.id),
-            "name": "Example Visitor",
-            "email": "visitor@example.test",
-            "company": "Example Co",
-            "message": "Please show me a demo.",
-            "type": "demo",
-            "created_at": "2026-12-18T00:00:00+00:00",
-            "ticket_status": "new",
-            "assigned_to_user_id": None,
-            "assigned_at": None,
-            "status_changed_at": None,
-            "status_changed_by_user_id": None,
-            "resolution_note": None,
-        }
-    ]
+    assert len(body["items"]) == 1
+    item = body["items"][0]
+    sla = item.pop("sla")
+    assert item == {
+        "id": str(row.id),
+        "name": "Example Visitor",
+        "email": "visitor@example.test",
+        "company": "Example Co",
+        "message": "Please show me a demo.",
+        "type": "demo",
+        "created_at": "2026-12-18T00:00:00+00:00",
+        "ticket_status": "new",
+        "assigned_to_user_id": None,
+        "assigned_at": None,
+        "status_changed_at": None,
+        "status_changed_by_user_id": None,
+        "resolution_note": None,
+    }
+    # Still new well past the 24-hour start target. Age depends on the
+    # wall clock, so only its shape is pinned here; the derivation
+    # boundaries are pinned in test_support_ticket_sla.py.
+    assert sla["state"] == "breached"
+    assert sla["target"] == "start"
+    assert sla["target_hours"] == 24
+    assert sla["due_at"] == "2026-12-19T00:00:00+00:00"
+    assert sla["age_hours"] > 24
     assert body["by_status"] == [
         {"status": "new", "count": 1},
         {"status": "in_progress", "count": 0},
         {"status": "resolved", "count": 0},
     ]
+    assert body["by_sla"] == [
+        {"state": "breached", "count": 1},
+        {"state": "due_soon", "count": 0},
+        {"state": "within_target", "count": 0},
+        {"state": "met", "count": 0},
+        {"state": "missed", "count": 0},
+        {"state": "unknown", "count": 0},
+    ]
+
+
+def test_contact_submissions_accepts_an_sla_filter(make_client):
+    session = _FakeSession(_actor("super_admin"), listed=[_submission()], total=1)
+    response = make_client(session).get(
+        "/api/super-admin/contact-submissions?sla=breached"
+    )
+    assert response.status_code == 200
+    # The filter reaches the list query as a created_at bound.
+    assert "created_at" in str(session.list_statement)
+
+
+def test_contact_submissions_refuses_an_unknown_sla_filter(make_client):
+    session = _FakeSession(_actor("super_admin"), listed=[_submission()])
+    response = make_client(session).get(
+        "/api/super-admin/contact-submissions?sla=overdue"
+    )
+    assert response.status_code == 422
+    assert session.list_statement is None
 
 
 def test_contact_submissions_empty_inbox_is_an_empty_page(make_client):

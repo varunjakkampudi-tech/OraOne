@@ -1,11 +1,23 @@
-"""Support-ticket status and assignment workflow (Super Admin section 4).
+"""Support-ticket status, assignment and SLA tracking (Super Admin section 4).
 
-Contact/demo/sales submissions are the support inbox. This module is
-the first ticket workflow slice over those rows: a status state
-machine (new → in_progress → resolved, reopen back to in_progress)
-plus assignment to a platform administrator. There is still no
-in-console reply and no SLA tracking — replying happens from the team
-mailbox, and nothing here pretends otherwise.
+Contact/demo/sales submissions are the support inbox. This module holds
+the ticket workflow over those rows: a status state machine
+(new → in_progress → resolved, reopen back to in_progress), assignment
+to a platform administrator, and SLA state derived from the stored
+timestamps. There is still no in-console reply — replying happens from
+the team mailbox, and nothing here pretends otherwise.
+
+SLA targets (clock starts when the submission was received):
+work should start within 24 hours, and the ticket should be resolved
+within 72 hours. Only the clock for the current state is reported: a
+``new`` ticket is measured against the start target, an
+``in_progress`` ticket against the resolution target, and a
+``resolved`` ticket reports whether its last status change landed
+within the resolution target. Earlier clocks are not reconstructed —
+``status_changed_at`` holds only the latest change, so a ticket that
+started late and resolved in time reports ``met``, and a reopened
+ticket is measured to its latest resolution. That limit is stated in
+the console copy rather than hidden.
 
 Reached only through the platform-admin dependency, which verifies the
 role server-side and stamps the RLS service context before any of this
@@ -15,16 +27,34 @@ runs. Every accepted call is audit-logged by the route.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.contact import ContactSubmission, SupportTicketStatus
 from app.database.models.user import User, UserRole, UserStatus
 
 _PLATFORM_ROLES = (UserRole.super_admin.value, UserRole.admin.value)
+
+# SLA targets in hours from receipt, and the window before a deadline
+# at which an open ticket counts as due soon.
+SLA_START_TARGET_HOURS = 24
+SLA_RESOLUTION_TARGET_HOURS = 72
+SLA_DUE_SOON_HOURS = 4
+
+# Every SLA state, in display order. ``unknown`` means the stored
+# timestamps cannot decide (no receipt time, or a resolved ticket with
+# no recorded status change); it is reported, never guessed.
+SLA_STATES = (
+    "breached",
+    "due_soon",
+    "within_target",
+    "met",
+    "missed",
+    "unknown",
+)
 
 # action -> (allowed-from status, resulting status). Repeating the move
 # that produced the current status is handled as idempotent before this
@@ -63,8 +93,138 @@ class SupportTicketAssigneeError(ValueError):
     """
 
 
-def support_ticket_dict(row: ContactSubmission) -> dict[str, Any]:
-    """Console view of one submission, including its ticket workflow state."""
+def _aware(moment: Optional[datetime]) -> Optional[datetime]:
+    """Stored timestamps are UTC; a naive value is read as UTC, not local."""
+    if moment is None:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
+
+
+def support_ticket_sla(
+    row: ContactSubmission, *, now: Optional[datetime] = None
+) -> dict[str, Any]:
+    """SLA state for one ticket, derived only from its stored timestamps.
+
+    ``target`` names the clock being measured (``start`` while the
+    ticket is new, ``resolution`` afterwards), ``due_at`` is that
+    clock's deadline, and ``age_hours`` is the time from receipt to
+    now for an open ticket or to the last status change for a
+    resolved one. Missing timestamps answer ``unknown`` with null
+    fields instead of an invented verdict.
+    """
+    created = _aware(row.created_at)
+    if created is None:
+        return {
+            "state": "unknown",
+            "target": None,
+            "target_hours": None,
+            "due_at": None,
+            "age_hours": None,
+        }
+    if row.ticket_status == SupportTicketStatus.NEW:
+        target, target_hours = "start", SLA_START_TARGET_HOURS
+    else:
+        target, target_hours = "resolution", SLA_RESOLUTION_TARGET_HOURS
+    due_at = created + timedelta(hours=target_hours)
+    if row.ticket_status == SupportTicketStatus.RESOLVED:
+        changed = _aware(row.status_changed_at)
+        if changed is None:
+            return {
+                "state": "unknown",
+                "target": target,
+                "target_hours": target_hours,
+                "due_at": due_at.isoformat(),
+                "age_hours": None,
+            }
+        age_hours = max(0.0, (changed - created).total_seconds() / 3600)
+        state = "met" if changed <= due_at else "missed"
+    else:
+        moment = _aware(now) or datetime.now(timezone.utc)
+        age_hours = max(0.0, (moment - created).total_seconds() / 3600)
+        if moment > due_at:
+            state = "breached"
+        elif due_at - moment <= timedelta(hours=SLA_DUE_SOON_HOURS):
+            state = "due_soon"
+        else:
+            state = "within_target"
+    return {
+        "state": state,
+        "target": target,
+        "target_hours": target_hours,
+        "due_at": due_at.isoformat(),
+        "age_hours": round(age_hours, 1),
+    }
+
+
+def support_ticket_sla_condition(
+    state: str, *, now: Optional[datetime] = None
+) -> ColumnElement[bool]:
+    """SQL form of :func:`support_ticket_sla` for filtering and counting.
+
+    The boundaries match the Python derivation exactly, including the
+    deadline instant itself: at ``due_at`` an open ticket is due soon,
+    not breached, and a resolution exactly at the deadline is met.
+    """
+    moment = _aware(now) or datetime.now(timezone.utc)
+    created = ContactSubmission.created_at
+    changed = ContactSubmission.status_changed_at
+    status = ContactSubmission.ticket_status
+    start = timedelta(hours=SLA_START_TARGET_HOURS)
+    resolution = timedelta(hours=SLA_RESOLUTION_TARGET_HOURS)
+    soon = timedelta(hours=SLA_DUE_SOON_HOURS)
+    if state == "breached":
+        return or_(
+            and_(status == SupportTicketStatus.NEW, created < moment - start),
+            and_(
+                status == SupportTicketStatus.IN_PROGRESS,
+                created < moment - resolution,
+            ),
+        )
+    if state == "due_soon":
+        return or_(
+            and_(
+                status == SupportTicketStatus.NEW,
+                created >= moment - start,
+                created <= moment - start + soon,
+            ),
+            and_(
+                status == SupportTicketStatus.IN_PROGRESS,
+                created >= moment - resolution,
+                created <= moment - resolution + soon,
+            ),
+        )
+    if state == "within_target":
+        return or_(
+            and_(
+                status == SupportTicketStatus.NEW,
+                created > moment - start + soon,
+            ),
+            and_(
+                status == SupportTicketStatus.IN_PROGRESS,
+                created > moment - resolution + soon,
+            ),
+        )
+    if state == "met":
+        return and_(
+            status == SupportTicketStatus.RESOLVED,
+            changed.is_not(None),
+            changed - created <= resolution,
+        )
+    if state == "missed":
+        return and_(
+            status == SupportTicketStatus.RESOLVED,
+            changed.is_not(None),
+            changed - created > resolution,
+        )
+    if state == "unknown":
+        return and_(status == SupportTicketStatus.RESOLVED, changed.is_(None))
+    raise ValueError(f"Unknown SLA state: {state}")
+
+
+def support_ticket_dict(
+    row: ContactSubmission, *, now: Optional[datetime] = None
+) -> dict[str, Any]:
+    """Console view of one submission, including workflow and SLA state."""
     return {
         "id": str(row.id),
         "name": row.name,
@@ -87,6 +247,7 @@ def support_ticket_dict(row: ContactSubmission) -> dict[str, Any]:
             else None
         ),
         "resolution_note": row.resolution_note,
+        "sla": support_ticket_sla(row, now=now),
     }
 
 

@@ -16,6 +16,7 @@ import {
   type AdminContactSubmission,
   type AdminPlatformUser,
   type AdminPlatformUserDetail,
+  type AdminSupportTicketSlaState,
   type AdminSupportTicketStatus,
 } from "@/lib/api/admin";
 import { Button } from "@/components/ui/button";
@@ -374,6 +375,42 @@ const TICKET_STATUS_LABELS: Record<AdminSupportTicketStatus, string> = {
   resolved: "Resolved",
 };
 
+const TICKET_SLA_LABELS: Record<AdminSupportTicketSlaState, string> = {
+  breached: "SLA breached",
+  due_soon: "Due soon",
+  within_target: "Within target",
+  met: "Resolved within target",
+  missed: "Resolved after target",
+  unknown: "SLA unknown",
+};
+
+/**
+ * One SLA line for a ticket, from the server-derived state only: the
+ * clock being measured (start while new, resolution afterwards), its
+ * deadline, and for resolved tickets how long resolution took. The
+ * server reports `unknown` when the stored timestamps cannot decide,
+ * and the line says so instead of guessing.
+ */
+function ticketSlaLine(ticket: AdminContactSubmission): string {
+  const { sla } = ticket;
+  const clock = sla.target === "start" ? "Start" : "Resolution";
+  switch (sla.state) {
+    case "breached":
+      return `${TICKET_SLA_LABELS.breached} — ${clock.toLowerCase()} was due ${when(sla.due_at)}.`;
+    case "due_soon":
+      return `${TICKET_SLA_LABELS.due_soon} — ${clock.toLowerCase()} by ${when(sla.due_at)}.`;
+    case "within_target":
+      return `${TICKET_SLA_LABELS.within_target} — ${clock.toLowerCase()} by ${when(sla.due_at)}.`;
+    case "met":
+    case "missed":
+      return sla.age_hours === null
+        ? `${TICKET_SLA_LABELS[sla.state]}.`
+        : `${TICKET_SLA_LABELS[sla.state]} (${num(sla.age_hours)} hours from receipt).`;
+    case "unknown":
+      return "SLA unknown — the stored times cannot decide it.";
+  }
+}
+
 /** Display name for an administrator id, resolved from the directory. */
 function adminLabel(adminsById: Map<string, AdminAdministrator>, userId: string | null): string {
   if (!userId) return "Unassigned";
@@ -523,8 +560,10 @@ function SupportTicketActions({
  * Support inbox: the public contact/demo/sales submissions stored by
  * POST /api/contact, newest first, with the ticket workflow controls
  * (start / resolve / reopen / assign) over the server-side status and
- * assignment. Replying still happens from the team's mailbox (the
- * mailto link) — there is no in-console reply or SLA tracking.
+ * assignment, and the server-derived SLA state per ticket (start
+ * within 24 hours of receipt, resolution within 72 hours). Replying
+ * still happens from the team's mailbox (the mailto link) — there is
+ * no in-console reply.
  */
 export function AdminLiveSupport() {
   const [copiedId, setCopiedId] = useState("");
@@ -535,6 +574,7 @@ export function AdminLiveSupport() {
   const [type, setType] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | AdminSupportTicketStatus>("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [slaFilter, setSlaFilter] = useState<"" | AdminSupportTicketSlaState>("");
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const state = useLoad(
@@ -548,8 +588,9 @@ export function AdminLiveSupport() {
         type || undefined,
         statusFilter || undefined,
         assigneeFilter || undefined,
+        slaFilter || undefined,
       );
-    }, [offset, submittedQuery, type, statusFilter, assigneeFilter, refresh]),
+    }, [offset, submittedQuery, type, statusFilter, assigneeFilter, slaFilter, refresh]),
   );
   // Assignee names and the assign/filter options come from the
   // administrator directory, loaded in full so every administrator is
@@ -559,11 +600,11 @@ export function AdminLiveSupport() {
   const admins = adminsState.kind === "ready" ? adminsState.data.items : [];
   const adminsById = new Map(admins.map((a) => [a.id, a]));
   const assignableAdmins = admins.filter((a) => a.status === "active");
-  const filtered = Boolean(submittedQuery || type || statusFilter || assigneeFilter);
+  const filtered = Boolean(submittedQuery || type || statusFilter || assigneeFilter || slaFilter);
   return (
     <Panel
       title="Support inbox"
-      summary="Contact, demo and sales requests sent from the public site, newest first. Start, resolve, reopen and assign requests here; every change asks for confirmation and is recorded in the audit log. Replying still happens from the team mailbox — there is no in-console reply or SLA tracking."
+      summary="Contact, demo and sales requests sent from the public site, newest first. Start, resolve, reopen and assign requests here; every change asks for confirmation and is recorded in the audit log. Targets: start work within 24 hours of receipt and resolve within 72 hours — each request shows its current target and deadline. Replying still happens from the team mailbox; there is no in-console reply."
       state={state}
     >
       {(d) => (
@@ -573,6 +614,13 @@ export function AdminLiveSupport() {
               .map((row) => `${num(row.count)} ${TICKET_STATUS_LABELS[row.status].toLowerCase()}`)
               .join(" · ")}{" "}
             under the current search and type filters.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            SLA:{" "}
+            {d.by_sla
+              .map((row) => `${num(row.count)} ${TICKET_SLA_LABELS[row.state].toLowerCase()}`)
+              .join(" · ")}
+            .
           </p>
           {adminsState.kind === "error" && (
             <p role="alert" className="text-sm">
@@ -653,6 +701,25 @@ export function AdminLiveSupport() {
                 ))}
               </select>
             </label>
+            <label>
+              SLA{" "}
+              <select
+                value={slaFilter}
+                onChange={(e) => {
+                  setOffset(0);
+                  setSlaFilter(e.target.value as "" | AdminSupportTicketSlaState);
+                }}
+              >
+                <option value="">All SLA states</option>
+                {(Object.keys(TICKET_SLA_LABELS) as AdminSupportTicketSlaState[]).map(
+                  (slaState) => (
+                    <option key={slaState} value={slaState}>
+                      {TICKET_SLA_LABELS[slaState]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
             <Button type="submit" size="sm" variant="outline">
               Search
             </Button>
@@ -668,6 +735,7 @@ export function AdminLiveSupport() {
                   setType("");
                   setStatusFilter("");
                   setAssigneeFilter("");
+                  setSlaFilter("");
                 }}
               >
                 Clear
@@ -716,6 +784,7 @@ export function AdminLiveSupport() {
                       Resolution: {s.resolution_note}
                     </span>
                   )}
+                  <span className="block text-sm text-muted-foreground">{ticketSlaLine(s)}</span>
                 </span>,
                 <span key="assignee">
                   {adminLabel(adminsById, s.assigned_to_user_id)}
