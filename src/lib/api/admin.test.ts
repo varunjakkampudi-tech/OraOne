@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "./client";
 import {
+  assignAdminSupportTicket,
   getAdminOrganization,
   getAdminOverview,
   isPlatformAdminRole,
@@ -8,10 +9,15 @@ import {
   listAdminContactSubmissions,
   listAdminOrganizations,
   listAdminOrgEntitlements,
+  listAdminAdministrators,
   listAdminUsers,
+  listAllAdminAdministrators,
   patchAdminGlobalFlag,
   patchAdminOrgEntitlement,
   patchAdminProduct,
+  reopenAdminSupportTicket,
+  resolveAdminSupportTicket,
+  startAdminSupportTicket,
 } from "./admin";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));
@@ -82,6 +88,43 @@ describe("super-admin API helpers", () => {
     await listAdminUsers(50, 0, "   ");
     expect(mock).toHaveBeenCalledWith("/super-admin/users?limit=50&offset=0");
   });
+
+  it("lists platform administrators paginated, with an optional encoded search", async () => {
+    await listAdminAdministrators();
+    expect(mock).toHaveBeenCalledWith("/super-admin/administrators?limit=50&offset=0");
+    await listAdminAdministrators(200, 200, "  a+b@example.test ");
+    expect(mock).toHaveBeenCalledWith(
+      "/super-admin/administrators?limit=200&offset=200&q=a%2Bb%40example.test",
+    );
+  });
+
+  it("loads every administrator across pages, not just the first page", async () => {
+    const admin = (id: string) => ({
+      id,
+      email: `${id}@example.test`,
+      full_name: null,
+      role: "admin",
+      status: "active",
+    });
+    mock.mockImplementation(async (path: string) => {
+      if (path.endsWith("offset=0")) {
+        return { items: [admin("admin-1"), admin("admin-2")], total: 3, limit: 200, offset: 0 };
+      }
+      return { items: [admin("admin-3")], total: 3, limit: 200, offset: 2 };
+    });
+    const result = await listAllAdminAdministrators();
+    expect(result.items.map((a) => a.id)).toEqual(["admin-1", "admin-2", "admin-3"]);
+    expect(result.total).toBe(3);
+    expect(mock).toHaveBeenCalledWith("/super-admin/administrators?limit=200&offset=0");
+    expect(mock).toHaveBeenCalledWith("/super-admin/administrators?limit=200&offset=2");
+  });
+
+  it("stops paging the administrator directory on an empty page", async () => {
+    mock.mockResolvedValue({ items: [], total: 5, limit: 200, offset: 0 } as never);
+    const result = await listAllAdminAdministrators();
+    expect(result.items).toEqual([]);
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("support inbox helper", () => {
@@ -92,5 +135,45 @@ describe("support inbox helper", () => {
     expect(mock).toHaveBeenCalledWith(
       "/super-admin/contact-submissions?limit=50&offset=50&q=a%2Bb%40example.test&type=demo",
     );
+  });
+
+  it("filters by ticket status and assignee", async () => {
+    await listAdminContactSubmissions(50, 0, undefined, undefined, "in_progress", "admin-1");
+    expect(mock).toHaveBeenCalledWith(
+      "/super-admin/contact-submissions?limit=50&offset=0&status=in_progress&assigned_to=admin-1",
+    );
+  });
+
+  it("posts ticket start, resolve, reopen and assign to the workflow routes", async () => {
+    await startAdminSupportTicket("ticket/1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket%2F1/start", {
+      method: "POST",
+      body: {},
+    });
+    await resolveAdminSupportTicket("ticket-1", "Answered by email.");
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket-1/resolve", {
+      method: "POST",
+      body: { note: "Answered by email." },
+    });
+    await resolveAdminSupportTicket("ticket-1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket-1/resolve", {
+      method: "POST",
+      body: {},
+    });
+    await reopenAdminSupportTicket("ticket-1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket-1/reopen", {
+      method: "POST",
+      body: {},
+    });
+    await assignAdminSupportTicket("ticket-1", "admin-1");
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket-1/assign", {
+      method: "POST",
+      body: { assignee_user_id: "admin-1" },
+    });
+    await assignAdminSupportTicket("ticket-1", null);
+    expect(mock).toHaveBeenCalledWith("/super-admin/contact-submissions/ticket-1/assign", {
+      method: "POST",
+      body: { assignee_user_id: null },
+    });
   });
 });
