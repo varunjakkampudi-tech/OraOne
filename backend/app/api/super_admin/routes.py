@@ -32,6 +32,7 @@ from app.api.super_admin.dashboard import (
     whoami,
 )
 from app.api.super_admin.customers import (
+    get_administrators,
     get_contact_submissions,
     get_customer_detail,
     get_customers,
@@ -106,6 +107,7 @@ __all__ = [
     "FeatureFlagPatch",
     "generate_report",
     "get_activity",
+    "get_administrators",
     "get_audit_logs",
     "get_backup_status",
     "get_authz_metrics",

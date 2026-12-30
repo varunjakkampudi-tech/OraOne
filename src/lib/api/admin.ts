@@ -411,8 +411,61 @@ export function listAdminUsers(limit = 50, offset = 0, query?: string) {
 }
 
 /**
+ * One platform administrator as listed by GET /super-admin/administrators.
+ * Identity fields only; suspended administrators stay listed with their
+ * status so existing ticket assignees still resolve to a name, while only
+ * active administrators can be assigned new work.
+ */
+export type AdminAdministrator = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  status: string;
+};
+
+export type AdminAdministratorList = {
+  items: AdminAdministrator[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export function listAdminAdministrators(limit = 50, offset = 0, query?: string) {
+  const search = query?.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
+  return apiRequest<AdminAdministratorList>(
+    `/super-admin/administrators?limit=${limit}&offset=${offset}${search}`,
+  );
+}
+
+/**
+ * Every platform administrator, paging through the directory until the
+ * server-reported total is collected, so the ticket assignee picker is
+ * never limited to the first page of accounts. Stops if a page comes
+ * back empty, so a shrinking directory cannot loop forever.
+ */
+export async function listAllAdminAdministrators(): Promise<AdminAdministratorList> {
+  const pageSize = 200;
+  const items: AdminAdministrator[] = [];
+  let total = Number.POSITIVE_INFINITY;
+  while (items.length < total) {
+    const page = await listAdminAdministrators(pageSize, items.length);
+    total = page.total;
+    if (page.items.length === 0) break;
+    items.push(...page.items);
+  }
+  return { items, total: items.length, limit: pageSize, offset: 0 };
+}
+
+/** Ticket workflow states for a support submission (migration 0098). */
+export type AdminSupportTicketStatus = "new" | "in_progress" | "resolved";
+
+/**
  * One public contact/demo/sales submission as listed by
- * GET /super-admin/contact-submissions (the rows POST /api/contact stores).
+ * GET /super-admin/contact-submissions (the rows POST /api/contact stores),
+ * including its ticket workflow state. The assignee is a platform
+ * administrator's user id; the server never sends a display name for it, so
+ * the console resolves it against the administrator directory.
  */
 export type AdminContactSubmission = {
   id: string;
@@ -422,20 +475,85 @@ export type AdminContactSubmission = {
   message: string;
   type: string;
   created_at: string | null;
+  ticket_status: AdminSupportTicketStatus;
+  assigned_to_user_id: string | null;
+  assigned_at: string | null;
+  status_changed_at: string | null;
+  status_changed_by_user_id: string | null;
+  resolution_note: string | null;
 };
 
 export type AdminContactSubmissionList = {
   items: AdminContactSubmission[];
+  /** Counts for every ticket state under the search/type filters. */
+  by_status: { status: AdminSupportTicketStatus; count: number }[];
   total: number;
   limit: number;
   offset: number;
 };
 
-export function listAdminContactSubmissions(limit = 50, offset = 0, query?: string, type?: string) {
+export function listAdminContactSubmissions(
+  limit = 50,
+  offset = 0,
+  query?: string,
+  type?: string,
+  status?: AdminSupportTicketStatus,
+  assignedTo?: string,
+) {
   const search = query?.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
   const kind = type?.trim() ? `&type=${encodeURIComponent(type.trim())}` : "";
+  const state = status ? `&status=${encodeURIComponent(status)}` : "";
+  const assignee = assignedTo?.trim()
+    ? `&assigned_to=${encodeURIComponent(assignedTo.trim())}`
+    : "";
   return apiRequest<AdminContactSubmissionList>(
-    `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}`,
+    `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}${state}${assignee}`,
+  );
+}
+
+/** Result of one ticket write; `changed: false` is an idempotent repeat. */
+export type AdminSupportTicketResult = {
+  ticket: AdminContactSubmission;
+  changed: boolean;
+};
+
+/**
+ * Start work on a new ticket. The server auto-assigns the acting
+ * administrator when nobody is assigned, audit-logs the move, and answers
+ * 409 for a ticket that is not new (or in progress, which is idempotent).
+ */
+export function startAdminSupportTicket(ticketId: string) {
+  return apiRequest<AdminSupportTicketResult>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/start`,
+    { method: "POST", body: {} },
+  );
+}
+
+/** Resolve an in-progress ticket, with an optional resolution note. */
+export function resolveAdminSupportTicket(ticketId: string, note?: string) {
+  return apiRequest<AdminSupportTicketResult>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/resolve`,
+    { method: "POST", body: note ? { note } : {} },
+  );
+}
+
+/** Reopen a resolved ticket back to in progress; clears the note. */
+export function reopenAdminSupportTicket(ticketId: string) {
+  return apiRequest<AdminSupportTicketResult>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/reopen`,
+    { method: "POST", body: {} },
+  );
+}
+
+/**
+ * Assign a ticket to a platform administrator, or unassign with `null`.
+ * The server verifies the assignee is an active platform administrator on
+ * every call and refuses a resolved ticket with 409.
+ */
+export function assignAdminSupportTicket(ticketId: string, assigneeUserId: string | null) {
+  return apiRequest<AdminSupportTicketResult>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/assign`,
+    { method: "POST", body: { assignee_user_id: assigneeUserId } },
   );
 }
 
@@ -511,7 +629,11 @@ export type AdminConsoleHealth = {
     events_24h: number;
     events_7d_by_severity: { key: string; count: number }[];
   };
-  support: { submissions_7d_by_type: { key: string; count: number }[]; note: string };
+  support: {
+    submissions_7d_by_type: { key: string; count: number }[];
+    tickets_by_status: { key: string; count: number }[];
+    note: string;
+  };
   billing: { invoices_by_status: { key: string; count: number }[]; note: string };
   backup: {
     status: string;

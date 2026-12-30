@@ -108,7 +108,11 @@ const snapshot: AdminConsoleHealth = {
     worker: neverSeenWorker,
   },
   security: { events_24h: 0, events_7d_by_severity: [] },
-  support: { submissions_7d_by_type: [], note: "No ticket status yet." },
+  support: {
+    submissions_7d_by_type: [],
+    tickets_by_status: [],
+    note: "Replying is from the team mailbox.",
+  },
   billing: { invoices_by_status: [], note: "Free beta: billing is off." },
   backup: {
     status: "not_configured",

@@ -5,6 +5,32 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Administrator directory for ticket assignment (30 December 2026)
+
+- The Super Admin API gains `GET /api/super-admin/administrators`, a
+  searchable, paginated directory of platform administrators only
+  (identity fields, audit-logged, platform role re-checked server-side
+  on every request). The console Support page now loads its assignee
+  options from this directory in full, so every administrator can be
+  picked however many user accounts exist; suspended administrators
+  stay listed so existing assignees still resolve to a name, while
+  only active administrators can be assigned. Status controls keep
+  working if the directory cannot load.
+
+### Support ticket controls in the admin console (29 December 2026)
+
+- The console Support page now offers the ticket workflow controls:
+  start a new request, resolve an in-progress one with an optional
+  resolution note, reopen a resolved one, and assign or unassign an
+  active platform administrator. Every change asks for confirmation,
+  is recorded in the audit log by the server, and the list reloads
+  from the server afterwards, so the status and assignee shown are
+  always the stored state; a refused move keeps the dialog open with
+  the server's message. The page also filters by ticket status and
+  assignee, shows counts by status, and shows who last changed each
+  ticket and its resolution note. Replying still happens from the
+  team mailbox — there is no in-console reply or SLA tracking yet.
+
 ### Support ticket status and assignment (29 December 2026)
 
 - Contact, demo and sales submissions now carry a ticket workflow
@@ -19,8 +45,7 @@ All notable changes to OraOne are recorded here. The format follows
   support list filters by status/assignee and reports counts by
   status, and console-health reports ticket counts by status.
   Replying still happens from the team mailbox — there is no
-  in-console reply or SLA tracking yet, and the console Support page
-  does not offer the workflow controls yet.
+  in-console reply or SLA tracking yet.
 
 ### Latency alerting from recorded response durations (29 December 2026)
 

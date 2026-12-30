@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import {
   acknowledgeAdminSecurityEvent,
+  assignAdminSupportTicket,
   getAdminEntitlementsOverview,
   getAdminSecurity,
   listAdminGlobalFlags,
@@ -12,10 +13,15 @@ import {
   listAdminOrgEntitlements,
   listAdminProducts,
   listAdminUsers,
+  listAllAdminAdministrators,
   patchAdminGlobalFlag,
   patchAdminOrgEntitlement,
   patchAdminProduct,
+  reopenAdminSupportTicket,
   resolveAdminSecurityEvent,
+  resolveAdminSupportTicket,
+  startAdminSupportTicket,
+  type AdminContactSubmission,
   type AdminProduct,
   type AdminSecurity,
 } from "@/lib/api/admin";
@@ -38,6 +44,9 @@ vi.mock("@tanstack/react-router", async () => {
 
 vi.mock("@/lib/api/admin", () => ({
   acknowledgeAdminSecurityEvent: vi.fn(),
+  assignAdminSupportTicket: vi.fn(),
+  isPlatformAdminRole: (role: string | null | undefined) =>
+    role === "super_admin" || role === "admin",
   getAdminBilling: vi.fn(),
   getAdminConsoleHealth: vi.fn(),
   getAdminEntitlementsOverview: vi.fn(),
@@ -53,10 +62,14 @@ vi.mock("@/lib/api/admin", () => ({
   listAdminOrgEntitlements: vi.fn(),
   listAdminProducts: vi.fn(),
   listAdminUsers: vi.fn(),
+  listAllAdminAdministrators: vi.fn(),
   patchAdminGlobalFlag: vi.fn(),
   patchAdminOrgEntitlement: vi.fn(),
   patchAdminProduct: vi.fn(),
+  reopenAdminSupportTicket: vi.fn(),
   resolveAdminSecurityEvent: vi.fn(),
+  resolveAdminSupportTicket: vi.fn(),
+  startAdminSupportTicket: vi.fn(),
 }));
 vi.mock("@/lib/api/admin-logs", () => ({ listAdminErrors: vi.fn() }));
 
@@ -299,33 +312,80 @@ describe("platform users list", () => {
 });
 
 describe("support inbox", () => {
-  it("shows stored contact requests with a mailto reply, and an honest empty state", async () => {
-    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
-      items: [
-        {
-          id: "sub-1",
-          name: "Example Visitor",
-          email: "visitor@example.test",
-          company: "Example Co",
-          message: "Please show me a demo.",
-          type: "demo",
-          created_at: "2026-12-18T00:00:00+00:00",
-        },
-      ],
+  const adminUser = {
+    id: "admin-1",
+    email: "admin@example.test",
+    full_name: "Example Admin",
+    role: "super_admin",
+    status: "active",
+  };
+  const ticket = (overrides: Partial<AdminContactSubmission> = {}): AdminContactSubmission => ({
+    id: "sub-1",
+    name: "Example Visitor",
+    email: "visitor@example.test",
+    company: "Example Co",
+    message: "Please show me a demo.",
+    type: "demo",
+    created_at: "2026-12-18T00:00:00+00:00",
+    ticket_status: "new",
+    assigned_to_user_id: null,
+    assigned_at: null,
+    status_changed_at: null,
+    status_changed_by_user_id: null,
+    resolution_note: null,
+    ...overrides,
+  });
+  const listPayload = (items: AdminContactSubmission[]) => ({
+    items,
+    by_status: [
+      { status: "new" as const, count: items.filter((i) => i.ticket_status === "new").length },
+      {
+        status: "in_progress" as const,
+        count: items.filter((i) => i.ticket_status === "in_progress").length,
+      },
+      {
+        status: "resolved" as const,
+        count: items.filter((i) => i.ticket_status === "resolved").length,
+      },
+    ],
+    total: items.length,
+    limit: 50,
+    offset: 0,
+  });
+
+  beforeEach(() => {
+    // The administrator directory returns platform administrators only.
+    vi.mocked(listAllAdminAdministrators).mockResolvedValue({
+      items: [adminUser],
       total: 1,
-      limit: 50,
+      limit: 200,
       offset: 0,
     });
+  });
+
+  it("shows stored contact requests with ticket status, counts and a mailto reply", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
     render(<AdminLiveSupport />);
     expect(await screen.findByText("Please show me a demo.")).toBeInTheDocument();
     expect(
       screen.getByText(/Example Visitor \(visitor@example\.test, Example Co\)/),
     ).toBeInTheDocument();
+    expect(screen.getByText("New", { selector: "span.status-pill" })).toBeInTheDocument();
+    expect(screen.getByText(/1 new · 0 in progress · 0 resolved/)).toBeInTheDocument();
+    expect(screen.getByText("Unassigned", { selector: "td span" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reply by email" })).toHaveAttribute(
       "href",
       "mailto:visitor@example.test",
     );
     expect(screen.getByText("Showing 1–1 of 1 requests.")).toBeInTheDocument();
+    expect(listAdminContactSubmissions).toHaveBeenCalledWith(
+      50,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    );
   });
 
   it("copies the sender email and confirms it", async () => {
@@ -334,22 +394,9 @@ describe("support inbox", () => {
       value: { writeText },
       configurable: true,
     });
-    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
-      items: [
-        {
-          id: "sub-1",
-          name: "Example Visitor",
-          email: "visitor@example.test",
-          company: null,
-          message: "Please show me a demo.",
-          type: "demo",
-          created_at: "2026-12-18T00:00:00+00:00",
-        },
-      ],
-      total: 1,
-      limit: 50,
-      offset: 0,
-    });
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(
+      listPayload([ticket({ company: null })]),
+    );
     render(<AdminLiveSupport />);
     fireEvent.click(
       await screen.findByRole("button", { name: /copy email address for example visitor/i }),
@@ -359,19 +406,199 @@ describe("support inbox", () => {
   });
 
   it("says plainly when no requests have been received", async () => {
-    vi.mocked(listAdminContactSubmissions).mockResolvedValue({
-      items: [],
-      total: 0,
-      limit: 50,
-      offset: 0,
-    });
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([]));
     render(<AdminLiveSupport />);
     expect(
       await screen.findByText("No contact, demo or sales requests have been received yet."),
     ).toBeInTheDocument();
   });
-});
 
+  it("filters by ticket status and assignee through the server", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
+    render(<AdminLiveSupport />);
+    expect(await screen.findByText("Please show me a demo.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Ticket status/), {
+      target: { value: "in_progress" },
+    });
+    await waitFor(() =>
+      expect(listAdminContactSubmissions).toHaveBeenCalledWith(
+        50,
+        0,
+        undefined,
+        undefined,
+        "in_progress",
+        undefined,
+      ),
+    );
+    // Assignees come from the administrator directory, loaded in full.
+    expect(listAllAdminAdministrators).toHaveBeenCalledTimes(1);
+    expect(listAdminUsers).not.toHaveBeenCalled();
+    const assigneeFilter = await screen.findByLabelText(/Assigned to/);
+    expect(
+      screen.getAllByRole("option", { name: /Example Admin \(admin@example\.test\)/ }).length,
+    ).toBeGreaterThan(0);
+    fireEvent.change(assigneeFilter, { target: { value: "admin-1" } });
+    await waitFor(() =>
+      expect(listAdminContactSubmissions).toHaveBeenCalledWith(
+        50,
+        0,
+        undefined,
+        undefined,
+        "in_progress",
+        "admin-1",
+      ),
+    );
+  });
+
+  it("starts a new ticket only after confirmation, then reloads server state", async () => {
+    const started = ticket({
+      ticket_status: "in_progress",
+      assigned_to_user_id: "admin-1",
+      assigned_at: "2026-12-29T00:00:00+00:00",
+      status_changed_at: "2026-12-29T00:00:00+00:00",
+      status_changed_by_user_id: "admin-1",
+    });
+    vi.mocked(listAdminContactSubmissions)
+      .mockResolvedValueOnce(listPayload([ticket()]))
+      .mockResolvedValueOnce(listPayload([started]));
+    vi.mocked(startAdminSupportTicket).mockResolvedValue({ ticket: started, changed: true });
+    render(<AdminLiveSupport />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(startAdminSupportTicket).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Start work" }));
+
+    await waitFor(() => expect(startAdminSupportTicket).toHaveBeenCalledWith("sub-1"));
+    expect(
+      await screen.findByText(
+        /server confirmed the request from Example Visitor is now in progress/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("In progress", { selector: "span.status-pill" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Example Admin \(admin@example\.test\)/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
+  });
+
+  it("resolves an in-progress ticket with the resolution note", async () => {
+    const inProgress = ticket({
+      ticket_status: "in_progress",
+      assigned_to_user_id: "admin-1",
+    });
+    const resolved = ticket({
+      ticket_status: "resolved",
+      assigned_to_user_id: "admin-1",
+      resolution_note: "Demo booked by email.",
+    });
+    vi.mocked(listAdminContactSubmissions)
+      .mockResolvedValueOnce(listPayload([inProgress]))
+      .mockResolvedValueOnce(listPayload([resolved]));
+    vi.mocked(resolveAdminSupportTicket).mockResolvedValue({ ticket: resolved, changed: true });
+    render(<AdminLiveSupport />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Resolve" }));
+    fireEvent.change(await screen.findByLabelText(/Resolution note/), {
+      target: { value: "Demo booked by email." },
+    });
+    expect(resolveAdminSupportTicket).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resolve ticket" }));
+
+    await waitFor(() =>
+      expect(resolveAdminSupportTicket).toHaveBeenCalledWith("sub-1", "Demo booked by email."),
+    );
+    expect(await screen.findByText(/Resolution: Demo booked by email\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reopen" })).toBeInTheDocument();
+    // A resolved ticket offers no assignment control until reopened.
+    expect(
+      screen.queryByLabelText(/Assignee for request from Example Visitor/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reopens a resolved ticket after confirmation", async () => {
+    const resolved = ticket({ ticket_status: "resolved", resolution_note: "Answered." });
+    const reopened = ticket({ ticket_status: "in_progress" });
+    vi.mocked(listAdminContactSubmissions)
+      .mockResolvedValueOnce(listPayload([resolved]))
+      .mockResolvedValueOnce(listPayload([reopened]));
+    vi.mocked(reopenAdminSupportTicket).mockResolvedValue({ ticket: reopened, changed: true });
+    render(<AdminLiveSupport />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(reopenAdminSupportTicket).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen ticket" }));
+
+    await waitFor(() => expect(reopenAdminSupportTicket).toHaveBeenCalledWith("sub-1"));
+    expect(
+      await screen.findByText("In progress", { selector: "span.status-pill" }),
+    ).toBeInTheDocument();
+  });
+
+  it("assigns and unassigns only after confirmation, with the button gated on a change", async () => {
+    const assigned = ticket({ assigned_to_user_id: "admin-1" });
+    vi.mocked(listAdminContactSubmissions)
+      .mockResolvedValueOnce(listPayload([ticket()]))
+      .mockResolvedValueOnce(listPayload([assigned]))
+      .mockResolvedValueOnce(listPayload([ticket()]));
+    vi.mocked(assignAdminSupportTicket)
+      .mockResolvedValueOnce({ ticket: assigned, changed: true })
+      .mockResolvedValueOnce({ ticket: ticket(), changed: true });
+    render(<AdminLiveSupport />);
+
+    const select = await screen.findByLabelText(/Assignee for request from Example Visitor/);
+    await waitFor(() => expect(select).not.toBeDisabled());
+    expect(screen.getByRole("button", { name: "Assign" })).toBeDisabled();
+    fireEvent.change(select, { target: { value: "admin-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(assignAdminSupportTicket).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save assignment" }));
+
+    await waitFor(() => expect(assignAdminSupportTicket).toHaveBeenCalledWith("sub-1", "admin-1"));
+    expect(
+      await screen.findByText(/is assigned to Example Admin \(admin@example\.test\)/),
+    ).toBeInTheDocument();
+
+    const selectAfter = await screen.findByLabelText(/Assignee for request from Example Visitor/);
+    await waitFor(() => expect(selectAfter).toHaveValue("admin-1"));
+    fireEvent.change(selectAfter, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save assignment" }));
+    await waitFor(() => expect(assignAdminSupportTicket).toHaveBeenCalledWith("sub-1", null));
+    expect(await screen.findByText(/is unassigned/)).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open with the server refusal and claims no success", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
+    vi.mocked(startAdminSupportTicket).mockRejectedValue(
+      new ApiError(409, "Cannot start a support ticket that is resolved."),
+    );
+    render(<AdminLiveSupport />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start work" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Cannot start a support ticket that is resolved.",
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.queryByText(/server confirmed/)).not.toBeInTheDocument();
+  });
+
+  it("keeps status controls when the administrator list cannot load", async () => {
+    vi.mocked(listAllAdminAdministrators).mockRejectedValue(new ApiError(403, "Forbidden"));
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
+    render(<AdminLiveSupport />);
+
+    expect(await screen.findByText(/assignment and the assignee filter/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Assignee for request from Example Visitor/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Assign" })).toBeDisabled();
+  });
+});
 describe("security event triage", () => {
   const securityPayload = (status: "open" | "acknowledged" | "resolved"): AdminSecurity => ({
     security_score: 90,

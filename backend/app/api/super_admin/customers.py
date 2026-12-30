@@ -29,7 +29,7 @@ from app.api.super_admin.deps import (
     get_platform_admin,
 )
 from app.database.models.contact import ContactSubmission, SupportTicketStatus
-from app.database.models.user import User
+from app.database.models.user import User, UserRole
 from app.database.session import get_db
 from app.services import platform_admin as svc
 from app.api.super_admin.helpers import _audit
@@ -64,6 +64,22 @@ async def get_customer_detail(
     return data
 
 
+def _name_email_search(q: Optional[str]) -> Optional[ColumnElement[bool]]:
+    """Case-insensitive name/email match for a directory search term.
+
+    LIKE wildcards in the term are escaped so a search for ``%`` or ``_``
+    matches those characters literally, never every row.
+    """
+    if not q or not q.strip():
+        return None
+    escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
+    return or_(
+        User.email.ilike(pattern, escape="\\"),
+        User.full_name.ilike(pattern, escape="\\"),
+    )
+
+
 @router.get("/users")
 async def get_users(
     q: Optional[str] = Query(None, max_length=200),
@@ -79,17 +95,9 @@ async def get_users(
     accounts are excluded. Newest first.
     """
     conditions: list[ColumnElement[bool]] = [User.deleted_at.is_(None)]
-    if q and q.strip():
-        escaped = (
-            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        )
-        pattern = f"%{escaped}%"
-        conditions.append(
-            or_(
-                User.email.ilike(pattern, escape="\\"),
-                User.full_name.ilike(pattern, escape="\\"),
-            )
-        )
+    search = _name_email_search(q)
+    if search is not None:
+        conditions.append(search)
     total = int(
         await db.scalar(select(func.count()).select_from(User).where(*conditions)) or 0
     )
@@ -118,6 +126,62 @@ async def get_users(
                 "created_at": (
                     user.created_at.isoformat() if user.created_at else None
                 ),
+            }
+            for user in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/administrators")
+async def get_administrators(
+    q: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Paginated platform administrator directory (``super_admin``/``admin`` only).
+
+    The server-side counterpart of the support-ticket assignee picker:
+    only non-deleted accounts whose platform role is ``super_admin`` or
+    ``admin`` are listed, so every administrator is reachable however
+    many ordinary user accounts exist. Suspended administrators stay
+    listed (with their status) so existing assignees still resolve to a
+    name; assignment itself remains restricted to active administrators
+    by the assign endpoint. Identity fields only — never credential or
+    token material. Ordered by email for a stable picker.
+    """
+    conditions: list[ColumnElement[bool]] = [
+        User.deleted_at.is_(None),
+        User.role.in_([UserRole.super_admin, UserRole.admin]),
+    ]
+    search = _name_email_search(q)
+    if search is not None:
+        conditions.append(search)
+    total = int(
+        await db.scalar(select(func.count()).select_from(User).where(*conditions)) or 0
+    )
+    rows = (
+        await db.scalars(
+            select(User)
+            .where(*conditions)
+            .order_by(func.lower(User.email).asc(), User.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    _audit(admin, "read", "platform_administrators", q=q, limit=limit, offset=offset)
+    return {
+        "items": [
+            {
+                "id": str(user.id),
+                "email": user.email,
+                "full_name": user.full_name,
+                "role": user.role.value,
+                "status": user.status.value,
             }
             for user in rows
         ],

@@ -53,6 +53,7 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/customers", "get_customers"),
     ({"GET"}, "/api/super-admin/customers/{org_id}", "get_customer_detail"),
     ({"GET"}, "/api/super-admin/users", "get_users"),
+    ({"GET"}, "/api/super-admin/administrators", "get_administrators"),
     ({"GET"}, "/api/super-admin/contact-submissions", "get_contact_submissions"),
     (
         {"POST"},
