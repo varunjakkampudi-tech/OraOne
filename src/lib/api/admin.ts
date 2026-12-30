@@ -560,6 +560,24 @@ export async function listAllAdminAdministrators(): Promise<AdminAdministratorLi
 export type AdminSupportTicketStatus = "new" | "in_progress" | "resolved";
 
 /**
+ * SLA states derived server-side from the stored timestamps: work
+ * should start within 24 hours of receipt and resolve within 72
+ * hours. `unknown` means the timestamps cannot decide.
+ */
+export type AdminSupportTicketSlaState =
+  "breached" | "due_soon" | "within_target" | "met" | "missed" | "unknown";
+
+export type AdminSupportTicketSla = {
+  state: AdminSupportTicketSlaState;
+  /** The clock being measured: start while new, resolution afterwards. */
+  target: "start" | "resolution" | null;
+  target_hours: number | null;
+  due_at: string | null;
+  /** Hours from receipt to now (open) or to the last change (resolved). */
+  age_hours: number | null;
+};
+
+/**
  * One public contact/demo/sales submission as listed by
  * GET /super-admin/contact-submissions (the rows POST /api/contact stores),
  * including its ticket workflow state. The assignee is a platform
@@ -580,12 +598,15 @@ export type AdminContactSubmission = {
   status_changed_at: string | null;
   status_changed_by_user_id: string | null;
   resolution_note: string | null;
+  sla: AdminSupportTicketSla;
 };
 
 export type AdminContactSubmissionList = {
   items: AdminContactSubmission[];
   /** Counts for every ticket state under the search/type filters. */
   by_status: { status: AdminSupportTicketStatus; count: number }[];
+  /** Counts for every SLA state under the search/type filters. */
+  by_sla: { state: AdminSupportTicketSlaState; count: number }[];
   total: number;
   limit: number;
   offset: number;
@@ -598,6 +619,7 @@ export function listAdminContactSubmissions(
   type?: string,
   status?: AdminSupportTicketStatus,
   assignedTo?: string,
+  sla?: AdminSupportTicketSlaState,
 ) {
   const search = query?.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
   const kind = type?.trim() ? `&type=${encodeURIComponent(type.trim())}` : "";
@@ -605,8 +627,9 @@ export function listAdminContactSubmissions(
   const assignee = assignedTo?.trim()
     ? `&assigned_to=${encodeURIComponent(assignedTo.trim())}`
     : "";
+  const slaState = sla ? `&sla=${encodeURIComponent(sla)}` : "";
   return apiRequest<AdminContactSubmissionList>(
-    `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}${state}${assignee}`,
+    `/super-admin/contact-submissions?limit=${limit}&offset=${offset}${search}${kind}${state}${assignee}${slaState}`,
   );
 }
 

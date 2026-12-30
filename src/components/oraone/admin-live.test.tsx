@@ -509,6 +509,13 @@ describe("support inbox", () => {
     status_changed_at: null,
     status_changed_by_user_id: null,
     resolution_note: null,
+    sla: {
+      state: "breached" as const,
+      target: "start" as const,
+      target_hours: 24,
+      due_at: "2026-12-19T00:00:00+00:00",
+      age_hours: 300.5,
+    },
     ...overrides,
   });
   const listPayload = (items: AdminContactSubmission[]) => ({
@@ -524,6 +531,12 @@ describe("support inbox", () => {
         count: items.filter((i) => i.ticket_status === "resolved").length,
       },
     ],
+    by_sla: (["breached", "due_soon", "within_target", "met", "missed", "unknown"] as const).map(
+      (state) => ({
+        state,
+        count: items.filter((i) => i.sla.state === state).length,
+      }),
+    ),
     total: items.length,
     limit: 50,
     offset: 0,
@@ -561,6 +574,32 @@ describe("support inbox", () => {
       undefined,
       undefined,
       undefined,
+      undefined,
+    );
+  });
+
+  it("shows the SLA summary and per-ticket deadline, and filters by SLA state", async () => {
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
+    render(<AdminLiveSupport />);
+    expect(await screen.findByText("Please show me a demo.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /SLA: 1 sla breached · 0 due soon · 0 within target · 0 resolved within target · 0 resolved after target · 0 sla unknown\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/SLA breached — start was due/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/SLA/), { target: { value: "breached" } });
+    await waitFor(() =>
+      expect(listAdminContactSubmissions).toHaveBeenCalledWith(
+        50,
+        0,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "breached",
+      ),
     );
   });
 
@@ -605,6 +644,7 @@ describe("support inbox", () => {
         undefined,
         "in_progress",
         undefined,
+        undefined,
       ),
     );
     // Assignees come from the administrator directory, loaded in full.
@@ -623,6 +663,7 @@ describe("support inbox", () => {
         undefined,
         "in_progress",
         "admin-1",
+        undefined,
       ),
     );
   });

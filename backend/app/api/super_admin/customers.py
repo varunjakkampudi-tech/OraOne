@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import (
     Any,
     Optional,
@@ -395,6 +396,11 @@ async def get_contact_submissions(
     assigned_to: Optional[UUID] = Query(
         None, description="Narrow the list to one assignee (platform admin id)."
     ),
+    sla: Optional[str] = Query(
+        None,
+        pattern="^(breached|due_soon|within_target|met|missed|unknown)$",
+        description="Narrow the list to one SLA state.",
+    ),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     admin: PlatformAdminContext = Depends(get_platform_admin),
@@ -405,10 +411,12 @@ async def get_contact_submissions(
     These are the rows ``POST /api/contact`` stores (contact, demo and sales
     requests). This is the read path behind the admin Support page; each
     row carries its ticket workflow state (``new`` / ``in_progress`` /
-    ``resolved``) and assignee, and ``by_status`` counts every state
-    under the search/type filters (zero included) so the console filter
-    never hides an empty state. The audit record carries the filter
-    shape only, never submission content.
+    ``resolved``), assignee and SLA state (start within 24 hours,
+    resolution within 72 hours of receipt, derived from the stored
+    timestamps at one shared ``now``), and ``by_status`` / ``by_sla``
+    count every state under the search/type filters (zero included) so
+    the console filters never hide an empty state. The audit record
+    carries the filter shape only, never submission content.
     """
     conditions = []
     if type and type.strip():
@@ -434,10 +442,32 @@ async def get_contact_submissions(
         )
     ).all()
     status_counts = {row[0]: int(row[1]) for row in by_status_rows}
+    # One shared moment for the summary, the filter and every row, so a
+    # ticket cannot count as breached in the summary and due soon in
+    # the list of the same response.
+    now = datetime.now(timezone.utc)
+    sla_counts_row = (
+        await db.execute(
+            select(
+                *(
+                    func.count(ContactSubmission.id).filter(
+                        svc.support_ticket_sla_condition(state, now=now)
+                    )
+                    for state in svc.SLA_STATES
+                )
+            ).where(*conditions)
+        )
+    ).one()
+    sla_counts = {
+        state: int(sla_counts_row[index] or 0)
+        for index, state in enumerate(svc.SLA_STATES)
+    }
     if ticket_status is not None:
         conditions.append(ContactSubmission.ticket_status == ticket_status)
     if assigned_to is not None:
         conditions.append(ContactSubmission.assigned_to_user_id == assigned_to)
+    if sla is not None:
+        conditions.append(svc.support_ticket_sla_condition(sla, now=now))
     total = int(
         await db.scalar(
             select(func.count()).select_from(ContactSubmission).where(*conditions)
@@ -461,14 +491,19 @@ async def get_contact_submissions(
         type=type,
         status=ticket_status,
         assigned_to=str(assigned_to) if assigned_to else None,
+        sla=sla,
         limit=limit,
         offset=offset,
     )
     return {
-        "items": [svc.support_ticket_dict(row) for row in rows],
+        "items": [svc.support_ticket_dict(row, now=now) for row in rows],
         "by_status": [
             {"status": state, "count": status_counts.get(state, 0)}
             for state in SupportTicketStatus.ALL
+        ],
+        "by_sla": [
+            {"state": state, "count": sla_counts.get(state, 0)}
+            for state in svc.SLA_STATES
         ],
         "total": total,
         "limit": limit,
