@@ -7,6 +7,12 @@ import {
   type AdminConsoleHealth,
   type AdminOperationalAlert,
 } from "@/lib/api/admin";
+import { getAdminLegalOverview, type AdminLegalOverview } from "@/lib/api/admin-legal";
+import {
+  getAdminSloOverview,
+  type AdminSloOverview,
+  type AdminSloWindow,
+} from "@/lib/api/admin-slo";
 import {
   AdminLiveAlerts,
   AdminLiveAiUsage,
@@ -14,6 +20,7 @@ import {
   AdminLiveBackups,
   AdminLiveConsoleMonitoring,
   AdminLiveLegal,
+  AdminLiveSlo,
 } from "./admin-live-console";
 
 vi.mock("@tanstack/react-router", async () => {
@@ -28,6 +35,14 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminConsoleHealth: vi.fn(),
   getAdminAlerts: vi.fn(),
   evaluateAdminAlerts: vi.fn(),
+}));
+
+vi.mock("@/lib/api/admin-legal", () => ({
+  getAdminLegalOverview: vi.fn(),
+}));
+
+vi.mock("@/lib/api/admin-slo", () => ({
+  getAdminSloOverview: vi.fn(),
 }));
 
 const emptyWindow = {
@@ -134,9 +149,134 @@ const snapshot: AdminConsoleHealth = {
   },
 };
 
+const legalOverview: AdminLegalOverview = {
+  generated_at: "2026-12-30T17:00:00Z",
+  versions_approved: true,
+  accounts_with_consent_records: 3,
+  documents: [
+    {
+      document: "terms",
+      label: "Terms of Service",
+      path: "/terms",
+      current_version: "2026-12-21",
+      current_version_approved: true,
+      required_at_signup: true,
+      recorded_accounts: 3,
+      granted: 3,
+      declined: 0,
+      on_current_version: 2,
+      on_older_versions: 1,
+      versions: [
+        {
+          version: "2026-12-21",
+          is_current: true,
+          granted: 2,
+          declined: 0,
+          first_recorded_at: "2026-12-28T17:00:00Z",
+          last_recorded_at: "2026-12-29T17:00:00Z",
+        },
+        {
+          version: "2026-11-01",
+          is_current: false,
+          granted: 1,
+          declined: 0,
+          first_recorded_at: "2026-11-20T17:00:00Z",
+          last_recorded_at: "2026-11-20T17:00:00Z",
+        },
+      ],
+    },
+    {
+      document: "marketing",
+      label: "Marketing emails",
+      path: null,
+      current_version: "2026-12-21",
+      current_version_approved: true,
+      required_at_signup: false,
+      recorded_accounts: 2,
+      granted: 1,
+      declined: 1,
+      on_current_version: 2,
+      on_older_versions: 0,
+      versions: [
+        {
+          version: "2026-12-21",
+          is_current: true,
+          granted: 1,
+          declined: 1,
+          first_recorded_at: "2026-12-28T17:00:00Z",
+          last_recorded_at: "2026-12-29T17:00:00Z",
+        },
+      ],
+    },
+  ],
+  notes: [
+    "Counts cover recorded signups only: accounts created before consent recording began have no consent rows.",
+    "No cookie consent state is recorded: the site sets essential cookies only, so there is no cookie choice to report. Marketing consent is the optional signup choice.",
+  ],
+};
+
+const sloWindowMet: AdminSloWindow = {
+  key: "last_24h",
+  label: "Last 24 hours",
+  status: "met",
+  total_requests: 2000,
+  server_errors: 4,
+  availability_pct: 99.8,
+  error_rate_pct: 0.2,
+  error_budget_allowed_errors: 10,
+  error_budget_consumed_pct: 40,
+  error_budget_remaining_errors: 6,
+  latency_status: "met",
+  latency_sample_count: 2000,
+  avg_latency_ms: 200,
+  latency_max_ms: 3000,
+  bucket_count: 20,
+  window_hours: 24,
+  window_start: "2026-12-30T03:00:00Z",
+  latest_bucket_start: "2026-12-31T02:00:00Z",
+};
+
+const sloOverview: AdminSloOverview = {
+  generated_at: "2026-12-31T02:30:00Z",
+  targets: {
+    availability_target_pct: 99.5,
+    error_rate_target_pct: 0.5,
+    latency_threshold_ms: 1000,
+    latency_target: "mean measured response duration at or below the latency alert threshold",
+  },
+  windows: [
+    sloWindowMet,
+    {
+      key: "last_30d",
+      label: "Last 30 days",
+      status: "no_data",
+      total_requests: 0,
+      server_errors: 0,
+      availability_pct: null,
+      error_rate_pct: null,
+      error_budget_allowed_errors: null,
+      error_budget_consumed_pct: null,
+      error_budget_remaining_errors: null,
+      latency_status: "no_data",
+      latency_sample_count: 0,
+      avg_latency_ms: null,
+      latency_max_ms: null,
+      bucket_count: 0,
+      window_hours: 720,
+      window_start: "2026-12-01T03:00:00Z",
+      latest_bucket_start: null,
+    },
+  ],
+  notes: [
+    "Availability is request-success measured from persisted hourly request buckets inside the platform, not an external uptime probe.",
+  ],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAdminConsoleHealth).mockResolvedValue(snapshot);
+  vi.mocked(getAdminLegalOverview).mockResolvedValue(legalOverview);
+  vi.mocked(getAdminSloOverview).mockResolvedValue(sloOverview);
 });
 
 describe("console-health panels show honest empty states", () => {
@@ -217,6 +357,80 @@ describe("console-health panels show honest empty states", () => {
       "href",
       "/terms",
     );
+  });
+
+  it("legal page shows version stamps and recorded consent with honest limits", async () => {
+    render(<AdminLiveLegal />);
+    expect(await screen.findByText("Document versions & recorded consent")).toBeInTheDocument();
+    expect(screen.getByText("Accounts with consent records")).toBeInTheDocument();
+    // Current version stamp, approved state and the older-version split.
+    expect(screen.getByText("Terms of Service (required at signup)")).toBeInTheDocument();
+    expect(screen.getByText("2 (1 on older versions)")).toBeInTheDocument();
+    expect(screen.getAllByText("2026-12-21 (current)")).toHaveLength(2);
+    expect(screen.getByText("Marketing emails (optional at signup)")).toBeInTheDocument();
+    // Limits are stated, not hidden: pre-recording accounts and cookies.
+    expect(screen.getAllByText(/before consent recording began/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/No cookie consent state is recorded/)).toBeInTheDocument();
+  });
+
+  it("legal page states an unapproved version plainly", async () => {
+    vi.mocked(getAdminLegalOverview).mockResolvedValue({
+      ...legalOverview,
+      versions_approved: false,
+      accounts_with_consent_records: 0,
+      documents: legalOverview.documents.map((doc) => ({
+        ...doc,
+        current_version: "draft-2027-01-01",
+        current_version_approved: false,
+        recorded_accounts: 0,
+        granted: 0,
+        declined: 0,
+        on_current_version: 0,
+        on_older_versions: 0,
+        versions: [],
+      })),
+    });
+    render(<AdminLiveLegal />);
+    expect((await screen.findAllByText("Not approved")).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Production refuses to create accounts until every version is approved/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No signup consent has been recorded yet.")).toBeInTheDocument();
+  });
+
+  it("SLO panel shows availability, error budget and coverage with honest limits", async () => {
+    render(<AdminLiveSlo />);
+    expect(await screen.findByText("Availability & latency targets (SLO)")).toBeInTheDocument();
+    expect(screen.getByText("99.8%")).toBeInTheDocument();
+    expect(screen.getByText(/40% of 10 allowed server errors \(6 remaining\)/)).toBeInTheDocument();
+    expect(screen.getByText(/200 ms mean/)).toBeInTheDocument();
+    expect(screen.getByText("20 of 24 hourly buckets recorded")).toBeInTheDocument();
+    // Empty window is no data, never 100%.
+    expect(screen.getAllByText("No data yet").length).toBeGreaterThan(0);
+    expect(screen.queryByText("100%")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/not an external uptime probe/).length).toBeGreaterThan(0);
+  });
+
+  it("SLO panel states a breached target and disabled latency plainly", async () => {
+    vi.mocked(getAdminSloOverview).mockResolvedValue({
+      ...sloOverview,
+      targets: { ...sloOverview.targets, latency_threshold_ms: null },
+      windows: [
+        {
+          ...sloWindowMet,
+          status: "breached",
+          availability_pct: 98,
+          error_budget_consumed_pct: 400,
+          error_budget_remaining_errors: -30,
+          latency_status: "disabled",
+        },
+      ],
+    });
+    render(<AdminLiveSlo />);
+    expect(await screen.findByText("98%")).toBeInTheDocument();
+    expect(screen.getAllByText(/Target breached/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/400% of 10 allowed server errors/)).toBeInTheDocument();
+    expect(screen.getByText("Latency target disabled on the server")).toBeInTheDocument();
   });
 });
 

@@ -183,6 +183,45 @@ async def get_releases(
     return await svc.releases(db)
 
 
+@router.get("/legal")
+async def get_legal(
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Legal document versions and recorded signup consent, aggregated.
+
+    Current Terms/Privacy/marketing version stamps with their approved
+    state, and per-version granted/declined counts from the consent
+    rows written at account creation. Aggregates only — no account
+    identities. Accounts created before consent recording began have
+    no rows and are not counted. The read is audit-logged.
+    """
+    from app.services.platform_admin.legal import legal_overview
+
+    _audit(admin, "read", "platform_legal_overview")
+    return await legal_overview(db)
+
+
+@router.get("/slo")
+async def get_slo(
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Availability and latency SLOs measured from request buckets.
+
+    Availability target 99.5% (the complement of the <0.5% 5xx
+    error-rate target) and mean latency against the alert threshold,
+    over trailing 24-hour, 7-day and 30-day windows with error-budget
+    consumption. Request-success measured inside the platform, not an
+    external uptime probe; empty windows report no data, never 100%.
+    Aggregates only. The read is audit-logged.
+    """
+    from app.services.platform_admin.slo import slo_overview
+
+    _audit(admin, "read", "platform_slo_overview")
+    return await slo_overview(db)
+
+
 @router.get("/console-health")
 async def get_console_health(
     admin: PlatformAdminContext = Depends(get_platform_admin),

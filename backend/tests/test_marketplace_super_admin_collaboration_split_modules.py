@@ -109,6 +109,8 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ),
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
+    ({"GET"}, "/api/super-admin/legal", "get_legal"),
+    ({"GET"}, "/api/super-admin/slo", "get_slo"),
     ({"GET"}, "/api/super-admin/console-health", "get_console_health"),
     ({"GET"}, "/api/super-admin/backup-status", "get_backup_status"),
     ({"POST"}, "/api/super-admin/backup-status", "post_backup_status_admin"),

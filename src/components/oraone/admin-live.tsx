@@ -552,4 +552,5 @@ export {
   AdminLiveBackups,
   AdminLiveConsoleMonitoring,
   AdminLiveLegal,
+  AdminLiveSlo,
 } from "./admin-live-console";

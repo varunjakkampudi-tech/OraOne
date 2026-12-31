@@ -809,6 +809,21 @@ The admin area sits under `/admin` and is for platform staff only.
   manager / user), suspend (revokes every session), reactivate, and sign out everywhere, all
   audit-logged. Nobody controls their own account, super administrator accounts are not
   controlled from the console, and an admin cannot control a peer administrator.
+- **Legal & Privacy** (`/admin/legal`) links the live public legal pages and shows the signup
+  document version stamps (Terms of Service, Privacy Policy, optional marketing choice) with
+  their approved state, plus recorded signup consent aggregated by document and version —
+  recorded accounts, granted/declined, current- versus older-version split and first/last
+  recorded times (`GET /api/super-admin/legal`, platform-admin only, audit-logged, aggregates
+  only). Counts cover recorded signups only; accounts created before consent recording began
+  have no records. No cookie consent state is recorded, because the site sets essential
+  cookies only.
+- **Monitoring SLOs** (`/admin/monitoring`) track the internal availability target — at least
+  99.5% of observed requests without a server (5xx) error, the complement of the below-0.5%
+  error-rate target — and mean response duration against the latency alert threshold, over
+  trailing 24-hour, 7-day and 30-day windows from persisted hourly request buckets, with
+  error-budget consumption and bucket coverage (`GET /api/super-admin/slo`, platform-admin
+  only, audit-logged, aggregates only). Availability is request-success inside the platform,
+  not an external uptime probe; empty windows show no data, never 100%.
 
 ### Logs, analytics and beta
 
@@ -856,6 +871,9 @@ The full rules, including the audit records, history and key rotation, are in
 - The support inbox has no in-console reply; requests are answered from the team mailbox.
   SLA tracking measures only the current state's clock (start while new, resolution
   afterwards) — a late start is not retained once work begins.
+- The Legal & Privacy page reports recorded acceptance and current version stamps; it is not
+  an approval history of the legal text, and legal text cannot be edited or approved from the
+  console.
 - No single sign-on for administrators. Sign-in is by email code, like every other account.
 
 ### How it is tested
