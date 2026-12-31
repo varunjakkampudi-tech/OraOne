@@ -495,8 +495,9 @@ async def console_health(session: AsyncSession) -> dict[str, Any]:
             "note": "Support submissions carry a ticket status "
             "(new/in_progress/resolved), platform-admin assignment and "
             "SLA tracking (start within 24 hours, resolution within 72 "
-            "hours of receipt); replying still happens from the team "
-            "mailbox — no in-console reply yet.",
+            "hours of receipt); reply drafts can be recorded in the "
+            "console but are not sent — sending happens from the team "
+            "mailbox until a support sender identity is decided.",
         },
         "billing": {
             "invoices_by_status": await _group_counts(

@@ -805,8 +805,12 @@ The admin area sits under `/admin` and is for platform staff only.
   progress) and can be assigned to a platform administrator, every change confirmed and
   audit-logged. Each ticket shows its SLA state against the targets — start work within 24
   hours of receipt, resolve within 72 hours — with counts by SLA state; only the current
-  state's clock is measured, because only the latest status change is stored. Replying still
-  happens from the team mailbox (each row links to it) — there is no in-console reply. AI providers and platform settings point to the configuration console.
+  state's clock is measured, because only the latest status change is stored. Reply drafts
+  can be composed and recorded in the console (`support_ticket_replies`, migration `0100`,
+  service-only RLS) with author and time, labelled not sent; nothing is sent from the
+  console because the only configured mail sender is the sign-in code identity and a
+  support sender decision is still needed, so sending happens from the team mailbox (each
+  row links to it, and a draft can be copied into it). AI providers and platform settings point to the configuration console.
 - **Platform users** (`/admin/users`) lists registered accounts with search and paging, and
   offers per-account controls behind confirmation dialogs: platform-role change (admin /
   manager / user), suspend (revokes every session), reactivate, and sign out everywhere, all
@@ -887,7 +891,8 @@ The full rules, including the audit records, history and key rotation, are in
 - The per-user detail view lists the first 100 workspace memberships (counts and usage
   cover all of them), and usage is recorded per workspace, so there is no per-person
   activity view.
-- The support inbox has no in-console reply; requests are answered from the team mailbox.
+- The support inbox records reply drafts but cannot send them; requests are answered from
+  the team mailbox until a support sender identity is decided and a sending slice is built.
   SLA tracking measures only the current state's clock (start while new, resolution
   afterwards) — a late start is not retained once work begins.
 - The Legal & Privacy page reports recorded acceptance and current version stamps; it is not

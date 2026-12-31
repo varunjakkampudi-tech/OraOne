@@ -106,6 +106,8 @@ from app.database.models.api_log import ApiRequestLog
 from app.database.models.contact import (
     ContactSubmission,
     NewsletterSubscriber,
+    SupportTicketReply,
+    SupportTicketReplyStatus,
     SupportTicketStatus,
 )
 from app.database.models.analytics import (
@@ -285,6 +287,8 @@ __all__ = [
     "OutboxStatus",
     "ApiRequestLog",
     "ContactSubmission",
+    "SupportTicketReply",
+    "SupportTicketReplyStatus",
     "SupportTicketStatus",
     "NewsletterSubscriber",
     "AnalyticsEvent",

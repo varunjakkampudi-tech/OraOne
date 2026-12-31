@@ -92,6 +92,16 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
         "/api/super-admin/contact-submissions/{ticket_id}/assign",
         "post_support_ticket_assign",
     ),
+    (
+        {"GET"},
+        "/api/super-admin/contact-submissions/{ticket_id}/replies",
+        "get_support_ticket_replies",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/contact-submissions/{ticket_id}/replies",
+        "post_support_ticket_reply",
+    ),
     ({"GET"}, "/api/super-admin/conversations", "get_conversations"),
     ({"GET"}, "/api/super-admin/audit-logs", "get_audit_logs"),
     ({"GET"}, "/api/super-admin/billing", "get_billing"),

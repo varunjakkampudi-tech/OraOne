@@ -5,6 +5,21 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Support reply drafts in the admin console (31 December 2026)
+
+- The console Support page now records reply drafts against a
+  request (`support_ticket_replies`, migration `0100`, service-only
+  RLS): a platform administrator composes a subject and message
+  behind a confirmation dialog, the draft is stored with its author
+  and time, the draft history lists newest first, and a draft can be
+  copied into the team mailbox. Reads and writes are audit-logged
+  without the draft text. Nothing is sent from the console — every
+  draft is labelled "Draft — not sent" — because the only configured
+  mail sender is the sign-in code identity and sending customer
+  replies needs a decision on the support sender identity (and
+  where customer answers are read) first. Sending still happens
+  from the team mailbox.
+
 ### Privacy request queue in the admin console (31 December 2026)
 
 - The Legal & Privacy page now carries a data-subject request queue
@@ -44,6 +59,7 @@ All notable changes to OraOne are recorded here. The format follows
   itself refuses outside `ENVIRONMENT=development`, as does the
   seed script (both now pinned by tests). No production behaviour
   changes.
+
 ### Twilio API key support for REST calls (31 December 2026)
 
 - Twilio REST calls (placing and fetching calls, sending SMS/WhatsApp

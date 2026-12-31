@@ -679,6 +679,50 @@ export function assignAdminSupportTicket(ticketId: string, assigneeUserId: strin
   );
 }
 
+/**
+ * One reply draft recorded against a support ticket. Drafts are
+ * records only: the platform sends nothing until a support sender
+ * identity is decided (the only configured mail sender is the
+ * sign-in code identity), so `delivery` is always `not_sent` and
+ * sending still happens from the team mailbox.
+ */
+export type AdminSupportTicketReply = {
+  id: string;
+  ticket_id: string;
+  subject: string;
+  body: string;
+  status: "draft";
+  delivery: "not_sent";
+  author_user_id: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type AdminSupportTicketReplyList = {
+  items: AdminSupportTicketReply[];
+  total: number;
+  limit: number;
+};
+
+/** Recorded reply drafts for one ticket, newest first. */
+export function listAdminSupportTicketReplies(ticketId: string, limit = 50) {
+  return apiRequest<AdminSupportTicketReplyList>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/replies?limit=${limit}`,
+  );
+}
+
+/**
+ * Record one reply draft against a ticket. This sends nothing — the
+ * server stores the draft with its author and time and answers
+ * `delivery: "not_sent"`.
+ */
+export function createAdminSupportTicketReply(ticketId: string, subject: string, body: string) {
+  return apiRequest<{ reply: AdminSupportTicketReply }>(
+    `/super-admin/contact-submissions/${encodeURIComponent(ticketId)}/replies`,
+    { method: "POST", body: { subject, body } },
+  );
+}
+
 export type AdminConsoleHealth = {
   generated_at: string;
   health: {

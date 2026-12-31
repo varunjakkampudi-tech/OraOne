@@ -4,8 +4,13 @@ Contact/demo/sales submissions are the support inbox. This module holds
 the ticket workflow over those rows: a status state machine
 (new → in_progress → resolved, reopen back to in_progress), assignment
 to a platform administrator, and SLA state derived from the stored
-timestamps. There is still no in-console reply — replying happens from
-the team mailbox, and nothing here pretends otherwise.
+timestamps. Replies can be composed and recorded as drafts in the
+console, but nothing is sent from here: the only configured Resend
+sender is the sign-in code identity, and sending customer replies
+from it (with answers landing in that mailbox) needs an owner
+decision on the support sender identity first. Drafts are labelled
+not sent everywhere they appear; sending still happens from the
+team mailbox.
 
 SLA targets (clock starts when the submission was received):
 work should start within 24 hours, and the ticket should be resolved
@@ -33,7 +38,12 @@ from typing import Any, Optional
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models.contact import ContactSubmission, SupportTicketStatus
+from app.database.models.contact import (
+    ContactSubmission,
+    SupportTicketReply,
+    SupportTicketReplyStatus,
+    SupportTicketStatus,
+)
 from app.database.models.user import User, UserRole, UserStatus
 
 _PLATFORM_ROLES = (UserRole.super_admin.value, UserRole.admin.value)
@@ -358,3 +368,104 @@ async def assign_support_ticket(
     await session.commit()
     await session.refresh(row)
     return row, True, previous
+
+
+# Reply-draft limits, mirrored by the request schema and the console.
+REPLY_SUBJECT_MAX_LENGTH = 200
+REPLY_BODY_MAX_LENGTH = 5000
+
+
+class SupportTicketReplyError(ValueError):
+    """The reply draft is empty or over the length limits (HTTP 422)."""
+
+
+def support_ticket_reply_dict(row: SupportTicketReply) -> dict[str, Any]:
+    """Console view of one recorded reply draft.
+
+    ``delivery`` is always ``not_sent`` today: drafts are recorded
+    for the team mailbox and the platform sends nothing. The field
+    exists so the console states that plainly instead of implying
+    delivery from the mere existence of a record.
+    """
+    return {
+        "id": str(row.id),
+        "ticket_id": str(row.ticket_id),
+        "subject": row.subject,
+        "body": row.body,
+        "status": row.status,
+        "delivery": "not_sent",
+        "author_user_id": str(row.author_user_id) if row.author_user_id else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+async def create_support_ticket_reply(
+    session: AsyncSession,
+    ticket_id: uuid.UUID,
+    *,
+    author_user_id: uuid.UUID,
+    subject: str,
+    body: str,
+) -> SupportTicketReply:
+    """Record one reply draft against a ticket. Sends nothing.
+
+    The ticket row is locked first, so a draft can never be recorded
+    against a ticket that does not exist (404 at the route). Subject
+    and body are stored trimmed; empty or overlong text raises
+    :class:`SupportTicketReplyError` and writes nothing. Each save
+    is its own record — the draft history is the audit trail of what
+    was composed, by whom, and when.
+    """
+    await _locked_ticket(session, ticket_id)
+    cleaned_subject = (subject or "").strip()
+    cleaned_body = (body or "").strip()
+    if not cleaned_subject:
+        raise SupportTicketReplyError("A reply subject is required.")
+    if len(cleaned_subject) > REPLY_SUBJECT_MAX_LENGTH:
+        raise SupportTicketReplyError(
+            f"A reply subject is at most {REPLY_SUBJECT_MAX_LENGTH} characters."
+        )
+    if not cleaned_body:
+        raise SupportTicketReplyError("A reply message is required.")
+    if len(cleaned_body) > REPLY_BODY_MAX_LENGTH:
+        raise SupportTicketReplyError(
+            f"A reply message is at most {REPLY_BODY_MAX_LENGTH} characters."
+        )
+    row = SupportTicketReply(
+        ticket_id=ticket_id,
+        subject=cleaned_subject,
+        body=cleaned_body,
+        status=SupportTicketReplyStatus.DRAFT,
+        author_user_id=author_user_id,
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+async def list_support_ticket_replies(
+    session: AsyncSession,
+    ticket_id: uuid.UUID,
+    *,
+    limit: int = 50,
+) -> list[SupportTicketReply]:
+    """Recorded reply drafts for one ticket, newest first.
+
+    An unknown ticket raises :class:`SupportTicketNotFound` rather
+    than answering an empty list, so a mistyped id never looks like
+    a ticket with no drafts.
+    """
+    ticket = await session.scalar(
+        select(ContactSubmission).where(ContactSubmission.id == ticket_id)
+    )
+    if ticket is None:
+        raise SupportTicketNotFound(str(ticket_id))
+    rows = await session.scalars(
+        select(SupportTicketReply)
+        .where(SupportTicketReply.ticket_id == ticket_id)
+        .order_by(SupportTicketReply.created_at.desc(), SupportTicketReply.id.desc())
+        .limit(limit)
+    )
+    return list(rows.all())
