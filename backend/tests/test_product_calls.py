@@ -157,7 +157,9 @@ def test_missing_configuration_names_every_missing_setting_without_echoing_secre
         lambda: _cfg(twilio_auth_token="", twilio_phone_number=""),
     )
     missing = svc.missing_calling_config()
-    assert "TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN" in missing
+    assert any(
+        "TWILIO_API_KEY_SID" in item and "TWILIO_AUTH_TOKEN" in item for item in missing
+    )
     assert "TWILIO_PHONE_NUMBER" in missing
     assert svc.missing_calling_config() == missing  # stable
 

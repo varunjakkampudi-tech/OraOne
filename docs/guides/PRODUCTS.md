@@ -631,7 +631,10 @@ Every outbound call is subject to the same consent rules as marketing (see
 
 - Twilio settings: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, and
   `PUBLIC_API_BASE_URL` set to an `https://` address. Without them, starting a campaign returns
-  an error that names the missing settings.
+  an error that names the missing settings. An optional API key pair
+  (`TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET`, both or neither) is preferred for the
+  REST calls that place and fetch calls; inbound/status webhooks still need the auth
+  token, because an API key secret cannot verify Twilio's webhook signature.
 - An AI Voice binding for the calling number (see [AI Voice agent](#2-ai-voice-agent)).
 - Leads with an E.164 phone number, and consent recorded on each lead. Imported consent is
   recorded as the value in the file, and is marked "confirm the source".

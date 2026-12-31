@@ -124,10 +124,14 @@ async def _deliver_code_email(address: str, code: str) -> bool:
 
 async def _deliver_code_sms(number: str, code: str) -> bool:
     """Text the challenge code to the claimed number via Twilio."""
-    from app.services.channels.config import get_channels_config
+    from app.services.channels.config import (
+        get_channels_config,
+        twilio_rest_credentials,
+    )
 
     cfg = get_channels_config()
-    if not (cfg.twilio_configured and cfg.twilio_phone_number):
+    rest_auth = twilio_rest_credentials(cfg)
+    if not (cfg.twilio_account_sid and rest_auth and cfg.twilio_phone_number):
         return False
     url = (
         f"https://api.twilio.com/2010-04-01/Accounts/"
@@ -140,7 +144,7 @@ async def _deliver_code_sms(number: str, code: str) -> bool:
                 "POST",
                 url,
                 max_bytes=STATUS_ONLY_MAX_BYTES,
-                auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
+                auth=rest_auth,
                 data={
                     "From": cfg.twilio_phone_number,
                     "To": number,

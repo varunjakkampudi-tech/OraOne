@@ -5,6 +5,23 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Twilio API key support for REST calls (31 December 2026)
+
+- Twilio REST calls (placing and fetching calls, sending SMS/WhatsApp
+  replies and verification codes) now prefer an API key pair
+  (`TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET`, both or neither) when
+  set, falling back to the account SID + auth token. The account SID
+  stays required because it is part of every REST URL. Inbound and
+  status webhooks still need a valid `TWILIO_AUTH_TOKEN`: Twilio
+  computes `X-Twilio-Signature` with the account auth token and an API
+  key secret cannot validate it, so webhook verification is unchanged
+  and still fails closed, production startup still requires the auth
+  token whenever any `TWILIO_*` setting is set (and refuses a half-set
+  API key pair), and calling still refuses to start without it. The
+  configuration registry, env templates, provider config check, admin
+  secrets inventory and operations listings, and the operations docs
+  and calling pilot runbook cover the new settings.
+
 ### Availability and latency SLOs in the admin console (31 December 2026)
 
 - The console Monitoring page now tracks two internal operating

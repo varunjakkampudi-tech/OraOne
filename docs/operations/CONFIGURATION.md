@@ -143,8 +143,10 @@ Section 13 lists additional names, including the OAuth and port names the code r
 
 | Variable              | Required                                                           | Default | Console      | Missing behaviour and notes                                                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------ | ------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TWILIO_ACCOUNT_SID`  | Yes when Twilio is used (startup check when any `TWILIO_*` is set) | none    | Yes          | Missing: Twilio webhooks return 401, SMS and WhatsApp replies are not sent, and calling returns 503.                                                                                                         |
-| `TWILIO_AUTH_TOKEN`   | Same as above (secret)                                             | none    | Yes (secret) | Used to send messages and to verify `X-Twilio-Signature`. Missing: every Twilio webhook is refused.                                                                                                          |
+| `TWILIO_ACCOUNT_SID`  | Yes when Twilio is used (startup check when any `TWILIO_*` is set) | none    | Yes          | Part of every REST URL, including API-key-authenticated requests. Missing: Twilio webhooks return 401, SMS and WhatsApp replies are not sent, and calling returns 503.                                       |
+| `TWILIO_AUTH_TOKEN`   | Same as above (secret)                                             | none    | Yes (secret) | Verifies `X-Twilio-Signature` on inbound/status webhooks (an API key secret cannot), and is the REST credential when no API key pair is set. Missing: every Twilio webhook is refused, even with an API key. |
+| `TWILIO_API_KEY_SID`  | Optional; with `TWILIO_API_KEY_SECRET` (both or neither; startup check) | none    | Yes          | API key identifier preferred for REST calls (placing/fetching calls, sending messages) when the pair is set. Does not replace `TWILIO_AUTH_TOKEN` for webhook signatures.                                    |
+| `TWILIO_API_KEY_SECRET` | Optional; with `TWILIO_API_KEY_SID` (both or neither; startup check) | none    | Yes (secret) | API key secret paired with `TWILIO_API_KEY_SID` for REST calls. Cannot verify `X-Twilio-Signature`; inbound/status webhooks still need a valid `TWILIO_AUTH_TOKEN`.                                          |
 | `TWILIO_PHONE_NUMBER` | Yes for outbound calls and SMS sending                             | none    | Yes          | Sender number, E.164. Missing: calling returns 503. Not checked at startup.                                                                                                                                  |
 | `PUBLIC_API_BASE_URL` | Yes when any `TWILIO_*` is set (must be `https://`)                | none    | Yes          | Exact public origin Twilio calls. Signatures are checked against URLs built from it, and outbound call callbacks and the unsubscribe links use it. Missing: Twilio webhooks return 401 and calls return 503. |
 
@@ -356,9 +358,11 @@ Set these deliberately on every production server:
 
 ## 19. Secrets the admin inventory reports
 
-The read-only inventory at `GET /api/super-admin/secrets` reports these twelve names
+The read-only inventory at `GET /api/super-admin/secrets` reports these fifteen names
 only: `OPENROUTER_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
-`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `JWT_SECRET_KEY`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SMTP_HOST` and `SMTP_PASSWORD`.
+`TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET`, `JWT_SECRET_KEY`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SMTP_HOST`, `SMTP_PASSWORD`
+and `ORAONE_BACKUP_STATUS_TOKEN`.
 The configuration console covers the registry instead, and reports the masking rules
 described in [ADMIN-CONFIG](../guides/ADMIN-CONFIG.md).

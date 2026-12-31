@@ -14,6 +14,8 @@ _SECRET_CATALOG: list[tuple[str, str, str]] = [
     ("OPENROUTER_API_KEY", "ai", "OpenRouter / LLM API Key"),
     ("TWILIO_ACCOUNT_SID", "telephony", "Twilio Account SID"),
     ("TWILIO_AUTH_TOKEN", "telephony", "Twilio Auth Token"),
+    ("TWILIO_API_KEY_SID", "telephony", "Twilio API Key SID"),
+    ("TWILIO_API_KEY_SECRET", "telephony", "Twilio API Key Secret"),
     ("STRIPE_SECRET_KEY", "billing", "Stripe Secret Key"),
     ("STRIPE_WEBHOOK_SECRET", "billing", "Stripe Webhook Secret"),
     ("JWT_SECRET_KEY", "auth", "JWT Signing Secret"),

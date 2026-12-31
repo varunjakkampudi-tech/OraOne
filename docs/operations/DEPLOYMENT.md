@@ -239,7 +239,7 @@ Notes:
 when `ENVIRONMENT` is `production`, `prod` or `staging` and any of these is missing:
 
 - `JWT_SECRET_KEY`, at least 32 characters.
-- If any `TWILIO_*` setting is set: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `PUBLIC_API_BASE_URL` starting with `https://`.
+- If any `TWILIO_*` setting is set: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `PUBLIC_API_BASE_URL` starting with `https://`. The optional `TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET` pair (both or neither) is preferred for REST calls only; inbound/status webhooks still need a valid `TWILIO_AUTH_TOKEN` for signature validation, because an API key secret cannot verify `X-Twilio-Signature`.
 - If `META_WHATSAPP_ACCESS_TOKEN` or `META_INSTAGRAM_ACCESS_TOKEN` is set: `META_WHATSAPP_APP_SECRET`.
 - `OPENROUTER_API_KEY`.
 

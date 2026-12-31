@@ -1,13 +1,28 @@
 """Shared messaging-channel configuration (env-driven).
 
 Twilio credentials are used by the omnichannel adapters (WhatsApp / SMS) to
-send outbound replies. Optional at import time so the server still boots
-without messaging credentials configured; adapters degrade gracefully.
+send outbound replies and by the calling service to place calls. Optional at
+import time so the server still boots without messaging credentials
+configured; adapters degrade gracefully.
+
+Twilio has two different credential uses, and they are not interchangeable:
+
+* **REST API calls** (placing/fetching calls, sending messages) authenticate
+  with HTTP basic auth. A Twilio API key pair
+  (``TWILIO_API_KEY_SID`` / ``TWILIO_API_KEY_SECRET``) is preferred when both
+  are set; otherwise the account SID + auth token pair is used. The account
+  SID is always required, because it is part of every REST URL.
+* **Webhook signature validation** (``X-Twilio-Signature`` on inbound
+  messages, voice webhooks and call status callbacks) is an HMAC computed
+  with the account **auth token** only. An API key secret cannot validate
+  those signatures, so ``TWILIO_AUTH_TOKEN`` stays required whenever Twilio
+  webhooks are in use, and every webhook keeps failing closed without it.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from functools import lru_cache
 
 
@@ -25,6 +40,11 @@ class ChannelsConfig:
     def __init__(self) -> None:
         self.twilio_account_sid = _get("TWILIO_ACCOUNT_SID")
         self.twilio_auth_token = _get("TWILIO_AUTH_TOKEN")
+        # Optional Twilio API key pair, preferred for REST basic auth when
+        # both are set. It never replaces the auth token for webhook
+        # signature validation (see the module docstring).
+        self.twilio_api_key_sid = _get("TWILIO_API_KEY_SID")
+        self.twilio_api_key_secret = _get("TWILIO_API_KEY_SECRET")
         self.twilio_phone_number = _get("TWILIO_PHONE_NUMBER")
         # Meta WhatsApp Cloud API (direct). The access token sends replies; the app
         # secret verifies webhook signatures; the verify token answers Meta's handshake.
@@ -52,10 +72,82 @@ class ChannelsConfig:
         )
 
     @property
+    def twilio_rest_auth(self) -> tuple[str, str] | None:
+        """Basic-auth pair for Twilio REST calls, or ``None`` if unset.
+
+        The API key pair wins when both halves are set; a half-set API key
+        is ignored here (startup checks refuse it in production) and the
+        account SID + auth token pair is the fallback.
+        """
+        return twilio_rest_credentials(self)
+
+    @property
+    def twilio_rest_configured(self) -> bool:
+        """True when REST calls can be made: account SID (URL) + credentials."""
+        return bool(self.twilio_account_sid and self.twilio_rest_auth)
+
+    @property
+    def twilio_signature_configured(self) -> bool:
+        """True when webhook signatures can be verified (auth token present).
+
+        Routes additionally require ``PUBLIC_API_BASE_URL``; an API key
+        secret never satisfies this.
+        """
+        return bool(self.twilio_auth_token)
+
+    @property
     def twilio_configured(self) -> bool:
-        return bool(self.twilio_account_sid and self.twilio_auth_token)
+        """True when Twilio REST calls can be made (see ``twilio_rest_configured``).
+
+        This does **not** imply inbound/status webhooks will be accepted:
+        those additionally need the auth token for signature validation.
+        """
+        return self.twilio_rest_configured
+
+
+def twilio_rest_credentials(cfg: object) -> tuple[str, str] | None:
+    """REST basic-auth pair for a channels config, or ``None``.
+
+    Prefers ``(TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET)`` when both are
+    set, else ``(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)`` when both are set.
+    Reads attributes defensively so plain namespace stand-ins in tests that
+    predate the API-key settings keep working as auth-token-only configs.
+    The returned secret must never be logged.
+    """
+    api_key_sid = (getattr(cfg, "twilio_api_key_sid", "") or "").strip()
+    api_key_secret = (getattr(cfg, "twilio_api_key_secret", "") or "").strip()
+    if api_key_sid and api_key_secret:
+        return (api_key_sid, api_key_secret)
+    account_sid = (getattr(cfg, "twilio_account_sid", "") or "").strip()
+    auth_token = (getattr(cfg, "twilio_auth_token", "") or "").strip()
+    if account_sid and auth_token:
+        return (account_sid, auth_token)
+    return None
 
 
 @lru_cache(maxsize=1)
 def get_channels_config() -> ChannelsConfig:
     return ChannelsConfig()
+
+
+def twilio_env_configured(env: Mapping[str, str]) -> bool:
+    """True when an environment fully configures Twilio (names only read).
+
+    Requires the account SID (REST URLs), the auth token (webhook
+    signature validation; an API key secret cannot verify signatures),
+    REST credentials (the API key pair when set, else the auth token),
+    and a complete-or-absent API key pair. Used by the admin operations
+    listings so they never report Twilio configured on a lone SID.
+    """
+
+    def present(name: str) -> bool:
+        return bool((env.get(name) or "").strip())
+
+    api_key_sid = present("TWILIO_API_KEY_SID")
+    api_key_secret = present("TWILIO_API_KEY_SECRET")
+    if api_key_sid != api_key_secret:
+        return False
+    rest_ready = (api_key_sid and api_key_secret) or present("TWILIO_AUTH_TOKEN")
+    return bool(
+        present("TWILIO_ACCOUNT_SID") and present("TWILIO_AUTH_TOKEN") and rest_ready
+    )

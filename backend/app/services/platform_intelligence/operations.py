@@ -15,6 +15,7 @@ from app.database.models.lead import Lead
 from app.database.models.message import Message
 from app.database.models.operations import SecurityEvent
 from app.database.models.organization import Organization
+from app.services.channels.config import twilio_env_configured
 from app.services.platform_intelligence.common import (
     _count,
     _now,
@@ -167,6 +168,12 @@ async def health_monitor(session: AsyncSession) -> dict[str, Any]:
         if category == "database":
             status_ = "operational" if db_ok else "down"
             configured = True
+        elif env_key == "TWILIO_ACCOUNT_SID":
+            # Twilio needs more than the SID: the auth token verifies
+            # webhook signatures and REST needs the API key pair or the
+            # auth token. Report configured only when all of that holds.
+            configured = twilio_env_configured(os.environ)
+            status_ = "operational" if configured else "not_configured"
         else:
             configured = bool(os.environ.get(env_key))
             status_ = "operational" if configured else "not_configured"

@@ -151,6 +151,8 @@ def channels_config(**overrides) -> SimpleNamespace:
     base = {
         "twilio_account_sid": "",
         "twilio_auth_token": "",
+        "twilio_api_key_sid": "",
+        "twilio_api_key_secret": "",
         "twilio_phone_number": "",
         "meta_whatsapp_access_token": "",
         "meta_whatsapp_app_secret": "",
