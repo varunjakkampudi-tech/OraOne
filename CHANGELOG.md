@@ -5,6 +5,45 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Privacy request queue in the admin console (31 December 2026)
+
+- The Legal & Privacy page now carries a data-subject request queue
+  (`data_subject_requests`, migration `0099`, service-only RLS): an
+  administrator records each access, export, correction, deletion or
+  consent-withdrawal request that arrives through the team mailbox,
+  the contact form or account settings — there is no public intake
+  form — and moves it through identity verification and in progress
+  to completed or rejected, with assignment to a platform
+  administrator, search/type/status filters, counts by status and
+  an overdue count. Identity must be marked verified (who and when
+  are recorded; verification itself happens outside the system and
+  no identity documents are stored) before work starts, closing
+  requires a note saying what was done or why the request was
+  refused, repeats are idempotent, and every change is confirmed
+  and audit-logged without requester details. The queue tracks the
+  work only: completing a row never exports, corrects or deletes
+  data by itself — the work happens through the existing account
+  controls. The due date is an internal 30-day operating target
+  from receipt, labelled as such, not a legal deadline.
+
+### Seeded-admin end-to-end journey for the admin console (31 December 2026)
+
+- The admin console now has a real-backend end-to-end journey
+  (`e2e/admin-journey.spec.ts`) wired to run in the same CI job as the
+  user journey (the workflow update is ready to apply; until it lands
+  the spec skips in CI for lack of the seeded-admin credentials): accounts seeded by `backend/scripts/seed_dev_users.py`
+  with fresh random passwords generated per run (never committed)
+  prove the signed-out refusals (401), the ordinary-user refusal
+  (403 and the restricted console gate), the seeded super admin
+  opening the live console, the user/administrator directory, SLO
+  and legal endpoint shapes, and a public contact submission moving
+  through the support-ticket workflow into the audit log. The
+  journey is fail-closed: it skips without explicit opt-in, refuses
+  to run against a non-local origin, and can only sign in where the
+  development-only password login is enabled — which the backend
+  itself refuses outside `ENVIRONMENT=development`, as does the
+  seed script (both now pinned by tests). No production behaviour
+  changes.
 ### Twilio API key support for REST calls (31 December 2026)
 
 - Twilio REST calls (placing and fetching calls, sending SMS/WhatsApp
