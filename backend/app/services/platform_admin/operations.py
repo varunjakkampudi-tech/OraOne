@@ -16,6 +16,7 @@ from app.database.models.operations import (
     SecuritySeverity,
 )
 from app.database.models.organization import Organization
+from app.services.channels.config import twilio_env_configured
 from app.services.platform_admin.common import _host_metrics, log
 from app.services.worker_heartbeat import worker_status_summary
 
@@ -330,7 +331,11 @@ async def infrastructure(session: AsyncSession) -> dict[str, Any]:
             "messaging",
             configured("RESEND_API_KEY", "SMTP_HOST", "SMTP_PASSWORD"),
         ),
-        svc("Telephony (Twilio)", "telephony", configured("TWILIO_ACCOUNT_SID")),
+        svc(
+            "Telephony (Twilio)",
+            "telephony",
+            "configured" if twilio_env_configured(os.environ) else "not_configured",
+        ),
         svc("Frontend / CDN", "edge", "unknown"),
         svc("Background workers", "compute", worker_status, detail=worker_detail),
         svc("Backup storage", "storage", "unknown"),

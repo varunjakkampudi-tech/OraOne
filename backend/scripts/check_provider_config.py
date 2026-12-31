@@ -51,6 +51,7 @@ _EMAIL_RE = re.compile(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+")
 # Mirrors _VOICE_ID in app.services.voice.tts.
 _ELEVENLABS_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9]{8,64}$")
 _TWILIO_SID_RE = re.compile(r"^AC[0-9a-fA-F]{32}$")
+_TWILIO_API_KEY_SID_RE = re.compile(r"^SK[0-9a-fA-F]{32}$")
 
 PROVIDERS = (
     "openrouter",
@@ -285,16 +286,29 @@ def check_instagram(report: Report) -> None:
 
 
 def check_twilio(report: Report) -> None:
-    names = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER")
+    names = (
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_API_KEY_SID",
+        "TWILIO_API_KEY_SECRET",
+        "TWILIO_PHONE_NUMBER",
+    )
     present = [name for name in names if report.present(name)]
     if not present:
         report.off("twilio")
         return
+    # The auth token stays required even with an API key pair: webhook
+    # signatures are HMACs computed with it, and an API key secret cannot
+    # verify them. The API key pair itself is all-or-nothing.
     missing = [
         name
         for name in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN")
         if not report.present(name)
     ]
+    api_key_sid = report.present("TWILIO_API_KEY_SID")
+    api_key_secret = report.present("TWILIO_API_KEY_SECRET")
+    if api_key_sid != api_key_secret:
+        missing.append("TWILIO_API_KEY_SECRET" if api_key_sid else "TWILIO_API_KEY_SID")
     if missing:
         report.problem("twilio", "partially configured; missing " + ", ".join(missing))
         return
@@ -302,6 +316,10 @@ def check_twilio(report: Report) -> None:
         return
     if not _TWILIO_SID_RE.match(report.value("TWILIO_ACCOUNT_SID")):
         report.warn("twilio", "TWILIO_ACCOUNT_SID does not look like AC + 32 hex chars")
+    if api_key_sid and not _TWILIO_API_KEY_SID_RE.match(
+        report.value("TWILIO_API_KEY_SID")
+    ):
+        report.warn("twilio", "TWILIO_API_KEY_SID does not look like SK + 32 hex chars")
     number = report.value("TWILIO_PHONE_NUMBER")
     if not number:
         report.warn(
@@ -318,7 +336,11 @@ def check_twilio(report: Report) -> None:
         )
     if not _check_public_base_url(report, "twilio"):
         return
-    report.ok("twilio", "SID/token present; public base URL is https")
+    report.ok(
+        "twilio",
+        "SID/token present; public base URL is https; REST auth via "
+        + ("API key pair" if api_key_sid else "auth token"),
+    )
 
 
 def check_elevenlabs(report: Report) -> None:

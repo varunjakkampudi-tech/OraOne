@@ -83,6 +83,11 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
         add("JWT_SECRET_KEY (placeholder value; set a real secret)")
 
     # Twilio: any TWILIO_* setting being present means the integration is in use.
+    # REST calls may authenticate with an API key pair, but webhook
+    # signatures (inbound messages, voice, call status) are HMACs computed
+    # with the account auth token only, so TWILIO_AUTH_TOKEN stays required
+    # even when an API key is configured -- an API-key-only deployment
+    # would refuse every webhook and never settle a call.
     twilio_in_use = any(
         name.startswith("TWILIO_") and _value(source, name) for name in source
     )
@@ -90,7 +95,19 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
         if not _value(source, "TWILIO_ACCOUNT_SID"):
             add("TWILIO_ACCOUNT_SID")
         if not _value(source, "TWILIO_AUTH_TOKEN"):
-            add("TWILIO_AUTH_TOKEN")
+            add(
+                "TWILIO_AUTH_TOKEN (required to verify Twilio webhook "
+                "signatures; an API key cannot verify them)"
+            )
+        # The API key pair is all-or-nothing: half a pair would silently
+        # fall back to auth-token REST auth instead of the intended key.
+        api_key_sid = _value(source, "TWILIO_API_KEY_SID")
+        api_key_secret = _value(source, "TWILIO_API_KEY_SECRET")
+        if bool(api_key_sid) != bool(api_key_secret):
+            missing_half = (
+                "TWILIO_API_KEY_SECRET" if api_key_sid else "TWILIO_API_KEY_SID"
+            )
+            add(f"{missing_half} (required with its API key pair; set both or neither)")
         # Twilio signs the exact public URL, so it must be configured and https.
         public_base = _value(source, "PUBLIC_API_BASE_URL")
         if not public_base:

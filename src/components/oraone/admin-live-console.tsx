@@ -6,6 +6,8 @@ import {
   getAdminConsoleHealth,
   type AdminOperationalAlert,
 } from "@/lib/api/admin";
+import { getAdminLegalOverview } from "@/lib/api/admin-legal";
+import { getAdminSloOverview, type AdminSloWindow } from "@/lib/api/admin-slo";
 import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
 import { num, useLoad, when } from "./admin-live-helpers";
 
@@ -121,6 +123,87 @@ export function AdminLiveConsoleMonitoring() {
             <Link to="/admin/errors">Open Errors &amp; Alerts</Link> ·{" "}
             <Link to="/admin/logs">Open the log viewer</Link>
           </p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function sloStatusText(status: AdminSloWindow["status"]): string {
+  switch (status) {
+    case "met":
+      return "Target met";
+    case "breached":
+      return "Target breached";
+    case "no_data":
+      return "No data yet";
+    default:
+      return "Unavailable";
+  }
+}
+
+function sloLatencyText(w: AdminSloWindow, thresholdMs: number | null): string {
+  switch (w.latency_status) {
+    case "disabled":
+      return "Latency target disabled on the server";
+    case "no_data":
+      return "No duration samples recorded";
+    case "unavailable":
+      return "Unavailable";
+    default:
+      return `${w.avg_latency_ms} ms mean (slowest ${num(w.latency_max_ms ?? 0)} ms, ${num(w.latency_sample_count ?? 0)} samples) against ${thresholdMs} ms — ${w.latency_status === "met" ? "within" : "above"} target`;
+  }
+}
+
+export function AdminLiveSlo() {
+  const state = useLoad(getAdminSloOverview);
+  return (
+    <Panel
+      title="Availability & latency targets (SLO)"
+      summary="Internal operating targets measured from persisted hourly request buckets: at least 99.5% of observed requests without a server (5xx) error, and mean response duration at or below the latency alert threshold. This is request-success inside the platform, not an external uptime probe — downtime with no requests reaching the platform is not visible here, and a window with no requests shows no data, never 100%."
+      state={state}
+    >
+      {(d) => (
+        <>
+          <MetricCards
+            items={d.windows.map((w) => ({
+              title: `Availability (${w.label.toLowerCase()})`,
+              value:
+                w.availability_pct === null ? sloStatusText(w.status) : `${w.availability_pct}%`,
+              text:
+                w.total_requests === null
+                  ? "Request buckets could not be read"
+                  : w.total_requests === 0
+                    ? `No requests recorded in this window · target at least ${d.targets.availability_target_pct}%`
+                    : `${sloStatusText(w.status)} · target at least ${d.targets.availability_target_pct}% · ${num(w.server_errors ?? 0)} server errors in ${num(w.total_requests)} requests`,
+            }))}
+          />
+          <Table
+            columns={["Window", "Availability", "Error budget used", "Mean latency", "Coverage"]}
+            emptyText="No SLO windows are configured."
+            rows={d.windows.map((w) => ({
+              id: w.key,
+              cells: [
+                w.label,
+                w.availability_pct === null
+                  ? sloStatusText(w.status)
+                  : `${w.availability_pct}% (${sloStatusText(w.status).toLowerCase()})`,
+                w.error_budget_consumed_pct === null
+                  ? "No budget measured yet"
+                  : `${w.error_budget_consumed_pct}% of ${w.error_budget_allowed_errors} allowed server errors (${w.error_budget_remaining_errors} remaining)`,
+                sloLatencyText(w, d.targets.latency_threshold_ms),
+                w.bucket_count === null
+                  ? "Unavailable"
+                  : `${num(w.bucket_count)} of ${num(w.window_hours ?? 0)} hourly buckets recorded`,
+              ],
+            }))}
+          />
+          <ul className="text-sm text-muted-foreground">
+            {d.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted-foreground">Generated {when(d.generated_at)}.</p>
         </>
       )}
     </Panel>
@@ -300,6 +383,7 @@ export function AdminLiveBackups() {
 }
 
 export function AdminLiveLegal() {
+  const state = useLoad(getAdminLegalOverview);
   const pages = [
     { title: "Privacy Policy", path: "/privacy", text: "How personal data is handled" },
     { title: "Terms of Service", path: "/terms", text: "The customer agreement" },
@@ -326,6 +410,89 @@ export function AdminLiveLegal() {
         Free beta: billing is off, so the refund policy has no active payments to refund today.
         Account data export and deletion controls live in each customer&apos;s account settings.
       </p>
+      <Panel
+        title="Document versions & recorded consent"
+        summary="The version stamps shown at signup and the aggregate record of what people accepted when their account was created. Counts cover recorded signups only; no account identities are shown."
+        state={state}
+      >
+        {(d) => (
+          <>
+            <MetricCards
+              items={[
+                {
+                  title: "Signup document versions",
+                  value: d.versions_approved ? "Approved" : "Not approved",
+                  text: d.versions_approved
+                    ? "Every signup document carries an approved version"
+                    : "Production refuses to create accounts until every version is approved",
+                },
+                {
+                  title: "Accounts with consent records",
+                  value: num(d.accounts_with_consent_records),
+                  text: "Accounts created before consent recording began have no records and are not counted",
+                },
+              ]}
+            />
+            <Table
+              columns={[
+                "Document",
+                "Current version",
+                "State",
+                "Recorded accounts",
+                "Granted",
+                "Declined",
+                "On current version",
+              ]}
+              emptyText="No signup documents are configured."
+              rows={d.documents.map((doc) => ({
+                id: doc.document,
+                cells: [
+                  `${doc.label} (${doc.required_at_signup ? "required at signup" : "optional at signup"})`,
+                  doc.current_version || "Not set",
+                  doc.current_version_approved ? "Approved" : "Not approved",
+                  num(doc.recorded_accounts),
+                  num(doc.granted),
+                  num(doc.declined),
+                  doc.on_older_versions > 0
+                    ? `${num(doc.on_current_version)} (${num(doc.on_older_versions)} on older versions)`
+                    : num(doc.on_current_version),
+                ],
+              }))}
+            />
+            <h3>Recorded consent by version</h3>
+            <Table
+              columns={[
+                "Document",
+                "Version",
+                "Granted",
+                "Declined",
+                "First recorded",
+                "Last recorded",
+              ]}
+              emptyText="No signup consent has been recorded yet."
+              rows={d.documents.flatMap((doc) =>
+                doc.versions.map((v) => ({
+                  id: `${doc.document}-${v.version}`,
+                  cells: [
+                    doc.label,
+                    v.is_current ? `${v.version} (current)` : v.version,
+                    num(v.granted),
+                    num(v.declined),
+                    when(v.first_recorded_at),
+                    when(v.last_recorded_at),
+                  ],
+                })),
+              )}
+            />
+            <ul className="text-sm text-muted-foreground">
+              {d.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted-foreground">Generated {when(d.generated_at)}.</p>
+          </>
+        )}
+      </Panel>
     </section>
   );
 }

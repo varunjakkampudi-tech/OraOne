@@ -154,7 +154,10 @@ def _not_ready_reason(
     extra = binding.configuration or {}
     if provider == "twilio":
         if not cfg.twilio_configured:
-            return "Twilio is not configured on the server (account SID or auth token is missing)."
+            return (
+                "Twilio is not configured on the server (account SID and REST "
+                "credentials — API key pair or auth token — are required)."
+            )
         if not (binding.phone_number or "").strip():
             return f"The {channel} binding has no phone number."
     elif provider == "meta":

@@ -24,7 +24,7 @@ from twilio.request_validator import RequestValidator
 
 from app.database.models.agent_channel import AgentChannel
 from app.services.channels import binding_secrets
-from app.services.channels.config import get_channels_config
+from app.services.channels.config import get_channels_config, twilio_rest_credentials
 from app.services.egress_guard import STATUS_ONLY_MAX_BYTES, provider_request_capped
 
 log = logging.getLogger("app.channels.adapters")
@@ -136,8 +136,10 @@ class TwilioMessagingAdapter(ChannelAdapter):
     async def send(self, *, binding, parsed, text):
         cfg = get_channels_config()
         sid = cfg.twilio_account_sid
-        token = cfg.twilio_auth_token
-        if not (sid and token) or not text:
+        # REST basic auth prefers the API key pair; the account SID stays
+        # in the URL below either way.
+        rest_auth = twilio_rest_credentials(cfg)
+        if not (sid and rest_auth) or not text:
             log.info("twilio messaging not configured; reply not sent")
             return False
         from_addr = parsed.to_address or binding.phone_number or ""
@@ -153,7 +155,7 @@ class TwilioMessagingAdapter(ChannelAdapter):
                     url,
                     max_bytes=STATUS_ONLY_MAX_BYTES,
                     data=data,
-                    auth=(sid, token),
+                    auth=rest_auth,
                 )
             if resp.status_code >= 400:
                 # Status only: the Twilio response body can echo phone numbers.
@@ -172,6 +174,8 @@ def verify_twilio_signature(
     """Check Twilio's ``X-Twilio-Signature``: HMAC-SHA1 of the URL plus sorted form fields.
 
     Fails closed on a missing token or header. ``url`` must be the public URL Twilio called.
+    ``auth_token`` must be the account auth token: Twilio computes this
+    signature with it, and an API key secret cannot validate it.
     """
     if not auth_token or not header:
         return False

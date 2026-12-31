@@ -21,6 +21,7 @@ import {
   AdminLiveBackups,
   AdminLiveConsoleMonitoring,
   AdminLiveLegal,
+  AdminLiveSlo,
   AdminLiveBilling,
   AdminLiveEntitlements,
   AdminLiveErrors,
@@ -352,7 +353,12 @@ function AdminLiveBody({
     case "infrastructure":
       return <AdminLiveInfrastructure />;
     case "monitoring":
-      return <AdminLiveConsoleMonitoring />;
+      return (
+        <>
+          <AdminLiveConsoleMonitoring />
+          <AdminLiveSlo />
+        </>
+      );
     case "errors":
       return <AdminLiveErrors />;
     case "products":

@@ -508,12 +508,23 @@ REGISTRY: tuple[ConfigKey, ...] = (
     _key(
         "TWILIO_ACCOUNT_SID",
         "Twilio",
-        "Twilio account identifier for SMS and voice. Required with the auth token.",
+        "Twilio account identifier for SMS and voice. Required whenever Twilio is used: it is part of every REST URL, including when an API key authenticates the request.",
     ),
     _key(
         "TWILIO_AUTH_TOKEN",
         "Twilio",
-        "Twilio auth token. Used to send messages and to verify Twilio webhook signatures.",
+        "Twilio account auth token. Required whenever Twilio is used: it verifies Twilio webhook signatures (an API key secret cannot), and it is the REST credential when no API key pair is set.",
+        secret=True,
+    ),
+    _key(
+        "TWILIO_API_KEY_SID",
+        "Twilio",
+        "Optional Twilio API key identifier. With TWILIO_API_KEY_SECRET it is preferred for REST calls (placing/fetching calls, sending messages); it does not replace the auth token for webhook signatures. Set both halves or neither.",
+    ),
+    _key(
+        "TWILIO_API_KEY_SECRET",
+        "Twilio",
+        "Optional Twilio API key secret, paired with TWILIO_API_KEY_SID for REST calls. It cannot verify Twilio webhook signatures, so TWILIO_AUTH_TOKEN is still required. Set both halves or neither.",
         secret=True,
     ),
     _key(

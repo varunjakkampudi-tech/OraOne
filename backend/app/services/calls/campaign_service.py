@@ -35,7 +35,7 @@ from app.database.models.lead import Lead
 from app.database.models.organization import Organization
 from app.services import contact_policy_service
 from app.services.calls import guardrails
-from app.services.channels.config import get_channels_config
+from app.services.channels.config import get_channels_config, twilio_rest_credentials
 from app.services.egress_guard import JSON_MAX_BYTES, provider_request_capped
 from app.services.outreach_policy import ContactState, Decision, check_outbound
 
@@ -87,10 +87,29 @@ class StatusTransition:
 
 
 def missing_calling_config() -> list[str]:
+    """Setting names calling still needs; values are never included.
+
+    Calling needs both credential uses: REST credentials to place/fetch
+    calls (the API key pair when set, else account SID + auth token) and
+    the account auth token to verify the status-callback signature. An
+    API key secret cannot verify ``X-Twilio-Signature``, so a deployment
+    with only an API key is still missing ``TWILIO_AUTH_TOKEN`` here.
+    """
     cfg = get_channels_config()
     missing: list[str] = []
-    if not (cfg.twilio_account_sid and cfg.twilio_auth_token):
-        missing.append("TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN")
+    if not cfg.twilio_account_sid:
+        missing.append("TWILIO_ACCOUNT_SID")
+    if twilio_rest_credentials(cfg) is None:
+        missing.append(
+            "TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET, or TWILIO_AUTH_TOKEN"
+        )
+    elif not cfg.twilio_auth_token:
+        # REST could run on the API key alone, but the status callback
+        # that settles every call could never be verified.
+        missing.append(
+            "TWILIO_AUTH_TOKEN (required to verify Twilio status-callback "
+            "signatures; an API key cannot verify them)"
+        )
     if not cfg.twilio_phone_number:
         missing.append("TWILIO_PHONE_NUMBER")
     if not cfg.public_api_base_url:
@@ -485,7 +504,8 @@ async def fetch_call_status(call_sid: str) -> Optional[str]:
     :class:`CallLookupError` for any other failure, including missing configuration.
     """
     cfg = get_channels_config()
-    if not (cfg.twilio_account_sid and cfg.twilio_auth_token and call_sid):
+    rest_auth = twilio_rest_credentials(cfg)
+    if not (cfg.twilio_account_sid and rest_auth and call_sid):
         raise CallLookupError("Twilio credentials are not configured.")
     url = f"{TWILIO_API_BASE}/Accounts/{cfg.twilio_account_sid}/Calls/{call_sid}.json"
     try:
@@ -495,7 +515,7 @@ async def fetch_call_status(call_sid: str) -> Optional[str]:
                 "GET",
                 url,
                 max_bytes=JSON_MAX_BYTES,
-                auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
+                auth=rest_auth,
             )
     except httpx.HTTPError as e:
         raise CallLookupError(f"Could not reach Twilio ({type(e).__name__}).") from e
@@ -723,6 +743,9 @@ async def place_call(attempt: CallAttempt, *, to_number: str) -> str:
     """
     require_calling_config()
     cfg = get_channels_config()
+    rest_auth = twilio_rest_credentials(cfg)
+    if rest_auth is None:  # require_calling_config already refused this
+        raise DialError(503, "Calling is not configured on the server.")
     if not _E164.match(to_number or ""):
         raise DialError(422, "Phone number is not in E.164 format.")
 
@@ -747,7 +770,7 @@ async def place_call(attempt: CallAttempt, *, to_number: str) -> str:
                 url,
                 max_bytes=JSON_MAX_BYTES,
                 data=data,
-                auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
+                auth=rest_auth,
             )
     except httpx.HTTPError as e:
         raise DialError(502, f"Could not reach Twilio ({type(e).__name__}).") from e

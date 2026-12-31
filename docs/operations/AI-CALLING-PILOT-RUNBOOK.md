@@ -57,6 +57,27 @@ How the caps bind:
 The provider balance is a second, structural cap: auto-recharge stays off,
 so usage cannot continue past the prepaid balance.
 
+## Provider credentials (Twilio)
+
+Calling needs both Twilio credential uses, and they are not
+interchangeable:
+
+| Setting                                        | Needed for                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TWILIO_ACCOUNT_SID`                           | Every REST URL (placing and fetching calls), including when an API key authenticates the request.                                           |
+| `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET` | Optional pair (both or neither), preferred as the REST basic-auth credential when set.                                                      |
+| `TWILIO_AUTH_TOKEN`                            | Verifying `X-Twilio-Signature` on inbound voice webhooks and the call status callback, and the REST credential when no API key pair is set. |
+| `TWILIO_PHONE_NUMBER`                          | The calling number, in E.164 form.                                                                                                          |
+| `PUBLIC_API_BASE_URL`                          | The exact public `https://` origin Twilio calls; signatures are checked against URLs built from it.                                         |
+
+Inbound and status webhooks still need a valid `TWILIO_AUTH_TOKEN` for
+signature validation even when an API key pair is configured: Twilio
+computes `X-Twilio-Signature` with the account auth token, and an API
+key secret cannot validate it. Without the auth token every webhook is
+refused (fail closed) and no call settles, so production startup refuses
+a Twilio configuration that sets any `TWILIO_*` value without it, and
+calling refuses to start naming it as missing.
+
 ## Kill switch procedure
 
 To stop all calling immediately:

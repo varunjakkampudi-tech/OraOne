@@ -5,6 +5,60 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Twilio API key support for REST calls (31 December 2026)
+
+- Twilio REST calls (placing and fetching calls, sending SMS/WhatsApp
+  replies and verification codes) now prefer an API key pair
+  (`TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET`, both or neither) when
+  set, falling back to the account SID + auth token. The account SID
+  stays required because it is part of every REST URL. Inbound and
+  status webhooks still need a valid `TWILIO_AUTH_TOKEN`: Twilio
+  computes `X-Twilio-Signature` with the account auth token and an API
+  key secret cannot validate it, so webhook verification is unchanged
+  and still fails closed, production startup still requires the auth
+  token whenever any `TWILIO_*` setting is set (and refuses a half-set
+  API key pair), and calling still refuses to start without it. The
+  configuration registry, env templates, provider config check, admin
+  secrets inventory and operations listings, and the operations docs
+  and calling pilot runbook cover the new settings.
+
+### Availability and latency SLOs in the admin console (31 December 2026)
+
+- The console Monitoring page now tracks two internal operating
+  targets (SLOs) measured from the persisted hourly request buckets:
+  availability of at least 99.5% of observed requests without a
+  server (5xx) error — the complement of the existing below-0.5%
+  error-rate target — and mean response duration at or below the
+  latency alert threshold (default 1000ms). Trailing 24-hour, 7-day
+  and 30-day windows show the met/breached verdict, the error budget
+  allowed, consumed and remaining, mean and slowest latency, and how
+  many hourly buckets the window actually covers
+  (`GET /api/super-admin/slo`, platform-admin only, audit-logged,
+  aggregates only). This is request-success measured inside the
+  platform, not an external uptime probe: downtime during which no
+  request reaches the platform is not visible, client (4xx)
+  responses count as available, and a window with no recorded
+  requests shows no data, never 100%. It is an internal target, not
+  a public uptime commitment.
+
+### Legal versions and recorded consent in the admin console (30 December 2026)
+
+- The console Legal & Privacy page now shows the document version
+  stamps shown at signup (Terms of Service, Privacy Policy and the
+  optional marketing choice) with their approved state, and the
+  aggregate record of what people accepted when their account was
+  created: recorded accounts, granted and declined counts per
+  document and per version, how many records sit on the current
+  version versus older ones, and first/last recorded times
+  (`GET /api/super-admin/legal`, platform-admin only, audit-logged,
+  aggregates only). Counts cover recorded signups only — accounts
+  created before consent recording began have no records and are
+  not counted. A draft or empty version is shown as not approved;
+  the console cannot approve or edit legal text. No cookie consent
+  state is recorded, because the site sets essential cookies only;
+  marketing consent is the optional signup choice, not a cookie
+  choice.
+
 ### Support-ticket SLA tracking in the admin console (30 December 2026)
 
 - The console Support page now tracks each request against two
