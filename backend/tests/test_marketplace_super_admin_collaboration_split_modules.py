@@ -110,6 +110,38 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
     ({"GET"}, "/api/super-admin/legal", "get_legal"),
+    ({"GET"}, "/api/super-admin/privacy-requests", "get_privacy_requests"),
+    ({"POST"}, "/api/super-admin/privacy-requests", "post_privacy_request"),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/start-verification",
+        "post_privacy_request_start_verification",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/mark-verified",
+        "post_privacy_request_mark_verified",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/complete",
+        "post_privacy_request_complete",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/reject",
+        "post_privacy_request_reject",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/reopen",
+        "post_privacy_request_reopen",
+    ),
+    (
+        {"POST"},
+        "/api/super-admin/privacy-requests/{request_id}/assign",
+        "post_privacy_request_assign",
+    ),
     ({"GET"}, "/api/super-admin/slo", "get_slo"),
     ({"GET"}, "/api/super-admin/console-health", "get_console_health"),
     ({"GET"}, "/api/super-admin/backup-status", "get_backup_status"),

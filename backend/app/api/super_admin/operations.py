@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import (
     Any,
     Optional,
@@ -200,6 +201,330 @@ async def get_legal(
 
     _audit(admin, "read", "platform_legal_overview")
     return await legal_overview(db)
+
+
+class PrivacyRequestCreateIn(BaseModel):
+    """One privacy request recorded by an administrator.
+
+    The request arrived through an existing channel (``source``);
+    there is no public intake. ``received_at`` may be in the past
+    when a request is recorded late, never in the future. The
+    internal due target is derived server-side. Do not put identity
+    documents or secrets in ``summary``.
+    """
+
+    request_type: str = Field(max_length=24)
+    source: str = Field(default="email", max_length=24)
+    requester_email: str = Field(max_length=255)
+    requester_name: Optional[str] = Field(default=None, max_length=160)
+    subject_user_id: Optional[UUID] = None
+    summary: str = Field(max_length=2000)
+    received_at: Optional[datetime] = None
+
+
+class PrivacyRequestNoteIn(BaseModel):
+    """Closing note: what was done, or why the request was refused."""
+
+    note: Optional[str] = Field(default=None, max_length=1000)
+
+
+class PrivacyRequestAssignIn(BaseModel):
+    """Assignee platform-admin id, or null to unassign."""
+
+    assignee_user_id: Optional[UUID] = None
+
+
+@router.get("/privacy-requests")
+async def get_privacy_requests(
+    q: Optional[str] = Query(default=None, max_length=200),
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(received|identity_verification|in_progress|completed|rejected)$",
+        description="Narrow the queue page to one workflow state.",
+    ),
+    request_type: Optional[str] = Query(
+        None,
+        pattern="^(access|export|correction|deletion|withdraw_consent|other)$",
+        description="Narrow the queue to one request type.",
+    ),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Data-subject request queue, oldest internal due date first.
+
+    Tracking only: recording or completing a row never exports,
+    corrects or deletes data by itself. ``due_at`` is an internal
+    30-day operating target from receipt, not a legal deadline. The
+    audit record carries the filter shape only, never requester
+    details or summaries.
+    """
+    from app.services.platform_admin.privacy_requests import list_privacy_requests
+
+    _audit(
+        admin,
+        "read",
+        "privacy_requests",
+        status=status_filter,
+        request_type=request_type,
+        limit=limit,
+        offset=offset,
+        searched=bool(q and q.strip()),
+    )
+    return await list_privacy_requests(
+        db,
+        q=q,
+        status_filter=status_filter,
+        request_type=request_type,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/privacy-requests", status_code=status.HTTP_201_CREATED)
+async def post_privacy_request(
+    payload: PrivacyRequestCreateIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Record a privacy request received through an existing channel.
+
+    Audit-logged with type/source/status only — never the
+    requester's email, name or summary.
+    """
+    from app.services.platform_admin.privacy_requests import (
+        PrivacyRequestValidationError,
+        create_privacy_request,
+        privacy_request_dict,
+    )
+
+    try:
+        row = await create_privacy_request(
+            db,
+            request_type=payload.request_type,
+            source=payload.source,
+            requester_email=payload.requester_email,
+            requester_name=payload.requester_name,
+            subject_user_id=payload.subject_user_id,
+            summary=payload.summary,
+            received_at=payload.received_at,
+            actor_user_id=admin.user_id,
+        )
+    except PrivacyRequestValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        ) from None
+    result = privacy_request_dict(row)
+    _audit(
+        admin,
+        "create",
+        "privacy_request",
+        resource_id=result["id"],
+        request=request,
+        after={"request_type": result["request_type"], "status": result["status"]},
+        source=result["source"],
+    )
+    return {"request": result, "created": True}
+
+
+async def _transition_privacy_request(
+    request_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext,
+    db: AsyncSession,
+    *,
+    action: str,
+    note: Optional[str] = None,
+) -> dict[str, Any]:
+    """Shared queue-move handler: state machine + audit.
+
+    Invalid transitions answer 409 with the current state; repeating
+    the move that produced the current state is an idempotent 200
+    with ``changed: false``. Closing without a note answers 422.
+    The audit record carries status/assignee ids only.
+    """
+    from app.services.platform_admin.privacy_requests import (
+        PrivacyRequestNotFound,
+        PrivacyRequestTransitionError,
+        PrivacyRequestValidationError,
+        privacy_request_dict,
+        transition_privacy_request,
+    )
+
+    try:
+        row, changed, previous = await transition_privacy_request(
+            db, request_id, action=action, actor_user_id=admin.user_id, note=note
+        )
+    except PrivacyRequestNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Privacy request not found.",
+        ) from None
+    except PrivacyRequestTransitionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+        ) from None
+    except PrivacyRequestValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        ) from None
+    result = privacy_request_dict(row)
+    _audit(
+        admin,
+        "update",
+        "privacy_request",
+        resource_id=str(request_id),
+        before={"status": previous},
+        after={
+            "status": result["status"],
+            "assigned_to_user_id": result["assigned_to_user_id"],
+        },
+        request=request,
+        privacy_action=action,
+        changed=changed,
+    )
+    return {"request": result, "changed": changed}
+
+
+@router.post("/privacy-requests/{request_id}/start-verification")
+async def post_privacy_request_start_verification(
+    request_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Begin identity verification for a received request (audit-logged)."""
+    return await _transition_privacy_request(
+        request_id, request, admin, db, action="start_verification"
+    )
+
+
+@router.post("/privacy-requests/{request_id}/mark-verified")
+async def post_privacy_request_mark_verified(
+    request_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Record identity as verified and move to in progress.
+
+    Stamps who verified and when, and auto-assigns the actor when
+    nobody is assigned yet. Verification itself happens outside
+    this system; no identity documents are stored.
+    """
+    return await _transition_privacy_request(
+        request_id, request, admin, db, action="mark_verified"
+    )
+
+
+@router.post("/privacy-requests/{request_id}/complete")
+async def post_privacy_request_complete(
+    request_id: UUID,
+    payload: PrivacyRequestNoteIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Close an in-progress request as completed; a note is required.
+
+    The note records what was actually done through the existing
+    account controls — this endpoint itself changes no customer data.
+    """
+    return await _transition_privacy_request(
+        request_id, request, admin, db, action="complete", note=payload.note
+    )
+
+
+@router.post("/privacy-requests/{request_id}/reject")
+async def post_privacy_request_reject(
+    request_id: UUID,
+    payload: PrivacyRequestNoteIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Close an open request as rejected; the reason note is required."""
+    return await _transition_privacy_request(
+        request_id, request, admin, db, action="reject", note=payload.note
+    )
+
+
+@router.post("/privacy-requests/{request_id}/reopen")
+async def post_privacy_request_reopen(
+    request_id: UUID,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Reopen a closed request, clearing its closing note.
+
+    Returns to in progress when identity was already verified,
+    otherwise back to received.
+    """
+    return await _transition_privacy_request(
+        request_id, request, admin, db, action="reopen"
+    )
+
+
+@router.post("/privacy-requests/{request_id}/assign")
+async def post_privacy_request_assign(
+    request_id: UUID,
+    payload: PrivacyRequestAssignIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Assign an open request to a platform administrator, or unassign.
+
+    The assignee is verified from the database row on every call;
+    an unknown, non-administrator, suspended or deleted account is
+    refused with 422 and nothing is written. A closed request
+    answers 409 — reopen it before reassigning.
+    """
+    from app.services.platform_admin.privacy_requests import (
+        PrivacyRequestAssigneeError,
+        PrivacyRequestNotFound,
+        PrivacyRequestTransitionError,
+        assign_privacy_request,
+        privacy_request_dict,
+    )
+
+    try:
+        row, changed, previous_assignee = await assign_privacy_request(
+            db, request_id, assignee_user_id=payload.assignee_user_id
+        )
+    except PrivacyRequestNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Privacy request not found.",
+        ) from None
+    except PrivacyRequestTransitionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+        ) from None
+    except PrivacyRequestAssigneeError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e),
+        ) from None
+    result = privacy_request_dict(row)
+    _audit(
+        admin,
+        "update",
+        "privacy_request",
+        resource_id=str(request_id),
+        before={"assigned_to_user_id": previous_assignee},
+        after={"assigned_to_user_id": result["assigned_to_user_id"]},
+        request=request,
+        privacy_action="assign",
+        changed=changed,
+    )
+    return {"request": result, "changed": changed}
 
 
 @router.get("/slo")

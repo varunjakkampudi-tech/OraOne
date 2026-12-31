@@ -819,7 +819,16 @@ The admin area sits under `/admin` and is for platform staff only.
   recorded times (`GET /api/super-admin/legal`, platform-admin only, audit-logged, aggregates
   only). Counts cover recorded signups only; accounts created before consent recording began
   have no records. No cookie consent state is recorded, because the site sets essential
-  cookies only.
+  cookies only. The same page carries the privacy-request queue: data-subject requests
+  (access, export, correction, deletion, consent withdrawal) recorded by an administrator
+  after they arrive through the team mailbox, the contact form or account settings — there
+  is no public intake form — then moved through identity verification and in progress to
+  completed or rejected with a required note, assignable to a platform administrator, every
+  change confirmed and audit-logged without requester details
+  (`/api/super-admin/privacy-requests`, migration `0099`, service-only RLS). The queue
+  tracks the work only: completing a row never exports, corrects or deletes data by itself,
+  and the due date is an internal 30-day operating target from receipt, not a legal
+  deadline.
 - **Monitoring SLOs** (`/admin/monitoring`) track the internal availability target — at least
   99.5% of observed requests without a server (5xx) error, the complement of the below-0.5%
   error-rate target — and mean response duration against the latency alert threshold, over
@@ -827,6 +836,13 @@ The admin area sits under `/admin` and is for platform staff only.
   error-budget consumption and bucket coverage (`GET /api/super-admin/slo`, platform-admin
   only, audit-logged, aggregates only). Availability is request-success inside the platform,
   not an external uptime probe; empty windows show no data, never 100%.
+- **Console verification.** A seeded-super-admin end-to-end journey
+  (`e2e/admin-journey.spec.ts`) is wired to run in CI against a real backend and
+  database once the workflow update is applied (until then it skips in CI):
+  signed-out and ordinary-user refusals, the live console pages, directory/SLO/legal
+  shapes, and the support-ticket workflow. The seeded accounts exist only in
+  development — the seed script and the development password sign-in both refuse
+  outside `ENVIRONMENT=development`, and CI generates their passwords per run.
 
 ### Logs, analytics and beta
 
@@ -876,7 +892,9 @@ The full rules, including the audit records, history and key rotation, are in
   afterwards) — a late start is not retained once work begins.
 - The Legal & Privacy page reports recorded acceptance and current version stamps; it is not
   an approval history of the legal text, and legal text cannot be edited or approved from the
-  console.
+  console. Its privacy-request queue is tracking only — no public intake, and no automatic
+  export, correction or erasure; the work is done through the existing account controls and
+  the closing note records what was done. There is no retention status view yet.
 - No single sign-on for administrators. Sign-in is by email code, like every other account.
 
 ### How it is tested

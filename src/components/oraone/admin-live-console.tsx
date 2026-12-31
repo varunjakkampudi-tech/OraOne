@@ -9,6 +9,7 @@ import {
 import { getAdminLegalOverview } from "@/lib/api/admin-legal";
 import { getAdminSloOverview, type AdminSloWindow } from "@/lib/api/admin-slo";
 import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
+import { AdminLivePrivacyRequests } from "./admin-privacy-requests";
 import { num, useLoad, when } from "./admin-live-helpers";
 
 // Console-health panels (monitoring, AI usage, automation, backups) all
@@ -493,6 +494,7 @@ export function AdminLiveLegal() {
           </>
         )}
       </Panel>
+      <AdminLivePrivacyRequests />
     </section>
   );
 }

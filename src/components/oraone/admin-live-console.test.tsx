@@ -35,6 +35,32 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminConsoleHealth: vi.fn(),
   getAdminAlerts: vi.fn(),
   evaluateAdminAlerts: vi.fn(),
+  listAllAdminAdministrators: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}));
+
+vi.mock("@/lib/api/admin-privacy", () => ({
+  listAdminPrivacyRequests: vi.fn().mockResolvedValue({
+    items: [],
+    by_status: [
+      { status: "received", count: 0 },
+      { status: "identity_verification", count: 0 },
+      { status: "in_progress", count: 0 },
+      { status: "completed", count: 0 },
+      { status: "rejected", count: 0 },
+    ],
+    overdue_count: 0,
+    internal_target_days: 30,
+    total: 0,
+    limit: 50,
+    offset: 0,
+  }),
+  createAdminPrivacyRequest: vi.fn(),
+  startAdminPrivacyVerification: vi.fn(),
+  markAdminPrivacyVerified: vi.fn(),
+  completeAdminPrivacyRequest: vi.fn(),
+  rejectAdminPrivacyRequest: vi.fn(),
+  reopenAdminPrivacyRequest: vi.fn(),
+  assignAdminPrivacyRequest: vi.fn(),
 }));
 
 vi.mock("@/lib/api/admin-legal", () => ({
