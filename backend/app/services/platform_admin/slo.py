@@ -72,8 +72,7 @@ NOTES = [
     "against the alert threshold; no percentile or tail figure is "
     "recorded yet, and responses without a duration sample (older "
     "buckets) are excluded rather than counted as zero.",
-    "These are internal operating targets, not a public uptime "
-    "commitment.",
+    "These are internal operating targets, not a public uptime commitment.",
 ]
 
 
@@ -115,9 +114,7 @@ def slo_window(
     # Kept fractional (a small window may allow less than one error)
     # instead of rounding the allowance up or down into a claim.
     allowed = round(total * ERROR_RATE_TARGET_PCT / 100.0, 2) if total > 0 else None
-    consumed = (
-        round(errors / allowed * 100.0, 1) if allowed else None
-    )
+    consumed = round(errors / allowed * 100.0, 1) if allowed else None
     remaining = round(allowed - errors, 2) if allowed is not None else None
     if total <= 0:
         status = "no_data"
@@ -174,7 +171,11 @@ async def slo_overview(
     for key, label, hours in SLO_WINDOWS:
         totals = await persisted_totals(session, now=reference, hours=hours)
         windows.append(
-            {"key": key, "label": label, **slo_window(totals, latency_threshold_ms=threshold)}
+            {
+                "key": key,
+                "label": label,
+                **slo_window(totals, latency_threshold_ms=threshold),
+            }
         )
     return {
         "generated_at": reference.isoformat(),
