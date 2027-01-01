@@ -120,6 +120,7 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
     ({"GET"}, "/api/super-admin/legal", "get_legal"),
+    ({"GET"}, "/api/super-admin/retention", "get_retention"),
     ({"GET"}, "/api/super-admin/privacy-requests", "get_privacy_requests"),
     ({"POST"}, "/api/super-admin/privacy-requests", "post_privacy_request"),
     (

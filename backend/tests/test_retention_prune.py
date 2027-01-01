@@ -18,11 +18,15 @@ class _DeleteSession:
     def __init__(self, rowcounts: list[int]):
         self._rowcounts = list(rowcounts)
         self.statements = []
+        self.added = []
         self.commits = 0
 
     async def execute(self, stmt):
         self.statements.append(stmt)
         return SimpleNamespace(rowcount=self._rowcounts.pop(0))
+
+    def add(self, row):
+        self.added.append(row)
 
     async def commit(self):
         self.commits += 1
@@ -37,7 +41,8 @@ def _sql(stmt) -> str:
 
 
 async def test_prune_retention_deletes_only_expired_operational_rows():
-    session = _DeleteSession(rowcounts=[1, 2, 3, 4, 5, 6])
+    # Six target deletes plus the bounded run-history delete.
+    session = _DeleteSession(rowcounts=[1, 2, 3, 4, 5, 6, 0])
     now = datetime(2026, 12, 28, tzinfo=timezone.utc)
 
     removed = await ops_service.prune_retention(session, now=now)
@@ -68,6 +73,15 @@ async def test_prune_retention_deletes_only_expired_operational_rows():
     joined = " ".join(sql)
     assert "'pending'" not in joined
     assert "'processing'" not in joined
+    # Run history is bounded by the pass itself (400 days), then the
+    # successful pass records itself in the same transaction: counts
+    # only, one row, added before the single commit.
+    assert "retention_prune_runs" in sql[6] and "2025-11-23" in sql[6]
+    assert len(session.added) == 1
+    run = session.added[0]
+    assert run.started_at == now and run.finished_at == now
+    assert run.total_removed == 21
+    assert run.removed_counts == removed
 
 
 def test_retention_windows_are_past_every_reader():

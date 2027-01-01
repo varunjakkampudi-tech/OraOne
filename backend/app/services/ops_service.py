@@ -458,6 +458,10 @@ OUTBOX_FAILED_RETENTION_DAYS = 90
 INBOUND_RECEIPT_RETENTION_DAYS = 90
 API_REQUEST_LOG_RETENTION_DAYS = 90
 REQUEST_BUCKET_RETENTION_DAYS = 90
+# Recorded prune-pass history is kept just over a year: long enough to
+# prove the daily pass ran across a full year, bounded so the run table
+# itself never grows without limit. The pass deletes older runs.
+PRUNE_RUN_HISTORY_DAYS = 400
 
 
 async def _delete_count(session: AsyncSession, statement: Any) -> int:
@@ -488,6 +492,100 @@ async def prune_error_events(
     return removed
 
 
+class RetentionTarget:
+    """One operational record set the daily prune pass may delete.
+
+    The single definition shared by ``prune_retention`` (which deletes)
+    and the Super Admin retention status view (which only counts), so
+    the console can never report a window or a row set different from
+    the one the worker actually prunes. ``conditions`` narrows the row
+    set (for example terminal outbox rows only); a row is past its
+    window when ``timestamp`` is before the cutoff for ``window_days``.
+    """
+
+    __slots__ = ("key", "label", "window_days", "model", "timestamp", "conditions")
+
+    def __init__(
+        self,
+        key: str,
+        label: str,
+        window_days: int,
+        model: Any,
+        timestamp: Any,
+        conditions: tuple[Any, ...] = (),
+    ) -> None:
+        self.key = key
+        self.label = label
+        self.window_days = window_days
+        self.model = model
+        self.timestamp = timestamp
+        self.conditions = conditions
+
+    def cutoff(self, moment: datetime) -> datetime:
+        return moment - timedelta(days=self.window_days)
+
+
+def retention_targets() -> list[RetentionTarget]:
+    """Every retention target, in prune order. Operational records only."""
+    from app.database.models.channel_inbound_receipt import ChannelInboundReceipt
+    from app.database.models.error_event import ErrorEvent
+    from app.database.models.operations import RequestHourlyBucket
+    from app.database.models.webhook import OutboxStatus, WebhookOutbox
+
+    return [
+        RetentionTarget(
+            "error_events",
+            "Error events",
+            ERROR_EVENT_RETENTION_DAYS,
+            ErrorEvent,
+            ErrorEvent.occurred_at,
+        ),
+        RetentionTarget(
+            "webhook_outbox_completed",
+            "Completed webhook outbox rows",
+            OUTBOX_COMPLETED_RETENTION_DAYS,
+            WebhookOutbox,
+            WebhookOutbox.processed_at,
+            (
+                WebhookOutbox.status == OutboxStatus.COMPLETED,
+                WebhookOutbox.processed_at.is_not(None),
+            ),
+        ),
+        RetentionTarget(
+            "webhook_outbox_failed",
+            "Failed webhook outbox rows (dead-letter)",
+            OUTBOX_FAILED_RETENTION_DAYS,
+            WebhookOutbox,
+            WebhookOutbox.processed_at,
+            (
+                WebhookOutbox.status == OutboxStatus.FAILED,
+                WebhookOutbox.processed_at.is_not(None),
+            ),
+        ),
+        RetentionTarget(
+            "channel_inbound_receipts",
+            "Inbound message receipts",
+            INBOUND_RECEIPT_RETENTION_DAYS,
+            ChannelInboundReceipt,
+            ChannelInboundReceipt.created_at,
+        ),
+        RetentionTarget(
+            "api_request_logs",
+            "API request logs",
+            API_REQUEST_LOG_RETENTION_DAYS,
+            ApiRequestLog,
+            ApiRequestLog.created_at,
+        ),
+        RetentionTarget(
+            "request_hourly_buckets",
+            "Hourly request buckets",
+            REQUEST_BUCKET_RETENTION_DAYS,
+            RequestHourlyBucket,
+            RequestHourlyBucket.bucket_start,
+        ),
+    ]
+
+
 async def prune_retention(
     session: AsyncSession,
     *,
@@ -499,62 +597,40 @@ async def prune_retention(
     worker runs it daily in a service session (the tables are tenant-scoped
     under row-level security, so a tenant session would prune one tenant).
     One commit at the end: a failed pass deletes nothing and retries the
-    next day.
+    next day. A successful pass records itself (``RetentionPruneRun``,
+    counts only) in the same transaction, so the console's last-pass
+    report can never claim deletions that rolled back; a failed pass
+    records nothing, and run history older than
+    ``PRUNE_RUN_HISTORY_DAYS`` is deleted by the pass itself.
     """
     from sqlalchemy import delete
 
-    from app.database.models.channel_inbound_receipt import ChannelInboundReceipt
-    from app.database.models.error_event import ErrorEvent
-    from app.database.models.operations import RequestHourlyBucket
-    from app.database.models.webhook import OutboxStatus, WebhookOutbox
+    from app.database.models.operations import RetentionPruneRun
 
     moment = now or _utcnow()
-
-    def cutoff(days: int) -> datetime:
-        return moment - timedelta(days=days)
-
-    removed = {
-        "error_events": await _delete_count(
+    removed: dict[str, int] = {}
+    for target in retention_targets():
+        removed[target.key] = await _delete_count(
             session,
-            delete(ErrorEvent).where(
-                ErrorEvent.occurred_at < cutoff(ERROR_EVENT_RETENTION_DAYS)
+            delete(target.model).where(
+                *target.conditions,
+                target.timestamp < target.cutoff(moment),
             ),
+        )
+    await _delete_count(
+        session,
+        delete(RetentionPruneRun).where(
+            RetentionPruneRun.finished_at
+            < moment - timedelta(days=PRUNE_RUN_HISTORY_DAYS)
         ),
-        "webhook_outbox_completed": await _delete_count(
-            session,
-            delete(WebhookOutbox).where(
-                WebhookOutbox.status == OutboxStatus.COMPLETED,
-                WebhookOutbox.processed_at.is_not(None),
-                WebhookOutbox.processed_at < cutoff(OUTBOX_COMPLETED_RETENTION_DAYS),
-            ),
-        ),
-        "webhook_outbox_failed": await _delete_count(
-            session,
-            delete(WebhookOutbox).where(
-                WebhookOutbox.status == OutboxStatus.FAILED,
-                WebhookOutbox.processed_at.is_not(None),
-                WebhookOutbox.processed_at < cutoff(OUTBOX_FAILED_RETENTION_DAYS),
-            ),
-        ),
-        "channel_inbound_receipts": await _delete_count(
-            session,
-            delete(ChannelInboundReceipt).where(
-                ChannelInboundReceipt.created_at
-                < cutoff(INBOUND_RECEIPT_RETENTION_DAYS)
-            ),
-        ),
-        "api_request_logs": await _delete_count(
-            session,
-            delete(ApiRequestLog).where(
-                ApiRequestLog.created_at < cutoff(API_REQUEST_LOG_RETENTION_DAYS)
-            ),
-        ),
-        "request_hourly_buckets": await _delete_count(
-            session,
-            delete(RequestHourlyBucket).where(
-                RequestHourlyBucket.bucket_start < cutoff(REQUEST_BUCKET_RETENTION_DAYS)
-            ),
-        ),
-    }
+    )
+    session.add(
+        RetentionPruneRun(
+            started_at=moment,
+            finished_at=now or _utcnow(),
+            total_removed=sum(removed.values()),
+            removed_counts=dict(removed),
+        )
+    )
     await session.commit()
     return removed

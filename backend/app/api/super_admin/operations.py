@@ -203,6 +203,30 @@ async def get_legal(
     return await legal_overview(db)
 
 
+@router.get("/retention")
+async def get_retention(
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Retention windows and prune backlog for operational records.
+
+    Per target: the window in days, the cutoff at one shared moment,
+    total records in the target's row set, records past the window
+    awaiting the next daily worker prune pass, and the oldest record
+    in the set. Counts use the same target definitions the prune pass
+    deletes by. Operational records only — customer/business data is
+    never pruned by that pass and is not counted; pending/processing
+    outbox rows are never pruned. Read-only: this endpoint deletes
+    nothing. The latest recorded prune pass (recorded by the pass
+    itself, atomically with its deletes; ``None`` until the first
+    recorded pass) is included. The read is audit-logged.
+    """
+    from app.services.platform_admin.retention_status import retention_status
+
+    _audit(admin, "read", "platform_retention_status")
+    return await retention_status(db)
+
+
 class PrivacyRequestCreateIn(BaseModel):
     """One privacy request recorded by an administrator.
 

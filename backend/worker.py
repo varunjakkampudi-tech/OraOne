@@ -145,6 +145,8 @@ async def _prune_error_events_daily(stop_event: asyncio.Event) -> None:
     Covers error events, terminal webhook-outbox rows, inbound-message
     receipts and API request logs (windows in ``ops_service``). Pending or
     processing outbox rows are undelivered work and are never pruned.
+    Each successful pass records itself for the console in the same
+    transaction as its deletes; a failed pass records nothing.
     """
     log = logging.getLogger("app.worker")
     while not stop_event.is_set():

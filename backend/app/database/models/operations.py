@@ -395,6 +395,48 @@ class WorkerHeartbeat(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
 
+class RetentionPruneRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One successful daily retention prune pass, recorded atomically.
+
+    ``prune_retention`` inserts this row in the same transaction as the
+    deletes it counts, so a recorded run always means those rows were
+    actually removed, and a failed pass (which rolls its deletes back)
+    records nothing — an ageing latest run is therefore the honest
+    signal that passes are failing or the worker is down. Only counts
+    per target key are stored, never record content or identities.
+    Platform/global data: service-context-only under RLS (migration
+    ``0101_retention_prune_runs``). Runs older than 400 days are
+    deleted by the pass itself, so the history stays bounded.
+    """
+
+    __tablename__ = "retention_prune_runs"
+    __table_args__ = (
+        Index("ix_retention_prune_runs_finished", "finished_at"),
+        CheckConstraint(
+            "total_removed >= 0",
+            name="ck_retention_prune_runs_total_removed",
+        ),
+        CheckConstraint(
+            "finished_at >= started_at",
+            name="ck_retention_prune_runs_window",
+        ),
+    )
+
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    finished_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    total_removed: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    # Removed rows per retention target key (ops_service.retention_targets).
+    removed_counts: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+
+
 class OperationalAlertKind:
     """Alert conditions the platform evaluates and records."""
 
