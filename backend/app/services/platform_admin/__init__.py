@@ -23,7 +23,12 @@ from app.services.platform_admin.backup_records import (
     recent_backup_records,
     record_backup_status,
 )
-from app.services.platform_admin.billing import billing, usage
+from app.services.platform_admin.billing import (
+    billing,
+    export_invoices_csv,
+    list_invoices,
+    usage,
+)
 from app.services.platform_admin.console import console_health
 from app.services.platform_admin.common import (
     _HAS_PSUTIL,
@@ -119,6 +124,8 @@ __all__ = [
     "audit_logs",
     "backup_record_summary",
     "billing",
+    "export_invoices_csv",
+    "list_invoices",
     "can_control_user",
     "controllable_platform_user",
     "console_health",

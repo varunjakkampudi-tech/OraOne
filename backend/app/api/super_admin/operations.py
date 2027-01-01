@@ -16,7 +16,7 @@ from fastapi import (
     Request,
     status,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.super_admin.deps import (
@@ -60,6 +60,82 @@ async def get_billing(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     return await svc.billing(db)
+
+
+@router.get("/invoices")
+async def get_invoices(
+    q: Optional[str] = Query(default=None, max_length=200),
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(paid|open|void)$",
+        description="Narrow the records to one invoice status.",
+    ),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Invoice records that already exist, newest first.
+
+    Read-only: free beta issues no invoices, so an empty list is the
+    expected state. Nothing here creates, charges, voids or sends an
+    invoice, and no payment provider is called. Provider identifiers
+    and hosted invoice URLs are not exposed. The audit record carries
+    the filter shape only, never the search text.
+    """
+    _audit(
+        admin,
+        "read",
+        "platform_invoices",
+        status=status_filter,
+        limit=limit,
+        offset=offset,
+        searched=bool(q and q.strip()),
+    )
+    return await svc.list_invoices(
+        db, q=q, status_filter=status_filter, limit=limit, offset=offset
+    )
+
+
+@router.get("/invoices/export.csv")
+async def get_invoices_export(
+    q: Optional[str] = Query(default=None, max_length=200),
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(paid|open|void)$",
+        description="Narrow the export to one invoice status.",
+    ),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """CSV export of matching invoice records, capped server-side.
+
+    The cap and whether this file was cut short are stated in the
+    ``X-Invoice-Export-Truncated`` header and audit-logged with the
+    row count; the search text itself is never audit-logged.
+    """
+    csv_text, row_count, truncated = await svc.export_invoices_csv(
+        db, q=q, status_filter=status_filter
+    )
+    _audit(
+        admin,
+        "export",
+        "platform_invoices",
+        status=status_filter,
+        rows=row_count,
+        truncated=truncated,
+        searched=bool(q and q.strip()),
+    )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="oraone-invoices.csv"',
+            "X-Invoice-Export-Truncated": "true" if truncated else "false",
+        },
+    )
 
 
 @router.get("/usage")

@@ -5,6 +5,23 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Invoice records in the admin console (1 January 2027)
+
+- The Billing page now lists the invoice records that already exist
+  (`GET /api/super-admin/invoices`, platform-admin only, audit-logged,
+  read-only), newest first, with search by number, organization or
+  description, a status filter, paging, and totals for the whole
+  filtered set in exact minor units per currency and status. A CSV
+  export of the same filtered set
+  (`GET /api/super-admin/invoices/export.csv`) is capped at 1,000
+  records, states in a response header when it was cut short, and is
+  audit-logged with its row count; search text is never audit-logged.
+  Provider invoice identifiers and hosted invoice URLs are not exposed.
+  Free beta collects no payment and issues no invoice, so no records
+  is the expected state today; the view creates, charges, voids and
+  sends nothing, generates no invoice document, and calls no payment
+  provider.
+
 ### Recorded retention prune passes in the admin console (1 January 2027)
 
 - Each successful daily retention prune pass now records itself
