@@ -1,7 +1,8 @@
 """Periodic operational-alert evaluation with operator paging.
 
 One pass evaluates every condition (error-rate breach, latency
-breach, stale worker, unacknowledged security events), commits the
+breach, stale worker, unacknowledged security events, stale or
+failed recorded backup), commits the
 recorded alert state, then pages the operator about transitions
 (:mod:`app.services.operator_paging`). The same pass backs the Super
 Admin ``evaluate-all`` endpoint, so manual and scheduled evaluation
@@ -175,6 +176,7 @@ async def _loop() -> None:
                         "latency_breach",
                         "worker_stale",
                         "security_unacknowledged",
+                        "backup_stale",
                     )
                 }
                 log.info("alert evaluation complete %s", decisions)

@@ -895,9 +895,12 @@ async def post_evaluate_stale_signals(
 
     Fires or updates the ``worker_stale`` alert when heartbeat rows
     exist but none is recent (never-seen or unreadable heartbeats
-    leave it untouched), and the ``security_unacknowledged`` alert
-    when high/critical security events have sat open beyond the
-    ageing threshold; each resolves when its condition clears.
+    leave it untouched), the ``security_unacknowledged`` alert when
+    high/critical security events have sat open beyond the ageing
+    threshold, and the ``backup_stale`` alert when recorded backup
+    runs exist but the latest attempt failed or the last success is
+    past the staleness threshold (never-recorded backups leave it
+    untouched); each resolves when its condition clears.
     Transitions page the operator webhook when one is configured.
     """
     from app.database.models.operations import OperationalAlertKind
@@ -910,6 +913,7 @@ async def post_evaluate_stale_signals(
     keys = (
         OperationalAlertKind.WORKER_STALE,
         OperationalAlertKind.SECURITY_UNACKNOWLEDGED,
+        OperationalAlertKind.BACKUP_STALE,
     )
     before = await snapshot_alerts(db, alert_keys=keys)
     result = await evaluate_stale_signals(db)
@@ -921,7 +925,7 @@ async def post_evaluate_stale_signals(
     }
     firing = any(
         payload[key]["decision"] == "firing"
-        for key in ("worker_stale", "security_unacknowledged")
+        for key in ("worker_stale", "security_unacknowledged", "backup_stale")
     )
     _audit(
         admin,
@@ -935,6 +939,8 @@ async def post_evaluate_stale_signals(
                 "decision"
             ],
             "security_aged_count": payload["security_unacknowledged"]["aged_count"],
+            "backup_stale_decision": payload["backup_stale"]["decision"],
+            "backup_record_status": payload["backup_stale"]["record_status"],
         },
     )
     return payload
@@ -948,8 +954,8 @@ async def post_evaluate_all_alerts(
 ) -> dict[str, Any]:
     """Run every alert evaluation in one pass (audit-logged).
 
-    The error-rate breach, latency breach and both stale-signal
-    conditions, each deciding independently under its own
+    The error-rate breach, latency breach and every stale-signal
+    condition, each deciding independently under its own
     fail-closed rules, then operator paging for any transition. The
     periodic scheduler runs this same pass; calling it here
     evaluates and pages immediately.
@@ -964,6 +970,7 @@ async def post_evaluate_all_alerts(
             "latency_breach",
             "worker_stale",
             "security_unacknowledged",
+            "backup_stale",
         )
     )
     _audit(
@@ -979,6 +986,7 @@ async def post_evaluate_all_alerts(
             "security_unacknowledged_decision": payload["security_unacknowledged"][
                 "decision"
             ],
+            "backup_stale_decision": payload["backup_stale"]["decision"],
         },
     )
     return payload

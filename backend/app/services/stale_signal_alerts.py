@@ -1,6 +1,6 @@
 """Stale-signal alert evaluators on the shared alert record.
 
-Two conditions that mean "a signal stopped, or nobody is looking":
+Three conditions that mean "a signal stopped, or nobody is looking":
 
 - ``worker_stale`` — heartbeat rows exist but none is recent, using
   the exact staleness semantics of
@@ -10,6 +10,11 @@ Two conditions that mean "a signal stopped, or nobody is looking":
 - ``security_unacknowledged`` — high/critical security events still
   ``open`` (never acknowledged) older than
   :data:`SECURITY_UNACKNOWLEDGED_AFTER_HOURS`.
+- ``backup_stale`` — recorded backup runs exist but the latest
+  attempt failed, or the last successful backup is older than the
+  shared staleness threshold
+  (``app.services.platform_admin.backup_records`` decides; this
+  module never re-derives it).
 
 Both reuse :func:`app.services.operational_alerts.upsert_alert` and
 :func:`app.services.operational_alerts.resolve_alert`; no new table
@@ -21,8 +26,10 @@ processes (``app.services.alert_evaluation``), so a firing row
 alone still never means an operator was paged.
 
 Fail-closed on missing data, matching the error-rate evaluator:
-never-seen heartbeats and unreadable stores fire nothing and
-resolve nothing. In particular a worker that has never reported is
+never-seen heartbeats, never-recorded backups and unreadable stores
+fire nothing and resolve nothing. A backup that has never been
+recorded is a setup state (recording not switched on yet), not
+evidence a backup is stale. In particular a worker that has never reported is
 a setup state (not deployed yet), not a stale signal, and if rows
 that once fired later disappear (pruned after a week, or the table
 becomes unreadable) that absence is not evidence of recovery, so a
@@ -73,6 +80,9 @@ WORKER_STALE_ALERT_KEY = OperationalAlertKind.WORKER_STALE
 
 #: Alert identity for the unacknowledged-security-events condition.
 SECURITY_UNACKNOWLEDGED_ALERT_KEY = OperationalAlertKind.SECURITY_UNACKNOWLEDGED
+
+#: Alert identity for the stale/failed recorded-backup condition.
+BACKUP_STALE_ALERT_KEY = OperationalAlertKind.BACKUP_STALE
 
 #: How long a high/critical security event may sit ``open`` before
 #: the alert fires. Acknowledging is a one-step triage action ("a
@@ -168,16 +178,54 @@ class SecurityUnacknowledgedEvaluation:
 
 
 @dataclass(frozen=True)
+class BackupStaleEvaluation:
+    """Decision of one recorded-backup staleness evaluation.
+
+    ``decision`` is ``firing`` (recorded runs exist and the latest
+    attempt failed or the last success is past the staleness
+    threshold; alert upserted), ``resolved`` (latest recorded backup
+    succeeded within the threshold; alert resolved if it was
+    firing), ``never_recorded`` (no backup run has ever been
+    recorded; nothing fired or resolved) or ``no_data`` (backup
+    records unreadable; nothing fired or resolved).
+    ``record_status`` carries the backup summary's own state
+    (``ok`` / ``stale`` / ``failed`` / ``never_recorded`` /
+    ``unknown``).
+    """
+
+    decision: str
+    record_status: str
+    stale_after_hours: float
+    last_success_age_hours: Optional[float]
+    backup_stale: Optional[bool]
+    alert: Optional[dict[str, Any]]
+    resolved: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "decision": self.decision,
+            "record_status": self.record_status,
+            "stale_after_hours": self.stale_after_hours,
+            "last_success_age_hours": self.last_success_age_hours,
+            "backup_stale": self.backup_stale,
+            "alert": self.alert,
+            "resolved": self.resolved,
+        }
+
+
+@dataclass(frozen=True)
 class StaleSignalsEvaluation:
-    """Both stale-signal decisions from one evaluation pass."""
+    """All stale-signal decisions from one evaluation pass."""
 
     worker_stale: WorkerStaleEvaluation
     security_unacknowledged: SecurityUnacknowledgedEvaluation
+    backup_stale: BackupStaleEvaluation
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "worker_stale": self.worker_stale.to_dict(),
             "security_unacknowledged": self.security_unacknowledged.to_dict(),
+            "backup_stale": self.backup_stale.to_dict(),
         }
 
 
@@ -380,15 +428,96 @@ async def evaluate_security_unacknowledged(
     )
 
 
+async def evaluate_backup_stale(
+    db: AsyncSession, *, now: Optional[datetime] = None
+) -> BackupStaleEvaluation:
+    """Evaluate recorded-backup staleness; flush, caller commits.
+
+    Reuses ``backup_record_summary`` so the alert and the console
+    backup panel can never disagree about what stale means. A
+    latest attempt that failed, or a last success older than the
+    shared threshold, upserts the single ``backup_stale`` alert at
+    severity high with the record status and last-success age (no
+    location label, path or error detail is recorded). A fresh
+    success resolves it. Never-recorded and unreadable leave any
+    existing alert exactly as it is (see module docstring).
+    """
+    # Local import: the platform-admin package pulls in console
+    # services; importing it at module load would cycle back here
+    # through the alert routes.
+    from app.services.platform_admin.backup_records import backup_record_summary
+
+    reference = now or _now()
+    summary = await backup_record_summary(db, now=reference)
+    base = {
+        "record_status": summary["record_status"],
+        "stale_after_hours": summary["stale_after_hours"],
+        "last_success_age_hours": summary["last_success_age_hours"],
+        "backup_stale": summary["backup_stale"],
+    }
+    if summary["record_status"] == "never_recorded":
+        return BackupStaleEvaluation(
+            decision="never_recorded", alert=None, resolved=False, **base
+        )
+    if summary["record_status"] == "unknown":
+        return BackupStaleEvaluation(
+            decision="no_data", alert=None, resolved=False, **base
+        )
+    if summary["record_status"] == "ok":
+        resolved = await resolve_alert(
+            db, alert_key=BACKUP_STALE_ALERT_KEY, now=reference
+        )
+        return BackupStaleEvaluation(
+            decision="resolved", alert=None, resolved=resolved, **base
+        )
+    age = summary["last_success_age_hours"]
+    if summary["record_status"] == "failed":
+        message = "The latest recorded backup attempt failed" + (
+            f"; the last successful backup is {age:.1f} hours old."
+            if age is not None
+            else "; no successful backup has been recorded."
+        )
+    else:
+        message = (
+            f"Last successful recorded backup is {age:.1f} hours old, "
+            f"beyond the {summary['stale_after_hours']:g}-hour "
+            "staleness threshold."
+        )
+    details: dict[str, Any] = {
+        "record_status": summary["record_status"],
+        "stale_after_hours": summary["stale_after_hours"],
+        "last_success_age_hours": age,
+        "backup_stale": summary["backup_stale"],
+        "recording_configured": summary["recording_configured"],
+    }
+    row = await upsert_alert(
+        db,
+        alert_key=BACKUP_STALE_ALERT_KEY,
+        kind=OperationalAlertKind.BACKUP_STALE,
+        severity="high",
+        summary=message,
+        details=details,
+        now=reference,
+    )
+    return BackupStaleEvaluation(
+        decision="firing", alert=alert_dict(row), resolved=False, **base
+    )
+
+
 async def evaluate_stale_signals(
     db: AsyncSession, *, now: Optional[datetime] = None
 ) -> StaleSignalsEvaluation:
-    """Run both stale-signal evaluations; flush, caller commits.
+    """Run every stale-signal evaluation; flush, caller commits.
 
     Each condition decides independently: one firing, resolving or
-    reporting no data never changes the other's alert.
+    reporting no data never changes another condition's alert.
     """
     reference = now or _now()
     worker = await evaluate_worker_stale(db, now=reference)
     security = await evaluate_security_unacknowledged(db, now=reference)
-    return StaleSignalsEvaluation(worker_stale=worker, security_unacknowledged=security)
+    backup = await evaluate_backup_stale(db, now=reference)
+    return StaleSignalsEvaluation(
+        worker_stale=worker,
+        security_unacknowledged=security,
+        backup_stale=backup,
+    )
