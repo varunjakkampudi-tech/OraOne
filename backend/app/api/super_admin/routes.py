@@ -39,6 +39,7 @@ from app.api.super_admin.customers import (
     get_users,
 )
 from app.api.super_admin.operations import (
+    get_analytics_cohorts,
     get_audit_logs,
     get_backup_status,
     get_billing,
@@ -107,6 +108,7 @@ __all__ = [
     "FeatureFlagPatch",
     "generate_report",
     "get_activity",
+    "get_analytics_cohorts",
     "get_administrators",
     "get_audit_logs",
     "get_backup_status",

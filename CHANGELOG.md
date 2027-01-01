@@ -5,6 +5,22 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Cohort retention and activation funnel in the admin console (1 January 2027)
+
+- The Platform Analytics page now shows weekly signup cohorts with
+  retention and a nested activation funnel (organization created ->
+  assistant created -> first conversation -> first lead, with median
+  days to first assistant and first conversation) from
+  `GET /api/super-admin/analytics/cohorts` (platform-admin only,
+  audit-logged, 4-26 week window, aggregate counts only). Retention
+  counts an organization as active in a Monday-start UTC week when at
+  least one conversation was recorded for it that week; the current
+  week is marked partial, and empty cohorts show no percentage.
+  Acquisition channel is not recorded at signup, so the panel states
+  that plainly instead of presenting a channel funnel, and weekly
+  sign-in retention is not shown because only each user's latest
+  sign-in time is stored.
+
 ### Invoice records in the admin console (1 January 2027)
 
 - The Billing page now lists the invoice records that already exist

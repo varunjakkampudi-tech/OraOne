@@ -29,6 +29,7 @@ from app.services.platform_admin.billing import (
     list_invoices,
     usage,
 )
+from app.services.platform_admin.cohorts import cohort_analytics
 from app.services.platform_admin.console import console_health
 from app.services.platform_admin.common import (
     _HAS_PSUTIL,
@@ -127,6 +128,7 @@ __all__ = [
     "export_invoices_csv",
     "list_invoices",
     "can_control_user",
+    "cohort_analytics",
     "controllable_platform_user",
     "console_health",
     "conversations",
