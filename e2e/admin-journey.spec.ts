@@ -129,6 +129,8 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
         "/api/super-admin/slo",
         "/api/super-admin/legal",
         "/api/super-admin/retention",
+        "/api/super-admin/invoices",
+        "/api/super-admin/invoices/export.csv",
       ]) {
         const response = await page.request.get(path);
         expect(response.status(), `${path} must refuse signed-out requests`).toBe(401);
@@ -247,6 +249,22 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
       }
     }
 
+    const invoices = await page.request.get("/api/super-admin/invoices?limit=50&offset=0");
+    expect(invoices.status()).toBe(200);
+    const invoicesBody = await invoices.json();
+    expect(Array.isArray(invoicesBody.items)).toBe(true);
+    expect(invoicesBody.total).toBeGreaterThanOrEqual(invoicesBody.items.length);
+    expect(invoicesBody.export_cap).toBe(1000);
+    // Provider identifiers and hosted invoice URLs never leave the server.
+    expect(JSON.stringify(invoicesBody)).not.toContain("stripe_invoice_id");
+    expect(JSON.stringify(invoicesBody)).not.toContain("hosted_url");
+
+    const invoicesExport = await page.request.get("/api/super-admin/invoices/export.csv");
+    expect(invoicesExport.status()).toBe(200);
+    expect(invoicesExport.headers()["content-type"]).toContain("text/csv");
+    expect(["true", "false"]).toContain(invoicesExport.headers()["x-invoice-export-truncated"]);
+    expect(await invoicesExport.text()).toContain("number,organization,organization_id");
+
     const legal = await page.request.get("/api/super-admin/legal");
     expect(legal.status()).toBe(200);
     const legalBody = await legal.json();
@@ -294,6 +312,10 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Operational record retention" }),
     ).toBeVisible();
+
+    await page.goto("/admin/billing");
+    await waitForAppReady(page);
+    await expect(page.getByRole("heading", { level: 2, name: "Invoice records" })).toBeVisible();
 
     await page.goto("/admin/support");
     await waitForAppReady(page);

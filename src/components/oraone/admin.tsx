@@ -36,6 +36,7 @@ import {
   AdminLiveUsage,
   AdminNeedsSetup,
 } from "./admin-live";
+import { AdminLiveInvoices } from "./admin-invoices";
 import "./admin.css";
 import { sections, tableDefinitions } from "./admin-sections";
 import {
@@ -347,7 +348,12 @@ function AdminLiveBody({
       return <AdminLiveUsage />;
     case "billing":
     case "subscriptions":
-      return <AdminLiveBilling />;
+      return (
+        <>
+          <AdminLiveBilling />
+          <AdminLiveInvoices />
+        </>
+      );
     case "security":
       return <AdminLiveSecurity />;
     case "infrastructure":
