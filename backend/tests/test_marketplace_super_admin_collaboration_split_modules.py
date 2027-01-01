@@ -107,6 +107,11 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/billing", "get_billing"),
     ({"GET"}, "/api/super-admin/invoices", "get_invoices"),
     ({"GET"}, "/api/super-admin/invoices/export.csv", "get_invoices_export"),
+    (
+        {"GET"},
+        "/api/super-admin/analytics/cohorts",
+        "get_analytics_cohorts",
+    ),
     ({"GET"}, "/api/super-admin/usage", "get_usage"),
     ({"GET"}, "/api/super-admin/security", "get_security"),
     (
