@@ -6,12 +6,14 @@ import {
   acknowledgeAdminSecurityEvent,
   assignAdminSupportTicket,
   changeAdminUserRole,
+  createAdminSupportTicketReply,
   getAdminEntitlementsOverview,
   getAdminUser,
   getAdminSecurity,
   listAdminGlobalFlags,
   listAdminContactSubmissions,
   listAdminOrganizations,
+  listAdminSupportTicketReplies,
   listAdminOrgEntitlements,
   listAdminProducts,
   listAdminUsers,
@@ -51,6 +53,7 @@ vi.mock("@/lib/api/admin", () => ({
   acknowledgeAdminSecurityEvent: vi.fn(),
   assignAdminSupportTicket: vi.fn(),
   changeAdminUserRole: vi.fn(),
+  createAdminSupportTicketReply: vi.fn(),
   isPlatformAdminRole: (role: string | null | undefined) =>
     role === "super_admin" || role === "admin",
   getAdminBilling: vi.fn(),
@@ -64,6 +67,7 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminUsage: vi.fn(),
   listAdminAuditLogs: vi.fn(),
   listAdminContactSubmissions: vi.fn(),
+  listAdminSupportTicketReplies: vi.fn(),
   listAdminGlobalFlags: vi.fn(),
   listAdminOrganizations: vi.fn(),
   listAdminOrgEntitlements: vi.fn(),
@@ -576,6 +580,61 @@ describe("support inbox", () => {
       undefined,
       undefined,
     );
+  });
+
+  it("records a reply draft as not sent, after confirmation, and lists it", async () => {
+    const draft = {
+      id: "draft-1",
+      ticket_id: "sub-1",
+      subject: "Re: Your OraOne demo request",
+      body: "Thanks for writing in. We will call you tomorrow.",
+      status: "draft" as const,
+      delivery: "not_sent" as const,
+      author_user_id: "admin-1",
+      created_at: "2026-12-31T00:00:00+00:00",
+      updated_at: "2026-12-31T00:00:00+00:00",
+    };
+    vi.mocked(listAdminContactSubmissions).mockResolvedValue(listPayload([ticket()]));
+    vi.mocked(listAdminSupportTicketReplies)
+      .mockResolvedValueOnce({ items: [], total: 0, limit: 50 })
+      .mockResolvedValueOnce({ items: [draft], total: 1, limit: 50 });
+    vi.mocked(createAdminSupportTicketReply).mockResolvedValue({ reply: draft });
+    render(<AdminLiveSupport />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reply drafts for Example Visitor" }),
+    );
+    expect(
+      await screen.findByText("No reply drafts have been recorded for this request yet."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/nothing is sent from the console/)).toBeInTheDocument();
+    expect(listAdminSupportTicketReplies).toHaveBeenCalledWith("sub-1");
+
+    // Save stays disabled until a message is written.
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Reply message/), {
+      target: { value: "Thanks for writing in. We will call you tomorrow." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    // Confirmation first, and it states plainly that nothing is sent.
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText(/Nothing will be sent/)).toBeInTheDocument();
+    expect(createAdminSupportTicketReply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() =>
+      expect(createAdminSupportTicketReply).toHaveBeenCalledWith(
+        "sub-1",
+        "Re: Your OraOne demo request",
+        "Thanks for writing in. We will call you tomorrow.",
+      ),
+    );
+    expect(await screen.findByText(/recorded the draft .* — not sent/)).toBeInTheDocument();
+    expect(await screen.findByText("Draft — not sent")).toBeInTheDocument();
+    expect(
+      screen.getByText("Thanks for writing in. We will call you tomorrow."),
+    ).toBeInTheDocument();
   });
 
   it("shows the SLA summary and per-ticket deadline, and filters by SLA state", async () => {

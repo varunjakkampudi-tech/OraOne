@@ -8,6 +8,7 @@ import {
   type AdminOperationalAlert,
 } from "@/lib/api/admin";
 import { getAdminLegalOverview, type AdminLegalOverview } from "@/lib/api/admin-legal";
+import { getAdminRetentionStatus, type AdminRetentionStatus } from "@/lib/api/admin-retention";
 import {
   getAdminSloOverview,
   type AdminSloOverview,
@@ -69,6 +70,10 @@ vi.mock("@/lib/api/admin-legal", () => ({
 
 vi.mock("@/lib/api/admin-slo", () => ({
   getAdminSloOverview: vi.fn(),
+}));
+
+vi.mock("@/lib/api/admin-retention", () => ({
+  getAdminRetentionStatus: vi.fn(),
 }));
 
 const emptyWindow = {
@@ -298,11 +303,51 @@ const sloOverview: AdminSloOverview = {
   ],
 };
 
+const retentionStatus: AdminRetentionStatus = {
+  generated_at: "2026-12-31T17:00:00Z",
+  last_prune: {
+    started_at: "2026-12-31T16:59:00Z",
+    finished_at: "2026-12-31T17:00:00Z",
+    total_removed: 9,
+    removed_counts: { error_events: 9 },
+  },
+  prune_interval_hours: 24,
+  targets: [
+    {
+      key: "error_events",
+      label: "Error events",
+      window_days: 30,
+      cutoff_at: "2026-12-01T17:00:00Z",
+      total_records: 12,
+      eligible_records: 3,
+      oldest_record_at: "2026-11-20T17:00:00Z",
+      state: "awaiting_prune",
+    },
+    {
+      key: "api_request_logs",
+      label: "API request logs",
+      window_days: 90,
+      cutoff_at: "2026-10-02T17:00:00Z",
+      total_records: 40,
+      eligible_records: 0,
+      oldest_record_at: "2026-12-15T17:00:00Z",
+      state: "within_window",
+    },
+  ],
+  total_eligible_records: 3,
+  targets_awaiting_prune: 1,
+  notes: [
+    "Operational records only: customer and business data is never pruned by this pass and is not counted here.",
+    "Only successful passes are recorded, in the same transaction as their deletes; a failed pass records nothing.",
+  ],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAdminConsoleHealth).mockResolvedValue(snapshot);
   vi.mocked(getAdminLegalOverview).mockResolvedValue(legalOverview);
   vi.mocked(getAdminSloOverview).mockResolvedValue(sloOverview);
+  vi.mocked(getAdminRetentionStatus).mockResolvedValue(retentionStatus);
 });
 
 describe("console-health panels show honest empty states", () => {
@@ -422,6 +467,46 @@ describe("console-health panels show honest empty states", () => {
       screen.getByText(/Production refuses to create accounts until every version is approved/),
     ).toBeInTheDocument();
     expect(screen.getByText("No signup consent has been recorded yet.")).toBeInTheDocument();
+  });
+
+  it("legal page shows retention windows and prune backlog with honest limits", async () => {
+    render(<AdminLiveLegal />);
+    expect(await screen.findByText("Operational record retention")).toBeInTheDocument();
+    expect(screen.getByText("Records awaiting prune")).toBeInTheDocument();
+    expect(screen.getByText(/Across 1 of 2 record sets/)).toBeInTheDocument();
+    expect(screen.getByText("Error events")).toBeInTheDocument();
+    expect(screen.getByText("30 days")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting prune")).toBeInTheDocument();
+    expect(screen.getByText("Within window")).toBeInTheDocument();
+    // Limits stated, not hidden: operational only, recorded pass shown.
+    expect(
+      screen.getAllByText(/customer and business data is never pruned/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/Last recorded pass finished/)).toBeInTheDocument();
+    expect(screen.getByText(/removed 9 records/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Only successful passes are recorded/).length).toBeGreaterThan(0);
+  });
+
+  it("retention panel shows nothing awaiting prune when all sets are within window", async () => {
+    vi.mocked(getAdminRetentionStatus).mockResolvedValue({
+      ...retentionStatus,
+      targets: retentionStatus.targets.map((t) => ({
+        ...t,
+        total_records: 0,
+        eligible_records: 0,
+        oldest_record_at: null,
+        state: "within_window" as const,
+      })),
+      total_eligible_records: 0,
+      targets_awaiting_prune: 0,
+      last_prune: null,
+    });
+    render(<AdminLiveLegal />);
+    expect(await screen.findByText("Nothing is past its retention window")).toBeInTheDocument();
+    // No recorded pass is stated plainly, never shown as a success.
+    expect(screen.getByText(/no prune pass has been recorded yet/)).toBeInTheDocument();
+    expect(screen.getAllByText("None recorded")).toHaveLength(2);
+    expect(screen.queryByText("Awaiting prune")).not.toBeInTheDocument();
   });
 
   it("SLO panel shows availability, error budget and coverage with honest limits", async () => {

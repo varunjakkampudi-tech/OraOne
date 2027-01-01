@@ -27,8 +27,9 @@ class SupportTicketStatus:
     reopens a resolved ticket back to ``in_progress``. Assignment is to
     a platform administrator only. SLA state (start within 24 hours of
     receipt, resolution within 72 hours) is derived from the stored
-    timestamps; replying still happens from the team mailbox — there is
-    no in-console reply yet.
+    timestamps. Reply drafts can be recorded in the console
+    (``SupportTicketReply``) but are never sent by the platform yet —
+    sending happens from the team mailbox.
     """
 
     NEW = "new"
@@ -76,6 +77,64 @@ class ContactSubmission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"),
     )
     resolution_note: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class SupportTicketReplyStatus:
+    """Delivery state of a recorded support reply.
+
+    Only ``draft`` exists today: a reply composed in the console is
+    recorded for the team mailbox, never sent by the platform. The
+    only configured Resend sender is the sign-in code identity, and
+    using it for customer replies (with customer answers landing in
+    that mailbox) needs an owner decision on the support sender
+    identity first. A future sending slice adds its states here with
+    a migration; until then no row can claim to have been sent.
+    """
+
+    DRAFT = "draft"
+    ALL = (DRAFT,)
+
+
+class SupportTicketReply(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One reply draft recorded against a support ticket.
+
+    Written only by a platform administrator through the console
+    (migration ``0100``, service-only RLS). ``status`` stays
+    ``draft``: saving a draft sends nothing, and the console labels
+    it "not sent" so nobody mistakes the record for delivery.
+    """
+
+    __tablename__ = "support_ticket_replies"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft')",
+            name="ck_support_ticket_replies_status",
+        ),
+        Index("ix_support_ticket_replies_ticket", "ticket_id"),
+        Index(
+            "ix_support_ticket_replies_ticket_created",
+            "ticket_id",
+            "created_at",
+        ),
+    )
+
+    ticket_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("contact_submissions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=SupportTicketReplyStatus.DRAFT,
+        server_default=SupportTicketReplyStatus.DRAFT,
+    )
+    author_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+    )
 
 
 class NewsletterSubscriber(UUIDPrimaryKeyMixin, TimestampMixin, Base):

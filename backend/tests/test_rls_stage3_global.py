@@ -42,6 +42,8 @@ LATER_GLOBAL_MIGRATIONS = (
     VERSIONS / "20261228_0092_worker_heartbeats.py",
     VERSIONS / "20261229_0094_operational_alerts.py",
     VERSIONS / "20261231_0099_data_subject_requests.py",
+    VERSIONS / "20261231_0100_support_ticket_replies.py",
+    VERSIONS / "20270101_0101_retention_prune_runs.py",
 )
 
 EXPECTED_TABLES = {

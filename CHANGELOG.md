@@ -5,6 +5,56 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Recorded retention prune passes in the admin console (1 January 2027)
+
+- Each successful daily retention prune pass now records itself
+  (`retention_prune_runs`, migration `0101`, service-only RLS) in the
+  same transaction as the deletes it counts: started/finished times,
+  total removed and removed counts per operational record set —
+  counts only, never record content. A failed pass rolls its deletes
+  back and records nothing, and run history older than 400 days is
+  deleted by the pass itself. The Legal & Privacy retention panel
+  shows the latest recorded pass (finished time and records removed)
+  from `GET /api/super-admin/retention`, or states plainly that no
+  pass has been recorded yet; passes that ran before recording
+  existed were in the worker log only and are not backfilled, so an
+  ageing latest recorded pass means passes are failing or the worker
+  is down. Prune windows, row sets and order are unchanged, and
+  pending or processing webhook outbox rows are still never pruned.
+
+### Retention status in the admin console (31 December 2026)
+
+- The Legal & Privacy page now shows the retention status of
+  operational records (`GET /api/super-admin/retention`,
+  platform-admin only, audit-logged, read-only): per record set the
+  retention window (error events and completed webhook outbox rows
+  30 days; failed outbox rows, inbound message receipts, API request
+  logs and hourly request buckets 90 days), how many records exist,
+  how many are past their window awaiting the next daily worker
+  prune pass, and the oldest record. The counts use the same target
+  definitions the prune pass deletes by, shared in one place, so the
+  console cannot report a different rule from the one that deletes.
+  Pending or processing webhook outbox rows are undelivered work and
+  are never pruned or counted; customer and business data is never
+  pruned by this pass. The view deletes nothing, and the last prune
+  pass time and removed counts are stated as not recorded in the
+  database (worker log only) rather than guessed.
+
+### Support reply drafts in the admin console (31 December 2026)
+
+- The console Support page now records reply drafts against a
+  request (`support_ticket_replies`, migration `0100`, service-only
+  RLS): a platform administrator composes a subject and message
+  behind a confirmation dialog, the draft is stored with its author
+  and time, the draft history lists newest first, and a draft can be
+  copied into the team mailbox. Reads and writes are audit-logged
+  without the draft text. Nothing is sent from the console — every
+  draft is labelled "Draft — not sent" — because the only configured
+  mail sender is the sign-in code identity and sending customer
+  replies needs a decision on the support sender identity (and
+  where customer answers are read) first. Sending still happens
+  from the team mailbox.
+
 ### Privacy request queue in the admin console (31 December 2026)
 
 - The Legal & Privacy page now carries a data-subject request queue
@@ -44,6 +94,7 @@ All notable changes to OraOne are recorded here. The format follows
   itself refuses outside `ENVIRONMENT=development`, as does the
   seed script (both now pinned by tests). No production behaviour
   changes.
+
 ### Twilio API key support for REST calls (31 December 2026)
 
 - Twilio REST calls (placing and fetching calls, sending SMS/WhatsApp

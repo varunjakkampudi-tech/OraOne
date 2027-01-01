@@ -2,8 +2,10 @@ import { useCallback, useState } from "react";
 import {
   assignAdminSupportTicket,
   changeAdminUserRole,
+  createAdminSupportTicketReply,
   getAdminUser,
   listAdminContactSubmissions,
+  listAdminSupportTicketReplies,
   listAdminUsers,
   listAllAdminAdministrators,
   reactivateAdminUser,
@@ -16,6 +18,7 @@ import {
   type AdminContactSubmission,
   type AdminPlatformUser,
   type AdminPlatformUserDetail,
+  type AdminSupportTicketReply,
   type AdminSupportTicketSlaState,
   type AdminSupportTicketStatus,
 } from "@/lib/api/admin";
@@ -557,13 +560,155 @@ function SupportTicketActions({
 }
 
 /**
+ * Reply drafts for one ticket: compose and record a draft, and read
+ * the draft history back. Saving a draft sends nothing — the only
+ * configured mail sender is the sign-in code identity, and sending
+ * customer replies from it needs a support sender decision first —
+ * so every draft is labelled "Draft — not sent" and the copy button
+ * exists so the text can be sent from the team mailbox. The server
+ * records author and time; the list reloads from the server after
+ * every confirmed save.
+ */
+function SupportReplyDrafts({
+  ticket,
+  adminsById,
+  onClose,
+}: {
+  ticket: AdminContactSubmission;
+  adminsById: Map<string, AdminAdministrator>;
+  onClose: () => void;
+}) {
+  const [refresh, setRefresh] = useState(0);
+  const [subject, setSubject] = useState(`Re: Your OraOne ${ticket.type} request`);
+  const [body, setBody] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState("");
+  const [copyFailedId, setCopyFailedId] = useState("");
+  const state = useLoad(
+    useCallback(() => {
+      void refresh;
+      return listAdminSupportTicketReplies(ticket.id);
+    }, [ticket.id, refresh]),
+  );
+  const draftReady = subject.trim().length > 0 && body.trim().length > 0;
+  const copyDraft = async (draft: AdminSupportTicketReply) => {
+    try {
+      await navigator.clipboard.writeText(`${draft.subject}\n\n${draft.body}`);
+      setCopiedId(draft.id);
+      setCopyFailedId("");
+    } catch {
+      setCopiedId("");
+      setCopyFailedId(draft.id);
+    }
+  };
+  return (
+    <Panel
+      title={`Reply drafts for ${ticket.name}`}
+      summary="Drafts recorded in the console for this request, newest first. Saving a draft sends nothing: the platform has no support sender identity yet, so drafts stay labelled not sent and the reply itself is sent from the team mailbox (copy a draft to use it there). Every save asks for confirmation and is recorded in the audit log without the draft text."
+      state={state}
+    >
+      {(d) => (
+        <>
+          {notice && (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          )}
+          <Table
+            columns={["Draft", "Written by", "Recorded", "Status", "Copy"]}
+            emptyText="No reply drafts have been recorded for this request yet."
+            rows={d.items.map((draft) => ({
+              id: draft.id,
+              cells: [
+                <span key="draft">
+                  <strong>{draft.subject}</strong>
+                  <span className="block text-sm text-muted-foreground">{draft.body}</span>
+                </span>,
+                adminLabel(adminsById, draft.author_user_id),
+                when(draft.created_at),
+                "Draft — not sent",
+                <span key="copy" className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Copy reply draft ${draft.subject}`}
+                    onClick={() => void copyDraft(draft)}
+                  >
+                    Copy reply
+                  </Button>
+                  {copiedId === draft.id && (
+                    <span role="status" className="text-sm">
+                      Reply copied.
+                    </span>
+                  )}
+                  {copyFailedId === draft.id && (
+                    <span role="alert" className="text-sm">
+                      Copy failed — select the draft text to copy it.
+                    </span>
+                  )}
+                </span>,
+              ],
+            }))}
+          />
+          <form className="admin-filter" onSubmit={(e) => e.preventDefault()}>
+            <label>
+              Reply subject{" "}
+              <input
+                type="text"
+                value={subject}
+                maxLength={200}
+                onChange={(e) => setSubject(e.target.value)}
+              />
+            </label>
+            <label>
+              Reply message{" "}
+              <textarea
+                value={body}
+                maxLength={5000}
+                rows={6}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Write the reply to record as a draft"
+              />
+            </label>
+            <ConfirmWrite
+              triggerLabel="Save draft"
+              triggerDisabled={!draftReady}
+              title="Save this reply draft?"
+              description={`The draft for ${ticket.name} will be recorded in the console with your account and the time. Nothing will be sent — there is no support sender identity yet, so the reply still goes from the team mailbox. This is recorded in the audit log without the draft text.`}
+              confirmLabel="Save draft"
+              onConfirm={async () => {
+                const result = await createAdminSupportTicketReply(
+                  ticket.id,
+                  subject.trim(),
+                  body.trim(),
+                );
+                setBody("");
+                setRefresh((value) => value + 1);
+                setNotice(
+                  `Saved. The server recorded the draft "${result.reply.subject}" — not sent. Copy it into the team mailbox to send the reply.`,
+                );
+              }}
+            />
+          </form>
+          <Button type="button" size="sm" variant="outline" onClick={onClose}>
+            Close reply drafts
+          </Button>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/**
  * Support inbox: the public contact/demo/sales submissions stored by
  * POST /api/contact, newest first, with the ticket workflow controls
  * (start / resolve / reopen / assign) over the server-side status and
  * assignment, and the server-derived SLA state per ticket (start
- * within 24 hours of receipt, resolution within 72 hours). Replying
- * still happens from the team's mailbox (the mailto link) — there is
- * no in-console reply.
+ * within 24 hours of receipt, resolution within 72 hours). Reply
+ * drafts can be composed and recorded in the console, but nothing is
+ * sent from here — there is no support sender identity yet, so
+ * sending still happens from the team's mailbox (the mailto link).
  */
 export function AdminLiveSupport() {
   const [copiedId, setCopiedId] = useState("");
@@ -577,6 +722,7 @@ export function AdminLiveSupport() {
   const [slaFilter, setSlaFilter] = useState<"" | AdminSupportTicketSlaState>("");
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [replyTicket, setReplyTicket] = useState<AdminContactSubmission | null>(null);
   const state = useLoad(
     useCallback(() => {
       // `refresh` is the reload key after a confirmed ticket write.
@@ -604,7 +750,7 @@ export function AdminLiveSupport() {
   return (
     <Panel
       title="Support inbox"
-      summary="Contact, demo and sales requests sent from the public site, newest first. Start, resolve, reopen and assign requests here; every change asks for confirmation and is recorded in the audit log. Targets: start work within 24 hours of receipt and resolve within 72 hours — each request shows its current target and deadline. Replying still happens from the team mailbox; there is no in-console reply."
+      summary="Contact, demo and sales requests sent from the public site, newest first. Start, resolve, reopen and assign requests here; every change asks for confirmation and is recorded in the audit log. Targets: start work within 24 hours of receipt and resolve within 72 hours — each request shows its current target and deadline. Reply drafts can be recorded here, but nothing is sent from the console — there is no support sender identity yet, so sending still happens from the team mailbox."
       state={state}
     >
       {(d) => (
@@ -831,6 +977,16 @@ export function AdminLiveSupport() {
                   >
                     Copy email
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11"
+                    aria-label={`Reply drafts for ${s.name}`}
+                    onClick={() => setReplyTicket(s)}
+                  >
+                    Reply drafts
+                  </Button>
                   {copiedId === s.id && (
                     <span role="status" className="text-sm">
                       Email copied.
@@ -870,6 +1026,14 @@ export function AdminLiveSupport() {
               Next
             </Button>
           </div>
+          {replyTicket && (
+            <SupportReplyDrafts
+              key={replyTicket.id}
+              ticket={replyTicket}
+              adminsById={adminsById}
+              onClose={() => setReplyTicket(null)}
+            />
+          )}
         </>
       )}
     </Panel>

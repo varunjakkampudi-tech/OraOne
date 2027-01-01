@@ -128,6 +128,7 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
         "/api/super-admin/contact-submissions",
         "/api/super-admin/slo",
         "/api/super-admin/legal",
+        "/api/super-admin/retention",
       ]) {
         const response = await page.request.get(path);
         expect(response.status(), `${path} must refuse signed-out requests`).toBe(401);
@@ -251,6 +252,24 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
     const legalBody = await legal.json();
     expect(legalBody).toHaveProperty("documents");
     expect(legalBody).toHaveProperty("accounts_with_consent_records");
+
+    const retention = await page.request.get("/api/super-admin/retention");
+    expect(retention.status()).toBe(200);
+    const retentionBody = await retention.json();
+    expect(retentionBody.targets).toHaveLength(6);
+    // Latest recorded prune pass: an object once a pass has recorded
+    // itself, null before that — never a guessed time.
+    expect("last_prune" in retentionBody).toBe(true);
+    if (retentionBody.last_prune !== null) {
+      expect(typeof retentionBody.last_prune.finished_at).toBe("string");
+      expect(retentionBody.last_prune.total_removed).toBeGreaterThanOrEqual(0);
+    }
+    for (const target of retentionBody.targets as Array<Record<string, unknown>>) {
+      expect(["awaiting_prune", "within_window"]).toContain(target["state"]);
+      expect(target["eligible_records"] as number).toBeLessThanOrEqual(
+        target["total_records"] as number,
+      );
+    }
   });
 
   test("console pages render live panels for users, monitoring, legal and support", async () => {
@@ -272,6 +291,9 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
     await page.goto("/admin/legal");
     await waitForAppReady(page);
     await expect(page.getByRole("heading", { level: 1, name: "Legal & Privacy" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Operational record retention" }),
+    ).toBeVisible();
 
     await page.goto("/admin/support");
     await waitForAppReady(page);

@@ -106,6 +106,8 @@ from app.database.models.api_log import ApiRequestLog
 from app.database.models.contact import (
     ContactSubmission,
     NewsletterSubscriber,
+    SupportTicketReply,
+    SupportTicketReplyStatus,
     SupportTicketStatus,
 )
 from app.database.models.analytics import (
@@ -137,6 +139,7 @@ from app.database.models.operations import (
     BackupRecordStatus,
     BackupStatusRecord,
     RequestHourlyBucket,
+    RetentionPruneRun,
     WorkerHeartbeat,
     OperationalAlert,
     OperationalAlertKind,
@@ -285,6 +288,8 @@ __all__ = [
     "OutboxStatus",
     "ApiRequestLog",
     "ContactSubmission",
+    "SupportTicketReply",
+    "SupportTicketReplyStatus",
     "SupportTicketStatus",
     "NewsletterSubscriber",
     "AnalyticsEvent",
@@ -320,6 +325,7 @@ __all__ = [
     "BackupRecordStatus",
     "BackupStatusRecord",
     "RequestHourlyBucket",
+    "RetentionPruneRun",
     "WorkerHeartbeat",
     "OperationalAlert",
     "OperationalAlertKind",

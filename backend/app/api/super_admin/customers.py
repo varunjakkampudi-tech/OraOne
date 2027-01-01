@@ -660,3 +660,102 @@ async def post_support_ticket_assign(
         changed=changed,
     )
     return {"ticket": result, "changed": changed}
+
+
+class SupportTicketReplyIn(BaseModel):
+    """One reply draft composed in the console. Recorded, never sent."""
+
+    subject: str = Field(max_length=200)
+    body: str = Field(max_length=5000)
+
+
+@router.get("/contact-submissions/{ticket_id}/replies")
+async def get_support_ticket_replies(
+    ticket_id: UUID,
+    limit: int = Query(50, ge=1, le=100),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Recorded reply drafts for one ticket, newest first.
+
+    Every draft is ``status: draft`` with ``delivery: not_sent`` —
+    the platform sends nothing until a support sender identity is
+    decided; sending happens from the team mailbox. An unknown
+    ticket answers 404. The audit record carries the ticket id and
+    count only, never draft text.
+    """
+    try:
+        rows = await svc.list_support_ticket_replies(db, ticket_id, limit=limit)
+    except svc.SupportTicketNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Support ticket not found.",
+        ) from None
+    _audit(
+        admin,
+        "read",
+        "support_ticket_replies",
+        resource_id=str(ticket_id),
+        count=len(rows),
+        limit=limit,
+    )
+    return {
+        "items": [svc.support_ticket_reply_dict(row) for row in rows],
+        "total": len(rows),
+        "limit": limit,
+    }
+
+
+@router.post(
+    "/contact-submissions/{ticket_id}/replies",
+    status_code=status.HTTP_201_CREATED,
+)
+async def post_support_ticket_reply(
+    ticket_id: UUID,
+    payload: SupportTicketReplyIn,
+    request: Request,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Record one reply draft against a ticket. Sends nothing.
+
+    The draft is stored with its author and time so the console can
+    show what was composed; it is labelled not sent because the
+    only configured mail sender is the sign-in code identity and a
+    support sender decision is still needed before the platform may
+    send customer replies. Empty subject/body answers 422, an
+    unknown ticket 404. The audit record carries ids and lengths
+    only, never the draft text.
+    """
+    try:
+        row = await svc.create_support_ticket_reply(
+            db,
+            ticket_id,
+            author_user_id=admin.user_id,
+            subject=payload.subject,
+            body=payload.body,
+        )
+    except svc.SupportTicketNotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Support ticket not found.",
+        ) from None
+    except svc.SupportTicketReplyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(e),
+        ) from None
+    result = svc.support_ticket_reply_dict(row)
+    _audit(
+        admin,
+        "create",
+        "support_ticket_reply",
+        resource_id=result["id"],
+        request=request,
+        ticket_id=str(ticket_id),
+        reply_status=result["status"],
+        delivery=result["delivery"],
+        subject_length=len(result["subject"]),
+        body_length=len(result["body"]),
+    )
+    return {"reply": result}
