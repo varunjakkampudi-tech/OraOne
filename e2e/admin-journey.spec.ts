@@ -131,6 +131,7 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
         "/api/super-admin/retention",
         "/api/super-admin/invoices",
         "/api/super-admin/invoices/export.csv",
+        "/api/super-admin/analytics/cohorts",
       ]) {
         const response = await page.request.get(path);
         expect(response.status(), `${path} must refuse signed-out requests`).toBe(401);
@@ -265,6 +266,23 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
     expect(["true", "false"]).toContain(invoicesExport.headers()["x-invoice-export-truncated"]);
     expect(await invoicesExport.text()).toContain("number,organization,organization_id");
 
+    const cohorts = await page.request.get("/api/super-admin/analytics/cohorts?weeks=4");
+    expect(cohorts.status()).toBe(200);
+    const cohortsBody = await cohorts.json();
+    expect(cohortsBody.weeks).toBe(4);
+    expect(cohortsBody.cohorts).toHaveLength(4);
+    expect(cohortsBody.funnel.stages).toHaveLength(4);
+    // Acquisition channel is not recorded at signup; never invented.
+    expect(cohortsBody.acquisition_channel.recorded).toBe(false);
+    for (const cohort of cohortsBody.cohorts as Array<Record<string, unknown>>) {
+      expect(cohort["signups"] as number).toBeGreaterThanOrEqual(0);
+      for (const cell of cohort["retention"] as Array<Record<string, unknown>>) {
+        expect(cell["active_organizations"] as number).toBeLessThanOrEqual(
+          cohort["signups"] as number,
+        );
+      }
+    }
+
     const legal = await page.request.get("/api/super-admin/legal");
     expect(legal.status()).toBe(200);
     const legalBody = await legal.json();
@@ -312,6 +330,13 @@ test.describe.serial("seeded super-admin journey (real backend)", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Operational record retention" }),
     ).toBeVisible();
+
+    await page.goto("/admin/analytics");
+    await waitForAppReady(page);
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Cohorts, retention and activation" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Acquisition channel is not recorded/)).toBeVisible();
 
     await page.goto("/admin/billing");
     await waitForAppReady(page);

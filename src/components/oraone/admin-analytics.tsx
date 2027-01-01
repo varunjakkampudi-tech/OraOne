@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/admin-analytics";
 import { channelRows, formatCount, seriesMax, seriesTotal } from "@/lib/admin-analytics";
 import { useFeatureFlag } from "@/lib/feature-flags";
+import { AdminCohortsPanel } from "./admin-cohorts";
 
 type LoadState =
   | { kind: "loading" }
@@ -254,6 +255,7 @@ export function AdminAnalyticsPanel() {
             <InlineBars label="Messages" points={state.data.daily.messages} />
             <InlineBars label="Server errors" points={state.data.daily.server_errors} />
           </div>
+          <AdminCohortsPanel />
           <p className="text-xs text-muted-foreground">
             Generated {new Date(state.data.generated_at).toLocaleString()}. Active users are counted
             from each user&apos;s last sign-in, not from activity content.

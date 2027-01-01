@@ -138,6 +138,27 @@ async def get_invoices_export(
     )
 
 
+@router.get("/analytics/cohorts")
+async def get_analytics_cohorts(
+    weeks: int = Query(
+        12,
+        ge=4,
+        le=26,
+        description="Weekly signup cohorts to return, including the current partial week.",
+    ),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Weekly signup cohort retention and the activation funnel.
+
+    Aggregate counts from recorded timestamps only. Acquisition
+    channel is not recorded at signup, so no channel funnel is
+    offered; the response states that plainly.
+    """
+    _audit(admin, "read", "platform_analytics_cohorts", weeks=weeks)
+    return await svc.cohort_analytics(db, weeks=weeks)
+
+
 @router.get("/usage")
 async def get_usage(
     admin: PlatformAdminContext = Depends(get_platform_admin),

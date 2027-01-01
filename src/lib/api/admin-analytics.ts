@@ -34,3 +34,51 @@ export type PlatformAnalytics = {
 export function getAdminAnalyticsOverview(): Promise<PlatformAnalytics> {
   return apiRequest<PlatformAnalytics>("/admin/analytics/overview");
 }
+
+export type CohortRetentionCell = {
+  week_offset: number;
+  active_organizations: number;
+  pct: number | null;
+  partial: boolean;
+};
+
+export type SignupCohort = {
+  week_start: string;
+  signups: number;
+  retention: CohortRetentionCell[];
+};
+
+export type FunnelStage = {
+  key: string;
+  label: string;
+  organizations: number;
+  pct_of_signups: number | null;
+  step_pct: number | null;
+};
+
+export type CohortAnalytics = {
+  generated_at: string;
+  weeks: number;
+  window_start: string;
+  current_week_start: string;
+  activity_signal: string;
+  acquisition_channel: { recorded: boolean; note: string };
+  cohorts: SignupCohort[];
+  funnel: {
+    stages: FunnelStage[];
+    median_days_to_first_assistant: number | null;
+    median_days_to_first_conversation: number | null;
+    note: string;
+  };
+  note: string;
+};
+
+/**
+ * Weekly signup cohort retention and the activation funnel, from
+ * recorded timestamps only. Acquisition channel is not recorded at
+ * signup, so the server reports that plainly instead of a channel
+ * funnel.
+ */
+export function getAdminCohortAnalytics(weeks = 12): Promise<CohortAnalytics> {
+  return apiRequest<CohortAnalytics>(`/super-admin/analytics/cohorts?weeks=${weeks}`);
+}
