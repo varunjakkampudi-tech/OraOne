@@ -1,10 +1,12 @@
-"""Stale-signal alerts: worker staleness + unacknowledged security events.
+"""Stale-signal alerts: worker, security-event and backup staleness.
 
-Covers both evaluators on the shared ``operational_alerts`` record
-(stale fires, fresh resolves, never-seen and unreadable data fire
-and resolve nothing; aged open high/critical security events fire
-with critical escalation, low/medium and acknowledged/resolved
-events never count, clearing resolves), the combined evaluator,
+Covers every evaluator on the shared ``operational_alerts`` record
+(stale fires, fresh resolves, never-seen/never-recorded and
+unreadable data fire and resolve nothing; aged open high/critical
+security events fire with critical escalation, low/medium and
+acknowledged/resolved events never count, clearing resolves;
+recorded backups fire when the latest attempt failed or the last
+success is past the staleness threshold), the combined evaluator,
 and the platform-admin gating, commit ownership and audit logging
 of the endpoints. No live PostgreSQL: fake sessions in the same
 contract style as the operational-alerts suite, resolving selects
@@ -18,15 +20,20 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from app.database.models.operations import (
+    BackupRecordKind,
+    BackupRecordStatus,
+    BackupStatusRecord,
     OperationalAlertStatus,
     SecurityEvent,
     SecurityEventStatus,
     WorkerHeartbeat,
 )
 from app.services.operational_alerts import upsert_alert
+from app.services.platform_admin.backup_records import BACKUP_STALE_AFTER_HOURS
 from app.services.stale_signal_alerts import (
     SECURITY_EVENT_IDS_CAP,
     SECURITY_UNACKNOWLEDGED_AFTER_HOURS,
+    evaluate_backup_stale,
     evaluate_security_unacknowledged,
     evaluate_stale_signals,
     evaluate_worker_stale,
@@ -55,12 +62,14 @@ class _FakeSession:
         *,
         heartbeats=(),
         events=(),
+        backups=(),
         fail_table=None,
         totals_row=None,
     ):
         self.alerts: dict = {}
         self.heartbeats = list(heartbeats)
         self.events = list(events)
+        self.backups = list(backups)
         self.fail_table = fail_table
         self.totals_row = totals_row
         self.info: dict = {}
@@ -72,6 +81,20 @@ class _FakeSession:
 
     async def scalar(self, stmt):
         values = list(stmt.compile().params.values())
+        if "backup_status_records" in str(stmt):
+            if self.fail_table == "backup_status_records":
+                raise ConnectionError("relation does not exist")
+            rows = [
+                row
+                for row in self.backups
+                if row.kind in values
+                and (
+                    row.status in values
+                    or not any(v in BackupRecordStatus.ALL for v in values)
+                )
+            ]
+            rows.sort(key=lambda r: r.occurred_at, reverse=True)
+            return rows[0] if rows else None
         for key, row in self.alerts.items():
             if key in values:
                 return row
@@ -162,6 +185,21 @@ def _event(
         title="Repeated failed sign-ins",
         description="must never reach alert details",
         status=status,
+        created_at=at - timedelta(hours=age_hours),
+    )
+
+
+def _backup(*, status=BackupRecordStatus.SUCCEEDED, age_hours=2, at=NOW):
+    return BackupStatusRecord(
+        id=uuid.uuid4(),
+        kind=BackupRecordKind.BACKUP,
+        status=status,
+        mode="scheduled",
+        occurred_at=at - timedelta(hours=age_hours),
+        size_bytes=12345 if status == BackupRecordStatus.SUCCEEDED else None,
+        location_label="host backup directory",
+        error_code="pg_dump_failed" if status == BackupRecordStatus.FAILED else None,
+        source="host",
         created_at=at - timedelta(hours=age_hours),
     )
 
@@ -410,6 +448,87 @@ async def test_unreadable_security_events_never_resolve_firing_alert():
 # --------------------------------------------------------------------------- #
 # Combined evaluator
 # --------------------------------------------------------------------------- #
+
+
+# --------------------------------------------------------------------------- #
+# Recorded-backup staleness
+# --------------------------------------------------------------------------- #
+async def test_stale_recorded_backup_fires():
+    session = _FakeSession(backups=[_backup(age_hours=BACKUP_STALE_AFTER_HOURS + 12)])
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "firing"
+    assert result.record_status == "stale"
+    assert result.backup_stale is True
+    alert = session.alerts["backup_stale"]
+    assert alert.kind == "backup_stale"
+    assert alert.severity == "high"
+    assert alert.status == OperationalAlertStatus.FIRING
+    # No location label or error detail reaches the alert record.
+    assert "host backup directory" not in str(alert.details)
+    assert "pg_dump_failed" not in str(alert.details)
+    assert session.commits == 0
+
+
+async def test_failed_latest_backup_attempt_fires():
+    session = _FakeSession(
+        backups=[
+            _backup(age_hours=26),
+            _backup(status=BackupRecordStatus.FAILED, age_hours=2),
+        ]
+    )
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "firing"
+    assert result.record_status == "failed"
+    assert "latest recorded backup attempt failed" in (
+        session.alerts["backup_stale"].summary
+    )
+
+
+async def test_failed_backup_with_no_success_fires():
+    session = _FakeSession(
+        backups=[_backup(status=BackupRecordStatus.FAILED, age_hours=2)]
+    )
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "firing"
+    assert result.last_success_age_hours is None
+    assert "no successful backup" in session.alerts["backup_stale"].summary
+
+
+async def test_fresh_recorded_backup_resolves_firing_alert():
+    session = _FakeSession(backups=[_backup(age_hours=2)])
+    await _seed_firing(session, alert_key="backup_stale", kind="backup_stale")
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "resolved"
+    assert result.resolved is True
+    assert session.alerts["backup_stale"].status == (OperationalAlertStatus.RESOLVED)
+
+
+async def test_never_recorded_backup_fires_nothing():
+    session = _FakeSession()
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "never_recorded"
+    assert session.alerts == {}
+
+
+async def test_never_recorded_backup_never_resolves_firing_alert():
+    session = _FakeSession()
+    await _seed_firing(session, alert_key="backup_stale", kind="backup_stale")
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "never_recorded"
+    assert result.resolved is False
+    assert session.alerts["backup_stale"].status == (OperationalAlertStatus.FIRING)
+
+
+async def test_unreadable_backup_records_never_resolve_firing_alert():
+    session = _FakeSession(fail_table="backup_status_records")
+    await _seed_firing(session, alert_key="backup_stale", kind="backup_stale")
+    result = await evaluate_backup_stale(session, now=NOW)
+    assert result.decision == "no_data"
+    assert result.record_status == "unknown"
+    assert result.resolved is False
+    assert session.alerts["backup_stale"].status == (OperationalAlertStatus.FIRING)
+
+
 async def test_combined_evaluator_decides_each_condition_independently():
     session = _FakeSession(
         heartbeats=[_heartbeat(age_seconds=STALE_AFTER_SECONDS + 600)],
@@ -422,6 +541,7 @@ async def test_combined_evaluator_decides_each_condition_independently():
     payload = result.to_dict()
     assert payload["worker_stale"]["alert"]["status"] == "firing"
     assert payload["security_unacknowledged"]["aged_count"] == 1
+    assert payload["backup_stale"]["decision"] == "never_recorded"
     assert session.commits == 0
 
     # Worker recovers, security event still aged: only worker resolves.

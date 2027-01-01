@@ -425,5 +425,6 @@ def test_model_contract():
         "latency_breach",
         "worker_stale",
         "security_unacknowledged",
+        "backup_stale",
     )
     assert OperationalAlertStatus.ALL == ("firing", "resolved")

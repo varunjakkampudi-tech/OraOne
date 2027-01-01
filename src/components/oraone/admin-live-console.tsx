@@ -528,7 +528,7 @@ export function AdminLiveAlerts() {
   return (
     <Panel
       title="Operational alerts"
-      summary="Recorded alert conditions (error-rate breach, latency breach, stale worker, unacknowledged security events), evaluated every five minutes. Paging outcome is shown exactly as recorded; with no operator webhook configured on the server, alerts are recorded here only and nobody is paged."
+      summary="Recorded alert conditions (error-rate breach, latency breach, stale worker, unacknowledged security events, stale or failed recorded backup), evaluated every five minutes. Paging outcome is shown exactly as recorded; with no operator webhook configured on the server, alerts are recorded here only and nobody is paged."
       state={state}
     >
       {(d) => {
@@ -570,7 +570,7 @@ export function AdminLiveAlerts() {
             <ConfirmWrite
               triggerLabel="Evaluate now"
               title="Evaluate all alert conditions now?"
-              description="Runs the error-rate, latency, stale-worker and unacknowledged-security evaluations immediately, including operator paging for any transition. The scheduled five-minute evaluation keeps running either way."
+              description="Runs the error-rate, latency, stale-worker, unacknowledged-security and recorded-backup evaluations immediately, including operator paging for any transition. The scheduled five-minute evaluation keeps running either way."
               confirmLabel="Evaluate now"
               onConfirm={async () => {
                 await evaluateAdminAlerts();

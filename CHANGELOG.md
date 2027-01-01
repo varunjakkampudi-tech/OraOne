@@ -5,6 +5,20 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Stale recorded-backup alert (1 January 2027)
+
+- The five-minute operational-alert evaluation now also evaluates
+  recorded backups: it fires the `backup_stale` alert when recorded
+  backup runs exist but the latest attempt failed, or the last
+  successful backup is older than the 36-hour staleness threshold
+  the Backups page already shows, and resolves it when a fresh
+  success is recorded. A backup that has never been recorded is a
+  setup state and neither fires nor resolves the alert, and
+  unreadable backup records change nothing. Operator paging follows
+  the same webhook rules as every other alert; with no webhook
+  configured the alert is recorded in the console only. No migration
+  and no backup recording is switched on by this change.
+
 ### Cohort retention and activation funnel in the admin console (1 January 2027)
 
 - The Platform Analytics page now shows weekly signup cohorts with

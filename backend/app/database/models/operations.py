@@ -444,11 +444,13 @@ class OperationalAlertKind:
     LATENCY_BREACH = "latency_breach"
     WORKER_STALE = "worker_stale"
     SECURITY_UNACKNOWLEDGED = "security_unacknowledged"
+    BACKUP_STALE = "backup_stale"
     ALL = (
         ERROR_RATE_BREACH,
         LATENCY_BREACH,
         WORKER_STALE,
         SECURITY_UNACKNOWLEDGED,
+        BACKUP_STALE,
     )
 
 

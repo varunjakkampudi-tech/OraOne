@@ -867,8 +867,8 @@ export function getAdminAlerts() {
 
 /**
  * Run every alert evaluation now (error-rate breach, latency breach,
- * stale worker, unacknowledged security events) including operator
- * paging for any
+ * stale worker, unacknowledged security events, stale or failed
+ * recorded backup) including operator paging for any
  * transition. Audit-logged on the server.
  */
 export function evaluateAdminAlerts() {
