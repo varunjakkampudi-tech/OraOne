@@ -58,6 +58,10 @@ x-backend-environment: &backend-environment
   # container recreations. Client IPs from any other peer are ignored for
   # rate limiting.
   TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:?TRUSTED_PROXY_IPS is required}
+  # Passed through so the backend's startup capacity guard
+  # (app.services.capacity) checks worker/pool sizing against the same
+  # Postgres ceiling the postgres service below is started with.
+  POSTGRES_MAX_CONNECTIONS: ${POSTGRES_MAX_CONNECTIONS:-60}
 
 services:
   postgres:

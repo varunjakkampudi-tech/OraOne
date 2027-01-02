@@ -79,6 +79,41 @@ def _pool_setting(env_key: str, default: int, *, minimum: int) -> int:
     return value
 
 
+def statement_timeout_settings() -> dict[str, str]:
+    """Postgres server-side timeouts (asyncpg ``server_settings``).
+
+    Without these, one slow or lock-blocked query holds a pooled connection
+    indefinitely — and the per-process pool is only 2 + 3, so a handful of
+    stuck queries starve every other request in that worker until
+    ``pool_timeout`` starts failing them. Defaults: a statement may run
+    30 s, wait 5 s for a row lock, and sit idle-in-transaction 60 s.
+    Each is env-tunable in milliseconds; ``0`` disables that timeout.
+    Migrations use their own engine (alembic) and are unaffected.
+    """
+    settings: dict[str, str] = {}
+    for env_key, pg_name, default_ms in (
+        ("DB_STATEMENT_TIMEOUT_MS", "statement_timeout", 30_000),
+        ("DB_LOCK_TIMEOUT_MS", "lock_timeout", 5_000),
+        (
+            "DB_IDLE_IN_TRANSACTION_TIMEOUT_MS",
+            "idle_in_transaction_session_timeout",
+            60_000,
+        ),
+    ):
+        raw = os.environ.get(env_key, "").strip()
+        try:
+            value = int(raw) if raw else default_ms
+        except ValueError:
+            log.warning("ignoring invalid %s=%r; using %d", env_key, raw, default_ms)
+            value = default_ms
+        if value < 0:
+            log.warning("ignoring negative %s=%d; using %d", env_key, value, default_ms)
+            value = default_ms
+        if value > 0:
+            settings[pg_name] = str(value)
+    return settings
+
+
 def pool_settings() -> dict[str, int]:
     """Effective per-process pool sizing (env-driven, small defaults)."""
     return {
@@ -109,7 +144,10 @@ def init_engine(echo: bool = False) -> AsyncEngine:
         pool_timeout=sizing["pool_timeout"],
         pool_recycle=sizing["pool_recycle"],
         # Fail fast (5 s) instead of waiting on a private-VPC IP for 60+ s.
-        connect_args={"timeout": 5},
+        # server_settings bound how long a statement/lock/idle transaction
+        # may hold one of the few pooled connections (see
+        # statement_timeout_settings).
+        connect_args={"timeout": 5, "server_settings": statement_timeout_settings()},
     )
     AsyncSessionLocal = async_sessionmaker(
         engine,

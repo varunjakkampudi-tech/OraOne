@@ -26,7 +26,21 @@
 
 	@api path /api/*
 	handle @api {
+		# Load balancing: one backend upstream today (single host). The API
+		# is stateless — sessions, rate limits and idempotency live in
+		# Redis/Postgres — so scaling out is adding upstream addresses here;
+		# no sticky sessions are needed or wanted. least_conn suits the
+		# long-lived AI/streaming requests better than round-robin, and the
+		# active health check (liveness only; readiness would also fail on a
+		# Postgres/Redis outage that affects every replica equally) takes a
+		# dead replica out of rotation instead of erroring every Nth request.
 		reverse_proxy backend:8000 {
+			lb_policy least_conn
+			health_uri /api/health
+			health_interval 10s
+			health_timeout 2s
+			fail_duration 30s
+			max_fails 3
 			transport http {
 				dial_timeout 5s
 				response_header_timeout 60s

@@ -1,6 +1,7 @@
 """Redis-backed idempotency middleware.
 
-Mutating requests (POST/PUT/PATCH/DELETE) that carry an ``Idempotency-Key``
+Mutating requests (POST/PUT/PATCH; DELETE is naturally idempotent and is
+not cached) that carry an ``Idempotency-Key``
 header are de-duplicated: the first execution's response is cached; any
 retry with the same key (same principal, method and path) replays the cached
 response instead of re-running the operation. Reusing a key for a different
@@ -43,6 +44,11 @@ from app.services.cache import get_shared_cache
 log = logging.getLogger("app.idempotency")
 
 _HEADER = "Idempotency-Key"
+#: Keys become part of Redis key names held for 24 h; bound them so a caller
+#: cannot mint unbounded-size keys against the 256 MB noeviction Redis.
+#: 255 printable ASCII characters (no spaces) covers UUIDs and ULIDs with
+#: room to spare and matches common provider limits.
+_MAX_KEY_LENGTH = 255
 _RESPONSE_TTL_SECONDS = 24 * 3600
 _LOCK_TTL_SECONDS = 30
 _METHODS = {"POST", "PUT", "PATCH"}
@@ -143,6 +149,22 @@ async def idempotency_middleware(request: Request, call_next):
     idem_key = request.headers.get(_HEADER)
     if not idem_key:
         return await call_next(request)
+    if len(idem_key) > _MAX_KEY_LENGTH or not all(
+        33 <= ord(char) <= 126 for char in idem_key
+    ):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "success": False,
+                "error": {
+                    "code": "IDEMPOTENCY_KEY_INVALID",
+                    "message": (
+                        "Idempotency-Key must be at most 255 printable "
+                        "ASCII characters without spaces."
+                    ),
+                },
+            },
+        )
 
     cache = _cache()
     scoped_key = _scope_key(request, idem_key)

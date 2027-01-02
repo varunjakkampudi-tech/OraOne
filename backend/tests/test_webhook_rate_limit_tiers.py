@@ -163,7 +163,8 @@ def test_webhook_tier_still_limits_a_flood(monkeypatch, known_limits):
     for _ in range(limit + 1):
         response = asyncio.run(send(make_request("/api/voice/inbound")))
     assert response.status_code == 429
-    assert response.headers["Retry-After"] == "60"
+    # Sliding window: Retry-After is the time until the window rolls.
+    assert 1 <= int(response.headers["Retry-After"]) <= 60
 
 
 def test_webhook_buckets_are_per_source_ip(monkeypatch, known_limits):

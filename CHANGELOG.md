@@ -5,6 +5,26 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### System-design audit: capacity guard, sliding-window limits (2 January 2027)
+
+- Capacity arithmetic is now executable (`app/services/capacity.py`):
+  startup refuses a worker/pool layout whose peak Postgres connections
+  exceed 80% of `POSTGRES_MAX_CONNECTIONS`, and
+  `docs/architecture/SYSTEM-DESIGN.md` records the capacity numbers plus
+  the measurable triggers for replicas, sharding, Kafka and a cache
+  cluster (all deliberately deferred at current scale).
+- Rate limiting uses a sliding-window estimate instead of a fixed window
+  (no more 2× burst across a window boundary), returns an accurate
+  `Retry-After`, and sends `X-RateLimit-Limit/Remaining/Reset` headers.
+- `Idempotency-Key` values are bounded (≤255 printable ASCII characters);
+  oversized or spaced keys are refused with 400.
+- Postgres sessions now carry `statement_timeout` (30 s), `lock_timeout`
+  (5 s) and `idle_in_transaction_session_timeout` (60 s), env-tunable, so
+  one stuck query cannot hold a pooled connection indefinitely.
+- Caddy load-balances the API with `least_conn`, an active liveness
+  health check and passive failure ejection, ready for extra backend
+  replicas. No migration.
+
 ### Streaming voice transport, off by default (2 January 2027)
 
 - AI voice calls can now use a low-latency streaming transport
