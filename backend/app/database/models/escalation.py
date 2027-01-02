@@ -129,3 +129,18 @@ class Escalation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     # Error class only (for example "delivery_failed"), never an address or body.
     last_error: Mapped[Optional[str]] = mapped_column(String(80))
+
+    # Teach-from-escalation: the knowledge document created from this
+    # question and the team's answer, who taught it and when. The
+    # document is the source of truth for the answer text; only ids
+    # and the timestamp live here. SET NULL if the document is removed
+    # so the item can be taught again.
+    taught_document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("documents.id", ondelete="SET NULL"),
+    )
+    taught_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    taught_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+    )

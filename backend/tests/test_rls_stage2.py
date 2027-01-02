@@ -36,6 +36,7 @@ STAGE2_PATH = VERSIONS / "20261219_0079_rls_stage2.py"
 LATER_TENANT_MIGRATIONS = (
     VERSIONS / "20261223_0085_booking_requests.py",
     VERSIONS / "20261228_0089_inbound_call_usage.py",
+    VERSIONS / "20270102_0102_ai_auxiliary_calls.py",
 )
 # Global/platform tables created after the RLS stages carry their
 # service-only policy in their own migration; each such migration names

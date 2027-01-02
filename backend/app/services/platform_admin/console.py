@@ -26,6 +26,7 @@ from typing import Any, Optional
 from sqlalchemy import Float, String, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.database.models.ai_auxiliary_call import AiAuxiliaryCall
 from app.database.models.billing import Invoice
 from app.database.models.contact import ContactSubmission
 from app.database.models.error_event import ErrorEvent
@@ -334,21 +335,65 @@ async def _ai_usage(session: AsyncSession, since: datetime) -> dict[str, Any]:
         except Exception as e:
             log.warning("console ai cost query failed: %s", type(e).__name__)
     coverage = cost_coverage_pct(cost_rows, ai_replies)
+    # Auxiliary calls (titles, follow-up suggestions, classification,
+    # embeddings, workflow steps, simulations) settle against the same
+    # usage counters but produce no reply row; since migration 0102
+    # each settled call records its purpose and catalogue cost, so
+    # this window can show that spend beside reply cost instead of
+    # leaving the reply sum as an unexplained floor. Calls settled
+    # before recording existed are not backfilled. An unreadable store
+    # reports unavailable (None), never a fabricated zero.
+    auxiliary_calls: Optional[int] = None
+    auxiliary_cost_usd: Optional[float] = None
+    auxiliary_by_purpose: list[dict[str, Any]] = []
+    try:
+        aux_rows = (
+            await session.execute(
+                select(
+                    AiAuxiliaryCall.purpose,
+                    func.count(AiAuxiliaryCall.id),
+                    func.coalesce(func.sum(AiAuxiliaryCall.cost_micro_usd), 0),
+                )
+                .where(AiAuxiliaryCall.created_at >= since)
+                .group_by(AiAuxiliaryCall.purpose)
+                .order_by(func.sum(AiAuxiliaryCall.cost_micro_usd).desc())
+            )
+        ).all()
+        auxiliary_calls = sum(int(r[1] or 0) for r in aux_rows)
+        auxiliary_cost_usd = round(sum(int(r[2] or 0) for r in aux_rows) / 1_000_000, 6)
+        auxiliary_by_purpose = [
+            {
+                "purpose": str(r[0]),
+                "calls": int(r[1] or 0),
+                "cost_usd": round(int(r[2] or 0) / 1_000_000, 6),
+            }
+            for r in aux_rows
+        ]
+    except Exception as e:
+        log.warning("console auxiliary ai cost query failed: %s", type(e).__name__)
+    total_recorded_cost_usd: Optional[float] = None
+    if stored_cost is not None and auxiliary_cost_usd is not None:
+        total_recorded_cost_usd = round(stored_cost + auxiliary_cost_usd, 6)
     if ai_replies and cost_rows >= ai_replies:
         note = (
             "Every AI reply in this window carries a stored cost_usd "
-            "(replies no model produced are stored as 0). Auxiliary calls "
-            "such as titles and follow-up suggestions are metered "
-            "separately and are not attributed to a reply, so provider "
-            "invoices remain the source of truth for total spend."
+            "(replies no model produced are stored as 0). Auxiliary "
+            "calls such as titles, follow-up suggestions and embeddings "
+            "are recorded separately by purpose and added into the "
+            "total recorded cost; auxiliary calls settled before "
+            "recording began are not backfilled, so older windows "
+            "remain a floor and provider invoices remain the source "
+            "of truth for total spend."
         )
     else:
         note = (
-            "Sum of per-message cost_usd values actually stored; AI "
-            "replies without stored cost (older rows, or a model that "
-            "reported no token split) are excluded, so this is a floor, "
-            "not total provider spend. Provider invoices remain the "
-            "source of truth."
+            "Sum of per-message cost_usd values actually stored plus "
+            "recorded auxiliary call cost; AI replies without stored "
+            "cost (older rows, or a model that reported no token "
+            "split) and auxiliary calls settled before recording "
+            "began are excluded, so this is a floor, not total "
+            "provider spend. Provider invoices remain the source of "
+            "truth."
         )
     return {
         "messages": messages,
@@ -359,6 +404,10 @@ async def _ai_usage(session: AsyncSession, since: datetime) -> dict[str, Any]:
         "messages_with_cost_status": status_rows,
         "messages_without_stored_cost": max(0, ai_replies - cost_rows),
         "cost_coverage_pct": coverage,
+        "auxiliary_calls": auxiliary_calls,
+        "auxiliary_cost_usd": auxiliary_cost_usd,
+        "auxiliary_by_purpose": auxiliary_by_purpose,
+        "total_recorded_cost_usd": total_recorded_cost_usd,
         "cost_note": note,
     }
 

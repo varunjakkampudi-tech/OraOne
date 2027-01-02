@@ -34,9 +34,42 @@ describe("team API", () => {
     await listMembers();
     await listInvitations();
     expect(calls.map((c) => c.url)).toEqual([
-      `${API_BASE}/team/members`,
-      `${API_BASE}/team/invitations`,
+      `${API_BASE}/team/members?limit=100&offset=0`,
+      `${API_BASE}/team/invitations?limit=100&offset=0`,
     ]);
+  });
+
+  it("pages through all members when total exceeds one page", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0);
+        const items =
+          offset === 0
+            ? Array.from({ length: 100 }, (_, i) => ({ id: `m-${i}` }))
+            : [{ id: "m-100" }];
+        return new Response(JSON.stringify({ items, total: 101, limit: 100, offset }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+    const result = await listMembers();
+    expect(result.items).toHaveLength(101);
+    expect(result.total).toBe(101);
+    expect(calls).toEqual([
+      `${API_BASE}/team/members?limit=100&offset=0`,
+      `${API_BASE}/team/members?limit=100&offset=100`,
+    ]);
+  });
+
+  it("fetches a single explicit page without paging further", async () => {
+    const calls = stubFetch({ items: [], total: 500, limit: 10, offset: 20 });
+    await listMembers({ limit: 10, offset: 20 });
+    expect(calls.map((c) => c.url)).toEqual([`${API_BASE}/team/members?limit=10&offset=20`]);
   });
 
   it("changes a member role with PATCH", async () => {

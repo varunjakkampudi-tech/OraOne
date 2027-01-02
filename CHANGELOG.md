@@ -5,6 +5,158 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### System-design audit: capacity guard, sliding-window limits (2 January 2027)
+
+- Capacity arithmetic is now executable (`app/services/capacity.py`):
+  startup refuses a worker/pool layout whose peak Postgres connections
+  exceed 80% of `POSTGRES_MAX_CONNECTIONS`, and
+  `docs/architecture/SYSTEM-DESIGN.md` records the capacity numbers plus
+  the measurable triggers for replicas, sharding, Kafka and a cache
+  cluster (all deliberately deferred at current scale).
+- Rate limiting uses a sliding-window estimate instead of a fixed window
+  (no more 2× burst across a window boundary), returns an accurate
+  `Retry-After`, and sends `X-RateLimit-Limit/Remaining/Reset` headers.
+- `Idempotency-Key` values are bounded (≤255 printable ASCII characters);
+  oversized or spaced keys are refused with 400.
+- Postgres sessions now carry `statement_timeout` (30 s), `lock_timeout`
+  (5 s) and `idle_in_transaction_session_timeout` (60 s), env-tunable, so
+  one stuck query cannot hold a pooled connection indefinitely.
+- Caddy load-balances the API with `least_conn`, an active liveness
+  health check and passive failure ejection, ready for extra backend
+  replicas. No migration.
+
+### Streaming voice transport, off by default (2 January 2027)
+
+- AI voice calls can now use a low-latency streaming transport
+  (Twilio ConversationRelay) instead of waiting for a finished transcript,
+  answer and speech file on every turn: end-of-turn detection delivers the
+  caller's sentence sooner, the answer streams sentence by sentence into
+  ElevenLabs speech synthesis, and speaking over a reply interrupts it.
+  Per-turn latency (transcript end, first model token, first sentence,
+  first audio) is logged in structured form and stored on the reply
+  record. The transport is off unless `VOICE_STREAMING_ENABLED=true` and
+  every required setting validates; the standard Gather flow remains the
+  default and the automatic fallback when a streaming session fails, and
+  disclosure, consent, caps, metering, handoff and opt-out behaviour are
+  unchanged. The WebSocket handshake signature and a signed per-call
+  session token are both verified fail-closed. Voice remains "Coming
+  soon" publicly; enabling the transport needs the live checks in
+  `docs/operations/AI-CALLING-PILOT-RUNBOOK.md`, including re-pricing the
+  per-minute cost estimate. No migration.
+
+### Voice naturalness, tuning and per-turn latency (2 January 2027)
+
+- Spoken replies now follow one short, natural Indian-English style:
+  the voice persona prompt and a deterministic post-processor cap a
+  reply at two short sentences by default, remove citations, markdown,
+  links and currency symbols before speaking, and can add one short
+  acknowledgement ("Sure,") only when the operator enables
+  `VOICE_BACKCHANNEL_ENABLED` (off by default). Sentence/character caps
+  and the acknowledgement phrases are env-configurable.
+- ElevenLabs voice settings are env-tunable with clamped, sane defaults
+  (`ELEVENLABS_STABILITY` 0.45, `ELEVENLABS_SIMILARITY_BOOST` 0.75,
+  `ELEVENLABS_STYLE` 0.15, `ELEVENLABS_SPEED` 1.0,
+  `ELEVENLABS_USE_SPEAKER_BOOST` on); invalid values fall back to the
+  defaults instead of failing a call.
+- A tenant-safe, hash-keyed TTL cache for pre-rendered greeting and
+  common-phrase audio: keys bind tenant, voice, model and tuning
+  fingerprint, so tenants never share audio and a tuning change never
+  serves stale audio. Pre-rendering reports rendered/failed counts
+  honestly. The speech pipeline supplies the renderer; no call is made
+  by this change itself.
+- The Monitoring page gains a voice turn latency panel
+  (`GET /api/super-admin/voice/latency`, platform-admin only,
+  audit-logged, read-only) over recorded voice conversations: newest
+  turns with recorded model-generation latency, average/median/p95/
+  slowest summary, and an honest empty state before any voice turn is
+  recorded. Turns without a recorded latency show no value and are
+  excluded from the summary; transcript text and caller details are
+  never returned. Reply generation latency is now recorded on each
+  agent message so future voice turns carry it. No migration.
+
+### Audit trail persistence and lead de-duplication fixes (2 January 2027)
+
+- Buffered audit records now persist reliably under row-level
+  security: the flush groups records by organization and stamps the
+  tenant (or platform service) context each group requires, restoring
+  the caller's context afterwards, and one organization's failure no
+  longer blocks every other record. Previously the flush inserted on
+  an unstamped session, every insert violated the `audit_logs`
+  policy, and the whole batch was re-queued forever.
+- Lead capture de-duplicates by organization + normalized phone
+  number across voice, chat, widget, manual creation and contact
+  import: a caller who already exists as a consented lead merges into
+  that lead (consent record preserved, conversation attached) instead
+  of creating a second cold lead. A new enquiry after a won/lost lead
+  starts fresh but inherits the consent/opt-out record. No migration.
+
+### Teach from an unanswered question (2 January 2027)
+
+- Each item in the "Needs your reply" queue can now be taught to the
+  assistant in one action: the visitor's question and the team's
+  answer are added to a knowledge base as a question/answer document
+  (`POST /api/escalations/{id}/teach`, leads-write and
+  knowledge-write permissions, scoped to the escalation's
+  organization and project) and prepared for answers through the
+  same pipeline as an upload. The answer is prefilled from the
+  team's latest human reply when there is one (internal notes are
+  never used), a knowledge base is chosen automatically or picked
+  from the eligible list, and resolving the item is an explicit
+  option because the visitor may still need a reply. Repeating the
+  same teach returns the existing document; a different answer
+  after teaching is refused so the taught document is edited in
+  Knowledge instead. The escalation records the taught document,
+  who taught it and when (migration `0103`); the audit record holds
+  ids only, and visitor contact details never enter the document.
+
+### Auxiliary AI cost recording in the admin console (2 January 2027)
+
+- Model calls that produce no reply message — conversation titles,
+  follow-up suggestions, scope classification, embeddings, workflow
+  AI steps and simulations — now record one `ai_auxiliary_calls` row
+  per settled call (migration `0102`): purpose, model, tokens and
+  catalogue cost, labelled recorded with a provider token split or
+  estimated at the reserved amount. The AI Models page shows
+  auxiliary calls and cost, a by-purpose breakdown and total
+  recorded cost (reply plus auxiliary) beside reply cost. Calls
+  settled before recording began are not backfilled, so older
+  windows remain a floor; an unreadable store reads not recorded,
+  never zero. Hourly error buckets and backup-status records
+  already existed and were not duplicated.
+
+### Membership pagination, responsive photos, perf gate (2 January 2027)
+
+- Team members, invitations and the collaboration member directory are
+  now paginated (`limit`/`offset`, bounded page sizes, `total` is the
+  full count). The web client pages through all results by default, so
+  screens still show the whole team; explicit page params fetch one page.
+- Responsive 480w WebP photo variants with `srcSet`/`sizes` are built
+  and verified locally but deferred from this release: the binary
+  variants cannot travel through the current text-only push route, so
+  they ship once uploaded through an approved binary route. Public
+  pages keep serving the existing full-size photos until then.
+- Added a dependency-free performance budget gate
+  (`scripts/perf-gate.mjs`, `perf-budgets.json`) measuring LCP, CLS,
+  long-task time, transferred bytes and requests at a phone viewport
+  against a production build. It is not Lighthouse. The CI job is
+  prepared in `docs/operations/CI-PERF-PATCH.md` for application through
+  the GitHub web UI; the seeded-admin journey already runs in CI and
+  gained a local runner script. No migration.
+
+### Security event detail in the admin console (2 January 2027)
+
+- Each recorded security event on the Security page can now be opened
+  on its own (`GET /api/super-admin/security/events/{event_id}`,
+  platform-admin only, audit-logged, read-only): severity, type,
+  title, triage status with acknowledgement/resolution actors and
+  note, organization and recorded user ids, IP address, user agent
+  and timestamps. The event's free-form description and metadata are
+  detection detail that can carry payload content, so they are never
+  returned. An event that does not exist answers 404; a store that
+  cannot be read answers 503 rather than pretending the event is
+  absent. Assigning an event to an operator is not offered. No
+  migration.
+
 ### Legal document detail in the admin console (2 January 2027)
 
 - Each signup document on the Legal & Privacy page can now be opened

@@ -91,6 +91,10 @@ const emptyWindow = {
   messages_with_cost_status: 0,
   messages_without_stored_cost: 0,
   cost_coverage_pct: null,
+  auxiliary_calls: null,
+  auxiliary_cost_usd: null,
+  auxiliary_by_purpose: [],
+  total_recorded_cost_usd: null,
   cost_note: "Stored cost is a floor, not total provider spend.",
 };
 
@@ -468,7 +472,38 @@ describe("console-health panels show honest empty states", () => {
   it("AI usage shows stored-cost absence instead of inventing spend", async () => {
     render(<AdminLiveAiUsage />);
     expect((await screen.findAllByText("Not stored")).length).toBe(3);
+    // Auxiliary and total recorded cost are likewise not invented.
+    expect(screen.getAllByText("Not recorded").length).toBe(6);
     expect(screen.getByText(/floor, not total provider spend/)).toBeInTheDocument();
+  });
+
+  it("AI usage shows auxiliary cost by purpose beside reply cost", async () => {
+    const windowWithAux = {
+      ...emptyWindow,
+      messages: 40,
+      ai_replies: 20,
+      tokens: 9000,
+      stored_cost_usd: 0.25,
+      messages_with_stored_cost: 20,
+      cost_coverage_pct: 100,
+      auxiliary_calls: 15,
+      auxiliary_cost_usd: 0.05,
+      auxiliary_by_purpose: [
+        { purpose: "title", calls: 12, cost_usd: 0.03 },
+        { purpose: "document_embedding", calls: 3, cost_usd: 0.02 },
+      ],
+      total_recorded_cost_usd: 0.3,
+      cost_note: "Auxiliary calls are recorded separately by purpose.",
+    };
+    vi.mocked(getAdminConsoleHealth).mockResolvedValue({
+      ...snapshot,
+      ai: { last_24h: windowWithAux, last_7d: windowWithAux, last_30d: windowWithAux },
+    });
+    render(<AdminLiveAiUsage />);
+    expect(await screen.findByText("Auxiliary AI cost by purpose (30 days)")).toBeInTheDocument();
+    expect(screen.getByText("document embedding")).toBeInTheDocument();
+    expect(screen.getAllByText("$0.3").length).toBe(3);
+    expect(screen.getAllByText(/\$0\.05 \(15 calls\)/).length).toBe(3);
   });
 
   it("automation and backups report empty/unknown plainly", async () => {

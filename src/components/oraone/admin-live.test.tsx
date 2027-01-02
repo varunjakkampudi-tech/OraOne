@@ -10,6 +10,7 @@ import {
   getAdminEntitlementsOverview,
   getAdminUser,
   getAdminSecurity,
+  getAdminSecurityEvent,
   listAdminGlobalFlags,
   listAdminContactSubmissions,
   listAdminOrganizations,
@@ -31,6 +32,7 @@ import {
   type AdminContactSubmission,
   type AdminProduct,
   type AdminSecurity,
+  type AdminSecurityEventDetail,
 } from "@/lib/api/admin";
 import {
   AdminLiveEntitlements,
@@ -64,6 +66,7 @@ vi.mock("@/lib/api/admin", () => ({
   getAdminUser: vi.fn(),
   getAdminOverview: vi.fn(),
   getAdminSecurity: vi.fn(),
+  getAdminSecurityEvent: vi.fn(),
   getAdminUsage: vi.fn(),
   listAdminAuditLogs: vi.fn(),
   listAdminContactSubmissions: vi.fn(),
@@ -947,6 +950,50 @@ describe("security event triage", () => {
       expect(resolveAdminSecurityEvent).toHaveBeenCalledWith("event-1", "Source blocked."),
     );
     expect(await screen.findByText(/Source blocked\./)).toBeInTheDocument();
+  });
+
+  const detailPayload = (): AdminSecurityEventDetail => ({
+    generated_at: "2026-12-28T03:00:00+00:00",
+    event: {
+      ...securityPayload("acknowledged").recent[0]!,
+      organization_id: "org-1",
+      user_id: "user-1",
+      user_agent: "ExampleBrowser/1.0",
+      updated_at: "2026-12-28T01:00:00+00:00",
+      acknowledged_by_user_id: "admin-1",
+      resolved_by_user_id: null,
+    },
+    note: "One recorded security event, read-only. The event's recorded description and metadata are not shown in the admin console.",
+  });
+
+  it("opens the per-event detail with safe fields only", async () => {
+    vi.mocked(getAdminSecurity).mockResolvedValue(securityPayload("acknowledged"));
+    vi.mocked(getAdminSecurityEvent).mockResolvedValue(detailPayload());
+    render(<AdminLiveSecurity />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View event" }));
+
+    await waitFor(() => expect(getAdminSecurityEvent).toHaveBeenCalledWith("event-1"));
+    expect(await screen.findByText(/Event detail — Repeated failed sign-ins/)).toBeInTheDocument();
+    expect(screen.getByText("suspicious_activity")).toBeInTheDocument();
+    expect(screen.getByText("admin-1")).toBeInTheDocument();
+    expect(screen.getByText(/User agent: ExampleBrowser\/1.0/)).toBeInTheDocument();
+    expect(screen.getByText(/description and metadata are not shown/)).toBeInTheDocument();
+  });
+
+  it("shows an honest error when the event detail cannot load", async () => {
+    vi.mocked(getAdminSecurity).mockResolvedValue(securityPayload("open"));
+    vi.mocked(getAdminSecurityEvent).mockRejectedValue(
+      new ApiError(503, "Security events could not be read just now."),
+    );
+    render(<AdminLiveSecurity />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View event" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Security events could not be read just now.",
+    );
+    expect(screen.queryByText(/Event detail —/)).not.toBeInTheDocument();
   });
 
   it("filters the list by triage status through the server", async () => {

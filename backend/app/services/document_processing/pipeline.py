@@ -145,6 +145,7 @@ async def _run_pipeline(session: AsyncSession, document_id: uuid.UUID) -> None:
                 prompt_tokens=max(1, sum(len(t) for t in chunk_texts) // 4),
                 max_output_tokens=0,
                 count_message=False,
+                purpose="document_embedding",
             )
             if reservation is None:
                 log.warning("embed skipped doc=%s: AI allowance exhausted", doc.id)

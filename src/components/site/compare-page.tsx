@@ -4,6 +4,7 @@ import { CONTAINER, PRIMARY_CTA, TYPE } from "./layout";
 import { SiteLayout } from "./SiteLayout";
 import { CtaBand, Eyebrow, PrimaryLink, Section, SecondaryLink } from "./templates-primitives";
 import { Faqs } from "./templates-sections";
+import { PHOTO_SIZES_HALF, photoSrcSet } from "./images";
 
 export function ComparePage() {
   return (
@@ -24,6 +25,8 @@ export function ComparePage() {
           </div>
           <img
             src="/media/photos/retail-counter.webp"
+            srcSet={photoSrcSet({ src: "/media/photos/retail-counter.webp", width: 960 })}
+            sizes={PHOTO_SIZES_HALF}
             alt="Retail assistant helping a customer at the shop counter"
             width={960}
             height={640}

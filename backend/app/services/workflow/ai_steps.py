@@ -66,6 +66,7 @@ async def _chat(
         model=model,
         prompt_tokens=usage_service.estimate_prompt_tokens(messages),
         max_output_tokens=out_tokens,
+        purpose="workflow",
     )
     if reservation is None:
         raise RuntimeError(

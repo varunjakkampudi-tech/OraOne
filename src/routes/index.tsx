@@ -14,7 +14,13 @@ import {
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { IconTile } from "@/components/site/IconTile";
-import { LANDING_PHOTOS, photoForUseCase } from "@/components/site/images";
+import {
+  LANDING_PHOTOS,
+  PHOTO_SIZES_CARD,
+  PHOTO_SIZES_HALF,
+  photoForUseCase,
+  photoSrcSet,
+} from "@/components/site/images";
 import { CONTAINER, TYPE } from "@/components/site/layout";
 import { Button } from "@/components/ui/button";
 import { homePage } from "@/content/site/home";
@@ -130,6 +136,8 @@ export function HomePage() {
           </div>
           <img
             src={LANDING_PHOTOS.hero.src}
+            srcSet={photoSrcSet(LANDING_PHOTOS.hero)}
+            sizes={PHOTO_SIZES_HALF}
             alt={LANDING_PHOTOS.hero.alt}
             width={LANDING_PHOTOS.hero.width}
             height={LANDING_PHOTOS.hero.height}
@@ -190,6 +198,8 @@ export function HomePage() {
                 >
                   <img
                     src={card.img}
+                    srcSet={photoSrcSet({ src: card.img, width: card.width })}
+                    sizes="(max-width: 640px) 50vw, 25vw"
                     alt={card.alt}
                     width={card.width}
                     height={card.height}
@@ -306,6 +316,8 @@ export function HomePage() {
             </div>
             <img
               src={LANDING_PHOTOS.inbox.src}
+              srcSet={photoSrcSet(LANDING_PHOTOS.inbox)}
+              sizes={PHOTO_SIZES_HALF}
               alt={LANDING_PHOTOS.inbox.alt}
               width={LANDING_PHOTOS.inbox.width}
               height={LANDING_PHOTOS.inbox.height}
@@ -388,6 +400,8 @@ export function HomePage() {
                 >
                   <img
                     src={photo.src}
+                    srcSet={photoSrcSet(photo)}
+                    sizes={PHOTO_SIZES_CARD}
                     alt={photo.alt}
                     width={photo.width}
                     height={photo.height}
@@ -484,7 +498,14 @@ export const Route = createFileRoute("/")({
       // fetchPriority="high" <img> so it starts before body parsing.
       links: [
         ...head.links,
-        { rel: "preload", href: LANDING_PHOTOS.hero.src, as: "image", fetchPriority: "high" },
+        {
+          rel: "preload",
+          href: LANDING_PHOTOS.hero.src,
+          as: "image",
+          fetchPriority: "high",
+          imageSrcSet: photoSrcSet(LANDING_PHOTOS.hero),
+          imageSizes: PHOTO_SIZES_HALF,
+        },
       ],
     };
   },

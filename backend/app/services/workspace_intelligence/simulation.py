@@ -212,6 +212,7 @@ async def _simulate_one(
             model=DEFAULT_MODEL,
             prompt_tokens=usage_service.estimate_prompt_tokens(messages),
             max_output_tokens=300,
+            purpose="simulation",
         )
         if reservation is None:
             raise RuntimeError("AI allowance exhausted; scenario not run")

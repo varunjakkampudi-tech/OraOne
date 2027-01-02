@@ -13,7 +13,14 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,8 +35,10 @@ from app.database.models.organization_member import MemberStatus, OrganizationMe
 from app.database.session import get_db
 from app.middleware.org_context import OrgContext
 from app.middleware.project_context import ProjectContext, get_current_project
-from app.services import escalation_service
+from app.services import escalation_service, escalation_teach
+from app.services.audit import audit
 from app.services.authorization import require_permission
+from app.services.document_processing import process_document
 
 router = APIRouter(prefix="/api/escalations", tags=["escalations"])
 
@@ -59,6 +68,8 @@ class EscalationRead(BaseModel):
     created_at: datetime
     resolved_at: Optional[datetime] = None
     first_reply_at: Optional[datetime] = None
+    taught_document_id: Optional[uuid.UUID] = None
+    taught_at: Optional[datetime] = None
 
 
 class EscalationSummary(BaseModel):
@@ -77,6 +88,38 @@ class AssignRequest(BaseModel):
 
 class NoteRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
+
+
+class TeachRequest(BaseModel):
+    answer: str = Field(..., min_length=1, max_length=escalation_teach.ANSWER_CHARS)
+    knowledge_base_id: Optional[uuid.UUID] = None
+    # Teaching answers future visitors; resolving is separate because
+    # this visitor may still need a reply.
+    resolve: bool = False
+
+
+class TeachKnowledgeBase(BaseModel):
+    id: uuid.UUID
+    name: str
+    project_scoped: bool
+    status: str
+
+
+class TeachContext(BaseModel):
+    question: str
+    suggested_answer: Optional[str] = None
+    knowledge_bases: list[TeachKnowledgeBase]
+    taught_document_id: Optional[uuid.UUID] = None
+    taught_at: Optional[datetime] = None
+
+
+class TeachResult(BaseModel):
+    escalation: EscalationRead
+    document_id: uuid.UUID
+    knowledge_base_id: uuid.UUID
+    knowledge_base_name: str
+    created: bool
+    processing: bool
 
 
 def _to_read(row: Escalation, now: Optional[datetime] = None) -> EscalationRead:
@@ -100,6 +143,8 @@ def _to_read(row: Escalation, now: Optional[datetime] = None) -> EscalationRead:
         created_at=row.created_at,
         resolved_at=row.resolved_at,
         first_reply_at=row.first_reply_at,
+        taught_document_id=row.taught_document_id,
+        taught_at=row.taught_at,
     )
 
 
@@ -275,3 +320,100 @@ async def reopen_escalation(
     await escalation_service.reopen(session, row)
     await session.commit()
     return _to_read(row)
+
+
+@router.get(
+    "/{escalation_id}/teach-context",
+    response_model=TeachContext,
+    dependencies=[Depends(require_permission(Permission.KB_READ))],
+)
+async def escalation_teach_context(
+    escalation_id: uuid.UUID,
+    _: OrgContext = Depends(require_permission(Permission.LEADS_READ)),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+) -> TeachContext:
+    """What the teach form needs: question, human-reply prefill, bases."""
+    row = await _load(session, pctx, escalation_id)
+    bases = await escalation_teach.eligible_knowledge_bases(session, row)
+    return TeachContext(
+        question=row.question,
+        suggested_answer=await escalation_teach.suggested_answer(session, row),
+        knowledge_bases=[
+            TeachKnowledgeBase(
+                id=kb.id,
+                name=kb.name,
+                project_scoped=kb.project_id == row.project_id,
+                status=kb.status.value,
+            )
+            for kb in bases
+        ],
+        taught_document_id=row.taught_document_id,
+        taught_at=row.taught_at,
+    )
+
+
+@router.post(
+    "/{escalation_id}/teach",
+    response_model=TeachResult,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission(Permission.KB_WRITE))],
+)
+async def teach_escalation(
+    escalation_id: uuid.UUID,
+    payload: TeachRequest,
+    background_tasks: BackgroundTasks,
+    ctx: OrgContext = Depends(require_permission(Permission.LEADS_WRITE)),
+    pctx: ProjectContext = Depends(get_current_project),
+    session: AsyncSession = Depends(get_db),
+) -> TeachResult:
+    """Turn this question and the team's answer into knowledge.
+
+    Requires both leads write (the queue) and knowledge write (the
+    document). Tenant/project scope comes from the escalation row.
+    Repeating the same teach returns the existing document; a
+    different answer after teaching is a 409.
+    """
+    row = await _load(session, pctx, escalation_id)
+    try:
+        outcome = await escalation_teach.teach_from_escalation(
+            session,
+            row,
+            answer=payload.answer,
+            user_id=ctx.user_id,
+            knowledge_base_id=payload.knowledge_base_id,
+            resolve=payload.resolve,
+        )
+    except escalation_teach.TeachConflictError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except escalation_teach.TeachValidationError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await session.commit()
+    await session.refresh(row)
+    # Audit ids and outcome only — never the question, answer or
+    # visitor contact details.
+    audit(
+        "create" if outcome.created else "update",
+        resource="escalation_teach",
+        resource_id=str(row.id),
+        organization_id=str(row.organization_id),
+        user_id=str(ctx.user_id),
+        after={
+            "document_id": str(outcome.document.id),
+            "knowledge_base_id": str(outcome.knowledge_base.id),
+            "created": outcome.created,
+            "resolved": payload.resolve,
+        },
+    )
+    if outcome.schedule_processing:
+        background_tasks.add_task(process_document, outcome.document.id)
+    return TeachResult(
+        escalation=_to_read(row),
+        document_id=outcome.document.id,
+        knowledge_base_id=outcome.knowledge_base.id,
+        knowledge_base_name=outcome.knowledge_base.name,
+        created=outcome.created,
+        processing=outcome.processing,
+    )

@@ -185,6 +185,55 @@ checked for the actual sender, number series and call type.
 - If the balance is zero, negative, or the account is suspended, stop and
   report. Do not improvise a larger top-up.
 
+## Streaming voice transport (optional, off by default)
+
+The standard flow waits for a finished transcript, a finished model answer
+and a finished speech file before the caller hears anything. The streaming
+transport removes those waits: the provider transcribes with end-of-turn
+detection, the answer is generated as a stream, each completed sentence is
+sent for speech synthesis immediately, and caller speech during a reply
+interrupts it (barge-in). The opening disclosure, consent, caps, metering,
+handoff and opt-out behaviour are identical; only the transport changes.
+
+It stays off unless `VOICE_STREAMING_ENABLED=true` is set in the deployment
+environment **and** the public base URL is https, the provider auth token is
+set, and an ElevenLabs voice id is configured. Any missing or invalid
+setting keeps calls on the standard flow. A session failure mid-call also
+continues the same call on the standard flow instead of dropping it.
+
+Before enabling it on a live number, verify each of these with a test call
+to the owner's own number — none of them can be proven without one:
+
+- [ ] The provider account has the streaming voice feature enabled
+      (ConversationRelay onboarding in the provider console).
+- [ ] The configured ElevenLabs voice id is available to the provider's
+      managed ElevenLabs speech; a voice from a separate ElevenLabs account
+      may not be, in which case sessions fail over to the standard flow.
+- [ ] First-reply latency feels conversational and the per-turn
+      `voice_turn_latency` log lines show the measured timings. On this
+      transport first-audio time is the moment the first sentence was
+      handed to the provider for synthesis (labelled a proxy in the log),
+      because the provider owns playback.
+- [ ] Barge-in works: speaking over a reply stops it and the next answer
+      addresses the interruption.
+- [ ] A call longer than two minutes stays connected (worker timeout and
+      proxy WebSocket handling), and a forced session failure continues on
+      the standard flow.
+- [ ] Per-minute cost is rechecked in the provider console and
+      `VOICE_CALLING_ESTIMATED_COST_PER_MINUTE_INR` is raised to cover the
+      streaming transport's per-minute charge on top of call minutes, so
+      the spend cap still binds first. Enabling streaming without this
+      step understates spend against the cap.
+
+Optional tuning, all deployment-environment only:
+`VOICE_STREAMING_LANGUAGE` (default `en-US`),
+`VOICE_STREAMING_TRANSCRIPTION_PROVIDER` (`Deepgram` or `Google`),
+`VOICE_STREAMING_SPEECH_MODEL` (default `flux-general-en`),
+`VOICE_STREAMING_EOT_THRESHOLD` (default `0.7`; lower answers sooner but
+may cut callers off), `VOICE_STREAMING_INTERRUPT_SENSITIVITY` (default
+`medium`). `VOICE_GATHER_SPEECH_TIMEOUT` separately shortens endpointing
+on the standard flow (`auto`, or whole seconds of silence).
+
 ## Metrics report before further spend
 
 No further top-up, subscription, cap increase or scope expansion until a

@@ -29,8 +29,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.lead import Lead, LeadStatus
-from app.services import workflow_triggers
-from app.services.lead_service import score_lead
+from app.services import lead_service, workflow_triggers
+from app.services.lead_service import normalize_phone_key, score_lead
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_DATA_ROWS = 5000
@@ -296,7 +296,13 @@ def _field_for_header(header: str) -> Optional[str]:
 
 
 def check_phone(raw: str) -> tuple[Optional[str], Optional[str], Optional[str]]:
-    """Return (stored, match_key, error). Digits are matched; '+' is kept when given."""
+    """Return (stored, match_key, error). '+' is kept when given.
+
+    The match key is the canonical phone key shared with lead capture
+    (:func:`lead_service.normalize_phone_key`), so a national-form CSV
+    number duplicates the international-form lead a call created, and
+    vice versa.
+    """
     text = raw.strip()
     if not text:
         return None, None, None
@@ -319,7 +325,7 @@ def check_phone(raw: str) -> tuple[Optional[str], Optional[str], Optional[str]]:
             "International phone number can't start with 0 after the country code",
         )
     stored = f"+{digits}" if international else digits
-    return stored, digits, None
+    return stored, normalize_phone_key(stored), None
 
 
 def check_email(raw: str) -> tuple[Optional[str], Optional[str]]:
@@ -463,8 +469,14 @@ async def _existing_keys(
     if emails:
         clauses.append(func.lower(Lead.email).in_(sorted(emails)))
     if phone_keys:
+        # Stored numbers may be in any form of the same number
+        # (national, trunk, international); match every digit variant
+        # of each canonical key, then verify by canonicalizing.
+        variants: set[str] = set()
+        for key in phone_keys:
+            variants.update(lead_service.phone_digit_variants(key))
         clauses.append(
-            func.regexp_replace(Lead.phone, r"\D", "", "g").in_(sorted(phone_keys))
+            func.regexp_replace(Lead.phone, r"\D", "", "g").in_(sorted(variants))
         )
 
     result = await session.execute(
@@ -478,9 +490,9 @@ async def _existing_keys(
     for email, phone in result.all():
         if email and email.strip().lower() in emails:
             found_emails.add(email.strip().lower())
-        key = re.sub(r"\D", "", phone or "")
-        if key and key in phone_keys:
-            found_phones.add(key)
+        phone_key = normalize_phone_key(phone)
+        if phone_key and phone_key in phone_keys:
+            found_phones.add(phone_key)
     return found_emails, found_phones
 
 
@@ -536,13 +548,45 @@ async def save_valid_rows(
     user_id: uuid.UUID,
     parsed: ParsedImport,
 ) -> tuple[uuid.UUID, int]:
-    """Add a Lead for each valid row. Caller commits. Returns (upload_id, saved_count)."""
+    """Add a Lead for each valid row. Caller commits. Returns (upload_id, saved_count).
+
+    Rows are re-checked under the per-phone capture locks before
+    inserting: a lead captured (voice, chat, widget) for the same
+    organization + normalized phone after classification — or racing
+    this commit — must not be duplicated by the import. Such a row is
+    reclassified ``duplicate_existing`` and its consent assertion is
+    merged into the surviving lead instead of being lost.
+    """
     upload_id = uuid.uuid4()
     imported_at = datetime.now(timezone.utc)
+    valid_rows = [row for row in parsed.rows if row.status == ROW_VALID]
+    # Sorted so concurrent imports/captures lock in one order.
+    lock_keys = {
+        key
+        for row in valid_rows
+        if (key := getattr(row, "phone_key", None) or normalize_phone_key(row.phone))
+    }
+    for key in sorted(lock_keys):
+        await lead_service.lock_phone_key(session, organization_id, key)
     leads: list[Lead] = []
-    for row in parsed.rows:
-        if row.status != ROW_VALID:
-            continue
+    for row in valid_rows:
+        if row.phone:
+            existing = await lead_service.find_lead_for_phone(
+                session, organization_id, row.phone, open_only=False
+            )
+            if existing is not None:
+                row.status = ROW_DUPLICATE_EXISTING
+                row.reason = "Already a lead in your organization"
+                if row.consent in ("granted", "denied"):
+                    consent_record: dict[str, Any] = {
+                        "consent": row.consent,
+                        "consent_source": IMPORT_CONSENT_SOURCE,
+                        "consent_recorded_at": imported_at.isoformat(),
+                    }
+                    if row.consent == "granted":
+                        consent_record["consent_note"] = IMPORTED_CONSENT_NOTE
+                    lead_service.preserve_consent(existing, consent_record)
+                continue
         score, temperature = score_lead(
             email=row.email,
             phone=row.phone,

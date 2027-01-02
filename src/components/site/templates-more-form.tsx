@@ -7,6 +7,7 @@ import { submitContact } from "@/lib/api/contact";
 import { messageOf } from "@/lib/api/client";
 import type { FormPage } from "@/content/site/types";
 import { CONTAINER, CONTACT_EMAIL, PRIMARY_CTA, TYPE, showEyebrow } from "./layout";
+import { PHOTO_SIZES_WIDE, photoSrcSet } from "./images";
 import { Eyebrow, PrimaryLink, Section } from "./templates-primitives";
 import { ChatDemo, InboxPreview } from "./templates-previews";
 
@@ -72,6 +73,8 @@ export function FormTemplate({ page }: { page: FormPage }) {
           )}
           <img
             src="/media/photos/shop-owner-customer.webp"
+            srcSet={photoSrcSet({ src: "/media/photos/shop-owner-customer.webp", width: 960 })}
+            sizes={PHOTO_SIZES_WIDE}
             alt="Small shop owner talking with a customer in the shop"
             width={960}
             height={640}

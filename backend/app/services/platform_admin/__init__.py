@@ -58,7 +58,9 @@ from app.services.platform_admin.flags import (
 from app.services.platform_admin.operations import (
     SecurityEventNotFound,
     SecurityEventTransitionError,
+    SecurityEventUnavailable,
     acknowledge_security_event,
+    get_security_event_detail,
     infrastructure,
     releases,
     resolve_security_event,
@@ -96,6 +98,10 @@ from app.services.platform_admin.user_controls import (
     platform_user_dict,
     set_platform_user_status,
 )
+from app.services.platform_admin.voice_latency import (
+    VoiceLatencyUnavailable,
+    voice_turn_latency,
+)
 from app.services.platform_admin.secrets import (
     _SECRET_CATALOG,
     _mask,
@@ -120,6 +126,7 @@ __all__ = [
     "SLA_STATES",
     "SecurityEventNotFound",
     "SecurityEventTransitionError",
+    "SecurityEventUnavailable",
     "SupportTicketAssigneeError",
     "SupportTicketNotFound",
     "SupportTicketReplyError",
@@ -128,6 +135,7 @@ __all__ = [
     "acknowledge_security_event",
     "activity",
     "get_automation_run",
+    "get_security_event_detail",
     "list_automation_runs",
     "assign_support_ticket",
     "create_support_ticket_reply",
@@ -168,4 +176,6 @@ __all__ = [
     "support_ticket_sla_condition",
     "transition_support_ticket",
     "usage",
+    "VoiceLatencyUnavailable",
+    "voice_turn_latency",
 ]

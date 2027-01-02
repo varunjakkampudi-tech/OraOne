@@ -170,6 +170,30 @@ export function getAdminSecurity(status?: AdminSecurityEventStatus) {
 }
 
 /**
+ * One security event in detail. Safe fields only: the server never
+ * returns the event's free-form description or metadata, which are
+ * detection detail that can carry payload content.
+ */
+export type AdminSecurityEventDetail = {
+  generated_at: string;
+  event: AdminSecurityEvent & {
+    organization_id: string | null;
+    user_id: string | null;
+    user_agent: string | null;
+    updated_at: string | null;
+    acknowledged_by_user_id: string | null;
+    resolved_by_user_id: string | null;
+  };
+  note: string;
+};
+
+export function getAdminSecurityEvent(eventId: string) {
+  return apiRequest<AdminSecurityEventDetail>(
+    `/super-admin/security/events/${encodeURIComponent(eventId)}`,
+  );
+}
+
+/**
  * Acknowledge an open security event. The server re-checks the platform
  * role and the state machine; repeating the move answers
  * `changed: false` with the original acknowledgement preserved.
@@ -782,6 +806,10 @@ export type AdminConsoleHealth = {
       messages_with_cost_status: number;
       messages_without_stored_cost: number;
       cost_coverage_pct: number | null;
+      auxiliary_calls: number | null;
+      auxiliary_cost_usd: number | null;
+      auxiliary_by_purpose: { purpose: string; calls: number; cost_usd: number }[];
+      total_recorded_cost_usd: number | null;
       cost_note: string;
     }
   >;

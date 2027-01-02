@@ -238,6 +238,15 @@ def find_configuration_problems(env: Mapping[str, str] | None = None) -> list[st
                 "32-byte Fernet key)"
             )
 
+    # Capacity guard: API workers x per-process pool (plus the background
+    # worker and migration job) must stay inside a safe share of Postgres
+    # max_connections. Oversizing only shows up under load as refused
+    # connections, so refuse it at boot instead (app.services.capacity).
+    from app.services.capacity import capacity_problems
+
+    for problem in capacity_problems(source):
+        add(problem)
+
     return problems
 
 

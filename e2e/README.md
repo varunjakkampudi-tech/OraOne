@@ -89,4 +89,7 @@ the exact contract for each, and `docs/operations/CI-JOURNEY-PACK.md` holds
 the ready-to-paste CI job plus the same stack run locally. Without
 `E2E_REAL_BACKEND=1` and those services every journey test skips with the
 reason; a skip is not a pass. The stub has its own contract tests:
-`node --test e2e/support/openrouter-stub.test.mjs`.
+`node --test e2e/support/openrouter-stub.test.mjs`. The seeded-admin half
+(`admin-journey.spec.ts`) already runs in the same CI job; locally use
+`scripts/run-admin-journey-local.sh` (`--check` verifies the setup
+without running tests or printing secrets).

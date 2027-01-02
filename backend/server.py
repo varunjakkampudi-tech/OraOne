@@ -626,7 +626,9 @@ async def audit_flush_mw(request, call_next):
     """Persist buffered audit records after each request (best-effort).
 
     Phase 12 Module 5 — drains ``app.services.audit`` into ``audit_logs``.
-    Never blocks or fails the response.
+    Never blocks or fails the response. The fresh session here is
+    deliberately unstamped: ``flush_pending`` pins the tenant/service
+    RLS context each buffered record's organization requires.
     """
     response = await call_next(request)
     try:

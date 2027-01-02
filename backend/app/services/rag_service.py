@@ -374,6 +374,7 @@ async def _vector_candidates(
             prompt_tokens=max(1, len(query) // 4),
             max_output_tokens=0,
             count_message=False,
+            purpose="query_embedding",
         )
         if reservation is None:
             log.warning("query embed skipped: AI allowance exhausted")

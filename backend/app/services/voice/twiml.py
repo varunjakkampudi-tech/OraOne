@@ -70,10 +70,61 @@ def _speak(text: str, voice: str, verb: str | None) -> str:
     return verb if verb is not None else _say(text, voice)
 
 
-def _gather(action: str, inner: str) -> str:
+def _gather(action: str, inner: str, speech_timeout: str = "auto") -> str:
     return (
         f'<Gather input="speech" action="{_attr(action)}" method="POST" '
-        f'speechTimeout="auto">{inner}</Gather>'
+        f'speechTimeout="{_attr(speech_timeout)}">{inner}</Gather>'
+    )
+
+
+def conversation_relay(
+    *,
+    websocket_url: str,
+    action: str,
+    welcome_greeting: str,
+    session_token: str,
+    voice_id: str,
+    language: str = "en-US",
+    transcription_provider: str = "Deepgram",
+    speech_model: str = "",
+    eot_threshold: str = "",
+    interrupt_sensitivity: str = "medium",
+) -> str:
+    """Connect the call to the streaming voice WebSocket.
+
+    Twilio transcribes the caller (with end-of-turn detection, so a finished
+    sentence is delivered without waiting out a silence timeout) and speaks
+    the text tokens this server streams back through ElevenLabs. Speech
+    barge-in is on for both the greeting and replies. ``action`` is invoked
+    when the session ends for any reason; returning Gather TwiML there is
+    the fallback to the non-streaming flow. The signed session token rides
+    as a parameter and returns in the setup message.
+    """
+    attrs = [
+        f'url="{_attr(websocket_url)}"',
+        f'welcomeGreeting="{_attr(welcome_greeting)}"',
+        'welcomeGreetingInterruptible="speech"',
+        'interruptible="speech"',
+        f'interruptSensitivity="{_attr(interrupt_sensitivity)}"',
+        'ttsProvider="ElevenLabs"',
+        f'voice="{_attr(voice_id)}"',
+        f'transcriptionProvider="{_attr(transcription_provider)}"',
+        f'language="{_attr(language)}"',
+        'dtmfDetection="true"',
+        'ignoreBackchannel="true"',
+        'elevenlabsTextNormalization="auto"',
+    ]
+    if speech_model:
+        attrs.append(f'speechModel="{_attr(speech_model)}"')
+    if eot_threshold:
+        attrs.append(f'eotThreshold="{_attr(eot_threshold)}"')
+    relay = (
+        f"<ConversationRelay {' '.join(attrs)}>"
+        f'<Parameter name="sessionToken" value="{_attr(session_token)}"/>'
+        "</ConversationRelay>"
+    )
+    return _response(
+        f'<Connect action="{_attr(action)}" method="POST">{relay}</Connect>'
     )
 
 
@@ -102,13 +153,14 @@ def greeting(
     action: str,
     voice: str = DEFAULT_VOICE,
     verb: str | None = None,
+    speech_timeout: str = "auto",
 ) -> str:
     """Speak an opening line and listen for the caller's first turn.
 
     ``verb`` is an optional pre-rendered speech verb (see :mod:`app.services.voice.tts`);
     when given, ``text`` is not spoken again.
     """
-    return _response(_gather(action, _speak(text, voice, verb)))
+    return _response(_gather(action, _speak(text, voice, verb), speech_timeout))
 
 
 def reply(
@@ -117,9 +169,11 @@ def reply(
     action: str,
     voice: str = DEFAULT_VOICE,
     verb: str | None = None,
+    speech_timeout: str = "auto",
 ) -> str:
     """Speak the agent's answer (capped), then listen again."""
-    return _response(_gather(action, _speak(clip_answer(answer), voice, verb)))
+    inner = _speak(clip_answer(answer), voice, verb)
+    return _response(_gather(action, inner, speech_timeout))
 
 
 def reprompt(
@@ -128,9 +182,10 @@ def reprompt(
     voice: str = DEFAULT_VOICE,
     text: str = RETRY_TEXT,
     verb: str | None = None,
+    speech_timeout: str = "auto",
 ) -> str:
     """Ask the caller to repeat when no speech was captured."""
-    return _response(_gather(action, _speak(text, voice, verb)))
+    return _response(_gather(action, _speak(text, voice, verb), speech_timeout))
 
 
 def handoff(*, voice: str = DEFAULT_VOICE, team_number: str | None = None) -> str:
@@ -149,3 +204,11 @@ def handoff(*, voice: str = DEFAULT_VOICE, team_number: str | None = None) -> st
 def goodbye(text: str = ERROR_TEXT, *, voice: str = DEFAULT_VOICE) -> str:
     """Speak a closing line and end the call."""
     return _response(_say(text, voice), "<Hangup/>")
+
+
+FALLBACK_CONTINUE_TEXT = "Sorry about that. Let's continue. How can I help you today?"
+
+
+def hangup() -> str:
+    """End the call without speaking (the caller has already gone)."""
+    return _response("<Hangup/>")

@@ -5,7 +5,9 @@ import {
   addEscalationNote,
   assignEscalation,
   getEscalationSummary,
+  getEscalationTeachContext,
   listEscalations,
+  teachEscalation,
   type Escalation,
 } from "@/lib/api/escalations";
 import { getMe } from "@/lib/api/auth";
@@ -47,6 +49,8 @@ vi.mock("@/lib/api/escalations", async (importOriginal) => {
     addEscalationNote: vi.fn(),
     resolveEscalation: vi.fn(),
     reopenEscalation: vi.fn(),
+    getEscalationTeachContext: vi.fn(),
+    teachEscalation: vi.fn(),
   };
 });
 
@@ -68,6 +72,8 @@ const base: Escalation = {
   internal_notes: [],
   created_at: new Date().toISOString(),
   resolved_at: null,
+  taught_document_id: null,
+  taught_at: null,
 };
 
 const second: Escalation = {
@@ -201,6 +207,53 @@ describe("EscalationsPage", () => {
       resolveSave(base);
     });
     expect(screen.getByLabelText("Add a note")).toHaveValue("New text");
+  });
+
+  it("teaches the answer from the escalation with the human reply prefilled", async () => {
+    vi.mocked(getEscalationTeachContext).mockResolvedValue({
+      question: base.question,
+      suggested_answer: "Yes, Sunday delivery until 1pm.",
+      knowledge_bases: [{ id: "kb-1", name: "Policies", project_scoped: true, status: "active" }],
+      taught_document_id: null,
+      taught_at: null,
+    });
+    vi.mocked(teachEscalation).mockResolvedValue({
+      escalation: { ...base, taught_document_id: "doc-1", taught_at: new Date().toISOString() },
+      document_id: "doc-1",
+      knowledge_base_id: "kb-1",
+      knowledge_base_name: "Policies",
+      created: true,
+      processing: true,
+    });
+    render(<EscalationsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Do you deliver to Goa/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Teach this answer" }));
+
+    const answer = await screen.findByLabelText("Answer the assistant should give");
+    await waitFor(() => expect(answer).toHaveValue("Yes, Sunday delivery until 1pm."));
+    expect(screen.getByText(/Prefilled from your latest reply/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Teach" }));
+
+    await waitFor(() =>
+      expect(teachEscalation).toHaveBeenCalledWith("ws-1", "esc-1", {
+        answer: "Yes, Sunday delivery until 1pm.",
+        knowledgeBaseId: null,
+        resolve: false,
+      }),
+    );
+    expect(await screen.findByText(/Taught\. Added to/)).toBeInTheDocument();
+  });
+
+  it("shows an already-taught item instead of the teach form", async () => {
+    vi.mocked(listEscalations).mockResolvedValue([
+      { ...base, taught_document_id: "doc-1", taught_at: new Date().toISOString() },
+    ]);
+    render(<EscalationsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Do you deliver to Goa/ }));
+    expect(screen.getByText("Taught to your assistant")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Teach this answer" })).not.toBeInTheDocument();
   });
 
   it("tells the team plainly when no owner can be emailed", async () => {

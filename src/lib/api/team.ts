@@ -18,7 +18,7 @@ export type TeamMember = {
   is_you: boolean;
 };
 
-export type MemberList = { items: TeamMember[]; total: number };
+export type MemberList = { items: TeamMember[]; total: number; limit?: number; offset?: number };
 
 export type Invitation = {
   id: string;
@@ -32,10 +32,38 @@ export type Invitation = {
   accepted_at: string | null;
 };
 
-export type InvitationList = { items: Invitation[]; total: number };
+export type InvitationList = {
+  items: Invitation[];
+  total: number;
+  limit?: number;
+  offset?: number;
+};
 
-export function listMembers() {
-  return apiRequest<MemberList>("/team/members");
+export type PageParams = { limit?: number; offset?: number };
+
+const PAGE_SIZE = 100;
+
+/**
+ * Members are paginated server-side (default page 100, max 200). With no
+ * params this pages through every page so existing screens still see the
+ * whole team; pass explicit params to fetch a single page.
+ */
+export async function listMembers(page?: PageParams): Promise<MemberList> {
+  if (page) {
+    const q = new URLSearchParams({
+      limit: String(page.limit ?? PAGE_SIZE),
+      offset: String(page.offset ?? 0),
+    });
+    return apiRequest<MemberList>(`/team/members?${q}`);
+  }
+  const first = await listMembers({ limit: PAGE_SIZE, offset: 0 });
+  const items = [...first.items];
+  while (items.length < first.total) {
+    const next = await listMembers({ limit: PAGE_SIZE, offset: items.length });
+    if (next.items.length === 0) break;
+    items.push(...next.items);
+  }
+  return { items, total: first.total, limit: items.length, offset: 0 };
 }
 
 export function changeMemberRole(memberId: string, role: TeamRole) {
@@ -49,8 +77,22 @@ export function removeMember(memberId: string) {
   return apiRequest<unknown>(`/team/members/${memberId}`, { method: "DELETE" });
 }
 
-export function listInvitations() {
-  return apiRequest<InvitationList>("/team/invitations");
+export async function listInvitations(page?: PageParams): Promise<InvitationList> {
+  if (page) {
+    const q = new URLSearchParams({
+      limit: String(page.limit ?? PAGE_SIZE),
+      offset: String(page.offset ?? 0),
+    });
+    return apiRequest<InvitationList>(`/team/invitations?${q}`);
+  }
+  const first = await listInvitations({ limit: PAGE_SIZE, offset: 0 });
+  const items = [...first.items];
+  while (items.length < first.total) {
+    const next = await listInvitations({ limit: PAGE_SIZE, offset: items.length });
+    if (next.items.length === 0) break;
+    items.push(...next.items);
+  }
+  return { items, total: first.total, limit: items.length, offset: 0 };
 }
 
 export function createInvitation(input: { email: string; role: TeamRole }) {

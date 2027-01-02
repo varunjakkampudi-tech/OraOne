@@ -6,6 +6,16 @@ conversation (partial unique indexes, migration 0084). A repeat
 submission that loses a simultaneous race enriches the winning row in
 place and reports ``created=False``, so callers notify only once.
 
+Capture is also deduped by person: one open lead per organization +
+normalized phone number. Every surface (voice, chat, widget, manual,
+import) merges into that lead instead of creating a second one, so a
+caller who already exists as a consented imported lead never spawns a
+duplicate cold lead with the consent record stranded on the other row.
+A per-phone advisory lock serialises the look-up + insert on
+PostgreSQL, so simultaneous captures of the same number converge on
+one lead. A won/lost lead is closed history: a new enquiry starts a
+fresh lead, but the consent/opt-out record carries over to it.
+
 Shared by the dashboard ``/api/leads`` router and the public widget lead
 endpoint so a captured contact always produces a first-class ``leads`` row
 with a sensible score/temperature.
@@ -13,10 +23,13 @@ with a sensible score/temperature.
 
 from __future__ import annotations
 
+import hashlib
+import re
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,6 +153,208 @@ def score_lead(
     return score, temp
 
 
+# ─────────────────────── phone identity + consent ───────────────────────
+
+
+def normalize_phone_key(phone: Optional[str]) -> Optional[str]:
+    """Canonical matching key for a phone number, or None when unusable.
+
+    Digits only, with the forms the same person arrives in unified:
+    ``+91 98765 43210``, ``0091…``, trunk ``09876543210`` and the bare
+    national ``9876543210`` (Indian mobile, as CSV imports store it)
+    all key to ``919876543210`` — the form a voice provider reports.
+    Other international numbers key to their full digit string. A bare
+    10-digit number not starting 6-9 is left as-is rather than guessed
+    to be Indian.
+    """
+    if not phone:
+        return None
+    digits = re.sub(r"\D", "", str(phone))
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]  # national trunk prefix
+    if len(digits) == 10 and digits[0] in "6789":
+        digits = f"91{digits}"  # Indian mobile without country code
+    if not 7 <= len(digits) <= 15:
+        return None
+    return digits
+
+
+def phone_digit_variants(key: str) -> set[str]:
+    """Digit strings a stored phone may reduce to for this key.
+
+    Exactly the pre-images of :func:`normalize_phone_key`, so a stored
+    row whose digits are in this set always canonicalizes back to
+    ``key`` (verified again in Python before any merge).
+    """
+    variants = {key, f"00{key}"}
+    if len(key) == 12 and key.startswith("91"):
+        variants.add(key[2:])  # national form
+        variants.add(f"0{key[2:]}")  # trunk form
+    return variants
+
+
+def _dialect_name(session: AsyncSession) -> Optional[str]:
+    bind = getattr(session, "bind", None)
+    name = getattr(getattr(bind, "dialect", None), "name", None)
+    return name if isinstance(name, str) else None
+
+
+async def lock_phone_key(
+    session: AsyncSession, organization_id: uuid.UUID, key: str
+) -> None:
+    """Serialise capture of one phone number within the transaction.
+
+    PostgreSQL advisory lock, released at commit/rollback like the
+    lead-import lock: two simultaneous captures (or a capture racing
+    an import commit) for the same organization + number cannot both
+    miss the look-up and insert duplicates. Off PostgreSQL there is
+    no advisory lock and no concurrent writer to exclude.
+    """
+    if _dialect_name(session) != "postgresql":
+        return
+    lock_key = int.from_bytes(
+        hashlib.sha256(f"lead-phone:{organization_id}:{key}".encode()).digest()[:8],
+        "big",
+        signed=True,
+    )
+    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
+
+
+async def find_lead_for_phone(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+    phone: Optional[str],
+    *,
+    open_only: bool = True,
+) -> Optional[Lead]:
+    """The lead this organization already holds for a phone number.
+
+    Open leads dedupe capture, oldest first (the canonical row merges
+    attach to). With ``open_only=False`` the most recent lead of any
+    status is returned, for consent carry-over. Matching is on the
+    normalized key, so stored formatting never splits one person.
+    """
+    key = normalize_phone_key(phone)
+    if key is None:
+        return None
+    variants = sorted(phone_digit_variants(key))
+    stmt = (
+        select(Lead)
+        .where(Lead.organization_id == organization_id)
+        .where(Lead.deleted_at.is_(None))
+        .where(Lead.phone.is_not(None))
+    )
+    if open_only:
+        stmt = stmt.where(Lead.status.notin_([LeadStatus.won, LeadStatus.lost]))
+    if _dialect_name(session) == "postgresql":
+        stmt = stmt.where(func.regexp_replace(Lead.phone, r"\D", "", "g").in_(variants))
+    else:
+        stored = variants + [f"+{variant}" for variant in variants]
+        stmt = stmt.where(Lead.phone.in_(stored))
+    if open_only:
+        stmt = stmt.order_by(Lead.created_at.asc(), Lead.id.asc())
+    else:
+        stmt = stmt.order_by(Lead.created_at.desc(), Lead.id.desc())
+    candidate = await session.scalar(stmt.limit(1))
+    if candidate is None or normalize_phone_key(candidate.phone) != key:
+        return None
+    return candidate
+
+
+#: Consent provenance recorded in ``lead.extra`` (set by lead import).
+_CONSENT_KEYS = (
+    "consent",
+    "consent_source",
+    "consent_recorded_at",
+    "consent_note",
+)
+#: Safety flags that must never be lost when leads merge or restart.
+_CONSENT_FLAGS = ("opted_out", "suppressed")
+
+
+def consent_extra_from(extra: Optional[dict[str, Any]]) -> dict[str, Any]:
+    """The consent record worth carrying to another lead row, if any."""
+    if not extra:
+        return {}
+    carried: dict[str, Any] = {}
+    if str(extra.get("consent") or "").lower() in ("granted", "denied"):
+        for name in _CONSENT_KEYS:
+            if name in extra:
+                carried[name] = extra[name]
+    for flag in _CONSENT_FLAGS:
+        if extra.get(flag):
+            carried[flag] = True
+    return carried
+
+
+def preserve_consent(target: Lead, source_extra: Optional[dict[str, Any]]) -> None:
+    """Fold a consent record into ``target`` without ever weakening it.
+
+    A granted/denied record fills in only where the target has none
+    (unknown/absent); an existing decision is never overwritten by a
+    merge. Opt-out/suppression flags always carry across.
+    """
+    carried = consent_extra_from(source_extra)
+    if not carried:
+        return
+    extra = dict(target.extra or {})
+    changed = False
+    if str(extra.get("consent") or "unknown").lower() not in (
+        "granted",
+        "denied",
+    ):
+        for name in _CONSENT_KEYS:
+            if name in carried:
+                extra[name] = carried[name]
+                changed = True
+    for flag in _CONSENT_FLAGS:
+        if carried.get(flag) and not extra.get(flag):
+            extra[flag] = True
+            changed = True
+    if changed:
+        target.extra = extra
+
+
+async def _consent_carryover_extra(
+    session: AsyncSession, organization_id: uuid.UUID, phone: Optional[str]
+) -> dict[str, Any]:
+    """Consent record from a previous (closed) lead for this number."""
+    previous = await find_lead_for_phone(
+        session, organization_id, phone, open_only=False
+    )
+    if previous is None:
+        return {}
+    return consent_extra_from(previous.extra)
+
+
+def _attach_conversation(
+    lead: Lead,
+    conversation_id: Optional[uuid.UUID],
+    *,
+    source: Optional[str] = None,
+) -> None:
+    """Attach a conversation to the surviving lead.
+
+    A lead with no conversation yet (an imported contact) adopts it.
+    A lead already attached to an earlier conversation keeps that
+    link — it is the thread of record — and records the latest one
+    in ``extra`` instead of stealing the unique conversation slot.
+    """
+    if conversation_id is None:
+        return
+    extra = dict(lead.extra or {})
+    if lead.conversation_id is None:
+        lead.conversation_id = conversation_id
+    elif lead.conversation_id != conversation_id:
+        extra["last_conversation_id"] = str(conversation_id)
+    if source:
+        extra["last_source"] = source
+    if extra != (lead.extra or {}):
+        lead.extra = extra
+
+
 def _build_lead(
     *,
     organization_id: uuid.UUID,
@@ -158,6 +373,7 @@ def _build_lead(
     status: Optional[LeadStatus] = None,
     score: Optional[int] = None,
     temperature: Optional[LeadTemperature] = None,
+    extra: Optional[dict[str, Any]] = None,
 ) -> Lead:
     if score is None or temperature is None:
         auto_score, auto_temp = score_lead(
@@ -165,11 +381,10 @@ def _build_lead(
         )
         score = auto_score if score is None else score
         temperature = auto_temp if temperature is None else temperature
-    extra = (
-        {"widget_session_id": str(widget_session_id)}
-        if widget_session_id is not None and conversation_id is None
-        else {}
-    )
+    merged_extra = dict(extra or {})
+    if widget_session_id is not None and conversation_id is None:
+        merged_extra["widget_session_id"] = str(widget_session_id)
+    extra = merged_extra
     return Lead(
         organization_id=organization_id,
         project_id=project_id,
@@ -236,7 +451,42 @@ async def create_lead(
     score: Optional[int] = None,
     temperature: Optional[LeadTemperature] = None,
 ) -> Lead:
-    """Create + flush a Lead, auto-scoring when score is not supplied."""
+    """Create + flush a Lead, auto-scoring when score is not supplied.
+
+    Deduped by organization + normalized phone: when an open lead for
+    the number already exists it is enriched and returned instead of
+    creating a duplicate (no ``lead.generated`` re-fire). When only a
+    closed lead exists, the new lead inherits its consent record.
+    """
+    key = normalize_phone_key(phone)
+    if key is not None:
+        await lock_phone_key(session, organization_id, key)
+        existing = await find_lead_for_phone(session, organization_id, phone)
+        if existing is not None:
+            _merge_into(
+                existing,
+                name=name,
+                email=email,
+                phone=phone,
+                company=company,
+                intent=intent,
+                message=message,
+                source=source,
+                status=status,
+                widget_session_id=widget_session_id,
+            )
+            if score is not None and score > (existing.score or 0):
+                existing.score = score
+                if temperature is not None:
+                    existing.temperature = temperature
+            _attach_conversation(existing, conversation_id, source=source)
+            await session.flush()
+            return existing
+    extra = (
+        await _consent_carryover_extra(session, organization_id, phone)
+        if key is not None
+        else {}
+    )
     lead = _build_lead(
         organization_id=organization_id,
         project_id=project_id,
@@ -254,6 +504,7 @@ async def create_lead(
         status=status,
         score=score,
         temperature=temperature,
+        extra=extra,
     )
     session.add(lead)
     await session.flush()
@@ -292,8 +543,15 @@ def _merge_into(
         existing.intent = intent
     if message and not existing.message:
         existing.message = message
-    # A lead-form submission is a stronger signal than a passive chat.
-    if source == "widget" and existing.source != "widget":
+    # A lead-form submission is a stronger signal than a passive chat,
+    # but it never rewrites where the lead originally came from: an
+    # imported or manually created lead keeps that origin (its consent
+    # provenance hangs off it), with the latest surface in ``extra``.
+    if source == "widget" and existing.source not in (
+        "widget",
+        "import",
+        "manual",
+    ):
         existing.source = source
     if widget_session_id is not None and existing.conversation_id is None:
         existing.widget_session_id = widget_session_id
@@ -399,6 +657,61 @@ async def _enrich_or_winner(
     return existing
 
 
+_OPEN_STATUS_RANK = {
+    LeadStatus.new: 0,
+    LeadStatus.contacted: 1,
+    LeadStatus.qualified: 2,
+}
+
+
+async def _fold_duplicate_into(
+    session: AsyncSession,
+    canonical: Lead,
+    duplicate: Lead,
+    *,
+    conversation_id: Optional[uuid.UUID],
+    source: Optional[str],
+    merge: dict[str, Any],
+) -> Lead:
+    """Merge a duplicate open lead into the canonical phone lead.
+
+    Happens when a conversation/session lead was created before the
+    person's phone number was known and the number turns out to belong
+    to an existing lead: contact details, pipeline progress, assignee
+    and the consent record fold into the canonical row, the duplicate
+    is soft-deleted (freeing its conversation/session unique slots),
+    and the conversation attaches to the survivor. Exactly one open
+    lead for the number remains.
+    """
+    _merge_into(
+        canonical,
+        name=duplicate.name,
+        email=duplicate.email,
+        phone=duplicate.phone,
+        company=duplicate.company,
+        intent=duplicate.intent,
+        message=duplicate.message,
+    )
+    _merge_into(canonical, **merge)
+    preserve_consent(canonical, duplicate.extra)
+    if canonical.assigned_to is None:
+        canonical.assigned_to = duplicate.assigned_to
+    if (duplicate.score or 0) > (canonical.score or 0):
+        canonical.score = duplicate.score
+        canonical.temperature = duplicate.temperature
+    if merge.get("status") is None and _OPEN_STATUS_RANK.get(
+        duplicate.status, -1
+    ) > _OPEN_STATUS_RANK.get(canonical.status, -1):
+        canonical.status = duplicate.status
+    duplicate.deleted_at = datetime.now(timezone.utc)
+    # Flush the soft-delete before attaching the conversation, so the
+    # one-live-lead-per-conversation index never sees both rows.
+    await session.flush()
+    _attach_conversation(canonical, conversation_id, source=source)
+    await session.flush()
+    return canonical
+
+
 async def upsert_conversation_lead(
     session: AsyncSession,
     *,
@@ -423,6 +736,11 @@ async def upsert_conversation_lead(
     Deduped on ``conversation_id`` — by look-up, and by the database when
     two captures race — so a later lead-form submission enriches the same
     lead instead of creating a duplicate.
+
+    Deduped on the person too: when the phone number already belongs
+    to an open lead in this organization (an imported consented
+    contact, say) the conversation attaches to that lead instead of
+    spawning a second cold one, and its consent record is preserved.
     """
     merge: dict[str, Any] = dict(
         name=name,
@@ -435,15 +753,49 @@ async def upsert_conversation_lead(
         status=status,
     )
     if conversation_id is not None:
+        key = normalize_phone_key(phone)
+        if key is not None:
+            await lock_phone_key(session, organization_id, key)
         existing = await _conversation_lead(session, organization_id, conversation_id)
+        phone_lead = (
+            await find_lead_for_phone(session, organization_id, phone)
+            if key is not None
+            else None
+        )
+        if (
+            existing is not None
+            and phone_lead is not None
+            and phone_lead is not existing
+            and existing.status not in (LeadStatus.won, LeadStatus.lost)
+        ):
+            return await _fold_duplicate_into(
+                session,
+                phone_lead,
+                existing,
+                conversation_id=conversation_id,
+                source=source,
+                merge=merge,
+            )
         if existing is not None:
             _merge_into(existing, **merge)
+            if phone_lead is not None and phone_lead is not existing:
+                preserve_consent(existing, phone_lead.extra)
             await session.flush()
             return existing
+        if phone_lead is not None:
+            _merge_into(phone_lead, **merge)
+            _attach_conversation(phone_lead, conversation_id, source=source)
+            await session.flush()
+            return phone_lead
 
         async def find_winner():
             return await _conversation_lead(session, organization_id, conversation_id)
 
+        extra = (
+            await _consent_carryover_extra(session, organization_id, phone)
+            if key is not None
+            else {}
+        )
         lead, created = await _insert_or_winner(
             session,
             _build_lead(
@@ -460,6 +812,7 @@ async def upsert_conversation_lead(
                 message=message,
                 source=source,
                 status=status,
+                extra=extra,
             ),
             find_winner,
         )
@@ -513,6 +866,10 @@ async def capture_widget_lead(
     widget + submitted contact details and stamped on enrich; that legacy
     match is a look-up, and if a simultaneous submission wins the stamp
     race the winning row is enriched instead.
+
+    The person dedupes too: a submitted phone number that already
+    belongs to an open lead in this organization merges into that
+    lead (consent preserved) instead of creating a duplicate.
     """
     merge: dict[str, Any] = dict(
         name=name,
@@ -522,16 +879,51 @@ async def capture_widget_lead(
         message=message,
         source="widget",
     )
+    key = normalize_phone_key(phone)
+    if key is not None:
+        await lock_phone_key(session, organization_id, key)
+    phone_lead = (
+        await find_lead_for_phone(session, organization_id, phone)
+        if key is not None
+        else None
+    )
     if conversation_id is not None:
         existing = await _conversation_lead(session, organization_id, conversation_id)
+        if (
+            existing is not None
+            and phone_lead is not None
+            and phone_lead is not existing
+            and existing.status not in (LeadStatus.won, LeadStatus.lost)
+        ):
+            lead = await _fold_duplicate_into(
+                session,
+                phone_lead,
+                existing,
+                conversation_id=conversation_id,
+                source="widget",
+                merge=merge,
+            )
+            return lead, False
         if existing is not None:
             _merge_into(existing, **merge)
+            if phone_lead is not None and phone_lead is not existing:
+                preserve_consent(existing, phone_lead.extra)
             await session.flush()
             return existing, False
+        if phone_lead is not None:
+            _merge_into(phone_lead, **merge)
+            _attach_conversation(phone_lead, conversation_id, source="widget")
+            await session.flush()
+            return phone_lead, False
 
         async def find_conversation_winner():
             return await _conversation_lead(session, organization_id, conversation_id)
 
+        extra = (
+            await _consent_carryover_extra(session, organization_id, phone)
+            if key is not None
+            else {}
+        )
         lead, created = await _insert_or_winner(
             session,
             _build_lead(
@@ -546,6 +938,7 @@ async def capture_widget_lead(
                 company=company,
                 message=message,
                 source="widget",
+                extra=extra,
             ),
             find_conversation_winner,
         )
@@ -558,6 +951,32 @@ async def capture_widget_lead(
         return await _open_session_lead(session, organization_id, widget_session_id)
 
     existing = await find_session_winner()
+    if phone_lead is not None:
+        if existing is not None and existing is not phone_lead:
+            lead = await _fold_duplicate_into(
+                session,
+                phone_lead,
+                existing,
+                conversation_id=None,
+                source="widget",
+                merge=merge,
+            )
+            _merge_into(lead, widget_session_id=widget_session_id)
+            await session.flush()
+            return lead, False
+        lead = await _enrich_or_winner(
+            session,
+            phone_lead,
+            find_session_winner,
+            widget_session_id=widget_session_id,
+            **merge,
+        )
+        if lead is not phone_lead:
+            # Lost the session-stamp race: the winning session lead is
+            # enriched instead, with the phone lead's consent record.
+            preserve_consent(lead, phone_lead.extra)
+            await session.flush()
+        return lead, False
     if existing is None:
         # Pre-stamp rows: the session id lived only in ``extra``.
         existing = await session.scalar(
@@ -603,6 +1022,11 @@ async def capture_widget_lead(
         )
         return lead, False
 
+    extra = (
+        await _consent_carryover_extra(session, organization_id, phone)
+        if key is not None
+        else {}
+    )
     lead, created = await _insert_or_winner(
         session,
         _build_lead(
@@ -618,6 +1042,7 @@ async def capture_widget_lead(
             company=company,
             message=message,
             source="widget",
+            extra=extra,
         ),
         find_session_winner,
     )

@@ -439,6 +439,7 @@ class AgentRuntime:
                 prompt_tokens=usage_service.estimate_prompt_tokens(prompt),
                 max_output_tokens=20,
                 count_message=False,
+                purpose="title",
             )
             if reservation is None:
                 raise RuntimeError("AI allowance exhausted; skipping title call")

@@ -224,7 +224,15 @@ export function AdminLiveAiUsage() {
       {(d) => (
         <>
           <Table
-            columns={["Window", "Messages", "Tokens", "Stored cost (USD)", "Cost coverage"]}
+            columns={[
+              "Window",
+              "Messages",
+              "Tokens",
+              "Reply cost (USD)",
+              "Auxiliary cost (USD)",
+              "Total recorded (USD)",
+              "Cost coverage",
+            ]}
             emptyText="No AI messages have been recorded."
             rows={(
               [
@@ -239,12 +247,31 @@ export function AdminLiveAiUsage() {
                 num(w.messages),
                 num(w.tokens),
                 w.stored_cost_usd === null ? "Not stored" : `$${w.stored_cost_usd}`,
+                w.auxiliary_cost_usd === null || w.auxiliary_cost_usd === undefined
+                  ? "Not recorded"
+                  : `$${w.auxiliary_cost_usd} (${num(w.auxiliary_calls ?? 0)} calls)`,
+                w.total_recorded_cost_usd === null || w.total_recorded_cost_usd === undefined
+                  ? "Not recorded"
+                  : `$${w.total_recorded_cost_usd}`,
                 w.cost_coverage_pct === null
                   ? "No AI replies yet"
                   : `${num(w.messages_with_stored_cost)} of ${num(w.ai_replies)} AI replies (${w.cost_coverage_pct}%)`,
               ],
             }))}
           />
+          {(d.ai.last_30d.auxiliary_by_purpose ?? []).length > 0 && (
+            <>
+              <h3>Auxiliary AI cost by purpose (30 days)</h3>
+              <Table
+                columns={["Purpose", "Calls", "Cost (USD)"]}
+                emptyText="No auxiliary AI calls recorded."
+                rows={(d.ai.last_30d.auxiliary_by_purpose ?? []).map((row) => ({
+                  id: row.purpose,
+                  cells: [row.purpose.replaceAll("_", " "), num(row.calls), `$${row.cost_usd}`],
+                }))}
+              />
+            </>
+          )}
           <p className="text-sm text-muted-foreground">{d.ai.last_30d.cost_note}</p>
           <p>
             <Link to="/admin/config">Open configuration</Link> ·{" "}

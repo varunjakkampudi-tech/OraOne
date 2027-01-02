@@ -2,10 +2,17 @@
 
 Replaces the single fixed auth-only limiter that used to live inline in
 server.py with a small set of named tiers, checked in order (most specific
-first). Each tier is a fixed-window counter keyed by (client, path window)
+first). Each tier is a sliding-window counter keyed by (client, path window)
 via app.services.cache.get_shared_cache("ratelimit") — Redis when
 REDIS_URL is set, so limits are correctly shared across every worker
-process, not just per-worker.
+process, not just per-worker. The estimate weights the previous fixed
+window by the fraction of it still inside the trailing window
+(``prev * (1 - elapsed/window) + current``), so a caller cannot spend the
+full limit at the end of one fixed window and again at the start of the
+next (the classic 2x boundary burst). Responses carry
+``X-RateLimit-Limit`` / ``X-RateLimit-Remaining`` / ``X-RateLimit-Reset``
+and a 429's ``Retry-After`` is the time until the current window rolls,
+not the whole window.
 
 Tiers (override any of them via env vars — see the RATE_LIMIT_* constants):
 
@@ -320,15 +327,34 @@ async def rate_limit_middleware(request: Request, call_next):
     if tier is None:
         return await call_next(request)
 
+    limit_headers: dict[str, str] = {}
     try:
         cache = _cache()
-        window_bucket = int(time.time() // tier.window_seconds)
+        now = time.time()
+        window_bucket = int(now // tier.window_seconds)
+        elapsed = now - window_bucket * tier.window_seconds
         caller = (
             f"ip:{_client_ip(request)}" if tier.per_ip_only else _caller_id(request)
         )
         key = f"{tier.name}:{caller}:{window_bucket}"
-        count = cache.increment(key, ttl_seconds=tier.window_seconds * 1.5)
-        if count > tier.limit:
+        # TTL spans two windows: this bucket becomes the "previous" bucket
+        # the sliding estimate reads throughout the next window.
+        count = cache.increment(key, ttl_seconds=tier.window_seconds * 2)
+        get = getattr(cache, "get", None)
+        previous = (
+            int(get(f"{tier.name}:{caller}:{window_bucket - 1}") or 0)
+            if callable(get)
+            else 0
+        )
+        estimate = previous * (1 - elapsed / tier.window_seconds) + count
+        reset_at = int((window_bucket + 1) * tier.window_seconds)
+        limit_headers = {
+            "X-RateLimit-Limit": str(tier.limit),
+            "X-RateLimit-Remaining": str(max(0, int(tier.limit - estimate))),
+            "X-RateLimit-Reset": str(reset_at),
+        }
+        if estimate > tier.limit:
+            retry_after = max(1, reset_at - int(now))
             return JSONResponse(
                 status_code=429,
                 content={
@@ -339,7 +365,7 @@ async def rate_limit_middleware(request: Request, call_next):
                     },
                     "requestId": getattr(request.state, "request_id", None),
                 },
-                headers={"Retry-After": str(tier.window_seconds)},
+                headers={"Retry-After": str(retry_after), **limit_headers},
             )
     except Exception:  # noqa: BLE001 — the store itself failed
         log.warning("rate_limit_check_failed tier=%s", tier.name, exc_info=True)
@@ -356,5 +382,9 @@ async def rate_limit_middleware(request: Request, call_next):
                 },
                 headers={"Retry-After": "5"},
             )
+        limit_headers = {}
 
-    return await call_next(request)
+    response = await call_next(request)
+    for name, value in limit_headers.items():
+        response.headers[name] = value
+    return response

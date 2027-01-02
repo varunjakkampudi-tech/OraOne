@@ -40,6 +40,7 @@ import httpx
 
 from app.services.egress_guard import provider_request_capped
 from app.services.voice import twiml
+from app.services.voice.tuning import ElevenLabsVoiceSettings
 
 log = logging.getLogger("app.voice.tts")
 
@@ -186,6 +187,7 @@ class ElevenLabsProvider(SpeechProvider):
         model_id: str,
         public_base_url: str,
         transport: Optional[httpx.AsyncBaseTransport] = None,
+        voice_settings: Optional[ElevenLabsVoiceSettings] = None,
     ) -> None:
         self._api_key = api_key
         self._voice_id = voice_id
@@ -193,10 +195,15 @@ class ElevenLabsProvider(SpeechProvider):
         self._public_base_url = public_base_url.rstrip("/")
         # Tests replace ``_TRANSPORT`` with a mock transport so no request leaves the process.
         self._transport = transport if transport is not None else _TRANSPORT
+        # Tuning payload merged into every synthesis request; defaults are
+        # the clamped env profile when the caller does not supply one.
+        self._voice_settings = voice_settings or ElevenLabsVoiceSettings.from_env()
 
     def audio_key(self, text: str) -> str:
         """Unguessable cache key: HMAC over the voice id and text, keyed with the API key."""
-        message = f"{self._voice_id}\x00{text}".encode("utf-8")
+        message = f"{self._voice_id}\x00{self._model_id}\x00{self._voice_settings.fingerprint()}\x00{text}".encode(
+            "utf-8"
+        )
         return hmac.new(
             self._api_key.encode("utf-8"), message, hashlib.sha256
         ).hexdigest()
@@ -216,7 +223,11 @@ class ElevenLabsProvider(SpeechProvider):
     async def _synthesize(self, text: str) -> bytes:
         url = ELEVENLABS_TTS_URL.format(voice_id=self._voice_id)
         headers = {"xi-api-key": self._api_key, "accept": "audio/mpeg"}
-        body = {"text": text, "model_id": self._model_id}
+        body = {
+            "text": text,
+            "model_id": self._model_id,
+            **self._voice_settings.to_payload(),
+        }
         try:
             async with httpx.AsyncClient(
                 timeout=ELEVENLABS_TIMEOUT_SECONDS, transport=self._transport
@@ -260,6 +271,7 @@ def select_provider(*, voice: str, cfg: Any) -> SpeechProvider:
                 getattr(cfg, "elevenlabs_model_id", "") or DEFAULT_ELEVENLABS_MODEL_ID
             ),
             public_base_url=getattr(cfg, "public_api_base_url", "") or "",
+            voice_settings=getattr(cfg, "elevenlabs_voice_settings", None),
         )
     return TwilioSayProvider(voice)
 
@@ -278,3 +290,24 @@ async def render_speech(text: str, *, voice: str, cfg: Any) -> str:
             "ElevenLabs speech failed (%s); using Twilio voice", type(e).__name__
         )
     return await TwilioSayProvider(voice).speak(text)
+
+
+def make_phrase_renderer(cfg: Any) -> Callable[[str], Any]:
+    """Render callable for the phrase cache (see ``voice.phrase_cache``).
+
+    Returns an async ``render(text) -> bytes`` that synthesises through the
+    configured ElevenLabs provider (tuning payload included). It makes no
+    request until invoked, and raises :class:`SpeechUnavailable` when
+    ElevenLabs is not configured, so pre-rendering counts the phrase as
+    failed instead of caching fallback audio.
+    """
+    provider = select_provider(
+        voice=getattr(cfg, "voice_say_voice", "alice") or "alice", cfg=cfg
+    )
+    if not isinstance(provider, ElevenLabsProvider):
+
+        async def _unavailable(_text: str) -> bytes:
+            raise SpeechUnavailable("elevenlabs is not configured for phrase rendering")
+
+        return _unavailable
+    return provider._synthesize

@@ -788,6 +788,7 @@ async def _persist_page(
             prompt_tokens=max(1, sum(len(t) for t in chunk_texts) // 4),
             max_output_tokens=0,
             count_message=False,
+            purpose="website_embedding",
         )
         if reservation is None:
             embeddings = [None] * len(chunk_texts)

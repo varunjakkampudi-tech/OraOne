@@ -1,7 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { USE_CASES } from "@/content/site/home";
-import { LANDING_PHOTOS, USE_CASE_PHOTOS, photoForUseCase, solutionPhoto } from "./images";
+import {
+  LANDING_PHOTOS,
+  USE_CASE_PHOTOS,
+  photoForUseCase,
+  photoSrcSet,
+  solutionPhoto,
+} from "./images";
 
 describe("home use-case photos", () => {
   it("has one industry-matched photo for every use case, with no repeats", () => {
@@ -38,10 +44,27 @@ describe("home use-case photos", () => {
     // generated-image set must stay deleted (docs/operations/MEDIA-REVIEW.md).
     const source = readFileSync("src/components/site/images.ts", "utf8");
     for (const file of readdirSync("public/media/photos")) {
-      expect(source).toContain(file);
+      // 480w responsive variants are derived from their referenced source.
+      const base = file.replace(/-480\.webp$/, ".webp");
+      expect(source, file).toContain(base);
     }
     expect(existsSync("public/media/generated")).toBe(false);
     expect(existsSync("scripts/generate-images.ts")).toBe(false);
+  });
+
+  it("ships a real, smaller 480w variant for every photo", () => {
+    for (const file of readdirSync("public/media/photos")) {
+      if (file.endsWith("-480.webp")) continue;
+      const variant = file.replace(/\.webp$/, "-480.webp");
+      const small = readFileSync(`public/media/photos/${variant}`);
+      const full = readFileSync(`public/media/photos/${file}`);
+      expect(small.readUInt16LE(26) & 0x3fff, variant).toBe(480);
+      expect(small.length, variant).toBeLessThan(full.length);
+    }
+    expect(photoSrcSet({ src: "/media/photos/cafe-counter.webp", width: 960 })).toBe(
+      "/media/photos/cafe-counter-480.webp 480w, /media/photos/cafe-counter.webp 960w",
+    );
+    expect(photoSrcSet({ src: "/media/photos/cafe-counter.webp", width: 480 })).toBeUndefined();
   });
 
   it("declares the intrinsic dimensions of every photo file", () => {

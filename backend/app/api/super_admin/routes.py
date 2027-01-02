@@ -24,6 +24,7 @@ from app.api.super_admin import (
     dashboard,
     intelligence,
     operations,
+    voice_latency,
 )
 from app.api.super_admin.helpers import _audit
 from app.api.super_admin.dashboard import (
@@ -83,6 +84,7 @@ from app.api.super_admin.copilot import (
     ora_copilot,
     universal_search,
 )
+from app.api.super_admin.voice_latency import get_voice_latency
 from app.services import entitlements as ent
 from app.services import platform_admin as svc
 from app.services import platform_assistant as assistant
@@ -99,6 +101,7 @@ router.include_router(operations.internal_router)
 router.include_router(controls.router)
 router.include_router(intelligence.router)
 router.include_router(copilot.router)
+router.include_router(voice_latency.router)
 
 __all__ = [
     "_audit",
@@ -138,6 +141,7 @@ __all__ = [
     "get_self_improvement",
     "get_tenant_isolation",
     "get_usage",
+    "get_voice_latency",
     "get_users",
     "intel",
     "ora_copilot",

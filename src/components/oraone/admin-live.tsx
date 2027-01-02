@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import {
   acknowledgeAdminSecurityEvent,
   getAdminBilling,
@@ -7,17 +8,19 @@ import {
   getAdminOrganization,
   getAdminOverview,
   getAdminSecurity,
+  getAdminSecurityEvent,
   getAdminUsage,
   listAdminAuditLogs,
   listAdminOrganizations,
   resolveAdminSecurityEvent,
   type AdminSecurityEvent,
+  type AdminSecurityEventDetail,
   type AdminSecurityEventStatus,
 } from "@/lib/api/admin";
 import { listAdminErrors } from "@/lib/api/admin-logs";
 import { AdminLiveAlerts } from "./admin-live-console";
 import { ConfirmWrite, Panel, Table } from "./admin-live-shared";
-import { num, useLoad, when } from "./admin-live-helpers";
+import { adminErrorMessage, num, useLoad, when } from "./admin-live-helpers";
 
 // Live admin panels for the verified console. Each panel reads one real
 // platform-admin endpoint and shows exactly what it returned: a loading
@@ -387,9 +390,59 @@ function SecurityEventTriage({
   );
 }
 
+type SecurityDetailState =
+  | { kind: "idle" }
+  | { kind: "loading"; eventId: string }
+  | { kind: "ready"; detail: AdminSecurityEventDetail }
+  | { kind: "error"; eventId: string; message: string };
+
+/**
+ * Per-event detail below the list. Read-only and payload-free: the
+ * server returns allow-listed safe fields only, never the event's
+ * free-form description or metadata.
+ */
+function SecurityEventDetail({ detail }: { detail: AdminSecurityEventDetail }) {
+  const { event } = detail;
+  const recorded = (value: string | null) => value ?? "Not recorded";
+  return (
+    <div className="grid gap-2">
+      <h3>Event detail — {event.title ?? event.event_type ?? "Security event"}</h3>
+      <div className="admin-details-grid">
+        {[
+          ["Event type", recorded(event.event_type)],
+          ["Severity", recorded(event.severity)],
+          ["Triage status", SECURITY_STATUS_LABELS[event.status]],
+          ["Organization", event.organization_name ?? "Platform"],
+          ["Organization ID", recorded(event.organization_id)],
+          ["Recorded user ID", recorded(event.user_id)],
+          ["IP address", recorded(event.ip_address)],
+          ["Recorded", when(event.created_at)],
+          ["Last updated", when(event.updated_at)],
+          ["Acknowledged", when(event.acknowledged_at)],
+          ["Acknowledged by user ID", recorded(event.acknowledged_by_user_id)],
+          ["Resolved", when(event.resolved_at)],
+          ["Resolved by user ID", recorded(event.resolved_by_user_id)],
+          ["Resolution note", recorded(event.resolution_note)],
+          ["Event ID", event.id],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        User agent: {recorded(event.user_agent)} · Detail generated {when(detail.generated_at)}.
+      </p>
+      <p className="text-sm text-muted-foreground">{detail.note}</p>
+    </div>
+  );
+}
+
 export function AdminLiveSecurity() {
   const [statusFilter, setStatusFilter] = useState<"" | AdminSecurityEventStatus>("");
   const [refresh, setRefresh] = useState(0);
+  const [detail, setDetail] = useState<SecurityDetailState>({ kind: "idle" });
   const state = useLoad(
     useCallback(() => {
       // `refresh` is the reload key after a confirmed triage write.
@@ -397,10 +450,27 @@ export function AdminLiveSecurity() {
       return getAdminSecurity(statusFilter || undefined);
     }, [statusFilter, refresh]),
   );
+
+  const openEvent = (eventId: string) => {
+    setDetail({ kind: "loading", eventId });
+    getAdminSecurityEvent(eventId)
+      .then((loaded) => setDetail({ kind: "ready", detail: loaded }))
+      .catch((error: unknown) =>
+        setDetail({
+          kind: "error",
+          eventId,
+          message: adminErrorMessage(
+            error,
+            "This security event could not be loaded. Try again shortly.",
+          ),
+        }),
+      );
+  };
+
   return (
     <Panel
       title="Security operations"
-      summary="Recorded security events with operator triage: open events are acknowledged, then resolved. Platform roles (super_admin, admin, manager, user) are separate from organization roles and are enforced by the server on every request."
+      summary="Recorded security events with operator triage: open events are acknowledged, then resolved, and each event can be opened for its recorded detail. Platform roles (super_admin, admin, manager, user) are separate from organization roles and are enforced by the server on every request."
       state={state}
     >
       {(d) => (
@@ -417,7 +487,10 @@ export function AdminLiveSecurity() {
               Triage status{" "}
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as "" | AdminSecurityEventStatus)}
+                onChange={(e) => {
+                  setDetail({ kind: "idle" });
+                  setStatusFilter(e.target.value as "" | AdminSecurityEventStatus);
+                }}
               >
                 <option value="">All statuses</option>
                 {(Object.keys(SECURITY_STATUS_LABELS) as AdminSecurityEventStatus[]).map(
@@ -431,7 +504,7 @@ export function AdminLiveSecurity() {
             </label>
           </div>
           <Table
-            columns={["Event", "Severity", "Organization", "Status", "Time", "Triage"]}
+            columns={["Event", "Severity", "Organization", "Status", "Time", "Detail", "Triage"]}
             emptyText={
               statusFilter
                 ? `No ${SECURITY_STATUS_LABELS[statusFilter].toLowerCase()} security events.`
@@ -450,14 +523,35 @@ export function AdminLiveSecurity() {
                   {SECURITY_STATUS_LABELS[r.status]}
                 </span>,
                 when(r.created_at),
+                <Button
+                  key="detail"
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openEvent(r.id)}
+                >
+                  View event
+                </Button>,
                 <SecurityEventTriage
                   key="triage"
                   event={r}
-                  onChanged={() => setRefresh((value) => value + 1)}
+                  onChanged={() => {
+                    setDetail({ kind: "idle" });
+                    setRefresh((value) => value + 1);
+                  }}
                 />,
               ],
             }))}
           />
+          {detail.kind === "loading" ? (
+            <p className="text-sm text-muted-foreground">Loading event detail…</p>
+          ) : null}
+          {detail.kind === "error" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {detail.message}
+            </p>
+          ) : null}
+          {detail.kind === "ready" ? <SecurityEventDetail detail={detail.detail} /> : null}
         </>
       )}
     </Panel>

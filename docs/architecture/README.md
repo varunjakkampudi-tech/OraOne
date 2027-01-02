@@ -7,6 +7,7 @@ at commit `e69494d`. Uncommitted working-tree changes are named where they matte
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [SYSTEM](SYSTEM.md)                         | Containers, request flow, channel flow, AI flow, outbound contact, workflows, admin, security boundaries. Mermaid diagram for each flow. |
 | [DATA](DATA.md)                             | The 88 tables, key relationships, the Alembic head, and retention rules.                                                                 |
+| [SYSTEM-DESIGN](SYSTEM-DESIGN.md)           | Capacity numbers, load balancing, SQL vs NoSQL, sharding/Kafka/consistent-hashing triggers, CAP choices, caching, queues, rate limiting, idempotency. |
 | [DEPLOYMENT-DIAGRAM](DEPLOYMENT-DIAGRAM.md) | Host layout, DNS records, Caddy TLS, firewall, and the GitHub deploy and rollback path.                                                  |
 | [diagram.html](diagram.html)                | One-page SVG overview. Open it in a browser. No external scripts.                                                                        |
 
