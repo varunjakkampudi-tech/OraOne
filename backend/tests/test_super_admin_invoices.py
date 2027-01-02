@@ -29,7 +29,15 @@ def _jsonb_on_sqlite(element, compiler, **kw):  # noqa: ANN001, ANN202
     return "JSON"
 
 
-from app.database.models.billing import Invoice, InvoiceStatus
+from app.database.models.billing import (
+    BillingCycle,
+    Invoice,
+    InvoiceStatus,
+    Plan,
+    PlanCode,
+    Subscription,
+    SubscriptionStatus,
+)
 from app.database.models.organization import Organization, OrgPlan
 
 # The package re-exports a ``billing`` function under the same name,
@@ -37,7 +45,12 @@ from app.database.models.organization import Organization, OrgPlan
 import importlib
 
 billing_admin = importlib.import_module("app.services.platform_admin.billing")
-from app.services.platform_admin.billing import export_invoices_csv, list_invoices
+from app.services.platform_admin.billing import (
+    InvoiceUnavailable,
+    export_invoices_csv,
+    get_invoice_detail,
+    list_invoices,
+)
 
 NOW = datetime(2027, 1, 1, 6, 10, tzinfo=timezone.utc)
 ADMIN_ID = uuid.uuid4()
@@ -48,7 +61,7 @@ class _SqliteBackedSession:
 
     def __init__(self, rows=()):
         engine = create_engine("sqlite://")
-        for model in (Organization, Invoice):
+        for model in (Organization, Plan, Subscription, Invoice):
             model.__table__.create(engine)
         self._session = Session(engine)
         self._session.add_all(rows)
@@ -84,12 +97,13 @@ def _invoice(
     currency: str = "inr",
     status: InvoiceStatus = InvoiceStatus.paid,
     description: str | None = "Starter (monthly)",
+    subscription_id: uuid.UUID | None = None,
 ) -> Invoice:
     created = NOW - timedelta(days=days_ago)
     return Invoice(
         id=uuid.uuid4(),
         organization_id=org.id,
-        subscription_id=None,
+        subscription_id=subscription_id,
         number=number,
         amount_cents=amount_cents,
         currency=currency,
@@ -323,3 +337,186 @@ async def test_invoice_routes_audit_filter_shape_never_search_text():
     assert "acme" not in str(records).lower()
     assert records[1]["meta"]["rows"] == 1
     assert records[1]["meta"]["truncated"] is False
+
+
+def _plan_and_subscription(org: Organization) -> tuple[Plan, Subscription]:
+    plan = Plan(
+        id=uuid.uuid4(),
+        code=PlanCode.starter,
+        name="Starter",
+        description=None,
+        price_cents=49900,
+        price_cents_yearly=499000,
+        currency="inr",
+        features=[],
+        limits={},
+        is_active=True,
+        sort_order=1,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    subscription = Subscription(
+        id=uuid.uuid4(),
+        organization_id=org.id,
+        plan_id=plan.id,
+        status=SubscriptionStatus.active,
+        billing_cycle=BillingCycle.monthly,
+        current_period_start=NOW - timedelta(days=5),
+        current_period_end=NOW + timedelta(days=25),
+        cancel_at_period_end=False,
+        stripe_customer_id="cus_provider_secret",
+        stripe_subscription_id="sub_provider_secret",
+        stripe_event_created_at=None,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    return plan, subscription
+
+
+async def test_detail_shows_organization_subscription_link_and_org_totals():
+    org = _org("Acme Clinics")
+    other = _org("Beta Stores")
+    plan, subscription = _plan_and_subscription(org)
+    invoice = _invoice(
+        org, number="INV-00002", days_ago=1, subscription_id=subscription.id
+    )
+    session = _SqliteBackedSession(
+        [
+            org,
+            other,
+            plan,
+            subscription,
+            _invoice(org, number="INV-00001", days_ago=30),
+            invoice,
+            _invoice(
+                org,
+                number="INV-00003",
+                days_ago=0,
+                amount_cents=10000,
+                status=InvoiceStatus.open,
+            ),
+            _invoice(other, number="INV-00004", days_ago=0),
+        ]
+    )
+
+    detail = await get_invoice_detail(session, invoice.id)
+
+    assert detail is not None
+    assert detail["number"] == "INV-00002"
+    assert detail["organization_name"] == "Acme Clinics"
+    assert detail["organization_slug"] == org.slug
+    assert detail["organization_plan"] == "free"
+    assert detail["organization_deleted"] is False
+    assert detail["subscription_linked"] is True
+    assert detail["subscription"] == {
+        "id": str(subscription.id),
+        "plan_name": "Starter",
+        "plan_code": "starter",
+        "status": "active",
+        "billing_cycle": "monthly",
+        "current_period_start": (NOW - timedelta(days=5)).isoformat(),
+        "current_period_end": (NOW + timedelta(days=25)).isoformat(),
+        "cancel_at_period_end": False,
+    }
+    # Totals cover this organization only, per currency and status.
+    assert detail["organization_invoice_totals"] == [
+        {"currency": "inr", "status": "open", "count": 1, "amount_cents": 10000},
+        {"currency": "inr", "status": "paid", "count": 2, "amount_cents": 99800},
+    ]
+    # No provider identifier or hosted URL leaves the server.
+    rendered = str(detail)
+    for secret in (
+        "secret-link",
+        "in_provider_secret",
+        "cus_provider_secret",
+        "sub_provider_secret",
+        "hosted_url",
+        "stripe",
+    ):
+        assert secret not in rendered
+
+
+async def test_detail_without_subscription_link_states_it_plainly():
+    org = _org("Acme Clinics")
+    invoice = _invoice(org, number="INV-00001", days_ago=1)
+    detail = await get_invoice_detail(_SqliteBackedSession([org, invoice]), invoice.id)
+    assert detail is not None
+    assert detail["subscription_linked"] is False
+    assert detail["subscription"] is None
+
+
+async def test_detail_missing_invoice_is_none_not_an_empty_record():
+    org = _org("Acme Clinics")
+    session = _SqliteBackedSession([org])
+    assert await get_invoice_detail(session, uuid.uuid4()) is None
+
+
+async def test_detail_unreadable_store_raises_instead_of_claiming_missing():
+    from sqlalchemy.exc import SQLAlchemyError
+
+    class _BrokenSession:
+        info: dict = {}
+
+        async def execute(self, stmt):
+            raise SQLAlchemyError("store unavailable")
+
+    try:
+        await get_invoice_detail(_BrokenSession(), uuid.uuid4())
+    except InvoiceUnavailable:
+        pass
+    else:  # pragma: no cover - the raise above is the assertion
+        raise AssertionError("expected InvoiceUnavailable")
+
+
+def test_invoice_detail_route_is_platform_admin_gated():
+    from app.api.super_admin.deps import get_platform_admin
+    from app.api.super_admin.operations import router
+
+    matches = [
+        r
+        for r in router.routes
+        if getattr(r, "path", "") == "/api/super-admin/invoices/{invoice_id}"
+        and "GET" in r.methods
+    ]
+    assert len(matches) == 1
+    calls = [d.call for d in matches[0].dependant.dependencies]
+    assert get_platform_admin in calls
+
+
+async def test_invoice_detail_route_audits_and_answers_404_and_503():
+    from fastapi import HTTPException
+
+    from app.api.super_admin.deps import PlatformAdminContext
+    from app.api.super_admin.operations import get_invoice_detail as detail_route
+    from app.database.models.user import UserRole
+    from app.services import audit as audit_service
+
+    admin = PlatformAdminContext(
+        user_id=ADMIN_ID,
+        auth_subject="admin-subject",
+        email="admin@example.test",
+        full_name="Platform Admin",
+        role=UserRole.admin,
+    )
+    org = _org("Acme Clinics")
+    invoice = _invoice(org, number="INV-00001", days_ago=1)
+    session = _SqliteBackedSession([org, invoice])
+    audit_service._PENDING.clear()
+
+    result = await detail_route(invoice_id=invoice.id, admin=admin, db=session)
+    assert result["number"] == "INV-00001"
+
+    try:
+        await detail_route(invoice_id=uuid.uuid4(), admin=admin, db=session)
+    except HTTPException as exc:
+        assert exc.status_code == 404
+    else:  # pragma: no cover
+        raise AssertionError("expected 404")
+
+    records = list(audit_service._PENDING)
+    assert [(r["action"], r["resource"]) for r in records] == [
+        ("read", "platform_invoice"),
+        ("read", "platform_invoice"),
+    ]
+    assert records[0]["meta"]["found"] is True
+    assert records[1]["meta"]["found"] is False

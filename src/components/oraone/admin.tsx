@@ -36,6 +36,7 @@ import {
   AdminLiveUsage,
   AdminNeedsSetup,
 } from "./admin-live";
+import { AdminAutomationRunsPanel } from "./admin-automation-runs";
 import { AdminLiveInvoices } from "./admin-invoices";
 import "./admin.css";
 import { sections, tableDefinitions } from "./admin-sections";
@@ -387,7 +388,12 @@ function AdminLiveBody({
     case "ai-models":
       return <AdminLiveAiUsage />;
     case "automation":
-      return <AdminLiveAutomation />;
+      return (
+        <>
+          <AdminLiveAutomation />
+          <AdminAutomationRunsPanel />
+        </>
+      );
     case "backups":
       return <AdminLiveBackups />;
     case "legal":

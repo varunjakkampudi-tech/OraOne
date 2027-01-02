@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_BASE } from "@/lib/api/client";
-import { downloadAdminInvoicesCsv, listAdminInvoices } from "@/lib/api/admin-invoices";
+import {
+  downloadAdminInvoicesCsv,
+  getAdminInvoice,
+  listAdminInvoices,
+} from "@/lib/api/admin-invoices";
 
 function stubFetch(body: string, headers: Record<string, string> = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -53,5 +57,14 @@ describe("admin invoices API", () => {
     } finally {
       click.mockRestore();
     }
+  });
+
+  it("reads one invoice record by id, read-only", async () => {
+    const calls = stubFetch(JSON.stringify({ id: "invoice-1" }), {
+      "Content-Type": "application/json",
+    });
+    await getAdminInvoice("invoice-1");
+    expect(calls.map((c) => c.url)).toEqual([`${API_BASE}/super-admin/invoices/invoice-1`]);
+    expect(calls.every((c) => (c.init.method ?? "GET") === "GET")).toBe(true);
   });
 });

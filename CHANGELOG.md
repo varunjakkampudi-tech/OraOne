@@ -5,6 +5,58 @@ All notable changes to OraOne are recorded here. The format follows
 
 ## [Unreleased]
 
+### Legal document detail in the admin console (2 January 2027)
+
+- Each signup document on the Legal & Privacy page can now be opened
+  on its own (`GET /api/super-admin/legal/{document}`,
+  platform-admin only, audit-logged, read-only): every recorded
+  version with granted/declined counts and its share of recorded
+  accounts, recorded answers by UTC calendar month over the trailing
+  12 months (current month partial, older answers counted
+  separately), and how many accounts with consent records have no
+  record for that document. Aggregates only — no account identities,
+  and accounts created before consent recording began are not
+  counted. A document that is not a signup document answers 404; a
+  store that cannot be read answers 503 rather than pretending the
+  document has no recorded consent. Nothing is approved, edited or
+  sent from the console. No migration.
+
+### Invoice record detail in the admin console (2 January 2027)
+
+- Each invoice record on the Billing page can now be opened on its
+  own (`GET /api/super-admin/invoices/{invoice_id}`, platform-admin
+  only, audit-logged, read-only): the record's fields, its
+  organization (including whether that organization is deleted), the
+  linked subscription as it stands now — plan, status, billing cycle,
+  current period and cancellation flag — and the organization's
+  invoice totals per currency and status. A record with no linked
+  subscription, or one whose subscription row no longer exists, says
+  so plainly. Provider identifiers and hosted invoice URLs are never
+  returned. A record that does not exist answers 404; a store that
+  cannot be read answers 503 rather than pretending the record is
+  absent. Nothing is created, charged, voided or sent, and no invoice
+  document is generated — billing stays off in the free beta. No
+  migration.
+
+### Automation run drill-down in the admin console (1 January 2027)
+
+- The Automation page now lists recorded customer workflow runs
+  across every organization, newest first, below the existing summary
+  (`GET /api/super-admin/automation/runs`, platform-admin only,
+  audit-logged, read-only), with a status filter, whole-store counts
+  by status, and a per-run step timeline
+  (`GET /api/super-admin/automation/runs/{run_id}`) showing each
+  recorded step's type, status, timing and error. Run and step
+  inputs, outputs and step configuration are customer content and are
+  never returned to the admin console, recorded error text is
+  truncated, and step rows are capped with truncation stated. A run
+  that does not exist answers 404; a workflow store that cannot be
+  read is reported as unavailable (503 on the detail view), never as
+  an empty run list. No pause control is offered: what pausing a
+  customer workflow from admin should do to queued and running runs
+  is an owner decision, so the drill-down stays read-only. No
+  migration.
+
 ### Stale recorded-backup alert (1 January 2027)
 
 - The five-minute operational-alert evaluation now also evaluates

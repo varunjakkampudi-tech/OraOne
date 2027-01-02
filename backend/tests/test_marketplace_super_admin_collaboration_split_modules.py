@@ -109,8 +109,19 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/invoices/export.csv", "get_invoices_export"),
     (
         {"GET"},
+        "/api/super-admin/invoices/{invoice_id}",
+        "get_invoice_detail",
+    ),
+    (
+        {"GET"},
         "/api/super-admin/analytics/cohorts",
         "get_analytics_cohorts",
+    ),
+    ({"GET"}, "/api/super-admin/automation/runs", "get_automation_runs"),
+    (
+        {"GET"},
+        "/api/super-admin/automation/runs/{run_id}",
+        "get_automation_run_detail",
     ),
     ({"GET"}, "/api/super-admin/usage", "get_usage"),
     ({"GET"}, "/api/super-admin/security", "get_security"),
@@ -127,6 +138,7 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/infrastructure", "get_infrastructure"),
     ({"GET"}, "/api/super-admin/releases", "get_releases"),
     ({"GET"}, "/api/super-admin/legal", "get_legal"),
+    ({"GET"}, "/api/super-admin/legal/{document}", "get_legal_document"),
     ({"GET"}, "/api/super-admin/retention", "get_retention"),
     ({"GET"}, "/api/super-admin/privacy-requests", "get_privacy_requests"),
     ({"POST"}, "/api/super-admin/privacy-requests", "post_privacy_request"),
