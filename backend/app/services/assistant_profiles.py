@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from app.services.voice.style import voice_style_prompt
+
 GENERAL = "general"
 
 SCOPE_RULE = (
@@ -84,11 +86,9 @@ PROFILE_STYLE: dict[str, str] = {
         "claims, statistics, testimonials, discounts or deadlines. If a fact is missing, "
         "use a bracketed placeholder such as [offer] instead of guessing."
     ),
-    "call_centre": (
-        "STYLE: Replies are spoken aloud. Use short sentences, at most two per reply, "
-        "with no lists, links, symbols or emojis. If the caller asks for a person or to "
-        "be transferred, say you are connecting them with a team member."
-    ),
+    # Spoken-reply style (short, natural Indian-English) lives in
+    # app.services.voice.style so prompt and post-processing stay in sync.
+    "call_centre": voice_style_prompt(),
 }
 
 PROFILES: tuple[str, ...] = tuple(PROFILE_STYLE)

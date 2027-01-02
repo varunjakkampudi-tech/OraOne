@@ -301,6 +301,51 @@ async def get_security(
     return await svc.security(db, status_filter=status_filter)
 
 
+@router.get("/security/events/{event_id}")
+async def get_security_event_detail(
+    event_id: UUID,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One recorded security event in detail, read-only.
+
+    Allow-listed safe fields only: the event's free-form description
+    and metadata are detection detail that can carry payload content
+    and are never returned, and assigning an event to an operator is
+    not offered. An event that does not exist answers 404; a store
+    that cannot be read answers 503 rather than pretending the event
+    is absent. The read is audit-logged.
+    """
+    try:
+        detail = await svc.get_security_event_detail(db, event_id)
+    except svc.SecurityEventUnavailable:
+        _audit(
+            admin,
+            "read",
+            "platform_security_event",
+            event_id=str(event_id),
+            found=False,
+            unavailable=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Security events could not be read just now.",
+        ) from None
+    _audit(
+        admin,
+        "read",
+        "platform_security_event",
+        event_id=str(event_id),
+        found=detail is not None,
+    )
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Security event not found.",
+        )
+    return detail
+
+
 class SecurityEventResolveIn(BaseModel):
     """Optional operator note stored with the resolution."""
 

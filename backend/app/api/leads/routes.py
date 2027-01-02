@@ -683,7 +683,6 @@ async def commit_lead_import(
     )
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
     parsed = await _analyse_upload(file, session, pctx)
-    counts = lead_import_service.summarise(parsed)
     upload_id, saved = await lead_import_service.save_valid_rows(
         session,
         organization_id=pctx.organization_id,
@@ -691,6 +690,10 @@ async def commit_lead_import(
         user_id=pctx.user_id,
         parsed=parsed,
     )
+    # Summarise after saving: save re-checks rows under the per-phone
+    # capture locks and may reclassify a row whose lead was captured
+    # after classification, and the response must report that.
+    counts = lead_import_service.summarise(parsed)
     audit(
         "import",
         resource="lead",

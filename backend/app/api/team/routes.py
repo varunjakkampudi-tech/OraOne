@@ -78,11 +78,13 @@ def _invitation_read(
 
 @router.get("/api/team/members", response_model=MemberListResponse)
 async def list_members(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(require_permission("team.read")),
     session: AsyncSession = Depends(get_db),
 ) -> MemberListResponse:
     repo = TeamRepository(session, ctx.organization_id)
-    rows = await repo.list_members()
+    rows = await repo.list_members(limit=limit, offset=offset)
     items = [
         MemberRead(
             id=m.id,
@@ -98,7 +100,9 @@ async def list_members(
         )
         for m, u in rows
     ]
-    return MemberListResponse(items=items, total=len(items))
+    return MemberListResponse(
+        items=items, total=await repo.count_members(), limit=limit, offset=offset
+    )
 
 
 @router.patch("/api/team/members/{member_id}", response_model=MemberRead)
@@ -167,13 +171,17 @@ async def remove_member(
 
 @router.get("/api/team/invitations", response_model=InvitationListResponse)
 async def list_invitations(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(require_permission("team.read")),
     session: AsyncSession = Depends(get_db),
 ) -> InvitationListResponse:
     repo = TeamRepository(session, ctx.organization_id)
-    invites = await repo.list_invitations()
+    invites = await repo.list_invitations(limit=limit, offset=offset)
     items = [_invitation_read(i) for i in invites]
-    return InvitationListResponse(items=items, total=len(items))
+    return InvitationListResponse(
+        items=items, total=await repo.count_invitations(), limit=limit, offset=offset
+    )
 
 
 @router.post(

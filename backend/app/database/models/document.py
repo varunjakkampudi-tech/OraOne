@@ -20,6 +20,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -45,6 +46,20 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         Index("ix_documents_organization_id", "organization_id"),
         Index("ix_documents_status", "status"),
         Index("ix_documents_integration_external", "integration_id", "external_id"),
+        # One taught document per escalation (source="escalation",
+        # external_id=escalation id): a double-tap or a concurrent
+        # teach cannot create a second copy.
+        Index(
+            "uq_documents_one_taught_per_escalation",
+            "external_id",
+            unique=True,
+            postgresql_where=text(
+                "source = 'escalation' AND external_id IS NOT NULL AND deleted_at IS NULL"
+            ),
+            sqlite_where=text(
+                "source = 'escalation' AND external_id IS NOT NULL AND deleted_at IS NULL"
+            ),
+        ),
     )
 
     knowledge_base_id: Mapped[uuid.UUID] = mapped_column(

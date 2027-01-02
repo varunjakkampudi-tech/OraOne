@@ -1,0 +1,11 @@
+{
+  "$comment": "Phone-viewport (390px) budgets for scripts/perf-gate.mjs. Measured locally against a production preview build on 2027-01-02; limits carry headroom over the measured values in docs/operations/PERF-GATE.md so CI noise does not flake, while a real regression (extra hero image, bundle growth, layout shift) still fails.",
+  "limits": {
+    "lcpMs": 2500,
+    "cls": 0.1,
+    "longTaskMs": 400,
+    "transferBytes": 921600,
+    "requests": 60
+  },
+  "routes": ["/", "/pricing", "/features", "/compare"]
+}

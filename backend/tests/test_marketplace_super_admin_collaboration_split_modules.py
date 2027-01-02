@@ -26,6 +26,7 @@ from app.api.super_admin import (
     dashboard,
     intelligence,
     operations,
+    voice_latency,
 )
 from app.api.super_admin import helpers as super_admin_helpers
 from app.api.super_admin import routes as super_admin_routes
@@ -126,6 +127,11 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/usage", "get_usage"),
     ({"GET"}, "/api/super-admin/security", "get_security"),
     (
+        {"GET"},
+        "/api/super-admin/security/events/{event_id}",
+        "get_security_event_detail",
+    ),
+    (
         {"POST"},
         "/api/super-admin/security/events/{event_id}/acknowledge",
         "post_security_event_acknowledge",
@@ -222,6 +228,7 @@ EXPECTED_SUPER_ADMIN_ROUTES = [
     ({"GET"}, "/api/super-admin/search", "universal_search"),
     ({"POST"}, "/api/super-admin/copilot", "ora_copilot"),
     ({"GET"}, "/api/super-admin/reports/{period}", "generate_report"),
+    ({"GET"}, "/api/super-admin/voice/latency", "get_voice_latency"),
 ]
 
 EXPECTED_COLLABORATION_ROUTES = [
@@ -309,18 +316,30 @@ def test_super_admin_endpoint_ownership() -> None:
     assert controls.patch_product.__module__ == "app.api.super_admin.controls"
     assert intelligence.get_fraud.__module__ == "app.api.super_admin.intelligence"
     assert copilot.ora_copilot.__module__ == "app.api.super_admin.copilot"
+    assert voice_latency.get_voice_latency.__module__ == (
+        "app.api.super_admin.voice_latency"
+    )
     assert super_admin_helpers._audit.__module__ == "app.api.super_admin.helpers"
     # Re-exports keep old imports working.
     assert super_admin_routes.whoami is dashboard.whoami
     assert super_admin_routes.patch_product is controls.patch_product
     assert super_admin_routes.ProductPatch is controls.ProductPatch
     assert super_admin_routes.ora_copilot is copilot.ora_copilot
+    assert super_admin_routes.get_voice_latency is voice_latency.get_voice_latency
     assert super_admin_routes._audit is super_admin_helpers._audit
 
 
 def test_super_admin_route_inventory_and_order_unchanged() -> None:
     assert (
-        _inventory(dashboard, customers, operations, controls, intelligence, copilot)
+        _inventory(
+            dashboard,
+            customers,
+            operations,
+            controls,
+            intelligence,
+            copilot,
+            voice_latency,
+        )
         == EXPECTED_SUPER_ADMIN_ROUTES
     )
     # Aggregator must not double the /api/super-admin prefix. The one

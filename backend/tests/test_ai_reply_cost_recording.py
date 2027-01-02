@@ -609,8 +609,11 @@ async def test_console_full_coverage_note_is_not_a_floor():
     result = await console_mod._ai_usage(_S(), datetime.now(timezone.utc))
     assert result["cost_coverage_pct"] == 100.0
     assert result["messages_without_stored_cost"] == 0
-    assert "floor" not in result["cost_note"]
     assert "Every AI reply" in result["cost_note"]
+    # Auxiliary cost is recorded by purpose now; only windows from
+    # before that recording remain a floor.
+    assert "recorded separately by purpose" in result["cost_note"]
+    assert "older windows remain a floor" in result["cost_note"]
 
 
 @pytest.mark.asyncio

@@ -28,6 +28,10 @@ class SecurityEventNotFound(LookupError):
     """No security event with that id (HTTP 404 at the route)."""
 
 
+class SecurityEventUnavailable(Exception):
+    """The security-event store could not be read for a detail request."""
+
+
 class SecurityEventTransitionError(ValueError):
     """The requested triage move is not allowed from the current state.
 
@@ -156,6 +160,80 @@ async def security(
             }
             for r in recent
         ],
+    }
+
+
+def _iso_utc(value: Optional[datetime]) -> Optional[str]:
+    if value is None:
+        return None
+    # Event times are written in UTC; a naive value from a driver that
+    # drops the offset is still UTC, never local time.
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return aware.isoformat()
+
+
+_SECURITY_EVENT_DETAIL_NOTE = (
+    "One recorded security event, read-only. The event's recorded "
+    "description and metadata are free-form detection detail and can "
+    "carry payload content, so they are not shown in the admin "
+    "console. Assigning an event to an operator is not offered."
+)
+
+
+async def get_security_event_detail(
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    *,
+    now: Optional[datetime] = None,
+) -> Optional[dict[str, Any]]:
+    """One recorded security event in detail, or ``None`` if absent.
+
+    Only the allow-listed safe fields leave the server: identity,
+    severity, type, title, source (IP address, user agent), the
+    organization and recorded user ids, triage state with its
+    acknowledgement/resolution actors and note, and timestamps. The
+    free-form ``description`` and the ``meta`` JSON are never
+    returned — they are detection detail that can carry payload
+    content or secrets. Raises :class:`SecurityEventUnavailable`
+    when the store cannot be read, so the route can answer honestly
+    instead of a false 404.
+    """
+    try:
+        row = (
+            await session.execute(
+                select(SecurityEvent, Organization.name)
+                .outerjoin(
+                    Organization,
+                    Organization.id == SecurityEvent.organization_id,
+                )
+                .where(SecurityEvent.id == event_id)
+            )
+        ).first()
+    except Exception as e:
+        log.warning("security event detail failed: %s", type(e).__name__)
+        raise SecurityEventUnavailable from e
+    if row is None:
+        return None
+    event, organization_name = row[0], row[1]
+    generated_at = now or datetime.now(timezone.utc)
+    if generated_at.tzinfo is None:
+        generated_at = generated_at.replace(tzinfo=timezone.utc)
+    return {
+        "generated_at": generated_at.isoformat(),
+        "event": {
+            **security_event_dict(event),
+            "created_at": _iso_utc(event.created_at),
+            "acknowledged_at": _iso_utc(event.acknowledged_at),
+            "resolved_at": _iso_utc(event.resolved_at),
+            "organization_id": (
+                str(event.organization_id) if event.organization_id else None
+            ),
+            "organization_name": organization_name,
+            "user_id": str(event.user_id) if event.user_id else None,
+            "user_agent": event.user_agent,
+            "updated_at": _iso_utc(event.updated_at),
+        },
+        "note": _SECURITY_EVENT_DETAIL_NOTE,
     }
 
 

@@ -609,6 +609,105 @@ REGISTRY: tuple[ConfigKey, ...] = (
         "Voice",
         "ElevenLabs speech model. Default eleven_flash_v2_5.",
     ),
+    # Streaming voice transport settings stay deployment-managed like the
+    # calling guardrails: enabling them changes per-minute provider cost.
+    _key(
+        "VOICE_STREAMING_ENABLED",
+        "Voice",
+        "Streaming voice switch. When true and fully configured, calls use the low-latency streaming transport; otherwise they keep the standard flow. Default off.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_STREAMING_LANGUAGE",
+        "Voice",
+        "Language for streaming voice transcription and speech. Default en-US.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_STREAMING_TRANSCRIPTION_PROVIDER",
+        "Voice",
+        "Transcription provider for streaming voice: Deepgram or Google. Default Deepgram.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_STREAMING_SPEECH_MODEL",
+        "Voice",
+        "Transcription model for streaming voice. Default flux-general-en.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_STREAMING_EOT_THRESHOLD",
+        "Voice",
+        "End-of-turn confidence for streaming voice, between 0 and 1. Lower answers sooner but may cut callers off. Default 0.7.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_STREAMING_INTERRUPT_SENSITIVITY",
+        "Voice",
+        "How readily caller speech interrupts the agent in streaming voice: low, medium or high. Default medium.",
+        console_managed=False,
+    ),
+    _key(
+        "VOICE_GATHER_SPEECH_TIMEOUT",
+        "Voice",
+        "Silence that ends a caller turn in the standard voice flow: auto, or whole seconds from 1 to 10. Default auto.",
+        console_managed=False,
+    ),
+    _key(
+        "ELEVENLABS_STABILITY",
+        "Voice",
+        "ElevenLabs voice stability, 0 to 1. Default 0.45; lower sounds more varied, higher more steady.",
+    ),
+    _key(
+        "ELEVENLABS_SIMILARITY_BOOST",
+        "Voice",
+        "ElevenLabs similarity to the chosen voice, 0 to 1. Default 0.75.",
+    ),
+    _key(
+        "ELEVENLABS_STYLE",
+        "Voice",
+        "ElevenLabs style exaggeration, 0 to 1. Default 0.15; higher can add synthesis latency.",
+    ),
+    _key(
+        "ELEVENLABS_SPEED",
+        "Voice",
+        "ElevenLabs speaking speed, 0.7 to 1.2. Default 1.0.",
+    ),
+    _key(
+        "ELEVENLABS_USE_SPEAKER_BOOST",
+        "Voice",
+        "ElevenLabs speaker boost on or off. Default on.",
+    ),
+    _key(
+        "VOICE_REPLY_MAX_SENTENCES",
+        "Voice",
+        "Maximum sentences in one spoken reply, 1 to 3. Default 2.",
+    ),
+    _key(
+        "VOICE_REPLY_MAX_CHARS",
+        "Voice",
+        "Maximum characters in one spoken reply, 80 to 600. Default 320.",
+    ),
+    _key(
+        "VOICE_BACKCHANNEL_ENABLED",
+        "Voice",
+        "Add one short acknowledgement (for example Sure,) before spoken replies. Default off.",
+    ),
+    _key(
+        "VOICE_BACKCHANNEL_PHRASES",
+        "Voice",
+        "Comma-separated acknowledgement phrases used when backchannel is enabled.",
+    ),
+    _key(
+        "VOICE_PHRASE_CACHE_TTL_SECONDS",
+        "Voice",
+        "Seconds pre-rendered greeting and common-phrase audio is reused, 60 to 86400. Default 3600.",
+    ),
+    _key(
+        "VOICE_PHRASE_CACHE_MAX_ENTRIES",
+        "Voice",
+        "Maximum pre-rendered phrase audio entries kept per process, 16 to 8192. Default 512.",
+    ),
     # ---- Google -----------------------------------------------------------
     _key(
         "GOOGLE_CLIENT_ID",

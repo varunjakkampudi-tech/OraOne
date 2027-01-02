@@ -25,6 +25,9 @@ import os
 from collections.abc import Mapping
 from functools import lru_cache
 
+from app.services.voice.style import VoiceStyleConfig
+from app.services.voice.tuning import ElevenLabsVoiceSettings
+
 
 def _get(*keys: str, default: str = "") -> str:
     for k in keys:
@@ -70,6 +73,41 @@ class ChannelsConfig:
         self.elevenlabs_model_id = _get(
             "ELEVENLABS_MODEL_ID", default="eleven_flash_v2_5"
         )
+        # Streaming voice (ConversationRelay). Off unless explicitly enabled;
+        # when off or incompletely configured, calls keep the Gather flow.
+        # The defaults favour short endpointing: Deepgram Flux end-of-turn
+        # detection at 0.7 instead of waiting out a fixed silence timeout.
+        self.voice_streaming_enabled = _get("VOICE_STREAMING_ENABLED").lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        self.voice_streaming_language = _get(
+            "VOICE_STREAMING_LANGUAGE", default="en-US"
+        )
+        self.voice_streaming_transcription_provider = _get(
+            "VOICE_STREAMING_TRANSCRIPTION_PROVIDER", default="Deepgram"
+        )
+        self.voice_streaming_speech_model = _get(
+            "VOICE_STREAMING_SPEECH_MODEL", default="flux-general-en"
+        )
+        self.voice_streaming_eot_threshold = _get(
+            "VOICE_STREAMING_EOT_THRESHOLD", default="0.7"
+        )
+        self.voice_streaming_interrupt_sensitivity = _get(
+            "VOICE_STREAMING_INTERRUPT_SENSITIVITY", default="medium"
+        )
+        # Gather fallback endpointing: "auto" (Twilio decides) or whole
+        # seconds of silence. Invalid values are treated as "auto".
+        self.voice_gather_speech_timeout = _get(
+            "VOICE_GATHER_SPEECH_TIMEOUT", default="auto"
+        )
+        # Voice naturalness tuning + spoken-reply style (env-driven, clamped;
+        # see app.services.voice.tuning / .style). The speech pipeline merges
+        # elevenlabs_voice_settings.to_payload() into synthesis requests.
+        self.elevenlabs_voice_settings = ElevenLabsVoiceSettings.from_env()
+        self.voice_style = VoiceStyleConfig.from_env()
 
     @property
     def twilio_rest_auth(self) -> tuple[str, str] | None:

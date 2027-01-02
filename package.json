@@ -22,7 +22,8 @@
     "verify": "bash scripts/verify.sh",
     "sitemap": "bun scripts/generate-sitemap.ts",
     "prebuild": "bun run sitemap",
-    "test:e2e:journey": "playwright test --config e2e/journey.config.ts --project=1280"
+    "test:e2e:journey": "playwright test --config e2e/journey.config.ts --project=1280",
+    "perf:gate": "node scripts/perf-gate.mjs"
   },
   "overrides": {
     "cross-spawn": "7.1.2",

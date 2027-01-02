@@ -5,8 +5,9 @@ from __future__ import annotations
 from fastapi import (
     APIRouter,
     Depends,
+    Query,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models.collaboration import (
     PermissionLevel,
@@ -43,10 +44,25 @@ async def collab_meta(
 
 @router.get("/api/collab/members")
 async def list_org_members(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     ctx: OrgContext = Depends(get_current_organization),
     session: AsyncSession = Depends(get_db),
 ) -> dict:
-    """All active org members — for mention pickers and share dialogs."""
+    """Active org members, paginated — for mention pickers and share dialogs.
+
+    Bounded (default 200, max 500) so a large org cannot force an unbounded
+    response; ``total`` lets callers page through the rest.
+    """
+    total = int(
+        await session.scalar(
+            select(func.count(OrganizationMember.id)).where(
+                OrganizationMember.organization_id == ctx.organization_id,
+                OrganizationMember.status == MemberStatus.active,
+            )
+        )
+        or 0
+    )
     rows = (
         await session.execute(
             select(
@@ -61,10 +77,15 @@ async def list_org_members(
                 OrganizationMember.organization_id == ctx.organization_id,
                 OrganizationMember.status == MemberStatus.active,
             )
-            .order_by(User.full_name.asc().nullslast())
+            .order_by(User.full_name.asc().nullslast(), User.id.asc())
+            .limit(limit)
+            .offset(offset)
         )
     ).all()
     return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
         "members": [
             {
                 "user_id": str(uid),
@@ -74,7 +95,7 @@ async def list_org_members(
                 "role": role.value if hasattr(role, "value") else role,
             }
             for uid, full_name, email, avatar, role in rows
-        ]
+        ],
     }
 
 

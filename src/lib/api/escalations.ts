@@ -27,6 +27,9 @@ export type Escalation = {
   internal_notes: EscalationNote[];
   created_at: string;
   resolved_at: string | null;
+  first_reply_at?: string | null;
+  taught_document_id: string | null;
+  taught_at: string | null;
 };
 
 export type EscalationSummary = {
@@ -81,6 +84,50 @@ export function reopenEscalation(projectId: string, id: string) {
   return apiRequest<Escalation>(`/escalations/${id}/reopen`, {
     method: "POST",
     body: {},
+    projectId,
+  });
+}
+
+export type TeachKnowledgeBase = {
+  id: string;
+  name: string;
+  project_scoped: boolean;
+  status: string;
+};
+
+export type TeachContext = {
+  question: string;
+  suggested_answer: string | null;
+  knowledge_bases: TeachKnowledgeBase[];
+  taught_document_id: string | null;
+  taught_at: string | null;
+};
+
+export type TeachResult = {
+  escalation: Escalation;
+  document_id: string;
+  knowledge_base_id: string;
+  knowledge_base_name: string;
+  created: boolean;
+  processing: boolean;
+};
+
+export function getEscalationTeachContext(projectId: string, id: string) {
+  return apiRequest<TeachContext>(`/escalations/${id}/teach-context`, { projectId });
+}
+
+export function teachEscalation(
+  projectId: string,
+  id: string,
+  input: { answer: string; knowledgeBaseId?: string | null; resolve?: boolean },
+) {
+  return apiRequest<TeachResult>(`/escalations/${id}/teach`, {
+    method: "POST",
+    body: {
+      answer: input.answer,
+      knowledge_base_id: input.knowledgeBaseId ?? null,
+      resolve: input.resolve ?? false,
+    },
     projectId,
   });
 }

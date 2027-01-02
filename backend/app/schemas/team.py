@@ -27,6 +27,8 @@ class MemberRead(BaseModel):
 class MemberListResponse(BaseModel):
     items: List[MemberRead]
     total: int
+    limit: int = 100
+    offset: int = 0
 
 
 class RoleUpdateRequest(BaseModel):
@@ -48,6 +50,8 @@ class InvitationRead(BaseModel):
 class InvitationListResponse(BaseModel):
     items: List[InvitationRead]
     total: int
+    limit: int = 100
+    offset: int = 0
 
 
 class InviteCreateRequest(BaseModel):

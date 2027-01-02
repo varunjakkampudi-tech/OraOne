@@ -1193,6 +1193,17 @@ def test_team_members_and_invitations_are_isolated_across_orgs(world):
     assert invites.status_code == 200, invites.text
     assert _ids(invites.json()["items"]) == {str(world.invite_a.id)}
 
+    # Pagination: total is the full org count, not the page size, and
+    # out-of-range page sizes are rejected instead of clamped silently.
+    page = client.get("/api/team/members", params={"limit": 1, "offset": 1})
+    assert page.status_code == 200, page.text
+    assert page.json()["items"] == []
+    assert page.json()["total"] == 1
+    assert page.json()["limit"] == 1 and page.json()["offset"] == 1
+    assert client.get("/api/team/members", params={"limit": 0}).status_code == 422
+    assert client.get("/api/team/members", params={"limit": 201}).status_code == 422
+    assert client.get("/api/team/invitations", params={"offset": -1}).status_code == 422
+
     member_b = world.member_b
     patched = client.patch(f"/api/team/members/{member_b.id}", json={"role": "viewer"})
     assert patched.status_code == 404

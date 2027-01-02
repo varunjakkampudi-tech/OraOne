@@ -295,6 +295,10 @@ class _FakeImportSession:
     def add_all(self, items):
         self.added.extend(items)
 
+    async def scalar(self, _statement):
+        # Save-time duplicate re-check: no existing lead for the number.
+        return None
+
     async def flush(self):
         return None
 

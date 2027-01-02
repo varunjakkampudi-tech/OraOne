@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import uuid
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ from app.services.usage_service.reservations import (
     settle_ai_tokens,
 )
 
+log = logging.getLogger("app.usage")
+
 
 # ── whole-call AI reservation (message + tokens + dollars) ─────────────────
 @dataclass
@@ -27,6 +30,12 @@ class AIReservation:
     token_estimate: int
     cost_micro_reserved: int
     counted_message: bool = True
+    #: Caller label for a call that produces no reply message (title,
+    #: embeddings, workflow, …). When set, settlement records one
+    #: ``ai_auxiliary_calls`` row so the spend is attributable in the
+    #: Super Admin console; reply paths leave it ``None`` because
+    #: their cost is stored on the message row.
+    purpose: Optional[str] = None
     #: Bucket key per metric, captured at reserve time. Settlement and
     #: refunds land in these buckets even after a day/month rollover, so
     #: they never debit or credit the new period for the old period's call.
@@ -60,6 +69,7 @@ async def reserve_ai_call(
     prompt_tokens: int,
     max_output_tokens: int,
     count_message: bool = True,
+    purpose: Optional[str] = None,
 ) -> Optional[AIReservation]:
     """Reserve one AI call against every org cap before any paid request.
 
@@ -135,8 +145,25 @@ async def reserve_ai_call(
         token_estimate=token_estimate,
         cost_micro_reserved=cost_micro,
         counted_message=count_message,
+        purpose=_clean_purpose(purpose),
         periods=periods,
     )
+
+
+def _clean_purpose(purpose: Optional[str]) -> Optional[str]:
+    """Normalise a caller purpose label, or ``None`` for reply paths.
+
+    Labels are fixed caller strings, never user content; anything
+    outside ``[a-z0-9_]`` is dropped to ``auxiliary`` rather than
+    stored, so a stray label cannot smuggle text into the record.
+    """
+    if not purpose:
+        return None
+    cleaned = "".join(
+        ch if ch.islower() or ch.isdigit() or ch == "_" else "_"
+        for ch in str(purpose).strip().lower()
+    ).strip("_")[:40]
+    return cleaned or "auxiliary"
 
 
 async def settle_ai_call(
@@ -152,6 +179,12 @@ async def settle_ai_call(
     Token counters settle to ``actual_tokens``. Dollar counters settle to the
     catalogue cost of the actual prompt/completion split when known, and
     otherwise keep the (conservative) reserved estimate.
+
+    A reservation with a purpose (no reply message to carry the cost)
+    also records one ``ai_auxiliary_calls`` row in the caller's
+    transaction, at the same settled micro-USD the counters keep:
+    ``recorded`` with a provider token split, ``estimated`` when the
+    reserved estimate stands. A refund records nothing.
     """
     await settle_ai_tokens(
         session,
@@ -160,6 +193,7 @@ async def settle_ai_call(
         actual_tokens,
         periods=reservation.periods,
     )
+    actual_micro = reservation.cost_micro_reserved
     if actual_prompt_tokens is not None and actual_completion_tokens is not None:
         from app.core.model_catalogue import cost_for
 
@@ -182,6 +216,48 @@ async def settle_ai_call(
                 reservation.cost_micro_reserved,
                 actual_micro,
                 period=reservation.periods.get(metric),
+            )
+    if reservation.purpose:
+        from app.database.models.ai_auxiliary_call import AiAuxiliaryCall
+
+        has_split = (
+            actual_prompt_tokens is not None and actual_completion_tokens is not None
+        )
+        # Best-effort observability in a savepoint: the provider call
+        # already happened and the counters are settled, so a failed
+        # record (for example before migration 0102 is applied) must
+        # not break the caller's flow or poison its transaction. The
+        # failure is logged with the purpose only.
+        try:
+            async with session.begin_nested():
+                session.add(
+                    AiAuxiliaryCall(
+                        organization_id=reservation.organization_id,
+                        purpose=reservation.purpose,
+                        model=(reservation.model or "")[:160],
+                        prompt_tokens=(
+                            int(actual_prompt_tokens)
+                            if actual_prompt_tokens is not None
+                            and actual_completion_tokens is not None
+                            else None
+                        ),
+                        completion_tokens=(
+                            int(actual_completion_tokens)
+                            if actual_prompt_tokens is not None
+                            and actual_completion_tokens is not None
+                            else None
+                        ),
+                        total_tokens=max(0, int(actual_tokens)),
+                        cost_micro_usd=actual_micro,
+                        cost_status="recorded" if has_split else "estimated",
+                    )
+                )
+                await session.flush()
+        except Exception as exc:  # noqa: BLE001 - see comment above
+            log.warning(
+                "auxiliary ai cost record failed purpose=%s error=%s",
+                reservation.purpose,
+                type(exc).__name__,
             )
 
 

@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/escalations";
 
 import { useStudioWorkspace } from "@/lib/studio-workspace";
+import { EscalationTeach } from "./studio-escalation-teach";
 import { StudioFrame } from "./studio";
 import { GrowthPage } from "./studio-growth-ui";
 import { EmptyState, ErrorNotice, ListSkeleton, Notice, PageHeader } from "./studio-ui";
@@ -295,6 +296,13 @@ export function EscalationsPage() {
                     </Button>
                   )}
                 </div>
+
+                <EscalationTeach
+                  key={selected.id}
+                  projectId={projectId}
+                  item={selected}
+                  onTaught={() => setReloadKey((n) => n + 1)}
+                />
 
                 <div className="grid gap-2">
                   <h3 className="font-medium">Internal notes</h3>

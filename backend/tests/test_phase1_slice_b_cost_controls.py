@@ -298,8 +298,30 @@ async def test_workflow_ai_step_is_metered_and_allowlisted(monkeypatch):
     monkeypatch.setattr(workflow_engine.model_router_service, "resolve", _resolve)
     monkeypatch.setattr(workflow_ai_steps, "get_provider", lambda: _Provider())
     workflow = SimpleNamespace(organization_id=ORG)
+
+    class _Session:
+        # Settlement records the auxiliary-cost row on the session.
+        def __init__(self):
+            self.added: list = []
+
+        def add(self, row):
+            self.added.append(row)
+
+        async def flush(self):
+            return None
+
+        def begin_nested(self):
+            from contextlib import asynccontextmanager
+
+            @asynccontextmanager
+            async def _nested():
+                yield
+
+            return _nested()
+
+    session = _Session()
     text = await workflow_engine._chat(
-        object(),
+        session,
         workflow,
         {"model": "evil/expensive-model"},
         "system",
@@ -308,6 +330,9 @@ async def test_workflow_ai_step_is_metered_and_allowlisted(monkeypatch):
     assert text == "done"
     assert seen_models == [SAFE_DEFAULT_MODEL]
     assert "ai_messages" in [m for m, _ in reserved]
+    # No reply row carries this cost, so settlement records it as an
+    # auxiliary call under the workflow purpose.
+    assert [row.purpose for row in session.added] == ["workflow"]
 
 
 @pytest.mark.asyncio

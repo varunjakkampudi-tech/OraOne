@@ -93,6 +93,7 @@ from app.database.models.widget import (
 from app.database.models.widget_domain import WidgetDomain
 from app.database.models.widget_session import WidgetSession
 from app.database.models.escalation import Escalation
+from app.database.models.ai_auxiliary_call import AiAuxiliaryCall
 from app.database.models.widget_event import WidgetEvent, WidgetEventType
 from app.database.models.webhook import (
     WebhookEndpoint,
@@ -280,6 +281,7 @@ __all__ = [
     "WidgetEvent",
     "WidgetEventType",
     "Escalation",
+    "AiAuxiliaryCall",
     "WebhookEndpoint",
     "WebhookDelivery",
     "WebhookEventType",
