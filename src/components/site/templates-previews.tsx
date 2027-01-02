@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BookOpen, CircleCheck, MessageSquare } from "lucide-react";
 import type { Link as SiteLink } from "@/content/site/types";
-import { solutionPhoto } from "./images";
+import { PHOTO_SIZES_HALF, photoSrcSet, solutionPhoto } from "./images";
 import { CONTAINER, TYPE, showEyebrow } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink, Section } from "./templates-primitives";
 
@@ -21,6 +21,8 @@ export function HeroVisual() {
       {photo && (
         <img
           src={photo.src}
+          srcSet={photoSrcSet(photo)}
+          sizes={PHOTO_SIZES_HALF}
           alt={photo.alt}
           width={photo.width}
           height={photo.height}

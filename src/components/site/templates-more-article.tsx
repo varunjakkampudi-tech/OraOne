@@ -9,7 +9,7 @@ import {
   showEyebrow,
 } from "./layout";
 import { Eyebrow, PrimaryLink, SecondaryLink } from "./templates-primitives";
-import { LANDING_PHOTOS } from "./images";
+import { LANDING_PHOTOS, PHOTO_SIZES_WIDE, photoSrcSet } from "./images";
 
 // Article (long-form / legal draft) page template. Only imported by
 // templates-more.tsx, so it stays in the lazily loaded non-landing chunk.
@@ -87,6 +87,8 @@ export function ArticleTemplate({ page }: { page: ArticlePage }) {
             {!page.draft && (
               <img
                 src={LANDING_PHOTOS.cafe.src}
+                srcSet={photoSrcSet(LANDING_PHOTOS.cafe)}
+                sizes={PHOTO_SIZES_WIDE}
                 alt={LANDING_PHOTOS.cafe.alt}
                 width={LANDING_PHOTOS.cafe.width}
                 height={LANDING_PHOTOS.cafe.height}

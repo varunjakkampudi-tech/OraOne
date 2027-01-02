@@ -2,6 +2,25 @@
 // docs/IMAGE-CREDITS.md). Optimized WebP, lazy-loaded at render sites.
 const PHOTOS = "/media/photos";
 
+/**
+ * Responsive variants: every photo ships a 480w sibling
+ * (`<name>-480.webp`, ~70% smaller) next to the full-size file, so phones
+ * do not download the desktop image. images.test.ts verifies each variant
+ * exists, is really 480px wide and is smaller than its source.
+ */
+export function photoSrcSet(photo: { src: string; width: number }): string | undefined {
+  if (photo.width <= 480 || !photo.src.endsWith(".webp")) return undefined;
+  const small = photo.src.replace(/\.webp$/, "-480.webp");
+  return `${small} 480w, ${photo.src} ${photo.width}w`;
+}
+
+/** `sizes` for a half-width hero/feature image. */
+export const PHOTO_SIZES_HALF = "(max-width: 768px) 100vw, 50vw";
+/** `sizes` for a card in a 1/2/3-column grid. */
+export const PHOTO_SIZES_CARD = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
+/** `sizes` for a full-width content image. */
+export const PHOTO_SIZES_WIDE = "(max-width: 1024px) 100vw, 960px";
+
 export interface SolutionPhoto {
   src: string;
   alt: string;

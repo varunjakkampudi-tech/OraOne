@@ -4,7 +4,13 @@ import type { HubPage, ListPage, ProductPage, Status } from "@/content/site/type
 import { CONTAINER, PRIMARY_CTA, SECONDARY_CTA, SECTION_Y, TYPE, showEyebrow } from "./layout";
 import { capabilityIcon } from "./icons";
 import { IconTile } from "./IconTile";
-import { solutionImage, solutionPhoto } from "./images";
+import {
+  PHOTO_SIZES_CARD,
+  PHOTO_SIZES_HALF,
+  photoSrcSet,
+  solutionImage,
+  solutionPhoto,
+} from "./images";
 import {
   CtaBand,
   Eyebrow,
@@ -33,6 +39,10 @@ export function ProductTemplate({ page }: { page: ProductPage }) {
             <figure className="overflow-hidden rounded-xl border border-border shadow-[var(--shadow)]">
               <img
                 src={solutionImage(page.path)}
+                srcSet={
+                  solutionPhoto(page.path) ? photoSrcSet(solutionPhoto(page.path)!) : undefined
+                }
+                sizes={PHOTO_SIZES_HALF}
                 alt={solutionPhoto(page.path)?.alt ?? ""}
                 width={solutionPhoto(page.path)?.width ?? 960}
                 height={solutionPhoto(page.path)?.height ?? 640}
@@ -119,6 +129,8 @@ export function ListTemplate({ page }: { page: ListPage }) {
           </div>
           <img
             src="/media/photos/boutique-customers.webp"
+            srcSet={photoSrcSet({ src: "/media/photos/boutique-customers.webp", width: 960 })}
+            sizes={PHOTO_SIZES_HALF}
             alt="Boutique customers browsing clothes with help from the shop team"
             width={960}
             height={640}
@@ -200,6 +212,10 @@ export function HubTemplate({ page }: { page: HubPage }) {
                     <span className="block aspect-[16/9] overflow-hidden bg-muted">
                       <img
                         src={solutionImage(card.to)}
+                        srcSet={
+                          solutionPhoto(card.to) ? photoSrcSet(solutionPhoto(card.to)!) : undefined
+                        }
+                        sizes={PHOTO_SIZES_CARD}
                         alt=""
                         aria-hidden="true"
                         width={solutionPhoto(card.to)?.width ?? 960}
