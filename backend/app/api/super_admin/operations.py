@@ -138,6 +138,51 @@ async def get_invoices_export(
     )
 
 
+@router.get("/invoices/{invoice_id}")
+async def get_invoice_detail(
+    invoice_id: UUID,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One invoice record with its organization and subscription link.
+
+    Same read-only rules as the list: nothing is created, charged,
+    voided or sent, no payment provider is called, and provider
+    identifiers and hosted invoice URLs are not exposed. The linked
+    subscription is shown as it stands now. An invoice that does not
+    exist answers 404; a store that cannot be read answers 503
+    rather than pretending the record is absent.
+    """
+    try:
+        detail = await svc.get_invoice_detail(db, invoice_id)
+    except svc.InvoiceUnavailable:
+        _audit(
+            admin,
+            "read",
+            "platform_invoice",
+            invoice_id=str(invoice_id),
+            found=False,
+            unavailable=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Invoice records could not be read just now.",
+        ) from None
+    _audit(
+        admin,
+        "read",
+        "platform_invoice",
+        invoice_id=str(invoice_id),
+        found=detail is not None,
+    )
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invoice record not found.",
+        )
+    return detail
+
+
 @router.get("/analytics/cohorts")
 async def get_analytics_cohorts(
     weeks: int = Query(
@@ -157,6 +202,81 @@ async def get_analytics_cohorts(
     """
     _audit(admin, "read", "platform_analytics_cohorts", weeks=weeks)
     return await svc.cohort_analytics(db, weeks=weeks)
+
+
+@router.get("/automation/runs")
+async def get_automation_runs(
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        pattern="^(queued|running|awaiting_approval|completed|failed|cancelled)$",
+        description="Narrow the run list to one recorded run status.",
+    ),
+    limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Recorded workflow runs across every organization, newest first.
+
+    Read-only drill-down: run/step inputs, outputs and step
+    configuration are customer content and are never returned, and
+    pausing a customer workflow from admin is not offered. An
+    unreadable workflow store is reported as unavailable, not empty.
+    """
+    _audit(
+        admin,
+        "read",
+        "platform_automation_runs",
+        status=status_filter,
+        limit=limit,
+        offset=offset,
+    )
+    return await svc.list_automation_runs(
+        db, status_filter=status_filter, limit=limit, offset=offset
+    )
+
+
+@router.get("/automation/runs/{run_id}")
+async def get_automation_run_detail(
+    run_id: UUID,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One recorded workflow run with its step timeline.
+
+    Same read-only, payload-free rules as the run list. A run that
+    does not exist answers 404; a workflow store that cannot be read
+    answers 503 rather than pretending the run is absent.
+    """
+    try:
+        detail = await svc.get_automation_run(db, run_id)
+    except svc.AutomationRunUnavailable:
+        _audit(
+            admin,
+            "read",
+            "platform_automation_run",
+            run_id=str(run_id),
+            found=False,
+            unavailable=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Workflow runs could not be read just now.",
+        ) from None
+    _audit(
+        admin,
+        "read",
+        "platform_automation_run",
+        run_id=str(run_id),
+        found=detail is not None,
+    )
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Workflow run not found.",
+        )
+    return detail
 
 
 @router.get("/usage")
@@ -298,6 +418,58 @@ async def get_legal(
 
     _audit(admin, "read", "platform_legal_overview")
     return await legal_overview(db)
+
+
+@router.get("/legal/{document}")
+async def get_legal_document(
+    document: str,
+    admin: PlatformAdminContext = Depends(get_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """One signup document in detail: versions, trend, completeness.
+
+    Per-version granted/declined counts with each version's share of
+    recorded accounts, a trailing 12-month trend of recorded answers
+    by UTC calendar month (current month partial, older answers
+    counted separately), and how many accounts with consent records
+    have no record for this document. Aggregates only — no account
+    identities. A document that is not a signup document answers 404;
+    a store that cannot be read answers 503 rather than pretending
+    the document has no recorded consent. The read is audit-logged.
+    """
+    from app.services.platform_admin.legal import (
+        LegalUnavailable,
+        legal_document_detail,
+    )
+
+    try:
+        detail = await legal_document_detail(db, document)
+    except LegalUnavailable:
+        _audit(
+            admin,
+            "read",
+            "platform_legal_document",
+            document=document,
+            found=False,
+            unavailable=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Legal consent records could not be read just now.",
+        ) from None
+    _audit(
+        admin,
+        "read",
+        "platform_legal_document",
+        document=document,
+        found=detail is not None,
+    )
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Legal document not found.",
+        )
+    return detail
 
 
 @router.get("/retention")

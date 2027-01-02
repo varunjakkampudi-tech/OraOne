@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,7 +7,12 @@ import {
   type AdminConsoleHealth,
   type AdminOperationalAlert,
 } from "@/lib/api/admin";
-import { getAdminLegalOverview, type AdminLegalOverview } from "@/lib/api/admin-legal";
+import {
+  getAdminLegalDocumentDetail,
+  getAdminLegalOverview,
+  type AdminLegalDocumentDetail,
+  type AdminLegalOverview,
+} from "@/lib/api/admin-legal";
 import { getAdminRetentionStatus, type AdminRetentionStatus } from "@/lib/api/admin-retention";
 import {
   getAdminSloOverview,
@@ -66,6 +71,7 @@ vi.mock("@/lib/api/admin-privacy", () => ({
 
 vi.mock("@/lib/api/admin-legal", () => ({
   getAdminLegalOverview: vi.fn(),
+  getAdminLegalDocumentDetail: vi.fn(),
 }));
 
 vi.mock("@/lib/api/admin-slo", () => ({
@@ -246,6 +252,70 @@ const legalOverview: AdminLegalOverview = {
   ],
 };
 
+const legalDocumentDetail: AdminLegalDocumentDetail = {
+  generated_at: "2026-12-30T17:00:00Z",
+  document: "terms",
+  label: "Terms of Service",
+  path: "/terms",
+  current_version: "2026-12-21",
+  current_version_approved: true,
+  required_at_signup: true,
+  recorded_accounts: 3,
+  granted: 3,
+  declined: 0,
+  granted_percent: 100,
+  on_current_version: 2,
+  on_older_versions: 1,
+  on_current_version_percent: 66.7,
+  versions: [
+    {
+      version: "2026-12-21",
+      is_current: true,
+      version_approved: true,
+      granted: 2,
+      declined: 0,
+      recorded_accounts: 2,
+      share_of_recorded_percent: 66.7,
+      first_recorded_at: "2026-12-28T17:00:00Z",
+      last_recorded_at: "2026-12-29T17:00:00Z",
+    },
+    {
+      version: "2026-11-01",
+      is_current: false,
+      version_approved: true,
+      granted: 1,
+      declined: 0,
+      recorded_accounts: 1,
+      share_of_recorded_percent: 33.3,
+      first_recorded_at: "2026-11-20T17:00:00Z",
+      last_recorded_at: "2026-11-20T17:00:00Z",
+    },
+  ],
+  monthly: [
+    {
+      month: "2026-11",
+      granted: 1,
+      declined: 0,
+      recorded_accounts: 1,
+      is_current_month: false,
+    },
+    {
+      month: "2026-12",
+      granted: 2,
+      declined: 0,
+      recorded_accounts: 2,
+      is_current_month: true,
+    },
+  ],
+  monthly_window_months: 12,
+  recorded_before_window: 0,
+  accounts_with_any_consent_record: 3,
+  accounts_with_records_missing_this_document: 0,
+  notes: [
+    "Counts cover recorded signups only: accounts created before consent recording began have no consent rows.",
+  ],
+};
+
 const sloWindowMet: AdminSloWindow = {
   key: "last_24h",
   label: "Last 24 hours",
@@ -346,6 +416,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAdminConsoleHealth).mockResolvedValue(snapshot);
   vi.mocked(getAdminLegalOverview).mockResolvedValue(legalOverview);
+  vi.mocked(getAdminLegalDocumentDetail).mockResolvedValue(legalDocumentDetail);
   vi.mocked(getAdminSloOverview).mockResolvedValue(sloOverview);
   vi.mocked(getAdminRetentionStatus).mockResolvedValue(retentionStatus);
 });
@@ -437,11 +508,40 @@ describe("console-health panels show honest empty states", () => {
     // Current version stamp, approved state and the older-version split.
     expect(screen.getByText("Terms of Service (required at signup)")).toBeInTheDocument();
     expect(screen.getByText("2 (1 on older versions)")).toBeInTheDocument();
-    expect(screen.getAllByText("2026-12-21 (current)")).toHaveLength(2);
+    // Overview rows for terms/marketing, plus the document detail row.
+    expect(screen.getAllByText("2026-12-21 (current)").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Marketing emails (optional at signup)")).toBeInTheDocument();
     // Limits are stated, not hidden: pre-recording accounts and cookies.
     expect(screen.getAllByText(/before consent recording began/).length).toBeGreaterThan(0);
     expect(screen.getByText(/No cookie consent state is recorded/)).toBeInTheDocument();
+  });
+
+  it("legal page document detail shows versions, monthly trend and completeness", async () => {
+    render(<AdminLiveLegal />);
+    expect(await screen.findByText("Missing this record")).toBeInTheDocument();
+    expect(screen.getByText("Document detail")).toBeInTheDocument();
+    expect(getAdminLegalDocumentDetail).toHaveBeenCalledWith("terms");
+    expect(screen.getAllByText("66.7%").length).toBeGreaterThan(0);
+    expect(screen.getByText("2026-12 (current month, partial)")).toBeInTheDocument();
+    expect(screen.getByText("Recorded answers by month")).toBeInTheDocument();
+
+    vi.mocked(getAdminLegalDocumentDetail).mockResolvedValue({
+      ...legalDocumentDetail,
+      document: "marketing",
+      label: "Marketing emails",
+      path: null,
+      required_at_signup: false,
+      recorded_accounts: 2,
+      granted: 1,
+      declined: 1,
+      granted_percent: 50,
+      accounts_with_records_missing_this_document: 1,
+      recorded_before_window: 2,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Marketing emails" }));
+    expect(await screen.findByText(/recorded before/)).toBeInTheDocument();
+    expect(getAdminLegalDocumentDetail).toHaveBeenCalledWith("marketing");
+    expect(screen.getByText(/this many have none for this document/)).toBeInTheDocument();
   });
 
   it("legal page states an unapproved version plainly", async () => {

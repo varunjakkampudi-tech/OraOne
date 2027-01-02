@@ -24,10 +24,17 @@ from app.services.platform_admin.backup_records import (
     record_backup_status,
 )
 from app.services.platform_admin.billing import (
+    InvoiceUnavailable,
     billing,
     export_invoices_csv,
+    get_invoice_detail,
     list_invoices,
     usage,
+)
+from app.services.platform_admin.automation_runs import (
+    AutomationRunUnavailable,
+    get_automation_run,
+    list_automation_runs,
 )
 from app.services.platform_admin.cohorts import cohort_analytics
 from app.services.platform_admin.console import console_health
@@ -117,15 +124,20 @@ __all__ = [
     "SupportTicketNotFound",
     "SupportTicketReplyError",
     "SupportTicketTransitionError",
+    "AutomationRunUnavailable",
     "acknowledge_security_event",
     "activity",
+    "get_automation_run",
+    "list_automation_runs",
     "assign_support_ticket",
     "create_support_ticket_reply",
     "list_support_ticket_replies",
     "audit_logs",
     "backup_record_summary",
+    "InvoiceUnavailable",
     "billing",
     "export_invoices_csv",
+    "get_invoice_detail",
     "list_invoices",
     "can_control_user",
     "cohort_analytics",

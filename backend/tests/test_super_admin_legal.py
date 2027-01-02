@@ -184,3 +184,186 @@ async def test_legal_route_audits_the_read_and_returns_aggregates_only(_versions
     assert records[0]["action"] == "read"
     assert records[0]["resource"] == "platform_legal_overview"
     assert records[0]["user_id"] == str(ADMIN_ID)
+
+
+async def test_document_detail_versions_trend_and_completeness(_versions):
+    from app.services.platform_admin.legal import legal_document_detail
+
+    alice, bob, carol, dave = (uuid.uuid4() for _ in range(4))
+    session = _SqliteBackedSession(
+        [
+            _consent(alice, "marketing", "2026-12-21", True, 2),
+            _consent(bob, "marketing", "2026-12-21", False, 1),
+            _consent(carol, "marketing", "2026-11-01", True, 40),
+            # Dave has a terms record only: counted as missing marketing.
+            _consent(dave, "terms", "2026-12-21", True, 1),
+            # Older than the 12-month window: counted separately.
+            _consent(uuid.uuid4(), "marketing", "2025-01-01", True, 500),
+        ]
+    )
+
+    detail = await legal_document_detail(session, "marketing", now=NOW)
+
+    assert detail["document"] == "marketing"
+    assert detail["label"] == "Marketing emails"
+    assert detail["path"] is None
+    assert detail["required_at_signup"] is False
+    assert detail["current_version"] == "2026-12-21"
+    assert detail["recorded_accounts"] == 4
+    assert detail["granted"] == 3
+    assert detail["declined"] == 1
+    assert detail["granted_percent"] == 75.0
+    assert detail["on_current_version"] == 2
+    assert detail["on_older_versions"] == 2
+    assert detail["on_current_version_percent"] == 50.0
+    assert detail["accounts_with_any_consent_record"] == 5
+    assert detail["accounts_with_records_missing_this_document"] == 1
+    assert detail["recorded_before_window"] == 1
+    assert detail["monthly_window_months"] == 12
+    assert len(detail["monthly"]) == 12
+    assert detail["monthly"][-1]["month"] == "2026-12"
+    assert detail["monthly"][-1]["is_current_month"] is True
+    assert detail["monthly"][-1]["granted"] == 1
+    assert detail["monthly"][-1]["declined"] == 1
+    november = [m for m in detail["monthly"] if m["month"] == "2026-11"]
+    assert november[0]["granted"] == 1
+    assert sum(m["recorded_accounts"] for m in detail["monthly"]) == 3
+
+    versions = {v["version"]: v for v in detail["versions"]}
+    assert versions["2026-12-21"]["is_current"] is True
+    assert versions["2026-12-21"]["version_approved"] is True
+    assert versions["2026-12-21"]["share_of_recorded_percent"] == 50.0
+    assert versions["2025-01-01"]["share_of_recorded_percent"] == 25.0
+    # Aggregates only.
+    assert "@" not in str(detail)
+    assert "user_id" not in str(detail)
+
+
+async def test_document_detail_empty_reports_zeroes_and_null_percents(_versions):
+    from app.services.platform_admin.legal import legal_document_detail
+
+    detail = await legal_document_detail(_SqliteBackedSession(), "terms", now=NOW)
+
+    assert detail["recorded_accounts"] == 0
+    assert detail["granted_percent"] is None
+    assert detail["on_current_version_percent"] is None
+    assert detail["versions"] == []
+    assert len(detail["monthly"]) == 12
+    assert all(m["recorded_accounts"] == 0 for m in detail["monthly"])
+    assert detail["accounts_with_records_missing_this_document"] == 0
+
+
+async def test_document_detail_unknown_document_is_none(_versions):
+    from app.services.platform_admin.legal import legal_document_detail
+
+    assert (
+        await legal_document_detail(_SqliteBackedSession(), "cookies", now=NOW) is None
+    )
+
+
+async def test_document_detail_unreadable_store_raises_unavailable(_versions):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services.platform_admin.legal import (
+        LegalUnavailable,
+        legal_document_detail,
+    )
+
+    class _BrokenSession:
+        info: dict = {}
+
+        async def execute(self, stmt):
+            raise SQLAlchemyError("store unreadable")
+
+        async def scalar(self, stmt):  # pragma: no cover - never reached
+            raise SQLAlchemyError("store unreadable")
+
+    with pytest.raises(LegalUnavailable):
+        await legal_document_detail(_BrokenSession(), "terms", now=NOW)
+
+
+def test_legal_document_route_is_platform_admin_gated():
+    from app.api.super_admin.deps import get_platform_admin
+    from app.api.super_admin.operations import router
+
+    matches = [
+        r
+        for r in router.routes
+        if getattr(r, "path", "") == "/api/super-admin/legal/{document}"
+        and "GET" in r.methods
+    ]
+    assert len(matches) == 1
+    calls = [d.call for d in matches[0].dependant.dependencies]
+    assert get_platform_admin in calls
+
+
+async def test_legal_document_route_audits_and_404s_unknown(_versions):
+    from fastapi import HTTPException
+
+    from app.api.super_admin.deps import PlatformAdminContext
+    from app.api.super_admin.operations import get_legal_document
+    from app.database.models.user import UserRole
+    from app.services import audit as audit_service
+
+    admin = PlatformAdminContext(
+        user_id=ADMIN_ID,
+        auth_subject="admin-subject",
+        email="admin@example.test",
+        full_name="Platform Admin",
+        role=UserRole.admin,
+    )
+    session = _SqliteBackedSession(
+        [_consent(uuid.uuid4(), "terms", "2026-12-21", True, 1)]
+    )
+    audit_service._PENDING.clear()
+
+    result = await get_legal_document(document="terms", admin=admin, db=session)
+    assert result["recorded_accounts"] == 1
+    assert "@" not in str(result)
+
+    with pytest.raises(HTTPException) as excinfo:
+        await get_legal_document(document="cookies", admin=admin, db=session)
+    assert excinfo.value.status_code == 404
+
+    records = list(audit_service._PENDING)
+    assert [r["resource"] for r in records] == [
+        "platform_legal_document",
+        "platform_legal_document",
+    ]
+    assert records[0]["meta"]["found"] is True
+    assert records[1]["meta"]["found"] is False
+
+
+async def test_legal_document_route_503_when_store_unreadable(_versions):
+    from fastapi import HTTPException
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.api.super_admin.deps import PlatformAdminContext
+    from app.api.super_admin.operations import get_legal_document
+    from app.database.models.user import UserRole
+    from app.services import audit as audit_service
+
+    class _BrokenSession:
+        info: dict = {}
+
+        async def execute(self, stmt):
+            raise SQLAlchemyError("store unreadable")
+
+        async def scalar(self, stmt):  # pragma: no cover - never reached
+            raise SQLAlchemyError("store unreadable")
+
+    admin = PlatformAdminContext(
+        user_id=ADMIN_ID,
+        auth_subject="admin-subject",
+        email="admin@example.test",
+        full_name="Platform Admin",
+        role=UserRole.admin,
+    )
+    audit_service._PENDING.clear()
+
+    with pytest.raises(HTTPException) as excinfo:
+        await get_legal_document(document="terms", admin=admin, db=_BrokenSession())
+    assert excinfo.value.status_code == 503
+    records = list(audit_service._PENDING)
+    assert len(records) == 1
+    assert records[0]["meta"]["unavailable"] is True

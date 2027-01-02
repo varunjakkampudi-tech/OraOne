@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import csv
 import io
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models.billing import Invoice, Plan, Subscription
@@ -312,3 +314,111 @@ async def export_invoices_csv(
             ]
         )
     return buffer.getvalue(), len(rows), truncated
+
+
+class InvoiceUnavailable(RuntimeError):
+    """The invoice store could not be read.
+
+    Raised instead of answering "not found" or an empty record when
+    the read itself failed, so an unreadable store is never mistaken
+    for a missing invoice.
+    """
+
+
+def _enum_text(value: Any) -> str:
+    return value.value if hasattr(value, "value") else str(value)
+
+
+async def get_invoice_detail(
+    session: AsyncSession, invoice_id: uuid.UUID
+) -> Optional[dict[str, Any]]:
+    """One invoice record with its organization and subscription link.
+
+    Read-only reconciliation view of a row that already exists. The
+    linked subscription is reported as it stands now, not as it stood
+    when the invoice was recorded — only its current state is stored.
+    Provider identifiers (invoice, customer, subscription) and the
+    hosted invoice URL are never returned. Returns ``None`` when no
+    such invoice exists; raises :class:`InvoiceUnavailable` when the
+    store cannot be read.
+    """
+    try:
+        row = (
+            await session.execute(
+                select(
+                    Invoice,
+                    Organization.name,
+                    Organization.slug,
+                    Organization.plan,
+                    Organization.deleted_at,
+                )
+                .join(Organization, Organization.id == Invoice.organization_id)
+                .where(Invoice.id == invoice_id)
+            )
+        ).first()
+        if row is None:
+            return None
+        invoice, org_name, org_slug, org_plan, org_deleted_at = row
+
+        subscription: Optional[dict[str, Any]] = None
+        if invoice.subscription_id is not None:
+            sub_row = (
+                await session.execute(
+                    select(Subscription, Plan.name, Plan.code)
+                    .join(Plan, Plan.id == Subscription.plan_id)
+                    .where(Subscription.id == invoice.subscription_id)
+                )
+            ).first()
+            if sub_row is not None:
+                sub, plan_name, plan_code = sub_row
+                subscription = {
+                    "id": str(sub.id),
+                    "plan_name": plan_name,
+                    "plan_code": _enum_text(plan_code),
+                    "status": _enum_text(sub.status),
+                    "billing_cycle": _enum_text(sub.billing_cycle),
+                    "current_period_start": _iso(sub.current_period_start),
+                    "current_period_end": _iso(sub.current_period_end),
+                    "cancel_at_period_end": bool(sub.cancel_at_period_end),
+                }
+
+        org_totals = (
+            await session.execute(
+                select(
+                    Invoice.currency,
+                    cast(Invoice.status, String),
+                    func.count(Invoice.id),
+                    func.sum(Invoice.amount_cents),
+                )
+                .where(Invoice.organization_id == invoice.organization_id)
+                .group_by(Invoice.currency, cast(Invoice.status, String))
+                .order_by(Invoice.currency, cast(Invoice.status, String))
+            )
+        ).all()
+    except SQLAlchemyError as exc:
+        raise InvoiceUnavailable(str(exc)) from exc
+
+    detail = _invoice_dict(invoice, org_name)
+    detail.update(
+        {
+            "organization_slug": org_slug,
+            "organization_plan": _enum_text(org_plan),
+            "organization_deleted": org_deleted_at is not None,
+            # Whether the record names a subscription at all, kept
+            # separate from the subscription block so a link whose
+            # row no longer exists is stated, not silently dropped.
+            "subscription_linked": invoice.subscription_id is not None,
+            "subscription": subscription,
+            "organization_invoice_totals": [
+                {
+                    "currency": t[0],
+                    "status": t[1],
+                    "count": int(t[2]),
+                    "amount_cents": int(t[3] or 0),
+                }
+                for t in org_totals
+            ],
+            "note": _INVOICE_NOTE,
+        }
+    )
+    return detail
